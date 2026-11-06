@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-06 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-11-06 |
@@ -14,8 +14,8 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | in_progress | Draft complete: 22 features (18 Must, 4 Should), 103 acceptance criteria; awaiting user review |
-| solution.md | pending | |
+| requirements.md | completed | 22 features (18 Must, 4 Should), 103 acceptance criteria; approved 2026-11-06 |
+| solution.md | in_progress | |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -48,6 +48,8 @@
 | 2026-11-06 | Disabling romaji stops new generation only; existing romaji is kept and shown; re-enabling does not backfill | User choice; matches current vault behaviour |
 | 2026-11-06 | No romaji backfill command for now | User choice; not needed yet |
 | 2026-11-06 | PRD written in one pass instead of per-section review cycles | Research and user decisions already covered every section; user reviews the full draft |
+| 2026-11-06 | PRD approved; transition to SDD | User review complete |
+| 2026-11-06 | SDD research mode: Agent Team | User choice; complex Obsidian API surface (views, linker, templates, romaji) |
 
 ## Context
 
