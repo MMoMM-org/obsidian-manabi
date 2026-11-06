@@ -1,0 +1,72 @@
+name: Release
+
+on:
+    push:
+        branches: [main]
+
+permissions:
+    contents: write
+    issues: write
+    pull-requests: write
+    id-token: write
+    attestations: write
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - run: npm ci
+
+            - run: npm run build
+
+            - run: npm test
+
+            - name: Release
+              id: release
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: npx semantic-release
+
+            # Catch the silent-drop class where a release-worthy feat/fix commit
+            # produces no release (e.g. commit-analyzer left on the angular preset,
+            # which has no `!` in its headerPattern and drops `feat!:`/`fix!:`
+            # commits entirely). If semantic-release cut a release, the new tag is
+            # now the most recent reachable one and the range below is empty of
+            # feat/fix. If it did not, the dropped commit is still in range → fail.
+            - name: Guard against silently-dropped releases
+              run: |
+                  LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+                  RANGE="${LAST_TAG:+$LAST_TAG..}HEAD"
+                  if git log "$RANGE" --format='%s' | grep -qE '^(feat|fix)(\(.+\))?!?:'; then
+                      echo "::error::Release-worthy feat/fix commit(s) present since ${LAST_TAG:-<root>} but no release was cut — likely a commit-analyzer preset/config drop (angular preset ignores '!')."
+                      git log "$RANGE" --format='  %s' | grep -E '^  (feat|fix)(\(.+\))?!?:'
+                      exit 1
+                  fi
+                  echo "Release guard OK (no un-released feat/fix commits since ${LAST_TAG:-<root>})."
+
+            # Attest the bytes that semantic-release actually uploaded.
+            # semantic-release's exec/prepareCmd reruns `node version-bump.mjs
+            # && npm run build`, which rewrites build/main.js, build/styles.css
+            # and build/manifest.json with the bumped version BEFORE the github
+            # plugin uploads them. Attesting after the Release step signs those
+            # exact bytes; users can verify via `gh attestation verify <file>
+            # --owner MMoMM-org`. If no release is cut (chore/ci commits),
+            # this still runs and attests the pre-release build artifacts —
+            # harmless, since nothing is published.
+            - name: Attest build provenance
+              uses: actions/attest-build-provenance@v4
+              with:
+                  subject-path: |
+                      build/main.js
+                      build/styles.css
+                      build/manifest.json
