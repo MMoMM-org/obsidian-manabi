@@ -151,6 +151,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **User Story:** As a learner, I want every note type to be created through one form with clear validation so that capture is fast and never leaves broken notes.
 - **Acceptance Criteria:**
   - [ ] Given any creation form, When it opens, Then all applicable fields are visible in one form, the title field is focused, and no sequential dialogs follow.
+  - [ ] Given a creation or edit form is open, Then it is shown as a tab in the main area, and the user can open and read other notes while it stays open with its input kept.
   - [ ] Given a creation form with data entered, When the user presses Esc or Cancel, Then no file or folder is created or changed.
   - [ ] Given the title is empty or only whitespace, Then Create is disabled and "Title is required" is shown at the field.
   - [ ] Given the title contains characters not allowed in file names or links, Then the form shows the name the note will be saved under before creation.
@@ -207,7 +208,9 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given small っ, ん before a vowel or y, and katakana extensions (e.g. ティ, ファ, ヴ), Then romaji is correct (kitte, kon'ya, ti/fa/vu…), and no character is dropped or passed through unconverted.
   - [ ] Given the particles は, へ, を in an example sentence, Then they are written wa, e, o.
   - [ ] Given generated romaji, Then the user can edit it before and after creation, and an edited value is never replaced automatically.
-  - [ ] Given romaji is disabled in settings, Then no romaji field or value is produced.
+  - [ ] Given romaji is disabled in settings, Then creation forms show no romaji field and no new romaji value is generated.
+  - [ ] Given notes already contain romaji, When romaji is disabled, Then those values are kept unchanged and still shown in views and edit forms.
+  - [ ] Given romaji is enabled again, Then notes created while it was disabled are not filled in automatically.
 
 #### Feature 8: Translation assistance
 - **User Story:** As a learner, I want translations suggested when available so that I only check them instead of typing them.
@@ -227,9 +230,15 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given an existing flashcard line carries review data, When Manabi updates the line, Then the review data is kept.
 
 #### Feature 10: Linking support
-- **User Story:** As a learner, I want conjugated forms and readings to link to their dictionary word so that I see connections while reading my notes.
+- **User Story:** As a learner, I want words, conjugated forms and readings in my notes to link to their vocab, kanji or grammar note automatically so that I see connections while reading, without a separate linker plugin.
 - **Acceptance Criteria:**
-  - [ ] Given a vocab, kanji or grammar note is created, Then it carries the `linker-include` tag.
+  - [ ] Given a vocab, kanji or grammar note exists, When its title or one of its aliases appears in another note, Then that text is shown as a link to the note in Live Preview and Reading view, and the file itself is not changed.
+  - [ ] Given Japanese text without spaces, Then matches are found inside words, and where matches overlap the longest one wins (食べ物 rather than 食べ).
+  - [ ] Given a match inside the note it points to, an existing link, code, properties or the line being edited, Then no automatic link is shown.
+  - [ ] Given an automatic link, Then hovering shows the link preview and clicking opens the note like a normal link.
+  - [ ] Given automatic linking is turned off in settings or a folder is excluded from it, Then no automatic links are shown there.
+  - [ ] Given the Virtual Linker plugin is enabled, Then Manabi's automatic linking starts turned off and the setting explains why, so words are not linked twice.
+  - [ ] Given a vocab, kanji or grammar note is created, Then it carries the `linker-include` tag (compatibility with Virtual Linker).
   - [ ] Given conjugated forms or readings are stored for a vocab note, Then they are all listed as aliases of the note, without duplicates, and removed values are removed from the aliases.
   - [ ] Given a note is tagged `handsoff`, Then Manabi never rewrites it.
 
@@ -260,12 +269,13 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given notes are matched to a book, chapter or collection, Then only exact codes match (a code that merely contains another code does not).
   - [ ] Given a book or chapter note, Then an actions block offers adding the note types that belong there (book: chapter, collection, note, vocab; chapter: vocab, grammar, exercise, collection, note).
 
-#### Feature 14: Home dashboard
-- **User Story:** As a learner, I want a home note that shows where I am so that I can pick up studying quickly.
+#### Feature 14: Home dashboard and side panel
+- **User Story:** As a learner, I want a home note and a side panel that show where I am so that I can pick up studying quickly.
 - **Acceptance Criteria:**
   - [ ] Given Manabi notes exist, Then the home view shows counts per note type, recently changed study notes (newest first) and the chapter worked on last.
   - [ ] Given no Manabi notes exist, Then the home view shows a welcome with "Create your first vocab" and "Add a book", and this welcome disappears once a Manabi note exists.
   - [ ] Given the vault is not initialised, Then the home view offers "Initialize vault".
+  - [ ] Given the user opens the Manabi side panel (command), Then it shows the same overview in the sidebar, plus actions for the active note when that note is a Manabi note (e.g. add vocab to this chapter, edit this vocab).
 
 #### Feature 15: Customisable templates
 - **User Story:** As a vault customiser, I want to edit the templates as normal notes so that new notes look the way I want.
@@ -290,7 +300,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 #### Feature 17: Settings
 - **User Story:** As a learner or customiser, I want to configure languages, flashcards, folders and display in one place so that the plugin fits my study setup.
 - **Acceptance Criteria:**
-  - [ ] Given the settings, Then they offer: native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, flashcards on/off and direction and tag, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons, template update notices.
+  - [ ] Given the settings, Then they offer: native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, flashcards on/off and direction and tag, automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons, template update notices.
   - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed.
   - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation.
   - [ ] Given default folder names, Then they are the Japanese names of the source vault (e.g. `語彙 - ごい (Vocabulary)`), each renamable.
@@ -391,7 +401,7 @@ the author's own vault.
 - **Adoption:** listed in the Obsidian community plugins directory; 500 downloads within 6 months of listing.
 - **Engagement:** in the author's migrated vault, every new study note of the following 3 months is created through Manabi (no manual template runs, no old scripts present).
 - **Quality:** community developer scorecard ≥ 90 with no failures; zero open bugs labelled "data loss"; all acceptance criteria covered by automated or recorded manual tests before release.
-- **Business Impact:** the author's vault runs without Templater, Dataview, Meta Bind, CustomJS and QuickAdd (from 32 plugins to Manabi plus optional cosmetic/review plugins); time to create a vocab note with kanji ≤ 30 s including review of suggestions (measured manually on 10 words).
+- **Business Impact:** the author's vault runs without Templater, Dataview, Meta Bind, CustomJS, QuickAdd and Virtual Linker (from 32 plugins to Manabi plus optional cosmetic/review plugins); time to create a vocab note with kanji ≤ 30 s including review of suggestions (measured manually on 10 words).
 
 ### Tracking Requirements
 
@@ -434,6 +444,7 @@ the author's own vault.
 | Large vaults make views slow | Medium | Medium | Views update only when related notes change; long lists are limited |
 | Plugin review rejects auto-created content or other-plugin access | Medium | Low | Nothing is created without a user action; other plugins are optional and only used when present |
 | Romaji edge cases wrong (particles, long vowels) | Low | Medium | Generated romaji always editable; edge cases covered by tests |
+| Automatic linking slows down editing in large vaults | Medium | Medium | Match index rebuilt only when titles or aliases change; only visible text is scanned; linking can be turned off |
 | Junk flashcards from templates or docs | Low | Medium | Templates and generated notes contain no card-like lines |
 | Scope too large for one release | Medium | Medium | Should/Could features can slip to v1.x without blocking Must features |
 
@@ -444,7 +455,7 @@ the author's own vault.
 - [x] Romaji style — decided: doubled vowels, macrons optional.
 - [x] Template update policy — decided: in-place only when provably unchanged.
 
-No open questions remain.
+- [ ] Romaji backfill — should a command fill in missing romaji for notes created while romaji was disabled (v1 or later)?
 
 ---
 

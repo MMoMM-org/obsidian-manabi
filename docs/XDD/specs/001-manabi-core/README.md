@@ -43,6 +43,9 @@
 | 2026-11-06 | Unmodified templates (content hash) may be updated in place; modified ones never overwritten (`.new.md` / diff / skip) | User choice; refines "never overwrite" |
 | 2026-11-06 | Translation: v1 optional Translate adapter + manual entry (zero network calls); v1.x optional user-imported JMdict offline lookup; direct DeepL only later with an ADR | No other plugin exposes a translation API; Translate unmaintained since 2024-07 |
 | 2026-11-06 | Defaults accepted without objection: minAppVersion 1.13 (declarative settings only); verb type optional ("Unknown"); duplicate check type-wide incl. aliases; drop VaultVersion, obsidianUIMode and per-note config copies; ship callout CSS; SR separators read from SR settings; never rewrite notes tagged `handsoff`; write `linker-include` and conjugations into aliases | Research recommendations (research.md §2–§4) |
+| 2026-11-06 | UI follows the Story Forge pattern: overview in a side panel, creation/edit forms in a main-area tab | Large forms must not block the vault; details in the SDD |
+| 2026-11-06 | Own automatic linking (titles + aliases, longest match, render-only) in v1, replacing Virtual Linker; keep writing `linker-include` | Virtual Linker is not in the community list; linking conjugated forms is core UX |
+| 2026-11-06 | Disabling romaji stops new generation only; existing romaji is kept and shown; re-enabling does not backfill | User choice; matches current vault behaviour |
 | 2026-11-06 | PRD written in one pass instead of per-section review cycles | Research and user decisions already covered every section; user reviews the full draft |
 
 ## Context
