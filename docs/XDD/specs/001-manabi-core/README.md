@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-06 |
-| **Current Phase** | Initialization |
+| **Current Phase** | PRD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-11-06 |
@@ -14,7 +14,7 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | pending | |
+| requirements.md | in_progress | Draft complete: 22 features (18 Must, 4 Should), 103 acceptance criteria; awaiting user review |
 | solution.md | pending | |
 | plan/ | pending | |
 
@@ -36,6 +36,14 @@
 | 2026-11-06 | Translation via the optional `translate` plugin API, prompt otherwise | Manabi makes no network calls of its own |
 | 2026-11-06 | Default folder names Japanese as in the source vault, renamable per role | Immersion is part of the vault's concept |
 | 2026-11-06 | Dev vault `test/Manabi` stays empty; demo vault is separate (`demo-vault/`) | The empty vault exercises the plugin-only install path |
+| 2026-11-06 | Research mode: Agent Team (inventory, platform, integrations, ux) | User choice; findings in research.md |
+| 2026-11-06 | Keep the existing tag/property schema (nihongo/, gakushuu/, goishuu/, manabi/; Nihongo*/Translation*/Book*), fix typos only (`manabi/excercise`, `NihongoVol`→`NihongoVolitional`) | Familiar to the author; keeps the one-off vault migration small |
+| 2026-11-06 | Romaji: doubled vowels by default (toukyou, koohii), Hepburn macrons as a setting; particles は/へ/を → wa/e/o | Matches existing data; wanakana does not handle particles |
+| 2026-11-06 | v1 also includes: edit vocab incl. 6 verb + 9 adjective forms, add example sentence, home dashboard, in-note views | All exist (partly broken) in the source vault |
+| 2026-11-06 | Unmodified templates (content hash) may be updated in place; modified ones never overwritten (`.new.md` / diff / skip) | User choice; refines "never overwrite" |
+| 2026-11-06 | Translation: v1 optional Translate adapter + manual entry (zero network calls); v1.x optional user-imported JMdict offline lookup; direct DeepL only later with an ADR | No other plugin exposes a translation API; Translate unmaintained since 2024-07 |
+| 2026-11-06 | Defaults accepted without objection: minAppVersion 1.13 (declarative settings only); verb type optional ("Unknown"); duplicate check type-wide incl. aliases; drop VaultVersion, obsidianUIMode and per-note config copies; ship callout CSS; SR separators read from SR settings; never rewrite notes tagged `handsoff`; write `linker-include` and conjugations into aliases | Research recommendations (research.md §2–§4) |
+| 2026-11-06 | PRD written in one pass instead of per-section review cycles | Research and user decisions already covered every section; user reviews the full draft |
 
 ## Context
 
