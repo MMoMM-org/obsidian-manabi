@@ -455,7 +455,9 @@ the author's own vault.
 - [x] Romaji style — decided: doubled vowels, macrons optional.
 - [x] Template update policy — decided: in-place only when provably unchanged.
 
-- [ ] Romaji backfill — should a command fill in missing romaji for notes created while romaji was disabled (v1 or later)?
+- [x] Romaji backfill — decided: no backfill command for now; revisit only on user demand.
+
+No open questions remain.
 
 ---
 

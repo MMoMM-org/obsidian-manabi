@@ -46,6 +46,7 @@
 | 2026-11-06 | UI follows the Story Forge pattern: overview in a side panel, creation/edit forms in a main-area tab | Large forms must not block the vault; details in the SDD |
 | 2026-11-06 | Own automatic linking (titles + aliases, longest match, render-only) in v1, replacing Virtual Linker; keep writing `linker-include` | Virtual Linker is not in the community list; linking conjugated forms is core UX |
 | 2026-11-06 | Disabling romaji stops new generation only; existing romaji is kept and shown; re-enabling does not backfill | User choice; matches current vault behaviour |
+| 2026-11-06 | No romaji backfill command for now | User choice; not needed yet |
 | 2026-11-06 | PRD written in one pass instead of per-section review cycles | Research and user decisions already covered every section; user reviews the full draft |
 
 ## Context
