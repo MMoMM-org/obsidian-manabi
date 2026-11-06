@@ -19,6 +19,13 @@
 - Branches: `chore/scaffold-from-blueprint` → PR to main first; `docs/spec-001-manabi-core` is stacked on it.
 - Lint warning `prefer-setting-definitions`: resolved by the SDD decision (minAppVersion 1.13, declarative settings only).
 
+## Source vault access
+- `../manabi-privat` is mounted **read-only** into this repo's Docker container (same path,
+  via `extraVolumes` in `claude-docker/claude-docker-obsidian-manabi.json`). Use `vault/` there for fixtures and the demo-vault build.
+- The Translate plugin folder in that mirror is masked by an empty volume in the container (it holds a DeepL key).
+  On the host it is not masked — never read or copy it.
+- Changes to the mirror happen only in the manabi-privat session; sync with the live vault is a manual host step.
+
 ## Never
 - Copy `manabi-privat/vault/.obsidian/plugins/translate/data.json` anywhere: it holds a live DeepL key.
 - Ship book cover banners or the textbook PDFs from the mirror.
