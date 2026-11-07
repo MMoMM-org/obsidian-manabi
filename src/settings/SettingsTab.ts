@@ -1,11 +1,11 @@
-import type ManabiPlugin from "main";
+import type ManabiPlugin from "../main";
 import {
 	type App,
 	PluginSettingTab,
 	type Setting,
 	type SettingDefinitionItem,
 } from "obsidian";
-import type { PluginSettings } from "types/index";
+import type { PluginSettings } from "../types/index";
 
 import { HeaderSection } from "./HeaderSection";
 

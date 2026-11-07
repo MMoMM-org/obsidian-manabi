@@ -6,22 +6,13 @@
 
 import type { SettingDefinitionItem, SettingGroup } from "obsidian";
 import { describe, expect, it } from "vitest";
-import type ManabiPlugin from "../../src/main";
-import { App, Plugin, Setting, augmentEl } from "../__mocks__/obsidian";
+import ManabiPlugin from "../../src/main";
+import { App, Setting, augmentEl } from "../__mocks__/obsidian";
 import { SettingsTab } from "../../src/settings/SettingsTab";
-import { DEFAULT_SETTINGS } from "../../src/types/index";
 
-/** Mock plugin with ManabiPlugin's settings surface; main.ts uses baseUrl imports vitest cannot resolve. */
-class FakeManabiPlugin extends Plugin {
-	settings = { ...DEFAULT_SETTINGS };
-	async saveSettings(): Promise<void> {
-		await this.saveData(this.settings);
-	}
-}
-
-function makeTab(): { tab: SettingsTab; plugin: FakeManabiPlugin } {
-	const plugin = new FakeManabiPlugin(new App());
-	const tab = new SettingsTab(plugin.app as never, plugin as unknown as ManabiPlugin);
+function makeTab(): { tab: SettingsTab; plugin: ManabiPlugin } {
+	const plugin = new ManabiPlugin(new App() as never, {} as never);
+	const tab = new SettingsTab(plugin.app, plugin);
 	return { tab, plugin };
 }
 

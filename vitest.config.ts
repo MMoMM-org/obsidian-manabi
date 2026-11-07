@@ -1,7 +1,53 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { defineConfig } from "vitest/config";
+import type { Plugin } from "vite";
+import { defineConfig, type TestProjectInlineConfiguration } from "vitest/config";
 
-export default defineConfig({
+/**
+ * Mirrors esbuild's `".md": "text"` loader: `import tpl from "./x.md"` yields
+ * the file's UTF-8 text (SDD "Known Technical Issues").
+ */
+function mdAsText(): Plugin {
+	return {
+		name: "md-as-text",
+		enforce: "pre",
+		async load(id) {
+			const file = id.split("?")[0] ?? id;
+			if (!file.endsWith(".md")) return null;
+			const text = await readFile(file, "utf8");
+			return { code: `export default ${JSON.stringify(text)};`, map: null };
+		},
+	};
+}
+
+const PURE_TESTS = ["test/core/**/*.test.ts", "test/kinds/**/*.test.ts"];
+const PERF_TESTS = ["test/perf/**/*.test.ts"];
+
+/** Pure core and kinds: node env, so an accidental DOM dependency fails (ADR-14). */
+const pureProject: TestProjectInlineConfiguration = {
+	extends: true,
+	test: { name: "pure", environment: "node", include: PURE_TESTS },
+};
+
+/** Everything else (services, adapters, ui, settings, build, config): jsdom. */
+const domProject: TestProjectInlineConfiguration = {
+	extends: true,
+	test: {
+		name: "dom",
+		environment: "jsdom",
+		include: ["test/**/*.test.ts"],
+		exclude: [...PURE_TESTS, ...PERF_TESTS],
+	},
+};
+
+/** Performance budgets: only via `npm run test:perf` (`--mode perf`). */
+const perfProject: TestProjectInlineConfiguration = {
+	extends: true,
+	test: { name: "perf", environment: "jsdom", include: PERF_TESTS },
+};
+
+export default defineConfig(({ mode }) => ({
+	plugins: [mdAsText()],
 	resolve: {
 		alias: {
 			obsidian: path.resolve(__dirname, "test/__mocks__/obsidian.ts"),
@@ -9,13 +55,20 @@ export default defineConfig({
 	},
 	test: {
 		globals: true,
-		environment: "jsdom",
-		include: ["test/**/*.test.ts"],
-		exclude: ["test/live/**"],
+		exclude: ["**/node_modules/**", "test/live/**"],
+		projects: mode === "perf" ? [perfProject] : [pureProject, domProject],
 		coverage: {
 			provider: "v8",
 			include: ["src/**/*.ts"],
-			exclude: ["src/**/*.d.ts"],
+			exclude: ["src/**/*.d.ts", "src/main.ts"],
+			// SDD "Quality Requirements / Test gates". Globs matching no file yet are inert.
+			thresholds: {
+				"src/core/**": { lines: 95, branches: 90 },
+				"src/kinds/**": { lines: 90, branches: 85 },
+				"src/services/**": { lines: 80, branches: 70 },
+				"src/adapters/**": { lines: 80, branches: 70 },
+				"src/ui/**": { lines: 60 },
+			},
 		},
 	},
-});
+}));

@@ -24,8 +24,10 @@ test/*/.obsidian/plugins/*/assets/
 # Per-developer Obsidian workspace state inside test vaults
 test/*/.obsidian/workspace*
 
-# Test coverage
+# Test coverage and mutation reports
 coverage/
+/reports/
+.stryker-tmp/
 
 # Sourcemaps
 *.map
