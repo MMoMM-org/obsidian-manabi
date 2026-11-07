@@ -2,7 +2,7 @@
 
 ## Current focus (2026-11-06)
 - Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 14 ADRs confirmed.
-  Next: `/implement 001` (Incremental, model tier hard). UI mockups v3 approved 2026-11-07 (docs/XDD/specs/001-manabi-core/mockups/index.html, artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2) — Phase 5 must follow them (ADR-15).
+  Implementation on branch `feat/001-manabi-core` (pushed, no PR yet): **Phase 1 complete** (2026-11-07). Paused. Resume with `/implement 001` → continues at Phase 2 (Pure core). Mode used: Agent Team, model tier hard (Opus implementers). UI mockups v3 approved (ADR-15).
 - Decisions so far: README.md Decisions Log in the spec directory. Read it before proposing anything that might contradict it.
 
 ## Roadmap (approved plan, phases)
