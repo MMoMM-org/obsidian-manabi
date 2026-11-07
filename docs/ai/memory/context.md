@@ -1,1 +1,31 @@
 # Context Memory
+
+## Current focus (2026-11-06)
+- Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 14 ADRs confirmed.
+  Next: `/implement 001` (Incremental, model tier hard). UI mockups v3 approved 2026-11-07 (docs/XDD/specs/001-manabi-core/mockups/index.html, artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2) — Phase 5 must follow them (ADR-15).
+- Decisions so far: README.md Decisions Log in the spec directory. Read it before proposing anything that might contradict it.
+
+## Roadmap (approved plan, phases)
+1. manabi-privat mirror — done (separate repo `../manabi-privat`, `sync.sh pull|push`).
+2. This repo scaffolded from the Kouzou obsidian-plugin blueprint — done; spec in progress.
+3. Plugin implementation (this spec).
+4. One-off migration of the author's vault — a script in manabi-privat, **not** part of the plugin.
+5. `demo-vault/` built by `scripts/build-demo-vault` from notes tagged `kinko/demo` in the mirror (no PDFs, no book covers).
+6. Publish — ask the user before each outward step (making the repo public, the release, the obsidian-releases PR). Re-check that plugin id `manabi` is still free.
+
+## Open items
+- tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
+- GitHub repo `MMoMM-org/obsidian-manabi` is **private** until phase 6.
+- Branches: `chore/scaffold-from-blueprint` → PR to main first; `docs/spec-001-manabi-core` is stacked on it.
+- Lint warning `prefer-setting-definitions`: resolved by the SDD decision (minAppVersion 1.13, declarative settings only).
+
+## Source vault access
+- `../manabi-privat` is mounted **read-only** into this repo's Docker container (same path,
+  via `extraVolumes` in `claude-docker/claude-docker-obsidian-manabi.json`). Use `vault/` there for fixtures and the demo-vault build.
+- The Translate plugin folder in that mirror is masked by an empty volume in the container (it holds a DeepL key).
+  On the host it is not masked — never read or copy it.
+- Changes to the mirror happen only in the manabi-privat session; sync with the live vault is a manual host step.
+
+## Never
+- Copy `manabi-privat/vault/.obsidian/plugins/translate/data.json` anywhere: it holds a live DeepL key.
+- Ship book cover banners or the textbook PDFs from the mirror.

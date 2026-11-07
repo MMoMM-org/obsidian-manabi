@@ -1,0 +1,82 @@
+# Specification: 001-manabi-core
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-11-06 |
+| **Current Phase** | Ready |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
+| **Last Updated** | 2026-11-07 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
+| solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
+| mockups/ | in_progress | Clickable prototype v3 (15 screens, 68 states); approved 2026-11-07 |
+| plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-11-06 | Plugin owns the core: no Templater, Dataview, Meta Bind, CustomJS or QuickAdd | Source vault breaks on Templater internals and install order; one plugin is easier to use |
+| 2026-11-06 | No migration of old vaults inside the plugin | New users start fresh; the author's vault gets a one-off script in manabi-privat |
+| 2026-11-06 | Bundled default templates, initialised into the vault, user-editable, never overwritten; version check offers updates | Users who install only the plugin still get a working setup and keep their customisations |
+| 2026-11-06 | v1 covers all existing note types plus kanji | Kanji creation was referenced (`t_kanji`) but never implemented in the source vault |
+| 2026-11-06 | Romaji via wanakana (MIT) | Handles っ, long vowels, ん+vowel and katakana correctly; the custom converter has known bugs |
+| 2026-11-06 | Translation via the optional `translate` plugin API, prompt otherwise | Manabi makes no network calls of its own |
+| 2026-11-06 | Default folder names Japanese as in the source vault, renamable per role | Immersion is part of the vault's concept |
+| 2026-11-06 | Dev vault `test/Manabi` stays empty; demo vault is separate (`demo-vault/`) | The empty vault exercises the plugin-only install path |
+| 2026-11-06 | Research mode: Agent Team (inventory, platform, integrations, ux) | User choice; findings in research.md |
+| 2026-11-06 | Keep the existing tag/property schema (nihongo/, gakushuu/, goishuu/, manabi/; Nihongo*/Translation*/Book*), fix typos only (`manabi/excercise`, `NihongoVol`→`NihongoVolitional`) | Familiar to the author; keeps the one-off vault migration small |
+| 2026-11-06 | Romaji: doubled vowels by default (toukyou, koohii), Hepburn macrons as a setting; particles は/へ/を → wa/e/o | Matches existing data; wanakana does not handle particles |
+| 2026-11-06 | v1 also includes: edit vocab incl. 6 verb + 9 adjective forms, add example sentence, home dashboard, in-note views | All exist (partly broken) in the source vault |
+| 2026-11-06 | Unmodified templates (content hash) may be updated in place; modified ones never overwritten (`.new.md` / diff / skip) | User choice; refines "never overwrite" |
+| 2026-11-06 | Translation: v1 optional Translate adapter + manual entry (zero network calls); v1.x optional user-imported JMdict offline lookup; direct DeepL only later with an ADR | No other plugin exposes a translation API; Translate unmaintained since 2024-07 |
+| 2026-11-06 | Defaults accepted without objection: minAppVersion 1.13 (declarative settings only); verb type optional ("Unknown"); duplicate check type-wide incl. aliases; drop VaultVersion, obsidianUIMode and per-note config copies; ship callout CSS; SR separators read from SR settings; never rewrite notes tagged `handsoff`; write `linker-include` and conjugations into aliases | Research recommendations (research.md §2–§4) |
+| 2026-11-06 | UI follows the Story Forge pattern: overview in a side panel, creation/edit forms in a main-area tab | Large forms must not block the vault; details in the SDD |
+| 2026-11-06 | Own automatic linking (titles + aliases, longest match, render-only) in v1, replacing Virtual Linker; keep writing `linker-include` | Virtual Linker is not in the community list; linking conjugated forms is core UX |
+| 2026-11-06 | Disabling romaji stops new generation only; existing romaji is kept and shown; re-enabling does not backfill | User choice; matches current vault behaviour |
+| 2026-11-06 | No romaji backfill command for now | User choice; not needed yet |
+| 2026-11-06 | PRD written in one pass instead of per-section review cycles | Research and user decisions already covered every section; user reviews the full draft |
+| 2026-11-06 | PRD approved; transition to SDD | User review complete |
+| 2026-11-06 | SDD research mode: Agent Team | User choice; complex Obsidian API surface (views, linker, templates, romaji) |
+| 2026-11-07 | Code structure: schema-driven NoteKind definitions over a pure-TS core, plugin-owned VaultIndex, generic services | One generic form/creator avoids 9 hand-written flows, where the source vault's bugs came from |
+| 2026-11-07 | UI rendering: vanilla Obsidian DOM + small typed form store (no Svelte/Preact) | Zero runtime dependency, native look and mobile CSS, existing mock covers Setting components |
+| 2026-11-07 | Linker matching: character trie, longest-match scan over visible text | Simple, fast for viewport-only scanning, easy to test longest-match cases |
+| 2026-11-07 | Templates: own minimal {{placeholder}} engine with {{#if}} sections, no expressions | Safe (no eval); unknown placeholders detectable exactly as the PRD requires |
+| 2026-11-07 | **Supersedes 2026-11-06 schema decision:** all Manabi tags under a configurable tag root (default `manabi`), language-neutral snake_case properties (`reading`, `kanji_form`, `romaji`, `meaning_en`, `verb_class`, `forms_*`, `book_code` …); other plugins' tags unchanged; PRD AC-3.7 and AC-17.1 updated | User choice: one namespace, room for other languages, schema can grow while learning; old vault mapped by the one-off migration script |
+| 2026-11-07 | Vocab file name = title as typed; `reading` = kana; `kanji_form` can be added later and becomes an alias | Learners start with kana and learn kanji later |
+| 2026-11-07 | Matching keys NFC + Latin lowercase (no NFKC); template hash canonical = NFC, LF, no BOM, exactly one trailing newline stripped; minAppVersion 1.13.1; form drafts persist in view state | User choices (ADR-3, ADR-8, ADR-10, ADR-9) |
+| 2026-11-07 | Romaji: Revised Hepburn post-processing (n' before vowel/y, zu/ji, trailing っ → ', particles only in sentences, fixed greetings) | User choice (ADR-12) |
+| 2026-11-07 | Form rules: clearing an auto field re-enables auto-fill; Esc closes without confirm; duplicate suffix ` 2`; last chapter = chapter tag of most recently modified study note; Cancel disabled while writing; kanji written before vocab, created files trashed on failure | Defaults accepted by user |
+| 2026-11-07 | ADR-4, 5, 6, 7, 13, 14 confirmed (linker widgets, structured YAML, create plan + rollback, edit guard, plugin shim + zero network, test strategy) | Research synthesis; user confirmation |
+| 2026-11-07 | PRD acceptance-criteria count corrected from 103 to 113 | Counted per feature during SDD research |
+| 2026-11-07 | Decomposition tier: Incremental | Classifier recommended Incremental (18 Must features, 113 ACs, >10 new components; no parallel markers). Accepted. |
+| 2026-11-07 | Spec validation (agent team: completeness, consistency, alignment, coverage): 7 FAIL, 33 WARN, all fixed in the documents | Shared types moved to core/types.ts; supporting types and property rules defined; romaji ん rule fixed; tooling (coverage-v8, Stryker, test:perf) added to the plan |
+| 2026-11-07 | Romaji-to-kana typing help on reading fields in v1, optional, off by default; icons text/emoji only in v1 | User choice (PRD flow step 5) |
+| 2026-11-07 | Additions beyond the PRD text, accepted: `open-home` command, linker off above 500 KB per note, form drafts survive restart | Small, justified by performance and mobile reliability |
+| 2026-11-07 | ADR-15: clickable HTML mockups for every UI surface and state (`mockups/index.html`, published as a private artifact) are the visual contract; Phase 5 waits for user approval; live screenshots are compared in Phase 7 | User request: without mockups it is hard to judge the result |
+| 2026-11-07 | Mockups v1 published for review | https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 |
+| 2026-11-07 | Mockup review round 1 → v2: form labels English + Japanese form name/pattern (verbs and adjectives); kanji form explains on'yomi/kun'yomi and takes example word + meaning per reading (readings table in the note); own-note tag picker with "create new"; optional reading line for example sentences; guide link on the home welcome; side panel shows book › chapter › note and neighbours; all folder roles in settings with folder suggester; Translate link to its plugin page; Manabi linking can be turned on despite Virtual Linker (warning); template-update dialog lists all pending templates with scrollable diff; init preview has Back; pill alignment fixed. PRD AC-1.4, 4.2, 10.6, 11.2, 12.2, 14.2, 14.4, 16.3, 17.3 updated | User review |
+| 2026-11-07 | Mockup review round 2 → v3: side panel without counts, actions for the active note first, recent list collapsed by default (AC-14.4 updated). **Mockups approved** ("der rest ist gut"); Phase 5 gate open | User review |
+| 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
+| 2026-11-07 | Specification finalized — readiness HIGH | PRD, SDD (14 ADRs) and plan complete; validation findings resolved; next: /implement 001 |
+
+## Context
+
+Turns the Templater/Dataview/Meta Bind-scripted Manabi vault (mirror: `../manabi-privat/vault/`) into a self-contained plugin.
+Approved plan: `../MiYo/Kouzou/.claude/plans/sequential-stirring-dahl.md` (host path; not mounted in the container).
+
+---
+*This file is managed by the xdd-meta skill.*
