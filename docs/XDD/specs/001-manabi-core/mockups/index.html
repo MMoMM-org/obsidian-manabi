@@ -301,6 +301,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
 .crumbs .in { padding-left: 14px; }
 .crumbs .in2 { padding-left: 28px; }
 .setc { display: flex; align-items: center; gap: 8px; }
+.fold { font-size: 12.5px; color: var(--ob-muted); border-top: 1px solid var(--ob-border); padding-top: 8px; }
 
 /* settings */
 .settings { display: grid; grid-template-columns: 180px minmax(0, 1fr); height: 100%; }
@@ -686,12 +687,12 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
          <h4>Neighbours in GenSV1C01</h4><ul class="list"><li><a class="il">← さようなら</a><span>previous</span></li><li><a class="il">〜です →</a><span>next</span></li></ul>
          <h4>Related</h4><ul class="list"><li><a class="il">食</a><span>kanji</span></li><li><a class="il">Greetings</a><span>collection</span></li></ul>`
       : "";
-    const thisNote = ctx === "chapter" ? `${where}<h4>This note · chapter</h4><div class="acts"><span class="btn">＋ Add vocab to GenSV1C01</span><span class="btn">＋ Add grammar</span><span class="btn">＋ Add exercise</span></div>`
-      : ctx === "vocab" ? `${where}<h4>This note · vocab</h4><div class="acts"><span class="btn">✎ Edit vocab</span><span class="btn">＋ Add example sentence</span></div>`
+    const thisNote = ctx === "chapter" ? `<h4>This note · chapter</h4><div class="acts"><span class="btn">＋ Add vocab to GenSV1C01</span><span class="btn">＋ Add grammar</span><span class="btn">＋ Add exercise</span></div>${where}`
+      : ctx === "vocab" ? `<h4>This note · vocab</h4><div class="acts"><span class="btn">✎ Edit vocab</span><span class="btn">＋ Add example sentence</span></div>${where}`
       : ctx === "other" ? `<h4>This note</h4><p class="help" style="margin:0">Not a Manabi note.</p>` : "";
-    return `<div class="sp"><h4>Manabi</h4>${loading ? '<p class="help" style="margin:0">Loading index…</p>' : `<div class="counts"><div>vocab <b>111</b></div><div>kanji <b>12</b></div><div>grammar <b>8</b></div><div>chapters <b>5</b></div></div>
-      <h4>Continue with</h4><a class="il">GenSV1C01 - あいさつ</a><h4>Recent</h4><ul class="list"><li><a class="il">食べる</a><span>09:12</span></li><li><a class="il">食</a><span>09:12</span></li><li><a class="il">〜ている</a><span>Tue</span></li></ul>`}
-      ${thisNote}<div class="acts"><span class="btn">＋ New Manabi note…</span></div></div>`;
+    const general = loading ? '<p class="help" style="margin:0">Loading index…</p>'
+      : `<h4>Continue with</h4><a class="il">GenSV1C01 - あいさつ</a><div class="fold">▸ Recent (10)</div>`;
+    return `<div class="sp">${loading ? "" : thisNote}<div class="acts"><span class="btn">＋ New Manabi note…</span></div>${general}</div>`;
   }
   function panelScreen(s) {
     const body = s === "vocab" ? `<div class="note"><h1>食べる</h1><p class="help">(note content)</p></div>` : s === "other" ? `<div class="note"><h1>Shopping list</h1><p class="help">(a normal note)</p></div>` : `<div class="note"><h1>GenSV1C01 - あいさつ</h1><p class="help">(note content)</p></div>`;
@@ -805,7 +806,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     { g: "Inside notes", id: "linker", name: "Automatic links", file: "src/services/Linker.ts", render: linker,
       states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]]], notes: ["Links are drawn only; the file never changes."] },
     { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
-      states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel."] },
+      states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel.", "Order: actions for this note first, then where it belongs and its neighbours, then Continue with; Recent is collapsed by default. Counts live only on the home note."] },
     { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
       states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders."] },
     { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,

@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
 | solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
-| mockups/ | in_progress | Clickable prototype v2 (15 screens, 68 states); awaiting user approval |
+| mockups/ | in_progress | Clickable prototype v3 (15 screens, 68 states); approved 2026-11-07 |
 | plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -68,7 +68,8 @@
 | 2026-11-07 | Additions beyond the PRD text, accepted: `open-home` command, linker off above 500 KB per note, form drafts survive restart | Small, justified by performance and mobile reliability |
 | 2026-11-07 | ADR-15: clickable HTML mockups for every UI surface and state (`mockups/index.html`, published as a private artifact) are the visual contract; Phase 5 waits for user approval; live screenshots are compared in Phase 7 | User request: without mockups it is hard to judge the result |
 | 2026-11-07 | Mockups v1 published for review | https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 |
-| 2026-11-07 | Mockup review round 1 → v2: form labels English + Japanese form name/pattern (verbs and adjectives); kanji form explains on'yomi/kun'yomi and takes example word + meaning per reading (readings table in the note); own-note tag picker with "create new"; optional reading line for example sentences; guide link on the home welcome; side panel shows book › chapter › note and neighbours; all folder roles in settings with folder suggester; Translate link to its plugin page; Manabi linking can be turned on despite Virtual Linker (warning); template-update dialog lists all pending templates with scrollable diff; init preview has Back; pill alignment fixed. PRD AC-1.4, 4.2, 10.6, 11.2, 12.2, 14.2, 14.4, 16.3, 17.3 updated — **approval pending** | User review |
+| 2026-11-07 | Mockup review round 1 → v2: form labels English + Japanese form name/pattern (verbs and adjectives); kanji form explains on'yomi/kun'yomi and takes example word + meaning per reading (readings table in the note); own-note tag picker with "create new"; optional reading line for example sentences; guide link on the home welcome; side panel shows book › chapter › note and neighbours; all folder roles in settings with folder suggester; Translate link to its plugin page; Manabi linking can be turned on despite Virtual Linker (warning); template-update dialog lists all pending templates with scrollable diff; init preview has Back; pill alignment fixed. PRD AC-1.4, 4.2, 10.6, 11.2, 12.2, 14.2, 14.4, 16.3, 17.3 updated | User review |
+| 2026-11-07 | Mockup review round 2 → v3: side panel without counts, actions for the active note first, recent list collapsed by default (AC-14.4 updated). **Mockups approved** ("der rest ist gut"); Phase 5 gate open | User review |
 | 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
 | 2026-11-07 | Specification finalized — readiness HIGH | PRD, SDD (14 ADRs) and plan complete; validation findings resolved; next: /implement 001 |
 

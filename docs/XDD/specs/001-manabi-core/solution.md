@@ -1161,7 +1161,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-14.1 THE SYSTEM SHALL show counts per kind, recently modified study notes (newest first, ≤ 10) and the last chapter (chapter tag of the most recently modified study note).
 - [ ] AC-14.2 IF no Manabi note exists, THEN THE SYSTEM SHALL show the welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the guide (README on GitHub, opened in the browser), hidden once one exists.
 - [ ] AC-14.3 IF `initState` is not `done`, THEN THE SYSTEM SHALL offer "Initialize vault" in the home view.
-- [ ] AC-14.4 WHEN the side panel opens, THE SYSTEM SHALL show the overview plus, for an active Manabi note, its place (book › chapter › note), direct neighbours (previous/next by `chapter_no` or by order inside the chapter, related kanji/collections) and actions.
+- [ ] AC-14.4 WHEN the side panel opens, THE SYSTEM SHALL show, for an active Manabi note, its actions first, then its place (book › chapter › note) and direct neighbours (previous/next by `chapter_no` or by order inside the chapter, related kanji/collections); then "Continue with" and a recent-notes list collapsed by default; no counts (those stay on the home view).
 
 **F15 Templates [TemplateStore]**
 - [ ] AC-15.1 THE SYSTEM SHALL use the vault template if present, else the bundled default with a Notice offering restore.

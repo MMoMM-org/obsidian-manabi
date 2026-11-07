@@ -275,7 +275,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given Manabi notes exist, Then the home view shows counts per note type, recently changed study notes (newest first) and the chapter worked on last.
   - [ ] Given no Manabi notes exist, Then the home view shows a welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the Manabi guide (opens a webpage), and this welcome disappears once a Manabi note exists.
   - [ ] Given the vault is not initialised, Then the home view offers "Initialize vault".
-  - [ ] Given the user opens the Manabi side panel (command), Then it shows the same overview in the sidebar, plus, when the active note is a Manabi note, where it belongs (book › chapter › note), its direct neighbours (previous/next chapter or note in the same chapter, related kanji and collections) and actions for it (e.g. add vocab to this chapter, edit this vocab).
+  - [ ] Given the user opens the Manabi side panel (command), Then it shows, when the active note is a Manabi note, actions for it first, then where it belongs (book › chapter › note), its direct neighbours (previous/next chapter or note in the same chapter, related kanji and collections) (actions e.g. add vocab to this chapter, edit this vocab); below that "Continue with" (last chapter) and the recent notes, collapsed by default; counts per note type appear only on the home view.
 
 #### Feature 15: Customisable templates
 - **User Story:** As a vault customiser, I want to edit the templates as normal notes so that new notes look the way I want.
