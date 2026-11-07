@@ -2,7 +2,7 @@
 
 ## Current focus (2026-11-06)
 - Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 14 ADRs confirmed.
-  Next: implementation (`/implement 001`, Incremental, model tier hard).
+  Next: user reviews UI mockups (docs/XDD/specs/001-manabi-core/mockups/index.html, artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2); Phase 5 waits for approval (ADR-15). Then `/implement 001` (Incremental, model tier hard).
 - Decisions so far: README.md Decisions Log in the spec directory. Read it before proposing anything that might contradict it.
 
 ## Roadmap (approved plan, phases)

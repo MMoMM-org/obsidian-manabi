@@ -40,7 +40,7 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
 
 - [ ] **T6.2 Live Preview extension** `[activity: frontend-ui]`
 
-  1. Prime: `[ref: SDD/ADR-4]`; obsidian.d.ts `editorLivePreviewField` (3943), `editorInfoField` (3937), `registerEditorExtension` (7299), `updateOptions` (11006), `registerHoverLinkSource` (7234)
+  1. Prime: `[ref: mockups/index.html: Automatic links]`; `[ref: SDD/ADR-4]`; obsidian.d.ts `editorLivePreviewField` (3943), `editorInfoField` (3937), `registerEditorExtension` (7299), `updateOptions` (11006), `registerHoverLinkSource` (7234)
   2. Test: pure decoration builder over `(text, visibleRanges, cursorLines, nodeRanges, frontmatterRange, ownPath)` produces widget ranges; no decorations while composing or in source mode; widget `eq()`; hover source registered; fallback event handlers trigger `hover-link` and `openLinkText` when enabled
   3. Implement: CM6 `ViewPlugin` + facet in `src/services/Linker.ts` (or `src/services/linker-cm6.ts` if it exceeds one responsibility)
   4. Validate: unit tests of the builder; manual smoke in `test/Manabi`

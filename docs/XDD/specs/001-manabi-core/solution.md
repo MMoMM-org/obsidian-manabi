@@ -871,6 +871,8 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 - Content Organization: form tab = title row, main group, collapsible "More" (advanced) group, sticky action bar (Cancel / Create). Side panel = overview (counts, recent, last chapter) + "This note" actions.
 - User Flows: see Runtime View; first run and template updates below.
 
+**Mockups (ADR-15):** `mockups/index.html` in the spec directory is the approved look for every surface and state below; the wireframe in this section is a summary of it.
+
 **Design System:** Obsidian's own CSS variables and components (`Setting`, buttons, `mod-cta`), classes prefixed `mnb-`; callout CSS for `vocab`, `kanji`, `grammar`, `flashcard`, `bookref`, `description`, `ganbarou` ships in `styles.css`; no inline styles.
 
 **Interaction Design:**
@@ -1001,6 +1003,11 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
 - [x] ADR-13 Integrations: one `PluginShim` (lazy lookup per call, type guards) is the only code touching `app.plugins`; Translate called with an 8 s timeout and never `detect()`; Spaced Repetition settings read with fallbacks; zero network enforced by lint (`fetch`, `XMLHttpRequest`, `WebSocket`, `requestUrl` forbidden) and a CI scan of `main.js`.
   - Rationale: CON-3/CON-4; plugins can be toggled at runtime; unmaintained Translate must never break creation.
   - Trade-offs: undocumented runtime paths (`plugins.translate.api`, SR `data.settings`) can drift; fallbacks cover it.
+  - User confirmed: 2026-11-07
+
+- [x] ADR-15 UI mockups are the visual contract: every UI surface and state is drawn in the clickable prototype `docs/XDD/specs/001-manabi-core/mockups/index.html` (desktop/mobile, light/dark, AC ids per state) and approved by the user before Phase 5; implementation follows the mockup; a deviation needs the mockup updated and re-approved first; Phase 7 compares live screenshots of each surface with its mockup.
+  - Rationale: user decision; layout and wording are hard to judge from text alone.
+  - Trade-offs: mockups must be kept in sync with design changes.
   - User confirmed: 2026-11-07
 
 - [x] ADR-14 Test strategy: pure core/kinds unit tests (node env); services and UI against a behavioural FakeVault/mock (real events, create throws on existing paths, injectable failures) — never mocking core/kinds/index; a CDP-driven live harness for linker, layout, settings search and IME smoke; manual device checklist for IME/mobile; `test/traceability.test.ts` enforcing one test or manual record per AC.

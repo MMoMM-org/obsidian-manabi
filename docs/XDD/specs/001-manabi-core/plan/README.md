@@ -118,6 +118,7 @@ When implementation requires changes from the specification:
 - **ADR-3**: Plugin-owned VaultIndex is the single read model; notes are identified by kind tags under the tag root; matching keys = NFC + Latin lowercase.
 - **ADR-5/6**: Frontmatter only via parseYaml → leaf substitution → stringifyYaml; multi-file creation via plan → preflight → ordered write (companions first) → trash rollback.
 - **ADR-11**: Tags under configurable root (default `manabi`), snake_case properties; file name = title as typed.
+- **ADR-15**: Clickable mockups (`mockups/index.html`) are the visual contract; Phase 5 starts only after user approval; Phase 7 compares live screenshots with them.
 - **ADR-14**: Behavioural fake vault for service/UI tests, never mock core/kinds/index; CDP live harness; traceability test per AC.
 
 **Implementation Context**:

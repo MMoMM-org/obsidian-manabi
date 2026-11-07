@@ -16,6 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
 | solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
+| mockups/ | in_progress | Clickable prototype v1 (15 screens, 66 states); awaiting user approval |
 | plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -65,6 +66,8 @@
 | 2026-11-07 | Spec validation (agent team: completeness, consistency, alignment, coverage): 7 FAIL, 33 WARN, all fixed in the documents | Shared types moved to core/types.ts; supporting types and property rules defined; romaji ん rule fixed; tooling (coverage-v8, Stryker, test:perf) added to the plan |
 | 2026-11-07 | Romaji-to-kana typing help on reading fields in v1, optional, off by default; icons text/emoji only in v1 | User choice (PRD flow step 5) |
 | 2026-11-07 | Additions beyond the PRD text, accepted: `open-home` command, linker off above 500 KB per note, form drafts survive restart | Small, justified by performance and mobile reliability |
+| 2026-11-07 | ADR-15: clickable HTML mockups for every UI surface and state (`mockups/index.html`, published as a private artifact) are the visual contract; Phase 5 waits for user approval; live screenshots are compared in Phase 7 | User request: without mockups it is hard to judge the result |
+| 2026-11-07 | Mockups v1 published for review — **approval pending** | https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 |
 | 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
 | 2026-11-07 | Specification finalized — readiness HIGH | PRD, SDD (14 ADRs) and plan complete; validation findings resolved; next: /implement 001 |
 

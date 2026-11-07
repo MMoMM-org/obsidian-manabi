@@ -51,9 +51,9 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 
   1. Prime: `[ref: research.md/§6.3 Live test list]`; `[ref: PRD/Feature 2, 10, 17, 18]`
   2. Test: fresh vault shows the setup dialog once with no writes; init + idempotent re-run; vocab with kanji created through the real form (frontmatter, tags, `linker-include`, kanji companion); form tab survives opening other notes; edit conflict via external write; linker decorations in Live Preview and Reading view, not in code/links/properties/cursor line, hover preview and click open; folder rename with link update; view refresh after another note changes; NFD folder on disk found; settings search finds Manabi settings; `emulateMobile(true)` form layout; IME via CDP `Input.imeSetComposition` + Enter does not submit
-  3. Implement: `test/live/*.test.ts`
+  3. Implement: `test/live/*.test.ts`; `test/live/screenshots.test.ts` captures every mockup screen/state in real Obsidian (desktop + `emulateMobile`, light + dark) into `test/live/screenshots/` for a side-by-side review with `mockups/index.html` (ADR-15)
   4. Validate: live suite green on Obsidian 1.13.1 and latest
-  5. Success: `[ref: PRD/AC-2.2]` `[ref: PRD/AC-10.1]` `[ref: PRD/AC-10.4]` `[ref: PRD/AC-17.5]`; secondary coverage for `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]`
+  5. Success: screenshots match the approved mockups (user review) `[ref: SDD/ADR-15]`; `[ref: PRD/AC-2.2]` `[ref: PRD/AC-10.1]` `[ref: PRD/AC-10.4]` `[ref: PRD/AC-17.5]`; secondary coverage for `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]`
 
 - [ ] **T7.4 Performance benchmark** `[activity: optimize-performance]` `[parallel: true]`
 

@@ -1,0 +1,780 @@
+<title>Manabi UI prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+/* Layout: review chrome (screen index left, toolbar top, notes right) framing an Obsidian-like mock window.
+   Chrome tokens = cool paper + sumi ink + indigo; mock tokens = Obsidian default look (the real host UI). */
+:root {
+  --paper: #f4f5f8;
+  --panel: #ffffff;
+  --ink: #1d2030;
+  --ink-soft: #5a5f75;
+  --rule: #dcdfe8;
+  --accent: #4b4fc4;
+  --accent-soft: #e6e7fa;
+  --hanko: #c8423b;
+
+  --f-display: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* mock: Obsidian-like tokens */
+  --ob-bg: #ffffff;
+  --ob-bg-2: #f6f6f6;
+  --ob-bg-3: #ebebeb;
+  --ob-text: #222222;
+  --ob-muted: #6b6b6b;
+  --ob-faint: #9a9a9a;
+  --ob-border: #e0e0e0;
+  --ob-accent: #7f6df2;
+  --ob-accent-text: #ffffff;
+  --ob-accent-soft: #efecfd;
+  --ob-link: #705dcf;
+  --ob-err: #d13b3b;
+  --ob-err-soft: #fdecec;
+  --ob-warn: #b76e00;
+  --ob-warn-soft: #fff4e0;
+  --ob-ok: #1f8a4c;
+  --ob-ok-soft: #e6f6ec;
+  --ob-auto: #2f6fb5;
+  --ob-auto-soft: #e7f0fb;
+  --ob-shadow: 0 6px 24px rgba(20, 20, 40, .16);
+  --ob-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, "Noto Sans JP", "Hiragino Sans", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #14151c; --panel: #1c1e27; --ink: #e7e8f0; --ink-soft: #a2a6bb; --rule: #2e3140;
+    --accent: #9a9cf2; --accent-soft: #2a2c4a; --hanko: #e0675f;
+    --ob-bg: #1e1e1e; --ob-bg-2: #262626; --ob-bg-3: #333333; --ob-text: #dadada; --ob-muted: #a3a3a3; --ob-faint: #6f6f6f;
+    --ob-border: #3a3a3a; --ob-accent: #8a7cf5; --ob-accent-soft: #2e2945; --ob-link: #a99bff;
+    --ob-err: #f07171; --ob-err-soft: #3a2224; --ob-warn: #e2a33a; --ob-warn-soft: #3a2f1c; --ob-ok: #5fcf8c; --ob-ok-soft: #1d3326;
+    --ob-auto: #7fb2ef; --ob-auto-soft: #1f2d3e; --ob-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #14151c; --panel: #1c1e27; --ink: #e7e8f0; --ink-soft: #a2a6bb; --rule: #2e3140;
+  --accent: #9a9cf2; --accent-soft: #2a2c4a; --hanko: #e0675f;
+  --ob-bg: #1e1e1e; --ob-bg-2: #262626; --ob-bg-3: #333333; --ob-text: #dadada; --ob-muted: #a3a3a3; --ob-faint: #6f6f6f;
+  --ob-border: #3a3a3a; --ob-accent: #8a7cf5; --ob-accent-soft: #2e2945; --ob-link: #a99bff;
+  --ob-err: #f07171; --ob-err-soft: #3a2224; --ob-warn: #e2a33a; --ob-warn-soft: #3a2f1c; --ob-ok: #5fcf8c; --ob-ok-soft: #1d3326;
+  --ob-auto: #7fb2ef; --ob-auto-soft: #1f2d3e; --ob-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- review chrome ---------- */
+.shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; padding-block: 20px; min-height: 100%; }
+.index { position: sticky; top: 20px; align-self: start; display: flex; flex-direction: column; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .seal { width: 34px; height: 34px; border-radius: 6px; background: var(--hanko); color: #fff; display: grid; place-items: center;
+  font-family: var(--f-display); font-weight: 700; font-size: 18px; }
+.brand h1 { font-family: var(--f-display); font-size: 17px; margin: 0; line-height: 1.2; text-wrap: balance; }
+.brand p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.index nav { display: flex; flex-direction: column; gap: 2px; }
+.index .grp { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin: 10px 0 2px 8px; }
+.index nav button { text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex;
+  justify-content: space-between; gap: 8px; }
+.index nav button:hover { background: var(--accent-soft); }
+.index nav button[aria-current="true"] { background: var(--accent); color: #fff; }
+.index nav button small { font-family: var(--f-mono); font-size: 11px; opacity: .75; }
+
+.stage { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 10px; padding: 10px 14px; }
+.bar h2 { font-family: var(--f-display); font-size: 18px; margin: 0; flex: 1 1 220px; text-wrap: balance; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; padding: 5px 10px; cursor: pointer; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.states { display: flex; flex-wrap: wrap; gap: 6px; }
+.states button { border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+.states button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.states .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); align-self: center; margin-right: 4px; }
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.notes { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.notes h3 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.notes p, .notes li { margin: 0; color: var(--ink); }
+.notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.acs { display: flex; flex-wrap: wrap; gap: 4px; }
+.acs code { font-family: var(--f-mono); font-size: 11.5px; background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; }
+.notes .path { font-family: var(--f-mono); font-size: 12px; color: var(--ink-soft); word-break: break-all; }
+
+.canvas { overflow-x: auto; padding-bottom: 4px; }
+
+/* ---------- mock: Obsidian-like window ---------- */
+.ob { font-family: var(--ob-font); color: var(--ob-text); font-size: 14px; }
+.win { background: var(--ob-bg); border: 1px solid var(--ob-border); border-radius: 10px; overflow: hidden; min-width: 860px; height: 640px;
+  display: grid; grid-template-columns: 42px 210px minmax(0, 1fr) var(--right, 0px); }
+.win.has-right { --right: 270px; }
+.ribbon { background: var(--ob-bg-2); border-right: 1px solid var(--ob-border); display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; }
+.ribbon i { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--ob-muted); font-style: normal; font-size: 14px; }
+.ribbon i.on { background: var(--ob-accent-soft); color: var(--ob-accent); }
+.side { background: var(--ob-bg-2); border-right: 1px solid var(--ob-border); padding: 10px 8px; overflow: hidden; font-size: 13px; }
+.side .h { font-size: 11px; color: var(--ob-faint); text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; }
+.tree div { padding: 3px 6px; border-radius: 4px; color: var(--ob-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree div.f::before { content: "▸ "; color: var(--ob-faint); }
+.tree div.o::before { content: "▾ "; color: var(--ob-faint); }
+.tree div.in { padding-left: 20px; }
+.tree div.in2 { padding-left: 34px; }
+.tree div.act { background: var(--ob-bg-3); color: var(--ob-text); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tabs { display: flex; gap: 2px; background: var(--ob-bg-2); border-bottom: 1px solid var(--ob-border); padding: 6px 8px 0; }
+.tab { padding: 6px 12px; border-radius: 6px 6px 0 0; font-size: 12.5px; color: var(--ob-muted); white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.tab.on { background: var(--ob-bg); color: var(--ob-text); border: 1px solid var(--ob-border); border-bottom-color: var(--ob-bg); margin-bottom: -1px; }
+.tab .x { color: var(--ob-faint); }
+.pane { flex: 1; overflow: auto; position: relative; min-height: 0; }
+.right { background: var(--ob-bg-2); border-left: 1px solid var(--ob-border); overflow: auto; min-width: 0; }
+
+/* mobile device */
+.device { width: 390px; height: 780px; border-radius: 34px; border: 10px solid #111; background: var(--ob-bg); overflow: hidden; margin: 0 auto;
+  display: flex; flex-direction: column; box-shadow: var(--ob-shadow); }
+.device .mtop { height: 46px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--ob-border);
+  background: var(--ob-bg-2); font-size: 14px; font-weight: 600; }
+.device .mtop span { color: var(--ob-muted); font-weight: 400; }
+.device .pane { flex: 1; }
+.device .kbd { flex: none; height: 210px; background: var(--ob-bg-3); border-top: 1px solid var(--ob-border); display: grid;
+  grid-template-columns: repeat(10, 1fr); gap: 5px; padding: 8px; font-size: 13px; color: var(--ob-muted); }
+.device .kbd span { background: var(--ob-bg); border-radius: 5px; display: grid; place-items: center; }
+.device .kbd .cand { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; background: none; padding: 0 4px; place-items: initial; color: var(--ob-text); font-size: 15px; }
+
+/* form */
+.form { max-width: 640px; margin: 0 auto; padding: 22px 26px 90px; display: flex; flex-direction: column; gap: 14px; }
+.is-mobile .form { padding: 14px 14px 90px; }
+.form h1 { font-size: 22px; margin: 0; font-weight: 650; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.form h1 small { font-size: 14px; color: var(--ob-muted); font-weight: 400; }
+.chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--ob-border); background: var(--ob-bg-2); border-radius: 999px;
+  padding: 3px 10px; font-size: 12.5px; color: var(--ob-muted); }
+.chip b { color: var(--ob-text); font-weight: 600; }
+.row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 14px; align-items: start; }
+.is-mobile .row { grid-template-columns: 1fr; }
+.row > label { padding-top: 7px; font-size: 13.5px; color: var(--ob-text); }
+.row > label .req { color: var(--ob-err); }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.inp { display: flex; align-items: center; gap: 8px; border: 1px solid var(--ob-border); background: var(--ob-bg); border-radius: 6px; padding: 6px 10px; min-height: 34px; }
+.is-mobile .inp { min-height: 44px; }
+.inp.focus { border-color: var(--ob-accent); box-shadow: 0 0 0 3px var(--ob-accent-soft); }
+.inp.err { border-color: var(--ob-err); }
+.inp.locked { background: var(--ob-bg-2); color: var(--ob-muted); }
+.inp .v { flex: 1; min-width: 0; font-size: 15px; }
+.inp .v.ph { color: var(--ob-faint); }
+.inp .caret { display: inline-block; width: 1px; height: 18px; background: var(--ob-text); vertical-align: middle; animation: blink 1s step-end infinite; }
+.inp .ime { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .inp .caret, .spin { animation: none !important; } }
+.badge { font-size: 11px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.badge.auto { background: var(--ob-auto-soft); color: var(--ob-auto); }
+.badge.user { background: var(--ob-bg-3); color: var(--ob-muted); }
+.badge.lock { background: var(--ob-bg-3); color: var(--ob-muted); }
+.help { font-size: 12.5px; color: var(--ob-muted); }
+.errtxt { font-size: 12.5px; color: var(--ob-err); }
+.warntxt { font-size: 12.5px; color: var(--ob-warn); }
+.spin { width: 13px; height: 13px; border: 2px solid var(--ob-auto-soft); border-top-color: var(--ob-auto); border-radius: 50%; animation: sp 0.8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.segc { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--ob-border); border-radius: 6px; overflow: hidden; }
+.segc span { padding: 6px 12px; font-size: 13px; border-right: 1px solid var(--ob-border); color: var(--ob-muted); }
+.is-mobile .segc span { padding: 11px 12px; }
+.segc span:last-child { border-right: 0; }
+.segc span.on { background: var(--ob-accent); color: var(--ob-accent-text); }
+.select { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--ob-border); border-radius: 6px; padding: 6px 10px; font-size: 13.5px; }
+.select::after { content: "▾"; color: var(--ob-faint); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+.check i { width: 16px; height: 16px; border: 1.5px solid var(--ob-faint); border-radius: 4px; display: inline-grid; place-items: center; font-style: normal; font-size: 11px; }
+.check i.on { background: var(--ob-accent); border-color: var(--ob-accent); color: #fff; }
+.more { border-top: 1px solid var(--ob-border); padding-top: 10px; display: flex; flex-direction: column; gap: 12px; }
+.more > .sum { font-size: 13.5px; color: var(--ob-muted); }
+.saved { font-size: 12.5px; color: var(--ob-muted); background: var(--ob-bg-2); border-radius: 6px; padding: 7px 10px; }
+.saved code { font-family: var(--f-mono); font-size: 12px; color: var(--ob-text); word-break: break-all; }
+.card-prev { font-family: var(--f-mono); font-size: 12px; background: var(--ob-bg-2); border-radius: 6px; padding: 6px 10px; }
+.banner { border-radius: 8px; padding: 10px 12px; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.banner p { margin: 0; flex: 1 1 260px; }
+.banner.err { background: var(--ob-err-soft); color: var(--ob-text); border: 1px solid var(--ob-err); }
+.banner.warn { background: var(--ob-warn-soft); border: 1px solid var(--ob-warn); }
+.banner.info { background: var(--ob-auto-soft); border: 1px solid var(--ob-auto); }
+.banner.ok { background: var(--ob-ok-soft); border: 1px solid var(--ob-ok); }
+.btn { border: 1px solid var(--ob-border); background: var(--ob-bg); border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: default; white-space: nowrap; }
+.is-mobile .btn { min-height: 44px; padding: 10px 14px; }
+.btn.cta { background: var(--ob-accent); border-color: var(--ob-accent); color: var(--ob-accent-text); }
+.btn.dis { opacity: .45; }
+.btn.warn { border-color: var(--ob-warn); color: var(--ob-warn); }
+.btn kbd { font-family: var(--f-mono); font-size: 11px; opacity: .8; margin-left: 6px; }
+.actions { position: sticky; bottom: 0; background: var(--ob-bg); border-top: 1px solid var(--ob-border); display: flex; justify-content: flex-end; gap: 8px;
+  padding: 10px 26px; }
+.is-mobile .actions { padding: 8px 12px; }
+.is-mobile .actions .btn { flex: 1; }
+.forms-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.is-mobile .forms-grid { grid-template-columns: 1fr; }
+.forms-grid .ctl > span { font-size: 12.5px; color: var(--ob-muted); }
+.grp-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ob-faint); margin-top: 6px; }
+
+/* reading view */
+.note { max-width: 700px; margin: 0 auto; padding: 26px 30px 40px; line-height: 1.65; }
+.is-mobile .note { padding: 16px 14px 30px; }
+.note h1 { font-size: 26px; margin: 0 0 6px; }
+.note h2 { font-size: 18px; margin: 22px 0 8px; }
+.props { border: 1px solid var(--ob-border); border-radius: 6px; font-size: 12.5px; margin: 8px 0 16px; }
+.props div { display: grid; grid-template-columns: 140px 1fr; padding: 3px 10px; border-bottom: 1px solid var(--ob-border); }
+.props div:last-child { border-bottom: 0; }
+.props span:first-child { color: var(--ob-muted); font-family: var(--f-mono); }
+.tagp { color: var(--ob-link); background: var(--ob-accent-soft); border-radius: 999px; padding: 0 7px; margin-right: 4px; font-size: 12px; }
+.blk { border: 1px solid var(--ob-border); border-radius: 8px; padding: 12px 14px; margin: 12px 0; background: var(--ob-bg); position: relative; }
+.blk .bt { position: absolute; top: -9px; right: 10px; font-family: var(--f-mono); font-size: 10.5px; background: var(--ob-bg); color: var(--ob-faint); padding: 0 4px; }
+.callout { border-left: 3px solid var(--ob-accent); background: var(--ob-accent-soft); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+.callout .ct { font-weight: 600; color: var(--ob-accent); font-size: 13.5px; margin-bottom: 4px; }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; font-size: 14px; }
+.kv span:nth-child(odd) { color: var(--ob-muted); }
+a.il { color: var(--ob-link); text-decoration: none; }
+a.il:hover { text-decoration: underline; }
+a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-offset: 3px; }
+.list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--ob-border); font-size: 14px; }
+.list li span { color: var(--ob-muted); font-size: 12.5px; }
+.empty { color: var(--ob-muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.missing { color: var(--ob-warn); font-size: 13px; }
+.blkerr { color: var(--ob-err); font-size: 13px; }
+.actbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.cardline { font-family: var(--f-mono); font-size: 12.5px; color: var(--ob-muted); }
+.sent { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--ob-border); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--ob-muted); font-size: 12.5px; }
+
+/* side panel */
+.sp { padding: 12px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.sp h4 { margin: 0; font-size: 11px; color: var(--ob-faint); text-transform: uppercase; letter-spacing: .06em; }
+.sp .counts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.sp .counts div { background: var(--ob-bg); border: 1px solid var(--ob-border); border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; }
+.sp .counts b { font-variant-numeric: tabular-nums; }
+.sp .acts { display: flex; flex-direction: column; gap: 6px; }
+.sp .acts .btn { text-align: left; }
+
+/* modal */
+.scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .35); display: grid; place-items: center; padding: 16px; }
+.modal { background: var(--ob-bg); border-radius: 10px; box-shadow: var(--ob-shadow); width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--ob-border); }
+.modal h3 { margin: 0; font-size: 17px; }
+.modal .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.picker { display: flex; flex-direction: column; gap: 2px; }
+.picker div { padding: 8px 10px; border-radius: 6px; display: flex; justify-content: space-between; gap: 10px; }
+.picker div.sel { background: var(--ob-accent-soft); }
+.picker div span { color: var(--ob-muted); font-size: 12.5px; }
+.prev-l { font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.prev-l div { display: flex; gap: 8px; }
+.prev-l .k { font-family: var(--f-mono); font-size: 11px; border-radius: 4px; padding: 1px 6px; flex: none; height: fit-content; }
+.k.c { background: var(--ob-ok-soft); color: var(--ob-ok); }
+.k.e { background: var(--ob-bg-3); color: var(--ob-muted); }
+.k.x { background: var(--ob-err-soft); color: var(--ob-err); }
+.diff { font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--ob-border); border-radius: 6px; overflow-x: auto; }
+.diff div { padding: 1px 10px; white-space: pre; }
+.diff .a { background: var(--ob-ok-soft); }
+.diff .d { background: var(--ob-err-soft); }
+
+/* settings */
+.settings { display: grid; grid-template-columns: 180px minmax(0, 1fr); height: 100%; }
+.is-mobile .settings { grid-template-columns: 1fr; }
+.snav { background: var(--ob-bg-2); border-right: 1px solid var(--ob-border); padding: 10px; font-size: 13px; }
+.is-mobile .snav { display: none; }
+.snav div { padding: 4px 8px; border-radius: 4px; color: var(--ob-muted); }
+.snav div.on { background: var(--ob-bg-3); color: var(--ob-text); }
+.sbody { padding: 16px 22px 40px; overflow: auto; }
+.is-mobile .sbody { padding: 12px 14px 40px; }
+.sgroup { margin-bottom: 18px; }
+.sgroup h5 { margin: 0 0 4px; font-size: 15px; }
+.set { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--ob-border); }
+.set .t { flex: 1 1 260px; }
+.set .t div:first-child { font-size: 14px; }
+.set .t div:last-child { font-size: 12.5px; color: var(--ob-muted); }
+.set.dis { opacity: .55; }
+.tog { width: 36px; height: 20px; border-radius: 999px; background: var(--ob-bg-3); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.tog.on { background: var(--ob-accent); }
+.tog.on::after { left: 18px; }
+.st { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; }
+.st.def { background: var(--ob-ok-soft); color: var(--ob-ok); }
+.st.mod { background: var(--ob-bg-3); color: var(--ob-muted); }
+.st.upd { background: var(--ob-auto-soft); color: var(--ob-auto); }
+.st.mis { background: var(--ob-err-soft); color: var(--ob-err); }
+.search { border: 1px solid var(--ob-border); border-radius: 6px; padding: 6px 10px; color: var(--ob-faint); margin-bottom: 12px; font-size: 13px; }
+
+/* editor (live preview) */
+.ed { max-width: 700px; margin: 0 auto; padding: 26px 30px; line-height: 1.8; font-size: 15px; position: relative; }
+.ed .cur { background: var(--ob-bg-2); border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+.ed code { font-family: var(--f-mono); background: var(--ob-bg-2); border-radius: 4px; padding: 0 4px; font-size: 13px; }
+.hover { position: absolute; width: 300px; background: var(--ob-bg); border: 1px solid var(--ob-border); border-radius: 8px; box-shadow: var(--ob-shadow);
+  padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+.hover h6 { margin: 0 0 6px; font-size: 15px; }
+.notice { position: absolute; top: 12px; right: 12px; background: var(--ob-bg); border: 1px solid var(--ob-border); box-shadow: var(--ob-shadow);
+  border-radius: 8px; padding: 10px 14px; font-size: 13px; max-width: 300px; }
+
+@media (max-width: 1100px) { .work { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .index { position: static; }
+  .index nav { flex-direction: row; flex-wrap: wrap; }
+  .index .grp { width: 100%; }
+}
+</style>
+
+<div class="shell">
+  <aside class="index">
+    <div class="brand">
+      <div class="seal" aria-hidden="true">学</div>
+      <div>
+        <h1>Manabi UI prototype</h1>
+        <p>Spec 001 · mockups for review</p>
+      </div>
+    </div>
+    <nav id="nav" aria-label="Screens"></nav>
+  </aside>
+
+  <main class="stage">
+    <div class="bar">
+      <h2 id="title"></h2>
+      <div class="seg" role="group" aria-label="Device">
+        <button id="dev-desktop" aria-pressed="true">Desktop</button>
+        <button id="dev-mobile" aria-pressed="false">Mobile</button>
+      </div>
+      <div class="seg" role="group" aria-label="Theme">
+        <button id="th-light" aria-pressed="false">Light</button>
+        <button id="th-dark" aria-pressed="false">Dark</button>
+        <button id="th-auto" aria-pressed="true">System</button>
+      </div>
+    </div>
+    <div class="bar"><div class="states" id="states"></div></div>
+    <div class="work">
+      <div class="canvas" id="canvas"></div>
+      <aside class="notes" id="notes"></aside>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s);
+  const inp = (val, o = {}) => {
+    const cls = ["inp", o.focus ? "focus" : "", o.err ? "err" : "", o.locked ? "locked" : ""].join(" ");
+    const v = val === "" ? `<span class="v ph">${o.ph || ""}</span>` : `<span class="v">${val}${o.focus ? '<span class="caret"></span>' : ""}</span>`;
+    const tail = (o.spin ? '<span class="spin" aria-label="Loading"></span>' : "") + (o.badge || "");
+    return `<div class="${cls}">${v}${tail}</div>`;
+  };
+  const row = (label, control, o = {}) =>
+    `<div class="row"><label>${label}${o.req ? ' <span class="req">*</span>' : ""}</label><div class="ctl">${control}${o.sub || ""}</div></div>`;
+  const auto = '<span class="badge auto">automatic</span>';
+  const user = '<span class="badge user">edited</span>';
+  const lock = '<span class="badge lock">🔒 locked</span>';
+  const segc = (opts, on) => `<div class="segc">${opts.map((o) => `<span class="${o === on ? "on" : ""}">${o}</span>`).join("")}</div>`;
+  const check = (label, on) => `<div class="check"><i class="${on ? "on" : ""}">${on ? "✓" : ""}</i>${label}</div>`;
+  const actions = (create, o = {}) =>
+    `<div class="actions"><span class="btn${o.cancelDis ? " dis" : ""}">Cancel</span><span class="btn cta${create ? "" : " dis"}">${o.label || "Create"}<kbd>⌘↵</kbd></span></div>`;
+  const saved = (p) => `<div class="saved">Saved as <code>${p}</code></div>`;
+  const VOC = "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)/";
+
+  // ---------- window frames ----------
+  function tree(active) {
+    const items = [
+      ["o", "日本語の柱 - にほんごのはしら (Pillars of Japanese)"],
+      ["f in", "漢字 - かんじ (Kanji)"],
+      ["o in", "語彙 - ごい (Vocabulary)"],
+      ["in2", "いく.md"], ["in2", "ねこ.md"], ["in2" + (active === "taberu" ? " act" : ""), "食べる.md"],
+      ["f in", "文法 - ぶんぽう (Grammar)"],
+      ["o", "学習資料 - がくしゅうしりょう (Learning Materials)"],
+      ["o in", "本 - ほん (Books)"],
+      ["in2" + (active === "genki" ? " act" : ""), "Genki Vol 1.md"],
+      ["in2" + (active === "chapter" ? " act" : ""), "GenSV1C01 - あいさつ.md"],
+      ["f", "個人学習 - こじんがくしゅう (Personal Learning)"],
+      ["f", "サポート - (Support)"],
+      ["" + (active === "home" ? " act" : ""), "Manabi.md"],
+    ];
+    return `<div class="side"><div class="h">Files</div><div class="tree">${items.map(([c, t]) => `<div class="${c}">${t}</div>`).join("")}</div></div>`;
+  }
+  function frame(o) {
+    // o: {tabs:[[label,on]], body, right, active, overlay, mobileTitle}
+    if (state.device === "mobile") {
+      return `<div class="ob is-mobile"><div class="device">
+        <div class="mtop">☰ ${o.mobileTitle || (o.tabs.find((t) => t[1]) || ["Manabi"])[0]}</div>
+        <div class="pane">${o.body}${o.overlay || ""}</div>
+        ${o.keyboard ? o.keyboard : ""}
+      </div></div>`;
+    }
+    const tabs = o.tabs.map(([t, on]) => `<div class="tab${on ? " on" : ""}">${t}<span class="x">×</span></div>`).join("");
+    return `<div class="ob"><div class="win${o.right ? " has-right" : ""}">
+      <div class="ribbon"><i>⌕</i><i class="on" title="New Manabi note">学</i><i>☰</i><i>⚙</i></div>
+      ${tree(o.active)}
+      <div class="main"><div class="tabs">${tabs}</div><div class="pane">${o.body}${o.overlay || ""}</div></div>
+      ${o.right ? `<div class="right">${o.right}</div>` : ""}
+    </div></div>`;
+  }
+  const kbd = (cands) =>
+    `<div class="kbd"><span class="cand">${cands.map((c, i) => (i === 0 ? `<b>${c}</b>` : c)).join("")}</span>${"あかさたなはまやらわ".split("").map((c) => `<span>${c}</span>`).join("")}${"いきしちにひみゆりを".split("").map((c) => `<span>${c}</span>`).join("")}</div>`;
+
+  // ---------- vocab create ----------
+  function vocabForm(s) {
+    const kanji = !["empty", "kana"].includes(s);
+    const title = s === "empty" ? "" : s === "kana" ? "ねこ" : s === "invalid" ? "食べる/飲む" : s === "ime" ? '<span class="ime">たべる</span>' : "食べる";
+    const reading = s === "invalid" ? "" : s === "ime" ? "" : "たべる";
+    const pend = s === "pending";
+    const unav = s === "unavailable";
+    const en = s === "kana" ? "cat" : pend || unav || s === "ime" ? "" : s === "edited" ? "to eat (a meal)" : "to eat";
+    const de = s === "kana" ? "Katze" : pend || unav || s === "ime" ? "" : "essen";
+    const enBadge = s === "edited" ? user : en ? auto : "";
+    const banners = [];
+    if (s === "duplicate") banners.push(`<div class="banner warn"><p>A vocab note <b>食べる</b> already exists (also matched by alias <b>たべる</b>).</p><span class="btn">Open existing</span><span class="btn warn">Create anyway</span></div>`);
+    if (s === "template") banners.push(`<div class="banner err"><p>The vocab template has invalid properties: <b>aliases</b> must be a list (line 4). No note was created.</p><span class="btn">Open template</span><span class="btn">Use default once</span></div>`);
+    if (s === "failed") banners.push(`<div class="banner err"><p>Could not create the note: a file named <b>語彙 - ごい (Vocabulary)</b> blocks the folder path. Nothing was written; your input is kept.</p><span class="btn">Retry</span></div>`);
+    if (s === "index") banners.push(`<div class="banner info"><p>Loading index… The duplicate check runs once it is ready.</p></div>`);
+    const type = s === "kana" ? "Noun" : "Verb";
+    let fields = "";
+    fields += row("Type", segc(["Verb", "Noun", "Adjective", "Adverb", "Other"], s === "empty" ? "Noun" : type), { sub: s === "empty" ? '<span class="help">Last used type is pre-selected.</span>' : "" });
+    fields += row("Word", inp(title, { focus: ["empty", "kana", "ime"].includes(s), ph: "e.g. 食べる or ねこ", err: s === "empty-touched" }), {
+      req: true,
+      sub: s === "invalid" ? '<span class="warntxt">“/” is not allowed in file names; the note will be saved as 食べる飲む.md</span>' : s === "ime" ? '<span class="help">Composing with the input method: Enter confirms the candidate and never submits.</span>' : "",
+    });
+    if (kanji) fields += row("Reading", inp(reading, { err: s === "invalid", ph: "kana, e.g. たべる" }), { req: true, sub: s === "invalid" ? '<span class="errtxt">Reading is required</span>' : '<span class="help">Shown because the word contains kanji. Type romaji to get kana (setting).</span>' });
+    fields += row("Romaji", inp(s === "empty" || s === "ime" ? "" : s === "kana" ? "neko" : s === "invalid" ? "" : "taberu", { badge: s === "empty" || s === "invalid" || s === "ime" ? "" : auto, ph: "from the reading" }));
+    fields += row("English", inp(en, { spin: pend, badge: enBadge }), { sub: unav ? '<span class="help">Translation unavailable, enter manually.</span>' : s === "edited" ? '<span class="help">You edited this field; suggestions will not replace it.</span>' : "" });
+    fields += row("German", inp(de, { spin: pend, badge: de ? auto : "" }), { sub: unav ? '<span class="help">Translation unavailable, enter manually.</span>' : "" });
+    if (type === "Verb" && s !== "empty") fields += row("Verb class", '<span class="select">Ichidan (ru-verb)</span>', { sub: '<span class="help">Godan (u-verb) · Ichidan (ru-verb) · Irregular (suru/kuru) · Unknown</span>' });
+    if (kanji && s !== "ime") fields += row("Kanji notes", check("Create kanji note <b>食</b>", s === "duplicate" ? false : s === "ok-kanji"), { sub: '<span class="help">Only kanji without a note are listed.</span>' });
+    const moreOpen = state.device !== "mobile";
+    const more = `<div class="more"><div class="sum">${moreOpen ? "▾" : "▸"} More (description, flashcard)</div>${moreOpen ? row("Description", inp(s === "kana" ? "Katze" : kanji ? "essen" : "", { badge: kanji || s === "kana" ? auto : "", ph: "native meaning when preferred" })) + row("Flashcard", check("Add flashcard line", true), { sub: `<div class="card-prev">${s === "kana" ? "ねこ:=:Katze" : "食べる:=:essen"}</div>` }) : ""}</div>`;
+    const path = s === "duplicate" ? VOC + "食べる 2.md" : s === "invalid" ? VOC + "食べる飲む.md" : s === "kana" ? VOC + "ねこ.md" : s === "empty" ? VOC + "…" : VOC + "食べる.md";
+    const canCreate = !["empty", "invalid", "template", "ime"].includes(s);
+    const body = `<div class="form"><h1>New vocab <small>新しい語彙</small></h1>
+      <div><span class="chip">Context <b>GenSV1C01 - あいさつ</b> 🔒</span></div>
+      ${banners.join("")}${fields}${more}${saved(path)}</div>${actions(canCreate, { cancelDis: s === "submitting" })}`;
+    return frame({ tabs: [["GenSV1C01 - あいさつ", false], ["New vocab", true]], body, active: "chapter", keyboard: s === "ime" && state.device === "mobile" ? kbd(["食べる", "たべる", "タベル", "食る"]) : "" });
+  }
+
+  // ---------- vocab edit ----------
+  function vocabEdit(s) {
+    const adj = s === "adjective";
+    const banner = s === "conflict" ? `<div class="banner warn"><p><b>English</b> and <b>forms_te</b> changed in the note since this form opened.</p><span class="btn">Reload</span><span class="btn warn">Overwrite</span></div>`
+      : s === "handsoff" ? `<div class="banner info"><p>This note is tagged <b>handsoff</b>. Manabi never changes it; the form is read-only.</p></div>`
+      : s === "typechange" ? `<div class="banner warn"><p>Type changed to <b>Noun</b>. Keep the verb forms that no longer apply?</p><span class="btn">Keep</span><span class="btn warn">Remove</span></div>` : "";
+    const title = adj ? "大きい" : "食べる";
+    const forms = adj
+      ? [["Present affirmative, plain", "大きい"], ["Present affirmative, polite", "大きいです"], ["Present negative, plain", "大きくない"], ["Present negative, polite", "大きくないです, 大きくありません"], ["Past affirmative, plain", "大きかった"], ["Past affirmative, polite", "大きかったです"], ["Past negative, plain", "大きくなかった"], ["Past negative, polite", "大きくなかったです"], ["Adverb form", "大きく"]]
+      : [["masu", "食べます"], ["te", "食べて"], ["ta", "食べた"], ["nai", "食べない"], ["ba", "食べれば"], ["volitional", "食べよう, 食べましょう"]];
+    const ro = s === "handsoff";
+    const f = (v) => inp(v, { locked: ro });
+    let body = `<div class="form"><h1>Edit vocab <small>${title}</small></h1>${banner}`;
+    body += row("Type", segc(["Verb", "Noun", "Adjective", "Adverb", "Other"], s === "typechange" ? "Noun" : adj ? "Adjective" : "Verb"));
+    body += row("Reading", f(adj ? "おおきい" : "たべる"));
+    body += row("Kanji form", f(adj ? "大きい" : "食べる"), { sub: '<span class="help">Added later when you learn the kanji; becomes an alias.</span>' });
+    body += row("Romaji", f(adj ? "ookii" : "taberu"));
+    body += row("English", f(adj ? "big" : s === "conflict" ? "to eat" : "to eat"));
+    body += row("German", f(adj ? "groß" : "essen"));
+    body += row(adj ? "Adjective class" : "Verb class", adj ? segc(["i", "na"], "i") : '<span class="select">Ichidan (ru-verb)</span>');
+    if (s !== "typechange") body += `<div class="grp-h">${adj ? "Adjective forms (9)" : "Verb forms (6)"} · several variants separated by commas</div><div class="forms-grid">${forms.map(([l, v]) => `<div class="ctl"><span>${l}</span>${f(v)}</div>`).join("")}</div>`;
+    body += row("Flashcard", check("Also update flashcard line", false), { sub: '<span class="help">Only properties change unless this is ticked. Review data (&lt;!--SR:…--&gt;) is kept.</span>' });
+    body += `</div>${actions(!ro, { label: "Save" })}`;
+    return frame({ tabs: [[title, false], ["Edit vocab", true]], body, active: "taberu" });
+  }
+
+  // ---------- kanji ----------
+  function kanjiForm(s) {
+    const ch = s === "invalid" ? "食べ" : "食";
+    let body = `<div class="form"><h1>New kanji <small>新しい漢字</small></h1>`;
+    if (s === "exists") body += `<div class="banner warn"><p>A kanji note for <b>食</b> already exists.</p><span class="btn">Open existing</span></div>`;
+    body += row("Kanji", inp(ch, { focus: true, err: s === "invalid" }), { req: true, sub: s === "invalid" ? '<span class="errtxt">Enter exactly one kanji</span>' : "" });
+    body += row("Meaning (English)", inp(s === "invalid" ? "" : "eat, food", { badge: s === "invalid" ? "" : auto }));
+    body += row("Meaning (German)", inp(s === "invalid" ? "" : "essen, Speise", { badge: s === "invalid" ? "" : auto }));
+    body += row("On'yomi", inp(s === "invalid" ? "" : "ショク, ジキ", { ph: "katakana, comma separated" }));
+    body += row("Kun'yomi", inp(s === "invalid" ? "" : "た.べる, く.う", { ph: "hiragana, comma separated" }));
+    body += `<div class="more"><div class="sum">▾ More (strokes, JLPT, flashcard)</div>${row("Strokes", inp("9"))}${row("JLPT", segc(["N5", "N4", "N3", "N2", "N1"], "N5"))}${row("Flashcard", check("Add flashcard line", true), { sub: '<div class="card-prev">食:=:eat, food</div>' })}</div>`;
+    body += saved("日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)/食.md") + `</div>${actions(s === "valid")}`;
+    return frame({ tabs: [["New kanji", true]], body });
+  }
+
+  // ---------- grammar / collection / own ----------
+  function otherForms(s) {
+    let body;
+    if (s === "grammar") {
+      body = `<div class="form"><h1>New grammar <small>新しい文法</small></h1><div><span class="chip">Context <b>GenSV1C01 - あいさつ</b> 🔒</span></div>
+        ${row("Title", inp("〜ている", { focus: true }), { req: true })}${row("Description", inp("ongoing action or resulting state"))}
+        <div class="more"><div class="sum">▾ More (pattern, JLPT)</div>${row("Pattern", inp("Vて + いる"))}${row("JLPT", segc(["N5", "N4", "N3", "N2", "N1"], "N5"))}</div>
+        ${saved("日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)/〜ている.md")}</div>${actions(true)}`;
+    } else if (s === "collection") {
+      body = `<div class="form"><h1>New collection <small>新しい語彙集</small></h1>
+        ${row("Title", inp("Time expressions"), { req: true })}
+        ${row("Code", inp("time", { err: true, badge: auto }), { req: true, sub: '<span class="errtxt">The code “time” is already used by “Time”. Use lowercase letters, digits and hyphens.</span>' })}
+        ${row("Description", inp("いつ, いま, あした …"))}
+        ${saved("日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙集 - ごいしゅう (Collections)/Time expressions.md")}</div>${actions(false)}`;
+    } else {
+      body = `<div class="form"><h1>New note <small>ノート</small></h1>
+        ${row("Title", inp("Counting rules", { focus: true }), { req: true })}
+        ${row("Personal tag", inp("grammar", { badge: '<span class="badge user">existing</span>' }), { sub: '<span class="help">Pick manabi/note/grammar or tips_tricks, or type a new one.</span>' })}
+        ${row("Description", inp(""))}
+        ${saved("個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Counting rules.md")}</div>${actions(true)}`;
+    }
+    return frame({ tabs: [["New " + s, true]], body });
+  }
+
+  // ---------- book / chapter / exercise ----------
+  function bookForms(s) {
+    let body;
+    if (s === "book" || s === "book-taken") {
+      const taken = s === "book-taken";
+      body = `<div class="form"><h1>New book <small>新しい本</small></h1>
+        ${row("Name", inp("Genki Vol 1"), { req: true })}
+        ${row("Type", segc(["Study", "Work", "Utility"], "Study"))}
+        ${row("Family", inp("Genki", { badge: '<span class="badge user">existing</span>' }), { sub: '<span class="help">Choose an existing family or type a new one.</span>' })}
+        ${row("Level", inp("Vol 1"))}
+        ${row("Book code", inp(taken ? "MSA1" : "GenSV1", { badge: taken ? "" : auto, err: taken }), { sub: taken ? '<span class="errtxt">The code MSA1 is already used by “Marugoto A1 Katsudoo”. Choose another code.</span>' : '<span class="help">Proposed from family, type and level. You can type your own.</span>' })}
+        ${row("Description", inp(""))}
+        <div class="saved">Title <code>Genki Vol 1</code> · Folder <code>学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)/Genki/Vol 1/</code></div></div>${actions(!taken)}`;
+    } else if (s === "chapter" || s === "chapter-dup") {
+      const dup = s === "chapter-dup";
+      body = `<div class="form"><h1>New chapter <small>新しい章</small></h1>
+        ${row("Book", inp("Genki Vol 1 · GenSV1", { locked: true, badge: lock }))}
+        ${row("Number", inp(dup ? "0" : "1", { badge: dup ? "" : auto }), { sub: dup ? '<span class="warntxt">Chapter 0 already exists in this book (GenSV1C00 - Introduction).</span>' : '<span class="help">Next free number in this book.</span>' })}
+        ${row("Title", inp("あいさつ", { focus: true }), { req: true })}
+        ${row("Description", inp("Greetings"))}
+        ${saved(`…/Books/Genki/Vol 1/GenSV1C0${dup ? 0 : 1} - あいさつ.md`)}
+        ${dup ? '<div class="banner warn"><p>Create a second chapter 0 anyway?</p><span class="btn warn">Create anyway</span></div>' : ""}
+        <span class="help">Banner settings of the book are copied to the chapter.</span></div>${actions(!dup)}`;
+    } else {
+      body = `<div class="form"><h1>New exercise <small>練習</small></h1>
+        ${row("Book", '<span class="select">Genki Vol 1 · GenSV1</span>')}
+        ${row("Chapter", '<span class="select">GenSV1C01 - あいさつ</span>', { sub: '<span class="help">Only chapters of the chosen book.</span>' })}
+        ${row("Title", inp("Self-introduction drill", { focus: true }), { req: true })}
+        ${saved("…/練習 - れんしゅう (Exercises)/Genki/Vol 1/GenSV1C01 - Self-introduction drill.md")}</div>${actions(true)}`;
+    }
+    return frame({ tabs: [["Genki Vol 1", false], ["New " + s.split("-")[0], true]], body, active: "genki" });
+  }
+
+  // ---------- example sentence ----------
+  function sentence(s) {
+    const kanji = s !== "kana";
+    let body = `<div class="form"><h1>Add example sentence</h1>
+      ${row("Japanese", inp(kanji ? "毎朝パンを食べます。" : "まいあさ パン を たべます。"), { req: true })}
+      ${kanji ? row("Reading (optional)", inp(s === "reading" ? "まいあさ パン を たべます。" : "", { ph: "kana, to generate romaji" }), { sub: s === "reading" ? "" : '<span class="help">The sentence contains kanji, so romaji is generated only from a kana reading.</span>' }) : ""}
+      ${row("German", inp("Jeden Morgen esse ich Brot.", { badge: auto }))}
+      ${row("English", inp("I eat bread every morning.", { badge: auto }))}
+      ${row("Romaji", inp(s === "noreading" ? "" : "maiasa pan o tabemasu.", { badge: s === "noreading" ? "" : auto, ph: "empty without a kana reading" }))}
+      <div class="grp-h">Inserted at the cursor</div>
+      <div class="saved sent"><span>🇯🇵 毎朝パンを食べます。</span><span>🌐 Jeden Morgen esse ich Brot.</span><span>🇬🇧 I eat bread every morning.</span>${s === "noreading" ? "" : "<span>🎌 maiasa pan o tabemasu.</span>"}</div>
+      </div>${actions(true, { label: "Insert" })}`;
+    return frame({ tabs: [["食べる", false], ["Add example sentence", true]], body, active: "taberu" });
+  }
+
+  // ---------- notes with views ----------
+  function vocabNote(s) {
+    const props = `<div class="props"><div><span>tags</span><span><span class="tagp">manabi/vocab/verb</span><span class="tagp">manabi/chapter/gensv1c01</span><span class="tagp">linker-include</span><span class="tagp">ankikaado</span></span></div>
+      <div><span>reading</span><span>たべる</span></div><div><span>romaji</span><span>taberu</span></div><div><span>meaning_en</span><span>to eat</span></div><div><span>meaning_native</span><span>essen</span></div><div><span>verb_class</span><span>ichidan</span></div><div><span>aliases</span><span>たべる, 食べます, 食べて, 食べた …</span></div></div>`;
+    const card = s === "error" ? `<div class="blk"><span class="bt">manabi-vocab</span><div class="blkerr">This view could not be shown: the property “romaji” has an invalid value (a list). Edit the note to fix it.</div></div>`
+      : `<div class="blk"><span class="bt">manabi-vocab</span><div class="kv"><span>Reading</span><span>たべる</span><span>Romaji</span><span>${s === "romajioff" ? "taberu <span class='help'>(romaji is off; existing value kept)</span>" : "taberu"}</span><span>English</span><span>🇬🇧 to eat</span><span>German</span><span>🌐 essen</span><span>Class</span><span>Verb · Ichidan (ru-verb)</span></div><div class="actbar" style="margin-top:10px"><span class="btn">Edit</span><span class="btn">Add example sentence</span></div></div>`;
+    const forms = s === "empty" ? `<div class="blk"><span class="bt">manabi-forms</span><div class="empty">No forms yet. <span class="btn">Add forms</span></div></div>`
+      : `<div class="blk"><span class="bt">manabi-forms</span><div class="kv"><span>masu</span><span>食べます</span><span>te</span><span>食べて</span><span>ta</span><span>食べた</span><span>nai</span><span>食べない</span><span>ba</span><span>食べれば</span><span>volitional</span><span>食べよう, 食べましょう</span></div></div>`;
+    const body = `<div class="note"><h1>食べる</h1>${props}<div class="callout"><div class="ct">vocab</div>${card}</div><h2>Forms</h2>${forms}
+      <h2>Example sentences</h2><div class="sent"><span>🇯🇵 毎朝パンを食べます。</span><span>🌐 Jeden Morgen esse ich Brot.</span><span>🇬🇧 I eat bread every morning.</span><span>🎌 maiasa pan o tabemasu.</span></div>
+      <h2>Flashcards</h2><div class="cardline">食べる:=:essen &lt;!--SR:!2026-11-20,14,250--&gt;</div></div>`;
+    return frame({ tabs: [["食べる", true]], body, active: "taberu" });
+  }
+  function chapterNote(s) {
+    let list;
+    if (s === "empty") list = `<div class="empty">No notes in this chapter yet. <span class="btn">Add vocab</span><span class="btn">Add grammar</span></div>`;
+    else if (s === "loading") list = `<div class="empty">Loading index…</div>`;
+    else list = `<div class="grp-h">Vocab (3)</div><ul class="list"><li><a class="il">こんにちは</a><span>konnichiwa · hello</span></li><li><a class="il">さようなら</a><span>sayounara · goodbye</span></li><li><a class="il">食べる</a><span>taberu · essen</span></li></ul>
+      <div class="grp-h">Grammar (1)</div><ul class="list"><li><a class="il">〜です</a><span>copula</span></li></ul>
+      <div class="grp-h">Collections (1)</div><ul class="list"><li><a class="il">Greetings</a><span>goodbye</span></li></ul>${s === "missing" ? '<div class="missing" style="margin-top:8px">Missing: “Particles” is linked from this chapter but no longer exists.</div>' : ""}`;
+    const body = `<div class="note"><h1>GenSV1C01 - あいさつ</h1>
+      <div class="props"><div><span>tags</span><span><span class="tagp">manabi/chapter</span><span class="tagp">manabi/book/gensv1</span><span class="tagp">manabi/chapter/gensv1c01</span></span></div><div><span>book</span><span><a class="il">Genki Vol 1</a></span></div><div><span>chapter_code</span><span>GenSV1C01</span></div></div>
+      <div class="blk"><span class="bt">manabi-actions</span><div class="actbar"><span class="btn">Add vocab</span><span class="btn">Add grammar</span><span class="btn">Add exercise</span><span class="btn">Add collection</span><span class="btn">Add note</span></div></div>
+      <h2>Notes of this chapter</h2><div class="blk"><span class="bt">manabi-chapter-notes</span>${list}</div><h2>Own material</h2><p class="help">Your notes …</p></div>`;
+    return frame({ tabs: [["GenSV1C01 - あいさつ", true]], body, active: "chapter", right: state.device === "mobile" ? "" : sidePanel("chapter") });
+  }
+  function bookNote(s) {
+    const ch = s === "empty" ? `<div class="empty">No chapters yet. <span class="btn cta">Add chapter</span></div>`
+      : `<ul class="list"><li><a class="il">GenSV1C00 - Introduction</a><span>chapter 0</span></li><li><a class="il">GenSV1C01 - あいさつ</a><span>chapter 1</span></li></ul>`;
+    const body = `<div class="note"><h1>Genki Vol 1</h1><div class="props"><div><span>book_code</span><span>GenSV1</span></div><div><span>next_chapter</span><span>2</span></div></div>
+      <div class="blk"><span class="bt">manabi-actions</span><div class="actbar"><span class="btn">Add chapter</span><span class="btn">Add collection</span><span class="btn">Add note</span><span class="btn">Add vocab</span></div></div>
+      <h2>Chapters</h2><div class="blk"><span class="bt">manabi-chapters</span>${ch}</div>
+      <h2>Collections</h2><div class="blk"><span class="bt">manabi-collection</span><ul class="list"><li><a class="il">Greetings</a><span>4 notes</span></li></ul></div></div>`;
+    return frame({ tabs: [["Genki Vol 1", true]], body, active: "genki" });
+  }
+
+  // ---------- home & side panel ----------
+  function home(s) {
+    let inner;
+    if (s === "welcome") inner = `<div class="callout"><div class="ct">ganbarou · がんばろう</div><p style="margin:0 0 10px">Welcome to Manabi. Start with one word or register your textbook.</p><div class="actbar"><span class="btn cta">Create your first vocab</span><span class="btn">Add a book</span></div></div>`;
+    else if (s === "uninit") inner = `<div class="banner info"><p>Manabi has not set up its folders and templates in this vault yet.</p><span class="btn cta">Initialize vault</span></div>`;
+    else inner = `<div class="cols"><div class="stat"><b>111</b><span>vocab</span></div><div class="stat"><b>12</b><span>kanji</span></div><div class="stat"><b>8</b><span>grammar</span></div><div class="stat"><b>7</b><span>collections</span></div><div class="stat"><b>3</b><span>books</span></div><div class="stat"><b>5</b><span>chapters</span></div></div>
+      <h2>Continue with</h2><p style="margin:0"><a class="il">GenSV1C01 - あいさつ</a> <span class="help">· last changed note: 食べる, today 09:12</span></p>
+      <h2>Recently changed</h2><ul class="list"><li><a class="il">食べる</a><span>vocab · today 09:12</span></li><li><a class="il">食</a><span>kanji · today 09:12</span></li><li><a class="il">〜ている</a><span>grammar · yesterday</span></li><li><a class="il">Time expressions</a><span>collection · 4 Nov</span></li></ul>`;
+    const body = `<div class="note"><h1>Manabi</h1><div class="blk"><span class="bt">manabi-home</span>${inner}</div></div>`;
+    return frame({ tabs: [["Manabi", true]], body, active: "home" });
+  }
+  function sidePanel(ctx) {
+    const loading = ctx === "loading";
+    const thisNote = ctx === "chapter" ? `<h4>This note · chapter</h4><div class="acts"><span class="btn">＋ Add vocab to GenSV1C01</span><span class="btn">＋ Add grammar</span><span class="btn">＋ Add exercise</span></div>`
+      : ctx === "vocab" ? `<h4>This note · vocab</h4><div class="acts"><span class="btn">✎ Edit vocab</span><span class="btn">＋ Add example sentence</span></div>`
+      : ctx === "other" ? `<h4>This note</h4><p class="help" style="margin:0">Not a Manabi note.</p>` : "";
+    return `<div class="sp"><h4>Manabi</h4>${loading ? '<p class="help" style="margin:0">Loading index…</p>' : `<div class="counts"><div>vocab <b>111</b></div><div>kanji <b>12</b></div><div>grammar <b>8</b></div><div>chapters <b>5</b></div></div>
+      <h4>Continue with</h4><a class="il">GenSV1C01 - あいさつ</a><h4>Recent</h4><ul class="list"><li><a class="il">食べる</a><span>09:12</span></li><li><a class="il">食</a><span>09:12</span></li><li><a class="il">〜ている</a><span>Tue</span></li></ul>`}
+      ${thisNote}<div class="acts"><span class="btn">＋ New Manabi note…</span></div></div>`;
+  }
+  function panelScreen(s) {
+    const body = s === "vocab" ? `<div class="note"><h1>食べる</h1><p class="help">(note content)</p></div>` : s === "other" ? `<div class="note"><h1>Shopping list</h1><p class="help">(a normal note)</p></div>` : `<div class="note"><h1>GenSV1C01 - あいさつ</h1><p class="help">(note content)</p></div>`;
+    if (state.device === "mobile") return frame({ tabs: [["Manabi", true]], body: sidePanel(s), mobileTitle: "Manabi panel" });
+    return frame({ tabs: [[s === "vocab" ? "食べる" : s === "other" ? "Shopping list" : "GenSV1C01 - あいさつ", true]], body, right: sidePanel(s), active: s === "vocab" ? "taberu" : "chapter" });
+  }
+
+  // ---------- linker ----------
+  function linker(s) {
+    const hover = s === "hover" ? `<div class="hover" style="top:118px;left:120px"><h6>食べ物</h6><div class="kv"><span>Reading</span><span>たべもの</span><span>Romaji</span><span>tabemono</span><span>German</span><span>Essen, Lebensmittel</span></div></div>` : "";
+    const body = `<div class="ed">
+      <p>今日は<a class="al">友達</a>と<a class="al">食べ物</a>を<a class="al">食べた</a>。<a class="al">美味しかった</a>です。</p>
+      <p class="cur">明日も食べに行こう。<span class="help">← line with the cursor: not linked while you type</span></p>
+      <p>Inline code is never linked: <code>食べる</code>. Existing links stay as they are: <a class="il">[[いく]]</a>.</p>
+      <p class="help">Dotted = automatic link (render only, file unchanged). 食べ物 wins over 食べ (longest match); 食べた links to 食べる through its alias.</p>
+      ${s === "vlinker" ? '<div class="banner info"><p>Virtual Linker is enabled, so Manabi\'s automatic links start turned off (Settings → Linking).</p></div>' : ""}
+      ${hover}</div>`;
+    return frame({ tabs: [["Diary 2026-11-07", true]], body });
+  }
+
+  // ---------- settings ----------
+  function settings(s) {
+    const tr = s === "notranslate";
+    const vl = s === "vlinker";
+    const t = (on) => `<span class="tog${on ? " on" : ""}"></span>`;
+    const set = (n, d, c, dis) => `<div class="set${dis ? " dis" : ""}"><div class="t"><div>${n}</div><div>${d}</div></div>${c}</div>`;
+    const sec = s === "templates"
+      ? `<div class="sgroup"><h5>Templates</h5>${[["Vocab", "def"], ["Kanji", "upd"], ["Grammar", "mod"], ["Book", "def"], ["Chapter", "mis"]].map(([n, st]) => set(n, `Support/Templates/${n.toLowerCase()}.md`, `<span class="st ${st}">${{ def: "default", upd: "update available", mod: "modified", mis: "missing" }[st]}</span><span class="btn">${st === "mis" ? "Restore" : "Open"}</span>`)).join("")}
+         <div class="actbar" style="margin-top:8px"><span class="btn">Validate templates</span><span class="btn">Check for updates</span></div></div>`
+      : `<div class="sgroup"><h5>Languages and translation</h5>
+          ${set("Native language", "Applies to new notes; existing notes are not changed.", '<span class="select">German</span>')}
+          ${set("English", "Show English meaning fields.", t(true))}
+          ${set("Translation suggestions", tr ? "Install and configure the Translate plugin to get suggestions." : "Suggest meanings through the Translate plugin. Applies to new notes.", t(!tr), tr)}
+        </div>
+        <div class="sgroup"><h5>Romaji</h5>${set("Generate romaji", "Existing romaji is always kept.", t(true))}${set("Style", "Doubled vowels (toukyou) or macrons (tōkyō).", '<span class="select">Doubled vowels</span>')}${set("Romaji-to-kana typing help", "In reading fields, romaji you type becomes kana.", t(false))}</div>
+        <div class="sgroup"><h5>Linking</h5>${set("Automatic links", vl ? "Off because Virtual Linker is enabled; turn on to use Manabi's links instead." : "Link words, forms and readings to their notes while reading.", t(!vl))}${set("Excluded folders", "No automatic links in these folders.", '<span class="btn">Add folder</span>')}</div>
+        <div class="sgroup"><h5>Notes</h5>${set("Tag root", "All Manabi tags start with this. Existing notes keep their old root if you change it.", '<span class="inp" style="width:140px"><span class="v">manabi</span></span>')}${set("Vocab folder", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)", '<span class="btn">Change</span>')}${set("Open after create", "Where a new note opens.", '<span class="select">New tab</span>')}</div>`;
+    const body = `<div class="settings"><div class="snav"><div>Editor</div><div>Appearance</div><div class="h" style="margin-top:8px;font-size:11px;color:var(--ob-faint)">COMMUNITY PLUGINS</div><div class="on">Manabi</div><div>Spaced Repetition</div></div>
+      <div class="sbody"><div class="search">Search settings…</div><div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div class="seal" style="width:30px;height:30px;border-radius:6px;background:var(--hanko);color:#fff;display:grid;place-items:center;font-weight:700">学</div><div><b>Manabi</b><div class="help">Japanese study notes · v1.0.0</div></div></div>${sec}</div></div>`;
+    return frame({ tabs: [["Settings", true]], body, mobileTitle: "Manabi settings" });
+  }
+
+  // ---------- modals ----------
+  function modals(s) {
+    let m;
+    if (s === "picker") m = `<div class="modal"><h3>New Manabi note</h3><div class="inp focus"><span class="v ph">Type to filter…</span></div><div class="picker">${[["Vocab", "語彙 · a word"], ["Kanji", "漢字 · one character"], ["Grammar", "文法"], ["Collection", "語彙集 · themed list"], ["Note", "personal note"], ["Book", "textbook"], ["Chapter", "of a book"], ["Exercise", "of a chapter"]].map(([a, b], i) => `<div class="${i === 0 ? "sel" : ""}"><b>${a}</b><span>${b}</span></div>`).join("")}</div></div>`;
+    else if (s === "setup") m = `<div class="modal"><h3>Set up Manabi</h3><p style="margin:0">Manabi can create its folders, templates and a home note in this vault. You will see a preview first; nothing is written before you confirm.</p><div class="foot"><span class="btn">Not now</span><span class="btn">Choose folder names first</span><span class="btn cta">Initialize</span></div></div>`;
+    else if (s === "folders") m = `<div class="modal"><h3>Folder names</h3><p class="help" style="margin:0">Defaults are the Japanese names; rename any of them.</p>${[["Vocab", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)"], ["Kanji", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)"], ["Grammar", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)"], ["Books", "学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)"], ["Templates", "サポート - (Support)/テンプレート - (Templates)"]].map(([a, b]) => row(a, inp(b))).join("")}<div class="foot"><span class="btn">Back</span><span class="btn cta">Continue to preview</span></div></div>`;
+    else if (s === "preview") m = `<div class="modal"><h3>Initialize vault: preview</h3><div class="prev-l"><div><span class="k c">create</span>語彙 - ごい (Vocabulary)/</div><div><span class="k c">create</span>漢字 - かんじ (Kanji)/</div><div><span class="k c">create</span>テンプレート - (Templates)/vocab.md … 9 templates</div><div><span class="k c">create</span>Manabi.md (home)</div><div><span class="k e">keep</span>本 - ほん (Books)/ (exists)</div><div><span class="k x">conflict</span>文法 - ぶんぽう (Grammar) is a file, a folder is needed</div></div><div class="foot"><span class="btn">Cancel</span><span class="btn cta">Create 12 items</span></div></div>`;
+    else if (s === "report") m = `<div class="modal"><h3>Manabi is set up</h3><div class="cols"><div class="stat"><b>12</b><span>created</span></div><div class="stat"><b>1</b><span>kept</span></div><div class="stat"><b>1</b><span>conflict</span></div></div><p class="help" style="margin:0">Conflict: rename the file “文法 - ぶんぽう (Grammar)” and run “Initialize vault” again.</p><div class="foot"><span class="btn">Open home</span><span class="btn cta">Create your first vocab</span></div></div>`;
+    else if (s === "update") m = `<div class="modal"><h3>Template updates</h3><div class="prev-l"><div><span class="k c">update</span>Kanji: unchanged by you, newer default available</div><div><span class="k e">modified</span>Grammar: you edited it; a newer default exists</div></div>
+      <div class="diff"><div>  ## Use cases and examples</div><div class="d">- | Kana and Kanji | Kana Only | Romaji |</div><div class="a">+ | Japanese | Reading | Romaji | Meaning |</div><div>  ## Rules</div></div>
+      <div class="foot"><span class="btn">Skip</span><span class="btn">Save new default next to it</span><span class="btn cta">Update Kanji</span></div></div>`;
+    else if (s === "rollback") m = `<div class="modal"><h3>Note not created</h3><p style="margin:0">Writing 食べる.md failed (disk full). Manabi removed what it had created, but one file could not be removed:</p><div class="prev-l"><div><span class="k x">left</span><a class="il">漢字 - かんじ (Kanji)/食.md</a></div></div><div class="foot"><span class="btn">Open 食.md</span><span class="btn cta">Back to form</span></div></div>`;
+    else m = `<div class="modal"><h3>Keep forms that no longer apply?</h3><p style="margin:0">食べる is now a Noun. Its 6 verb forms are no longer shown.</p><div class="foot"><span class="btn">Remove forms</span><span class="btn cta">Keep forms</span></div></div>`;
+    const body = `<div class="note"><h1>${s === "setup" || s === "folders" || s === "preview" || s === "report" ? "Welcome" : "食べる"}</h1><p class="help">(background)</p></div>`;
+    const overlay = `<div class="scrim">${m}</div>` + (s === "report" ? "" : "");
+    return frame({ tabs: [["Manabi", true]], body, overlay });
+  }
+
+  // ---------- notices ----------
+  function notices(s) {
+    const n = {
+      first: "Manabi can set up folders and templates in this vault. <a class='il'>Initialize vault</a>",
+      kanji: "Created 食べる and 1 kanji note: 食.",
+      placeholder: "Template “vocab” uses an unknown placeholder {{meaning_fr}}. It was left as written.",
+      updates: "Manabi 1.1 has newer templates. <a class='il'>Check for template updates</a>",
+    }[s];
+    const body = `<div class="note"><h1>食べる</h1><p class="help">(note content)</p></div><div class="notice">${n}</div>`;
+    return frame({ tabs: [["食べる", true]], body, active: "taberu" });
+  }
+
+  // ---------- registry ----------
+  const SCREENS = [
+    { g: "Forms (main-area tab)", id: "vocab", name: "New vocab", file: "src/ui/forms/FormView.ts · src/kinds/vocab.ts", render: vocabForm,
+      states: [["empty", "Empty", ["AC-2.1", "AC-2.4", "AC-3.1"]], ["kana", "Kana word", ["AC-3.3", "AC-7.1", "AC-8.1"]], ["kanji", "Kanji word", ["AC-3.2", "AC-3.4", "AC-3.6", "AC-2.7"]], ["ime", "IME composing", ["AC-18.1", "AC-18.2"]], ["pending", "Translation loading", ["AC-8.3"]], ["unavailable", "Translate unavailable", ["AC-8.3", "AC-8.4"]], ["edited", "User edited", ["AC-8.2", "AC-7.5"]], ["duplicate", "Duplicate", ["AC-2.6"]], ["invalid", "Invalid input", ["AC-2.5", "AC-3.2"]], ["template", "Template error", ["AC-15.4"]], ["failed", "Write failed", ["AC-2.8"]], ["index", "Index loading", ["ADR-3"]]],
+      notes: ["Opens as a tab; other notes stay readable and the input is kept (draft survives restart).", "Fields marked automatic can be edited; once edited, suggestions never replace them.", "Mobile: “More” is collapsed, Create/Cancel stay above the keyboard, targets ≥ 44 px."] },
+    { g: "Forms (main-area tab)", id: "edit", name: "Edit vocab", file: "src/services/NoteEditor.ts", render: vocabEdit,
+      states: [["verb", "Verb forms", ["AC-11.1", "AC-11.2", "AC-11.3", "AC-11.4"]], ["adjective", "Adjective forms", ["AC-11.2"]], ["typechange", "Type change", ["AC-11.5"]], ["conflict", "Changed meanwhile", ["AC-11.6"]], ["handsoff", "handsoff note", ["AC-10.9"]]],
+      notes: ["Only properties change unless “Also update flashcard line” is ticked.", "Kanji form can be added later; it becomes an alias for linking."] },
+    { g: "Forms (main-area tab)", id: "kanji", name: "New kanji", file: "src/kinds/kanji.ts", render: kanjiForm,
+      states: [["valid", "Valid", ["AC-4.2"]], ["invalid", "Not one kanji", ["AC-4.1"]], ["exists", "Already exists", ["AC-4.3"]]], notes: ["Readings are placed before the first heading so they show in link previews."] },
+    { g: "Forms (main-area tab)", id: "other", name: "Grammar · collection · note", file: "src/kinds/{grammar,collection,note}.ts", render: otherForms,
+      states: [["grammar", "Grammar", ["AC-5.1"]], ["collection", "Collection code taken", ["AC-5.2"]], ["note", "Own note", ["AC-5.3", "AC-5.4"]]], notes: [] },
+    { g: "Forms (main-area tab)", id: "book", name: "Book · chapter · exercise", file: "src/kinds/{book,chapter,exercise}.ts", render: bookForms,
+      states: [["book", "Book", ["AC-6.1", "AC-6.2", "AC-6.3"]], ["book-taken", "Code taken", ["AC-6.2"]], ["chapter", "Chapter", ["AC-6.4", "AC-6.7"]], ["chapter-dup", "Chapter number exists", ["AC-6.5"]], ["exercise", "Exercise", ["AC-6.6"]]], notes: ["Book codes are proposed live; a taken manual code shows an error, never a loop."] },
+    { g: "Forms (main-area tab)", id: "sentence", name: "Example sentence", file: "src/kinds/sentence-form.ts", render: sentence,
+      states: [["noreading", "Kanji, no reading", ["AC-12.1", "AC-12.3"]], ["reading", "With reading", ["AC-12.2", "AC-7.4"]]], notes: ["Line order and icons follow the settings."] },
+    { g: "Inside notes", id: "vnote", name: "Vocab note", file: "src/ui/views/VocabCard.ts · WordForms.ts", render: vocabNote,
+      states: [["normal", "Normal", ["AC-13.1", "AC-9.1", "AC-9.4"]], ["romajioff", "Romaji off", ["AC-7.7"]], ["empty", "No forms", ["AC-13.2"]], ["error", "View error", ["AC-13.4"]]], notes: ["Each block renders and fails on its own; the rest of the note works."] },
+    { g: "Inside notes", id: "chapter", name: "Chapter note", file: "src/ui/views/ChapterNotes.ts · Actions.ts", render: chapterNote,
+      states: [["normal", "Normal", ["AC-13.1", "AC-13.5", "AC-13.6"]], ["empty", "Empty", ["AC-13.2"]], ["missing", "Missing note", ["AC-13.3"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Matching by exact tag/code only."] },
+    { g: "Inside notes", id: "bnote", name: "Book note", file: "src/ui/views/BookChapters.ts", render: bookNote,
+      states: [["normal", "Normal", ["AC-13.1", "AC-13.6"]], ["empty", "No chapters", ["AC-13.2"]]], notes: [] },
+    { g: "Inside notes", id: "home", name: "Home", file: "src/ui/views/Home.ts", render: home,
+      states: [["filled", "With notes", ["AC-14.1"]], ["welcome", "First note", ["AC-14.2"]], ["uninit", "Not initialised", ["AC-14.3"]]], notes: [] },
+    { g: "Inside notes", id: "linker", name: "Automatic links", file: "src/services/Linker.ts", render: linker,
+      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]]], notes: ["Links are drawn only; the file never changes."] },
+    { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
+      states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel."] },
+    { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
+      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels."] },
+    { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,
+      states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template updates", ["AC-16.2", "AC-16.3"]], ["rollback", "Rollback report", ["AC-2.8"]], ["keep", "Keep forms", ["AC-11.5"]]], notes: [] },
+    { g: "Dialogs and notices", id: "notices", name: "Notices", file: "Notice", render: notices,
+      states: [["first", "First run", ["AC-1.2"]], ["kanji", "Kanji created", ["AC-4.4"]], ["placeholder", "Unknown placeholder", ["AC-15.3"]], ["updates", "Template updates", ["AC-16.1"]]], notes: [] },
+  ];
+
+  // ---------- state & render ----------
+  const state = { screen: "vocab", st: {}, device: "desktop" };
+  try { const saved = JSON.parse(localStorage.getItem("manabi-mock") || "{}"); Object.assign(state, saved); } catch (e) { /* storage unavailable */ }
+  const persist = () => { try { localStorage.setItem("manabi-mock", JSON.stringify(state)); } catch (e) { /* ignore */ } };
+
+  const nav = document.getElementById("nav");
+  function renderNav() {
+    let g = "", html = "";
+    SCREENS.forEach((sc) => {
+      if (sc.g !== g) { g = sc.g; html += `<div class="grp">${g}</div>`; }
+      html += `<button data-s="${sc.id}" aria-current="${sc.id === state.screen}">${sc.name}<small>${sc.states.length}</small></button>`;
+    });
+    nav.innerHTML = html;
+  }
+  function render() {
+    const sc = SCREENS.find((x) => x.id === state.screen) || SCREENS[0];
+    const st = state.st[sc.id] || sc.states[0][0];
+    const cur = sc.states.find((x) => x[0] === st) || sc.states[0];
+    document.getElementById("title").textContent = sc.name + " · " + cur[1];
+    document.getElementById("states").innerHTML = '<span class="lbl">State</span>' + sc.states.map(([id, label]) => `<button data-st="${id}" aria-pressed="${id === cur[0]}">${label}</button>`).join("");
+    document.getElementById("canvas").innerHTML = sc.render(cur[0]);
+    const notes = document.getElementById("notes");
+    notes.innerHTML = `<h3>Covers</h3><div class="acs">${cur[2].map((a) => `<code>${a}</code>`).join("")}</div>
+      <h3>Implemented in</h3><p class="path">${sc.file}</p>
+      ${sc.notes.length ? `<h3>Rules</h3><ul>${sc.notes.map((n) => `<li>${n}</li>`).join("")}</ul>` : ""}
+      <h3>Review</h3><p>Feedback per screen and state in the chat, e.g. “New vocab · Duplicate: buttons below the title field”.</p>`;
+    document.getElementById("dev-desktop").setAttribute("aria-pressed", state.device === "desktop");
+    document.getElementById("dev-mobile").setAttribute("aria-pressed", state.device === "mobile");
+    renderNav();
+    persist();
+  }
+  nav.addEventListener("click", (e) => { const b = e.target.closest("button[data-s]"); if (b) { state.screen = b.dataset.s; render(); } });
+  document.getElementById("states").addEventListener("click", (e) => { const b = e.target.closest("button[data-st]"); if (b) { state.st[state.screen] = b.dataset.st; render(); } });
+  document.getElementById("dev-desktop").addEventListener("click", () => { state.device = "desktop"; render(); });
+  document.getElementById("dev-mobile").addEventListener("click", () => { state.device = "mobile"; render(); });
+  const setTheme = (t) => {
+    if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
+    ["light", "dark", "auto"].forEach((x) => document.getElementById("th-" + x).setAttribute("aria-pressed", x === t));
+  };
+  ["light", "dark", "auto"].forEach((x) => document.getElementById("th-" + x).addEventListener("click", () => setTheme(x)));
+  render();
+})();
+</script>
