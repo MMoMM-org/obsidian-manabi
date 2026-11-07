@@ -65,7 +65,7 @@ Establishes a build, test and lint foundation on which every later task can run 
   4. Validate: lint and guard test green on the scaffold
   5. Success: zero network APIs in source and bundle `[ref: PRD/AC-8.4]`; no Node APIs or lookbehind `[ref: PRD/AC-18.4]`
 
-- [ ] **T1.5 Traceability gate** `[activity: test-strategy]`
+- [x] **T1.5 Traceability gate** `[activity: test-strategy]`
 
   1. Prime: `[ref: SDD/ADR-14]`; `[ref: SDD/Acceptance Criteria]`
   2. Test: parser extracts 113 ids `AC-N.k` from `requirements.md`; collector finds ids in `it(...)`/`describe(...)` titles under `test/` and in `test/manual/results.md`; report lists uncovered ids
