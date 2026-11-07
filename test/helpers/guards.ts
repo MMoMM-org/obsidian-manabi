@@ -47,7 +47,7 @@ function describeTarget(input: unknown): string {
 	return String(input);
 }
 
-/** Replaces global network entry points with recording, failing stubs. */
+/** Backs AC-8.4 (zero network): replaces global network entry points with recording, failing stubs. */
 export function installNetworkGuard(): void {
 	const target = globalThis as Record<string, unknown>;
 	target["fetch"] = (input: unknown) => Promise.reject(networkViolation("fetch", describeTarget(input)));

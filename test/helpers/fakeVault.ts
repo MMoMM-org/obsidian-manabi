@@ -14,7 +14,6 @@
  *
  * Test-only API: `seed()` (silent population), `failNext()` (one-shot fault
  * injection), `writeLog` (mutating calls), `trashed`, `contentOf()`.
- * `adapter` writes bypass vault events (as on disk until the watcher fires).
  */
 
 import { Events } from "../__mocks__/obsidian/events";
@@ -26,12 +25,10 @@ export type VaultOp =
 	| "read"
 	| "cachedRead"
 	| "modify"
-	| "append"
 	| "process"
 	| "delete"
 	| "trash"
-	| "rename"
-	| "copy";
+	| "rename";
 
 export interface VaultWrite {
 	op: Exclude<VaultOp, "read" | "cachedRead">;
@@ -49,7 +46,6 @@ export class FakeVault extends Events {
 	configDir = ".obsidian";
 	readonly writeLog: VaultWrite[] = [];
 	readonly trashed: string[] = [];
-	readonly adapter = new FakeAdapter(this);
 
 	private readonly root = new TFolder(ROOT_PATH);
 	private readonly entries = new Map<string, TAbstractFile>();
@@ -118,25 +114,12 @@ export class FakeVault extends Events {
 		return [this.root, ...this.entries.values()];
 	}
 
-	getAllFolders(includeRoot = false): TFolder[] {
-		const folders = [...this.entries.values()].filter((f): f is TFolder => f instanceof TFolder);
-		return includeRoot ? [this.root, ...folders] : folders;
-	}
-
 	getFiles(): TFile[] {
 		return [...this.entries.values()].filter((f): f is TFile => f instanceof TFile);
 	}
 
 	getMarkdownFiles(): TFile[] {
 		return this.getFiles().filter((f) => f.extension === "md");
-	}
-
-	static recurseChildren(root: TFolder, cb: (file: TAbstractFile) => unknown): void {
-		cb(root);
-		for (const child of root.children) {
-			if (child instanceof TFolder) FakeVault.recurseChildren(child, cb);
-			else cb(child);
-		}
 	}
 
 	// --- Reads ---
@@ -183,14 +166,6 @@ export class FakeVault extends Events {
 		this.trigger("modify", file);
 	}
 
-	async append(file: TFile, data: string): Promise<void> {
-		this.consumeFailure("append");
-		const current = this.requireContent(file);
-		this.writeContent(file, current + data);
-		this.log({ op: "append", path: file.path });
-		this.trigger("modify", file);
-	}
-
 	async process(file: TFile, fn: (data: string) => string): Promise<string> {
 		this.consumeFailure("process");
 		const next = fn(this.requireContent(file));
@@ -225,19 +200,6 @@ export class FakeVault extends Events {
 		this.reattach(file);
 		this.log({ op: "rename", path: oldPath, newPath });
 		for (const [moved, from] of moves) this.trigger("rename", moved, from);
-	}
-
-	async copy<T extends TAbstractFile>(file: T, newPath: string): Promise<T> {
-		this.consumeFailure("copy");
-		if (!(file instanceof TFile)) throw new Error("FakeVault.copy supports files only");
-		this.assertFree(newPath);
-		this.requireParent(newPath);
-		const copy = this.attach(new TFile(newPath)) as TFile;
-		copy.stat.ctime = this.tick();
-		this.writeContent(copy, this.requireContent(file));
-		this.log({ op: "copy", path: file.path, newPath });
-		this.trigger("create", copy);
-		return copy as unknown as T;
 	}
 
 	// --- Internals ---
@@ -352,40 +314,5 @@ export class FakeVault extends Events {
 		// Content outlives the events so listeners (metadata cache) can report the previous state.
 		for (const e of removed) this.trigger("delete", e);
 		for (const e of removed) this.contents.delete(e.path);
-	}
-}
-
-/** Minimal DataAdapter over the same store; writes fire no vault events. */
-export class FakeAdapter {
-	constructor(private readonly vault: FakeVault) {}
-
-	async exists(path: string): Promise<boolean> {
-		return this.vault.getAbstractFileByPath(path) !== null;
-	}
-
-	async read(path: string): Promise<string> {
-		const content = this.vault.contentOf(path);
-		if (content === undefined) throw enoent(path);
-		return content;
-	}
-
-	async write(path: string, data: string): Promise<void> {
-		this.vault.seed({ [path]: data });
-	}
-
-	async stat(path: string): Promise<{ type: "file" | "folder"; ctime: number; mtime: number; size: number } | null> {
-		const entry = this.vault.getAbstractFileByPath(path);
-		if (entry instanceof TFile) return { type: "file", ...entry.stat };
-		if (entry instanceof TFolder) return { type: "folder", ctime: 0, mtime: 0, size: 0 };
-		return null;
-	}
-
-	async list(path: string): Promise<{ files: string[]; folders: string[] }> {
-		const folder = this.vault.getFolderByPath(path);
-		if (!folder) throw enoent(path);
-		return {
-			files: folder.children.filter((c) => c instanceof TFile).map((c) => c.path),
-			folders: folder.children.filter((c) => c instanceof TFolder).map((c) => c.path),
-		};
 	}
 }
