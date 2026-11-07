@@ -19,7 +19,7 @@ import { assetBuildOptions } from "../../esbuild.shared.mjs";
 const FIXTURE_DIR = path.resolve(__dirname, "../fixtures/build");
 const JAPANESE_LITERAL = "日本語のテンプレート";
 
-describe("production bundle", () => {
+describe("bundled assets", () => {
 	let outDir: string;
 
 	beforeEach(() => {
@@ -30,7 +30,7 @@ describe("production bundle", () => {
 		rmSync(outDir, { recursive: true, force: true });
 	});
 
-	it("build/main.js contains the literal Japanese string from the bundled fixture", async () => {
+	it("keeps Japanese text as literal UTF-8 when bundling a fixture with the production asset options", async () => {
 		const outfile = path.join(outDir, "main.js");
 
 		await esbuild.build({

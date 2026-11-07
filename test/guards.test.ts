@@ -24,7 +24,6 @@ import { pluginBuildOptions } from "../esbuild.shared.mjs";
 import { PLUGIN_SHIM_PATH, scanBundle, scanSource, type StaticGuardRule } from "./helpers/staticGuards";
 
 const REPO_ROOT = path.resolve(__dirname, "..");
-const PLUGIN_SHIM = PLUGIN_SHIM_PATH;
 
 interface ForbiddenSample {
 	rule: StaticGuardRule;
@@ -76,7 +75,7 @@ const CLEAN_SAMPLES: Array<{ name: string; code: string; path: string }> = [
 	},
 	{ name: "lookahead and named groups", code: "const re = /(?=a)(?<word>b)/;", path: "src/core/x.ts" },
 	{ name: "obsidian import outside core", code: 'import { TFile } from "obsidian";', path: "src/services/x.ts" },
-	{ name: "app.plugins in the PluginShim", code: "const p = this.app.plugins;", path: PLUGIN_SHIM },
+	{ name: "app.plugins in the PluginShim", code: "const p = this.app.plugins;", path: PLUGIN_SHIM_PATH },
 	{ name: "words that only contain a forbidden name", code: "const prefetched = fetchedAt;", path: "src/ui/x.ts" },
 	{ name: "relative imports", code: 'import { nk } from "../core/normalize";', path: "src/services/x.ts" },
 ];
@@ -235,6 +234,16 @@ describe("ESLint guard rules", () => {
 			code: 'import { request } from "obsidian";\nexport const r = request;',
 			ruleId: "no-restricted-imports",
 		},
+		{
+			title: "AC-8.4 request on the obsidian namespace",
+			code: 'import * as o from "obsidian";\nexport const r = o.request("x");',
+			ruleId: "no-restricted-syntax",
+		},
+		{
+			title: "AC-8.4 requestUrl on the obsidian namespace",
+			code: 'import * as o from "obsidian";\nexport const r = o.requestUrl("x");',
+			ruleId: "no-restricted-syntax",
+		},
 		{ title: "AC-8.4 sendBeacon", code: 'navigator.sendBeacon("x");', ruleId: "no-restricted-syntax" },
 		{
 			title: "innerHTML read",
@@ -287,11 +296,11 @@ describe("ESLint guard rules", () => {
 
 	it("allows app.plugins in the PluginShim", async () => {
 		const code = "export const f = (p: { app: { plugins: unknown } }): unknown => p.app.plugins;";
-		expect(await guardErrors(code, PLUGIN_SHIM)).toEqual([]);
+		expect(await guardErrors(code, PLUGIN_SHIM_PATH)).toEqual([]);
 	});
 
 	it("keeps the network guard in the PluginShim", async () => {
-		expect(await guardErrors('void window.fetch("x");', PLUGIN_SHIM)).toContain("no-restricted-syntax");
+		expect(await guardErrors('void window.fetch("x");', PLUGIN_SHIM_PATH)).toContain("no-restricted-syntax");
 	});
 
 	it("allows obsidian imports outside src/core", async () => {

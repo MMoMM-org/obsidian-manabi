@@ -52,9 +52,10 @@ const coreImports = [
 	},
 ];
 
-const NETWORK_NAME = "/^(fetch|XMLHttpRequest|WebSocket|EventSource|requestUrl|sendBeacon)$/";
+/** `request` is Obsidian's; it is reached as `o.request` through `import * as o from "obsidian"`. */
+const NETWORK_NAME = "/^(fetch|XMLHttpRequest|WebSocket|EventSource|requestUrl|request|sendBeacon)$/";
 
-/** Network APIs reached as properties: window.fetch, window["fetch"], obsidian.requestUrl, navigator.sendBeacon. */
+/** Network APIs reached as properties: window.fetch, window["fetch"], o.requestUrl, o.request, navigator.sendBeacon. */
 const NETWORK_MEMBER = {
 	selector: `MemberExpression:matches([property.name=${NETWORK_NAME}], [property.value=${NETWORK_NAME}])`,
 	message: NO_NETWORK,

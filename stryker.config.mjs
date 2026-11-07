@@ -17,14 +17,16 @@ export default {
 	htmlReporter: { fileName: "reports/mutation/index.html" },
 	tempDirName: ".stryker-tmp",
 	// Keep the sandbox copy to what tests need; the docker home holds live,
-	// rotating files that vanish mid-copy.
+	// rotating files that vanish mid-copy. Docs stay out except the PRD, which
+	// the traceability gate reads (`/docs/**` so the re-include can apply).
 	ignorePatterns: [
 		"/claude-docker/",
 		"/claude-docker-home/",
 		"/build/",
 		"/coverage/",
 		"/reports/",
-		"/docs/",
+		"/docs/**",
+		"!/docs/XDD/specs/**/requirements.md",
 		"/test/Manabi/",
 		"/test/live/",
 	],

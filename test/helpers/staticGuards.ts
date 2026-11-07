@@ -71,7 +71,6 @@ const SOURCE_GUARDS: PatternGuard[] = [
 	},
 ];
 
-
 const MODULE_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["'`]([^"'`]+)["'`]/g;
 const URL_PATTERN = /https?:\/\/[^\s"'`<>()\\]+/g;
 
