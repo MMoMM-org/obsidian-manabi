@@ -3,6 +3,67 @@ import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+/*
+ * Static guards (SDD ADR-13, System-Wide Patterns / Security; PRD AC-8.4,
+ * AC-18.4). `test/guards.test.ts` lints samples against these rules and scans
+ * `src/` and the production bundle with a text scanner as a second layer.
+ */
+const SOURCE_FILES = ["src/**/*.ts"];
+const CORE_FILES = ["src/core/**/*.ts"];
+const PLUGIN_SHIM = "src/adapters/PluginShim.ts";
+
+const NO_NETWORK = "Manabi contacts no hosts (ADR-13, PRIVACY.md). A network feature needs an ADR first.";
+const NO_HTML_SINK = "Build DOM with createEl/setText (SDD Security); HTML strings are forbidden.";
+
+/** Severity raised to error; keeps the obsidianmd entries (app, fetch, localStorage). */
+const restrictedGlobals = [
+	"error",
+	{ name: "app", message: "Avoid using the global app object. Instead use the reference provided by your plugin instance." },
+	{ name: "fetch", message: NO_NETWORK },
+	{ name: "localStorage", message: "Prefer `App#saveLocalStorage` / `App#loadLocalStorage` functions to write / read localStorage data that's unique to a vault." },
+	{ name: "XMLHttpRequest", message: NO_NETWORK },
+	{ name: "WebSocket", message: NO_NETWORK },
+	{ name: "EventSource", message: NO_NETWORK },
+];
+
+const restrictedHtmlProperties = [
+	"error",
+	{ property: "innerHTML", message: NO_HTML_SINK },
+	{ property: "outerHTML", message: NO_HTML_SINK },
+	{ property: "insertAdjacentHTML", message: NO_HTML_SINK },
+];
+
+const ELECTRON_IMPORT = { name: "electron", message: "Desktop-only: Manabi runs on mobile too (AC-18.4)." };
+
+const sourceImports = [
+	"error",
+	{ paths: [{ name: "obsidian", importNames: ["requestUrl", "request"], message: NO_NETWORK }, ELECTRON_IMPORT] },
+];
+
+/** `src/core` is pure (no Obsidian, no DOM): ADR-14 tests it in a node env. */
+const coreImports = [
+	"error",
+	{
+		paths: [
+			{ name: "obsidian", message: "src/core is pure: pass data in, keep Obsidian in services/adapters." },
+			ELECTRON_IMPORT,
+		],
+		patterns: [{ group: ["obsidian/*"], message: "src/core is pure: no Obsidian imports." }],
+	},
+];
+
+/** Network APIs reached as properties: window.fetch, activeWindow.fetch, obsidian.requestUrl, navigator.sendBeacon. */
+const NETWORK_MEMBER = {
+	selector: "MemberExpression[property.name=/^(fetch|XMLHttpRequest|WebSocket|EventSource|requestUrl|sendBeacon)$/]",
+	message: NO_NETWORK,
+};
+
+const APP_PLUGINS = {
+	selector:
+		"MemberExpression:matches([property.name='plugins'], [property.value='plugins']):matches([object.name='app'], [object.property.name='app'])",
+	message: `Only ${PLUGIN_SHIM} touches app.plugins (ADR-13).`,
+};
+
 export default tseslint.config(
 	{
 		languageOptions: {
@@ -20,6 +81,28 @@ export default tseslint.config(
 	},
 	...tseslint.configs.recommendedTypeChecked,
 	...obsidianmd.configs.recommended,
+	{
+		files: SOURCE_FILES,
+		rules: {
+			"no-restricted-globals": restrictedGlobals,
+			"no-restricted-properties": restrictedHtmlProperties,
+			"no-restricted-imports": sourceImports,
+			"no-restricted-syntax": ["error", NETWORK_MEMBER, APP_PLUGINS],
+			"obsidianmd/no-nodejs-modules": "error",
+		},
+	},
+	{
+		files: CORE_FILES,
+		rules: {
+			"no-restricted-imports": coreImports,
+		},
+	},
+	{
+		files: [PLUGIN_SHIM],
+		rules: {
+			"no-restricted-syntax": ["error", NETWORK_MEMBER],
+		},
+	},
 	globalIgnores([
 		"node_modules",
 		"dist",

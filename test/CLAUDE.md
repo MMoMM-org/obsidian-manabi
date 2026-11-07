@@ -31,6 +31,10 @@
 - Guards (`helpers/guards.ts`, `setup/guards.ts`): `requestUrl`/`fetch` calls and
   throwing event listeners fail the test even if swallowed; consume intended ones
   with `takeGuardViolations()`.
+- Static guards (`helpers/staticGuards.ts`, `guards.test.ts`): text scan of `src/`
+  and of a fresh production bundle (built from `pluginBuildOptions` in
+  `esbuild.shared.mjs`) plus the matching ESLint rules. A new doc URL in the
+  bundle must be added to `BUNDLE_URL_ALLOWLIST` explicitly.
 - Reset is automatic after each jsdom test (Platform, NFC switch, Notice log).
 - Lifecycle cleanup: `_runCleanup()` on any Component/Plugin runs the unload path.
 

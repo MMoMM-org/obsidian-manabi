@@ -1,3 +1,5 @@
+import { builtinModules } from "node:module";
+
 /**
  * esbuild asset options shared by the plugin build (esbuild.config.mjs) and
  * the bundle smoke test (test/build/bundle.test.ts), so both bundle assets
@@ -19,4 +21,38 @@ export const assetBuildOptions = {
 		// Bundled note templates are imported as plain strings.
 		".md": "text",
 	},
+};
+
+/**
+ * Plugin bundle options shared by the build (esbuild.config.mjs) and the
+ * static-guard bundle scan (test/guards.test.ts), so the scan inspects exactly
+ * what ships. Mode-specific options (minify, sourcemap, outfile, plugins) stay
+ * with the caller.
+ *
+ * @type {import("esbuild").BuildOptions}
+ */
+export const pluginBuildOptions = {
+	entryPoints: ["src/main.ts"],
+	bundle: true,
+	external: [
+		"obsidian",
+		"electron",
+		"@codemirror/autocomplete",
+		"@codemirror/collab",
+		"@codemirror/commands",
+		"@codemirror/language",
+		"@codemirror/lint",
+		"@codemirror/search",
+		"@codemirror/state",
+		"@codemirror/view",
+		"@lezer/common",
+		"@lezer/highlight",
+		"@lezer/lr",
+		...builtinModules,
+		...builtinModules.map((m) => `node:${m}`),
+	],
+	format: "cjs",
+	target: "es2018",
+	treeShaking: true,
+	...assetBuildOptions,
 };
