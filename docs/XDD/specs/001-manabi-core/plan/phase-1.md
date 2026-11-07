@@ -70,7 +70,7 @@ Establishes a build, test and lint foundation on which every later task can run 
   1. Prime: `[ref: SDD/ADR-14]`; `[ref: SDD/Acceptance Criteria]`
   2. Test: parser extracts 113 ids `AC-N.k` from `requirements.md`; collector finds ids in `it(...)`/`describe(...)` titles under `test/` and in `test/manual/results.md`; report lists uncovered ids
   3. Implement: `test/traceability.test.ts` (report mode by default; strict when `TRACEABILITY_STRICT=1`, made default in T7.6); `test/manual/results.md` skeleton with the manual ACs (18.1, 18.3, 18.4)
-  4. Validate: test runs and prints all 113 as uncovered
+  4. Validate: test runs and prints the uncovered ACs (at the end of Phase 1: 2/113 covered, AC-8.4 and AC-18.4 via T1.4 titles)
   5. Success: every AC will be traceable to a test or manual record `[ref: SDD/Quality Requirements/Test gates]`
 
 - [ ] **T1.6 Phase Validation** `[activity: validate]`

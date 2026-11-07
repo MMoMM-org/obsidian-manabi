@@ -216,13 +216,14 @@ data:
 ```bash
 Install: npm install
 Dev:     npm run dev            # esbuild watch, deploys into test/Manabi (hot reload)
-Test:    npm test               # vitest (unit + mock integration)
+Test:    npm test               # vitest projects: pure (node: test/core, test/kinds) + dom (jsdom: rest)
+Types:   npm run typecheck      # tsc for src and tests (tsconfig.test.json)
 Live:    npm run test:live      # vitest live config (harness to be built, see Testing)
-Lint:    npm run lint           # eslint obsidianmd + stylelint
+Lint:    npm run lint           # eslint obsidianmd + stylelint, --max-warnings 0
 Build:   npm run build          # tsc --noEmit + esbuild production → build/
 Coverage: npm run test:coverage   # needs @vitest/coverage-v8
-Mutation: npm run test:mutation   # Stryker (NEW script)
-Perf:     npm run test:perf       # budgets in test/perf (NEW script)
+Mutation: npm run test:mutation   # Stryker, vitest runner (needs Node 22+)
+Perf:     npm run test:perf       # vitest --mode perf: budgets in test/perf only
 ```
 
 ## Solution Strategy
@@ -359,7 +360,7 @@ graph LR
 │   │   │   ├── VocabCard.ts WordForms.ts BookChapters.ts ChapterNotes.ts CollectionNotes.ts VerbList.ts Actions.ts Home.ts
 │   │   │   └── shared.ts              # internal-link element, empty/missing/error states, row cap
 │   │   ├── modals/ TypePicker.ts SetupModal.ts (incl. folder-names step) InitPreview.ts InitReport.ts TemplateDiff.ts RollbackReport.ts Confirm.ts
-│   │   ├── settings/SettingsTab.ts    # MODIFY: getSettingDefinitions(); display() removed
+│   │   ├── settings/SettingsTab.ts    # MOVE from src/settings/ + extend (minimal declarative tab since T1.1)
 │   │   ├── settings/HeaderSection.ts  # MOVE from src/settings/ (render item)
 │   │   └── commands.ts                # commands, ribbon, file/editor menus
 │   ├── assets/templates/*.md          # NEW: bundled default templates (one per kind + home)
@@ -367,7 +368,12 @@ graph LR
 │   └── types/index.ts                 # DELETE: replaced by core/settings.ts
 ├── test/
 │   ├── __mocks__/obsidian.ts          # MODIFY: behavioural fake (see Testing strategy)
-│   ├── helpers/ fakeVault.ts makeApp.ts formHarness.ts ime.ts makeVault.ts
+│   ├── helpers/ fakeVault.ts makeApp.ts formHarness.ts ime.ts makeVault.ts guards.ts staticGuards.ts
+│   ├── __mocks__/obsidian/*.ts        # NEW (T1.3): behavioural fake split per concern, re-exported by __mocks__/obsidian.ts
+│   ├── setup/ guards.ts dom.ts        # NEW (T1.3): runtime guards (network, listener errors), DOM setup
+│   ├── traceability/ lib.ts lib.test.ts  # NEW (T1.5): AC parser and collectors
+│   ├── build/ config/ fixtures/       # NEW (T1.1/T1.2): bundle, manifest, md-import, environment tests
+│   ├── tsconfig.json                  # NEW: editor config for tests (extends tsconfig.test.json)
 │   ├── guards.test.ts                 # NEW: static guards (network, innerHTML, lookbehind, node imports, app.plugins)
 │   ├── perf/*.test.ts                 # NEW: performance budgets (run via `npm run test:perf`)
 │   ├── example.test.ts                # DELETE: scaffold placeholder
@@ -376,7 +382,8 @@ graph LR
 │   ├── traceability.test.ts           # every AC-N.k has a test or manual record
 │   ├── manual/results.md              # manual AC records per release
 │   └── live/                          # NEW: CDP-driven live tests
-├── esbuild.config.mjs                 # MODIFY: ".md": "text", charset: "utf8"
+├── esbuild.config.mjs                 # MODIFY: uses shared options
+├── esbuild.shared.mjs                 # NEW (T1.1/T1.4): charset utf8, loaders, pluginBuildOptions shared by build and bundle scan
 ├── vitest.config.ts                   # MODIFY: md-as-text plugin, projects (node/jsdom, `extends: true`), coverage thresholds
 ├── stryker.config.mjs                 # NEW: mutation testing (vitest runner) for core/ and kinds/
 ├── package.json                       # MODIFY: deps, scripts test:mutation, test:perf, typecheck incl. tsconfig.test.json, lint --max-warnings 0
@@ -1204,10 +1211,8 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 ## Risks and Technical Debt
 
 ### Known Technical Issues
-- `manifest.json` `minAppVersion` is 1.5.7; scaffold `SettingsTab.display()` and shallow settings merge must be replaced.
-- vitest cannot import `.md` until the `md-as-text` plugin is added; the obsidian mock has no working events, `ItemView`, `getSettingDefinitions`, `process`/`processFrontMatter` behaviour.
+- Resolved in Phase 1 (T1.1–T1.3): `minAppVersion` 1.13.1; scaffold settings tab is declarative (`display()` removed); vitest imports `.md`; behavioural Obsidian fake in `test/__mocks__/obsidian/` and `test/helpers/`; `@codemirror/language`, `@lezer/common`, `wanakana` installed, `obsidian` pinned as devDependency. Still open: shallow settings merge in `main.ts` (replaced by `core/settings.ts` migrate in T2.2).
 - Live harness (`test/live/`) does not exist; `vitest.live.config.ts` has timeouts but no driver.
-- `@codemirror/language`, `@lezer/common`, `wanakana` not yet installed; `obsidian` only a peer dependency.
 - Source data is mixed (`コーヒー.md` has macron romaji `kōhi`; `next_chapter` stored as string): readers coerce, settings never rewrite values.
 
 ### Technical Debt

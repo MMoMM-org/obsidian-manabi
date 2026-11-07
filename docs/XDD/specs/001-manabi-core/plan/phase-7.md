@@ -75,7 +75,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 
   1. Prime: `[ref: SDD/Quality Requirements/Test gates]`; `[ref: PRD/Success Metrics]`; Obsidian community submission rules
   2. Test: traceability strict by default (113/113); coverage thresholds; Stryker core ≥ 85 %, kinds ≥ 80 %; bundle scan; developer scorecard ≥ 90 with no failures
-  3. Implement: flip `TRACEABILITY_STRICT` default; strict mode also fails on AC ids in tests that do not exist in requirements.md and on manual ACs with any unrecorded device row (follow-ups from T1.5); CI job for coverage + guard + traceability; README (features, works-well-with, privacy, schema overview, migration note for Templater vaults), `docs/configuration.md` from the settings definitions; update `docs/ai/memory/*`
+  3. Implement: flip `TRACEABILITY_STRICT` default; strict mode also fails on AC ids in tests that do not exist in requirements.md and on manual ACs with any unrecorded device row; manual ACs (18.1, 18.3, 18.4) count only through recorded rows in `test/manual/results.md`, not through automated test titles (follow-ups from T1.5 and the Phase 1 check); CI job for coverage + guard + traceability; README (features, works-well-with, privacy, schema overview, migration note for Templater vaults), `docs/configuration.md` from the settings definitions; update `docs/ai/memory/*`
   4. Validate: `npm run build`, `npm test`, `npm run test:coverage`, `npm run lint` all green; live suite green
   5. Success: release go/no-go criteria met `[ref: SDD/Quality Requirements]` `[ref: PRD/Success Metrics]`
 

@@ -126,12 +126,14 @@ When implementation requires changes from the specification:
 ```bash
 # Testing
 npm test                    # vitest: unit (node) + mock integration (jsdom)
+npm run test:mutation       # Stryker (Node 22+)
+npm run test:perf           # performance budgets (--mode perf)
 npm run test:coverage       # with per-glob thresholds
 npm run test:live           # live Obsidian via CDP (Phase 7)
 
 # Quality
 npm run lint                # eslint obsidianmd + stylelint
-npm run typecheck           # tsc --noEmit
+npm run typecheck           # tsc for src and tests
 
 # Full validation
 npm run build               # tsc + esbuild production (build/)

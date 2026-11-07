@@ -118,4 +118,4 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
 
 - [ ] **T2.11 Phase Validation** `[activity: validate]`
 
-  - Run all Phase 2 tests; coverage `core/**` ≥ 95 % lines / 90 % branches; Stryker on `core/**` ≥ 85 %. Stryker has one global break threshold (80, set in T1.2): enforce the core 85 % and the 90 % module targets with separate runs (`--mutate` per glob and per-run `--thresholds.break`). Lint confirms no `obsidian` import in `src/core`. Commit.
+  - Run all Phase 2 tests; coverage `core/**` ≥ 95 % lines / 90 % branches; Stryker on `core/**` ≥ 85 %. Stryker has one global break threshold (80, set in T1.2): enforce the core 85 % and the 90 % module targets with separate runs (`--mutate` per glob and per-run `--thresholds.break`). Lint confirms no `obsidian` import in `src/core`. Prove the coverage thresholds bite: one deliberate-failure check once the first `src/core` file exists. Commit.
