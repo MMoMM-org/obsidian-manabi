@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Foundation and tooling"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -73,6 +73,6 @@ Establishes a build, test and lint foundation on which every later task can run 
   4. Validate: test runs and prints the uncovered ACs (at the end of Phase 1: 2/113 covered, AC-8.4 and AC-18.4 via T1.4 titles)
   5. Success: every AC will be traceable to a test or manual record `[ref: SDD/Quality Requirements/Test gates]`
 
-- [ ] **T1.6 Phase Validation** `[activity: validate]`
+- [x] **T1.6 Phase Validation** `[activity: validate]`
 
   - Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`. Verify deps and versions match SDD Deployment View. Commit.
