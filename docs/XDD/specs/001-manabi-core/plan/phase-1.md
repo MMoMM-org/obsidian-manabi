@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Foundation and tooling"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -32,12 +32,13 @@ phase: 1
 
 Establishes a build, test and lint foundation on which every later task can run TDD, including `.md` template imports, a behavioural Obsidian fake and static guards for privacy, security and mobile.
 
-- [ ] **T1.1 Dependencies, build and manifest** `[activity: build-platform]`
+- [x] **T1.1 Dependencies, build and manifest** `[activity: build-platform]`
 
   1. Prime: `[ref: SDD/Deployment View]`; `[ref: SDD/Implementation Gotchas]` (charset utf8); current `esbuild.config.mjs`, `manifest.json`, `package.json`, `versions.json`
   2. Test: a build smoke test asserts `build/main.js` contains a literal Japanese string from a bundled `.md` fixture (not `\u` escapes); `manifest.json` minAppVersion is `1.13.1`; `version-bump.mjs` writes `manifest.minAppVersion` into `versions.json` (no hand-edited entry)
   3. Implement: add `wanakana@5.3.1` (exact, dependency), devDeps `obsidian@1.14.4` (exact), `@codemirror/language`, `@lezer/common`, `yaml`, `fast-check`, `@vitest/coverage-v8` (3.2.x), `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`; scripts `test:mutation`, `test:perf`; `typecheck` also runs `tsc -p tsconfig.test.json --noEmit`; `lint` with `--max-warnings 0`; peer `obsidian >=1.13.1`; esbuild `loader[".md"] = "text"`, `charset: "utf8"`; `declare module "*.md"` in `src/types/assets.d.ts`; local `declare module "wanakana"` only if the package ships no types
   4. Validate: `npm run build`, `npm run typecheck`, `npm run lint` green
+  - Deviation (2026-11-07): `lint --max-warnings 0` failed on the scaffold `display()` settings tab and obsidianmd rules may not be suppressed (inline disable forbidden by the plugin config, config override blocked by the repo hook), so the scaffold tab moves to a minimal `getSettingDefinitions()` here; T5.6 extends it.
   5. Success: bundled templates keep Japanese text unescaped `[ref: SDD/Implementation Gotchas]`; manifest targets 1.13.1 `[ref: SDD/ADR-10]`
 
 - [ ] **T1.2 Test runner configuration** `[activity: test-strategy]`
