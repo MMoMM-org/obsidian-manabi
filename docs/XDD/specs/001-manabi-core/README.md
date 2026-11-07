@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-06 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-11-07 |
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
 | solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
-| plan/ | in_progress | Incremental tier |
+| plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -66,6 +66,7 @@
 | 2026-11-07 | Romaji-to-kana typing help on reading fields in v1, optional, off by default; icons text/emoji only in v1 | User choice (PRD flow step 5) |
 | 2026-11-07 | Additions beyond the PRD text, accepted: `open-home` command, linker off above 500 KB per note, form drafts survive restart | Small, justified by performance and mobile reliability |
 | 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
+| 2026-11-07 | Specification finalized — readiness HIGH | PRD, SDD (14 ADRs) and plan complete; validation findings resolved; next: /implement 001 |
 
 ## Context
 
