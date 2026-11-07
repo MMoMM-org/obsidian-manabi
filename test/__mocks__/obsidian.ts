@@ -99,7 +99,7 @@ export class Plugin extends Component {
 	}
 
 	loadData = vi.fn(async () => ({}));
-	saveData = vi.fn(async () => {});
+	saveData = vi.fn(async (_data?: unknown) => {});
 	addRibbonIcon = vi.fn(() => document.createElement("div"));
 	addStatusBarItem = vi.fn(() => ({ setText: vi.fn() }));
 	addCommand = vi.fn();
@@ -147,7 +147,7 @@ export class Notice {
 }
 
 export class Setting {
-	settingEl = document.createElement("div");
+	settingEl = augmentEl(document.createElement("div"));
 	nameEl = document.createElement("div");
 	descEl = augmentEl(document.createElement("div"));
 	private _containerEl: HTMLElement;
@@ -276,9 +276,28 @@ export class PluginSettingTab {
 	app: App;
 	plugin: Plugin;
 	containerEl = makeObsidianEl("div");
+	settingItems: unknown[] = [];
 	constructor(app: App, plugin: Plugin) {
 		this.app = app;
 		this.plugin = plugin;
+	}
+	/** Declarative settings API (Obsidian >= 1.13): defaults only. */
+	getSettingDefinitions(): unknown[] {
+		return [];
+	}
+	update(): void {
+		this.settingItems = this.getSettingDefinitions();
+	}
+	refreshDomState(): void {}
+	getControlValue(key: string): unknown {
+		return this._settings()[key];
+	}
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		this._settings()[key] = value;
+		await this.plugin.saveData(this._settings());
+	}
+	private _settings(): Record<string, unknown> {
+		return ((this.plugin as unknown as { settings?: Record<string, unknown> }).settings ??= {});
 	}
 	display() {}
 	hide() {}

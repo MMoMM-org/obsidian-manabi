@@ -1,8 +1,20 @@
 import type ManabiPlugin from "main";
-import { type App, PluginSettingTab, Setting } from "obsidian";
+import {
+	type App,
+	PluginSettingTab,
+	type Setting,
+	type SettingDefinitionItem,
+} from "obsidian";
+import type { PluginSettings } from "types/index";
 
 import { HeaderSection } from "./HeaderSection";
 
+type SettingKey = keyof PluginSettings;
+
+/**
+ * Declarative settings tab (Obsidian >= 1.13). Scaffold only: the full
+ * settings model replaces these definitions in plan task T5.6.
+ */
 export class SettingsTab extends PluginSettingTab {
 	plugin: ManabiPlugin;
 	private readonly header: HeaderSection;
@@ -13,25 +25,47 @@ export class SettingsTab extends PluginSettingTab {
 		this.header = new HeaderSection({ plugin });
 	}
 
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
-		containerEl.addClass("mnb-settings");
-
-		const headerEl = containerEl.createDiv({ cls: "mnb-settings-header" });
-		this.header.render(headerEl);
-
-		new Setting(containerEl)
-			.setName("Example setting")
-			.setDesc("A placeholder setting to demonstrate the pattern.")
-			.addText((text) =>
-				text
-					.setPlaceholder("Enter a value")
-					.setValue(this.plugin.settings.exampleSetting)
-					.onChange(async (value) => {
-						this.plugin.settings.exampleSetting = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+		return [
+			{
+				name: "Manabi",
+				searchable: false,
+				render: (setting) => this.renderHeader(setting),
+			},
+			{
+				name: "Example setting",
+				desc: "A placeholder setting to demonstrate the pattern.",
+				control: {
+					type: "text",
+					key: "exampleSetting",
+					placeholder: "Enter a value",
+				},
+			},
+		];
 	}
+
+	getControlValue(key: string): unknown {
+		return isSettingKey(this.plugin.settings, key)
+			? this.plugin.settings[key]
+			: undefined;
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (!isSettingKey(this.plugin.settings, key) || typeof value !== "string") {
+			return;
+		}
+		this.plugin.settings[key] = value;
+		await this.plugin.saveSettings();
+	}
+
+	private renderHeader(setting: Setting): void {
+		const { settingEl } = setting;
+		settingEl.empty();
+		settingEl.addClass("mnb-settings-header");
+		this.header.render(settingEl);
+	}
+}
+
+function isSettingKey(settings: PluginSettings, key: string): key is SettingKey {
+	return Object.prototype.hasOwnProperty.call(settings, key);
 }
