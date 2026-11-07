@@ -8,6 +8,9 @@
  *   create/modify; `deleted` with the previous cache; nothing on rename (the
  *   cache simply moves — SDD Implementation Gotchas).
  * - `resolvedLinks` / `unresolvedLinks` are not computed.
+ * - Divergence: the fake updates the cache synchronously on create/modify;
+ *   real Obsidian indexes asynchronously, so services must not rely on a
+ *   fresh `getFileCache()` right after a write.
  */
 
 import { Events } from "./events";

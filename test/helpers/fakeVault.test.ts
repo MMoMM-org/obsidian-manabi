@@ -193,6 +193,23 @@ describe("FakeVault rename and delete", () => {
 		expect(log).toEqual(["rename New <- Old", "rename New/sub <- Old/sub", "rename New/sub/a.md <- Old/sub/a.md"]);
 	});
 
+	it.each([["Old", "Old"], ["Old", "Old/sub/Old"]])("rename of %s to %s (itself or inside itself) throws and leaves the vault intact", async (from, to) => {
+		const vault = new FakeVault();
+		vault.seed({ "Old/sub/a.md": "a" });
+		const log = recordEvents(vault);
+		const folder = vault.getFolderByPath(from);
+		if (!folder) throw new Error("seed failed");
+
+		await expect(vault.rename(folder, to)).rejects.toThrow(/into itself/);
+
+		expect(folder.path).toBe("Old");
+		expect(vault.getFileByPath("Old/sub/a.md")?.parent?.path).toBe("Old/sub");
+		expect(vault.contentOf("Old/sub/a.md")).toBe("a");
+		expect(vault.getAllLoadedFiles().map((f) => f.path).sort()).toEqual(["/", "Old", "Old/sub", "Old/sub/a.md"]);
+		expect(vault.writeLog).toEqual([]);
+		expect(log).toEqual([]);
+	});
+
 	it("rename onto an existing path throws", async () => {
 		const vault = new FakeVault();
 		vault.seed({ "a.md": "a", "b.md": "b" });

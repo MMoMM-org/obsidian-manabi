@@ -11,6 +11,13 @@
  *   spelling (callers normalise via `normalizePath`).
  * - `create`, `modify`, `delete`, `rename` events fire synchronously after the
  *   change; `stat.mtime` strictly increases on every write.
+ * - `rename` rejects a destination equal to or inside the source before any
+ *   mutation.
+ *
+ * Known stricter than (or unverified against) Obsidian:
+ * - `create` / `createFolder` require the parent folder to exist.
+ * - `delete(folder)` without `force` throws when the folder is not empty
+ *   (real Obsidian's behaviour here is unverified).
  *
  * Test-only API: `seed()` (silent population), `failNext()` (one-shot fault
  * injection), `writeLog` (mutating calls), `trashed`, `contentOf()`.
@@ -191,6 +198,9 @@ export class FakeVault extends Events {
 	async rename(file: TAbstractFile, newPath: string): Promise<void> {
 		this.consumeFailure("rename");
 		this.requireAttached(file);
+		if (newPath === file.path || newPath.startsWith(`${file.path}/`)) {
+			throw new Error(`Cannot move '${file.path}' into itself: '${newPath}'`);
+		}
 		this.assertFree(newPath, "Destination file already exists!");
 		this.requireParent(newPath);
 		const oldPath = file.path;
