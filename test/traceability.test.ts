@@ -11,7 +11,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectFromTests, collectManual, computeUncovered, formatReport, gateFailure, parseRequirements } from "./traceability/lib";
+import {
+	EXPECTED_AC_COUNT,
+	collectFromTests,
+	collectManual,
+	computeUncovered,
+	formatReport,
+	gateFailure,
+	parseRequirements,
+} from "./traceability/lib";
 
 const ROOT = path.resolve(__dirname, "..");
 const REQUIREMENTS = path.join(ROOT, "docs/XDD/specs/001-manabi-core/requirements.md");
@@ -32,7 +40,7 @@ describe("traceability gate", () => {
 
 		console.log(`${formatReport(all, uncovered)}\n  Mode: ${STRICT ? "strict" : "report (TRACEABILITY_STRICT=1 to enforce)"}`);
 
-		expect(all).toHaveLength(113);
+		expect(all).toHaveLength(EXPECTED_AC_COUNT);
 		expect(gateFailure(uncovered, STRICT)).toBeNull();
 	});
 });

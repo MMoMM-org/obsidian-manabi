@@ -55,3 +55,6 @@
 - `traceability.test.ts` maps every PRD AC (`AC-N.k`) to an `it`/`test`/`describe`
   title naming the id or a dated pass/fail row in `manual/results.md`. Report mode
   by default; `TRACEABILITY_STRICT=1 npm test` fails on any uncovered AC.
+- The title must be a string literal passed directly to the call (modifiers,
+  `.each(...)` and tagged-template tables are fine); titles from variables,
+  comments and strings inside test bodies are not counted.

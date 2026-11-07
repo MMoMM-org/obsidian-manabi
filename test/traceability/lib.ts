@@ -4,17 +4,32 @@
  * title or carry a recorded manual result. Test tooling only — never shipped.
  */
 
+/** Number of PRD acceptance criteria (requirements.md, spec 001). */
+export const EXPECTED_AC_COUNT = 113;
+
+const LINE_BREAK = /\r?\n/;
 const FEATURE_HEADING = /^#### Feature (\d+):/;
-const CRITERION_BULLET = /^ {2}- \[[ x]\] /;
+const CRITERION_BULLET = /^ {2}- \[[ xX]\] /;
 const SECTION_HEADING = /^#{1,4} /;
 const AC_ID = /AC-\d+\.\d+/g;
 
+/** Wraps the index of a masked string literal (see {@link maskLiterals}). */
+const MARK = "\u0000";
+const QUOTES = new Set(["\"", "'", "`"]);
+
 /**
- * A test-API call (`it`, `test`, `describe`, with modifiers such as `.skip` or
- * `.each(table)`) followed by its title literal. Group 2 is the title text.
+ * A test-API call (`it`, `test`, `describe`) on masked code, with modifiers
+ * such as `.skip`, `.each(table)` (up to two levels of nested parentheses) or a
+ * tagged-template table, followed directly by a literal title. Group 1 is the
+ * title's literal index. Not preceded by `.`, a word character or `$`, so
+ * `re.test(...)` and `suite.it(...)` do not count.
  */
-const TITLED_CALL =
-	/\b(?:it|test|describe)(?:\.\w+(?:\([^()]*\))?)*\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+const TITLED_CALL = new RegExp(
+	String.raw`(?<![.\w$])(?:it|test|describe)` +
+		String.raw`(?:\.\w+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|${MARK}\d+${MARK})?)*` +
+		String.raw`\(\s*${MARK}(\d+)${MARK}`,
+	"g",
+);
 
 const RECORDED_RESULT = /^(?:pass|fail)\b/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,7 +39,7 @@ export function parseRequirements(markdown: string): string[] {
 	const ids: string[] = [];
 	let feature: string | null = null;
 	let bullet = 0;
-	for (const line of markdown.split("\n")) {
+	for (const line of markdown.split(LINE_BREAK)) {
 		const heading = FEATURE_HEADING.exec(line);
 		if (heading) {
 			feature = heading[1] ?? null;
@@ -39,12 +54,52 @@ export function parseRequirements(markdown: string): string[] {
 	return ids;
 }
 
-/** Ids named in test titles; ids in comments or test bodies do not count. */
+/**
+ * Removes `//` and `/* *\/` comments and replaces each string or template
+ * literal by `MARK index MARK`, so code inside strings and comments is never
+ * read as a call. Literal contents are kept raw (escapes untouched); a
+ * template's `${...}` is treated as literal text, and regex literals are not
+ * recognised (a quote inside one would start a string).
+ */
+export function maskLiterals(source: string): { code: string; literals: string[] } {
+	const literals: string[] = [];
+	let code = "";
+	let i = 0;
+	while (i < source.length) {
+		const char = source[i] ?? "";
+		const pair = source.slice(i, i + 2);
+		if (pair === "//") {
+			const end = source.indexOf("\n", i);
+			i = end === -1 ? source.length : end;
+		} else if (pair === "/*") {
+			const end = source.indexOf("*/", i + 2);
+			i = end === -1 ? source.length : end + 2;
+		} else if (QUOTES.has(char)) {
+			let j = i + 1;
+			while (j < source.length && source[j] !== char) j += source[j] === "\\" ? 2 : 1;
+			code += `${MARK}${literals.length}${MARK}`;
+			literals.push(source.slice(i + 1, Math.min(j, source.length)));
+			i = j + 1;
+		} else {
+			code += char;
+			i += 1;
+		}
+	}
+	return { code, literals };
+}
+
+/**
+ * Ids named in literal titles passed directly to `it`/`test`/`describe`; ids in
+ * comments, test bodies, other calls, strings and titles built from variables
+ * do not count.
+ */
 export function collectFromTests(sources: readonly string[]): Set<string> {
 	const ids = new Set<string>();
 	for (const source of sources) {
-		for (const call of source.matchAll(TITLED_CALL)) {
-			for (const id of (call[2] ?? "").match(AC_ID) ?? []) ids.add(id);
+		const { code, literals } = maskLiterals(source);
+		for (const call of code.matchAll(TITLED_CALL)) {
+			const title = literals[Number(call[1])] ?? "";
+			for (const id of title.match(AC_ID) ?? []) ids.add(id);
 		}
 	}
 	return ids;
@@ -56,20 +111,22 @@ export function collectFromTests(sources: readonly string[]): Set<string> {
  */
 export function collectManual(markdown: string): Set<string> {
 	const ids = new Set<string>();
-	let columns: string[] | null = null;
-	for (const line of markdown.split("\n")) {
+	let columns: { ac: number; result: number; date: number } | null = null;
+	for (const line of markdown.split(LINE_BREAK)) {
 		if (!line.trim().startsWith("|")) {
 			columns = null;
 			continue;
 		}
 		const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 		if (columns === null) {
-			columns = cells.map((cell) => cell.toLowerCase());
+			const names = cells.map((cell) => cell.toLowerCase());
+			columns = { ac: names.indexOf("ac"), result: names.indexOf("result"), date: names.indexOf("date") };
 			continue;
 		}
-		const cell = (name: string): string => cells[columns?.indexOf(name) ?? -1] ?? "";
-		if (!RECORDED_RESULT.test(cell("result")) || !ISO_DATE.test(cell("date"))) continue;
-		for (const id of cell("ac").match(AC_ID) ?? []) ids.add(id);
+		const result = cells[columns.result] ?? "";
+		const date = cells[columns.date] ?? "";
+		if (!RECORDED_RESULT.test(result) || !ISO_DATE.test(date)) continue;
+		for (const id of (cells[columns.ac] ?? "").match(AC_ID) ?? []) ids.add(id);
 	}
 	return ids;
 }

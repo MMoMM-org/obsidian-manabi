@@ -1,20 +1,23 @@
 /**
  * Traceability gate library (SDD ADR-14; Quality Requirements / Test gates).
  *
- * Sample sources below use feature numbers ≥ 90 on purpose: the real gate scans
- * every file under `test/`, including this one, and must not count fixtures as
- * coverage of real acceptance criteria.
+ * Sample sources below use feature numbers ≥ 90 and sit inside string literals,
+ * which the collector never reads as titles: the real gate scans this file too
+ * and finds no ids in it (pinned below), so neither coverage nor the T7.6
+ * unknown-id check sees the fixtures.
  */
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	EXPECTED_AC_COUNT,
 	collectFromTests,
 	collectManual,
 	computeUncovered,
 	formatReport,
 	gateFailure,
+	maskLiterals,
 	parseRequirements,
 } from "./lib";
 
@@ -40,6 +43,12 @@ describe("parseRequirements", () => {
 		expect(parseRequirements(markdown)).toEqual(["AC-1.1", "AC-1.2", "AC-2.1"]);
 	});
 
+	it("accepts upper-case ticks and CRLF line endings", () => {
+		const markdown = "#### Feature 4: X\r\n  - [X] ticked\r\n  - [ ] open\r\n";
+
+		expect(parseRequirements(markdown)).toEqual(["AC-4.1", "AC-4.2"]);
+	});
+
 	it("ignores bullets before the first feature heading", () => {
 		expect(parseRequirements("  - [ ] orphan\n#### Feature 3: X\n  - [ ] kept")).toEqual(["AC-3.1"]);
 	});
@@ -51,10 +60,26 @@ describe("parseRequirements", () => {
 	it("extracts all 113 criteria from the real PRD", () => {
 		const ids = parseRequirements(readFileSync(REQUIREMENTS, "utf8"));
 
-		expect(ids).toHaveLength(113);
-		expect(new Set(ids).size).toBe(113);
+		expect(EXPECTED_AC_COUNT).toBe(113);
+		expect(ids).toHaveLength(EXPECTED_AC_COUNT);
+		expect(new Set(ids).size).toBe(EXPECTED_AC_COUNT);
 		expect(ids[0]).toBe("AC-1.1");
 		expect(ids.at(-1)).toBe("AC-22.1");
+	});
+});
+
+describe("maskLiterals", () => {
+	it("drops line and block comments and replaces string literals by indexed placeholders", () => {
+		const source = 'a("x // y"); // gone\n/* gone "z" */ b(\'q\\\'s\', `t`);';
+
+		const { code, literals } = maskLiterals(source);
+
+		expect(literals).toEqual(["x // y", "q\\'s", "t"]);
+		expect(code).toBe('a(\u00000\u0000); \n b(\u00001\u0000, \u00002\u0000);');
+	});
+
+	it("keeps an unterminated literal as text to the end", () => {
+		expect(maskLiterals('it("open')).toEqual({ code: "it(\u00000\u0000", literals: ["open"] });
 	});
 });
 
@@ -97,6 +122,42 @@ describe("collectFromTests", () => {
 
 		expect(collectFromTests([source])).toEqual(new Set());
 	});
+
+	it("ignores look-alike calls: methods, commented-out tests, test code inside strings", () => {
+		const source = [
+			`expect(/x/.test("AC-93.5 foo")).toBe(true);`,
+			`suite.it("AC-93.6 not vitest");`,
+			`$it("AC-93.7 prefixed");`,
+			`// it("AC-93.8 old")`,
+			`/* describe("AC-93.9 old") */`,
+			`it("parses", () => { parse("it('AC-93.10')"); });`,
+		].join("\n");
+
+		expect(collectFromTests([source])).toEqual(new Set());
+	});
+
+	it("finds titles after nested each arguments and tagged-template tables", () => {
+		const sources = [
+			`it.each(rows.map((r) => r))("AC-92.4 nested", () => {});`,
+			"it.each`a | b`(\"AC-92.5 table\", () => {});",
+			`it.skipIf(isMobile())("AC-92.6 desktop only", () => {});`,
+		];
+
+		expect(collectFromTests(sources)).toEqual(new Set(["AC-92.4", "AC-92.5", "AC-92.6"]));
+	});
+
+	it("misses titles that are not a literal directly in the call (documented limit)", () => {
+		const sources = [
+			`const title = "AC-92.7 via variable"; it(title, () => {});`,
+			`it.each(f(g(h())))("AC-92.8 deeper nesting", () => {});`,
+		];
+
+		expect(collectFromTests(sources)).toEqual(new Set());
+	});
+
+	it("finds no ids in this file: fixtures live in strings", () => {
+		expect(collectFromTests([readFileSync(__filename, "utf8")])).toEqual(new Set());
+	});
 });
 
 describe("collectManual", () => {
@@ -124,6 +185,12 @@ describe("collectManual", () => {
 		].join("\n");
 
 		expect(collectManual(markdown)).toEqual(new Set());
+	});
+
+	it("reads CRLF tables", () => {
+		const markdown = [...header, "| AC-94.3 | x | iPad | 1.14.4 | pass | 2026-11-07 |"].join("\r\n");
+
+		expect(collectManual(markdown)).toEqual(new Set(["AC-94.3"]));
 	});
 
 	it("ignores ids in prose outside the table", () => {

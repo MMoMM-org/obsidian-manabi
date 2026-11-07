@@ -3,7 +3,9 @@
 Device-only acceptance criteria (SDD ADR-14). The traceability gate
 (`test/traceability.test.ts`) counts a row as covered only when **Result**
 starts with `pass` or `fail` and **Date** is an ISO date (`YYYY-MM-DD`).
-Add one row per device and release; keep earlier rows as history.
+A recorded `fail` counts as recorded for the gate but blocks the release
+checklist until a later `pass` row supersedes it. Add one row per device and
+release; keep earlier rows as history.
 
 | AC | Procedure | Device | Obsidian | Result | Date |
 |----|-----------|--------|----------|--------|------|
