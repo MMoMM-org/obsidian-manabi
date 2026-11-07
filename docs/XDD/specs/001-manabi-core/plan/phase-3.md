@@ -41,7 +41,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
 - [ ] **T3.2 Vocab kind** `[activity: domain-modeling]`
 
   1. Prime: `[ref: PRD/Feature 3]`; `[ref: PRD/Detailed Feature Specifications]` (business rules 1–7); `[ref: SDD/Data Storage Changes]` (vocab row)
-  2. Test: type segmented with remembered last type; reading visible + required iff title has kanji, `reading = title` for kana titles; kana-assist derivation on the reading field when enabled; reading becomes a contributed alias when it differs from the title; advanced group = description, flashcard toggle + preview; romaji derived from reading/title; verb class options with display labels and Unknown omitting the property; adjective class i/na; per-kanji companion toggles only for kanji without a kanji note; description = native if preferred or English disabled; flashcard front/back; `linker-include` + card tag; edit mode shows 6 verb / 9 adjective `multi` fields, none otherwise; comma variants contributed to aliases; `kanji_form` contributes aliases; type change swaps kind tag and returns the keep-forms prompt
+  2. Test: type segmented with remembered last type; reading visible + required iff title has kanji, `reading = title` for kana titles; kana-assist derivation on the reading field when enabled; reading becomes a contributed alias when it differs from the title; advanced group = description, flashcard toggle + preview; romaji derived from reading/title; verb class options with display labels and Unknown omitting the property; adjective class i/na; per-kanji companion toggles only for kanji without a kanji note; description = native if preferred or English disabled; flashcard front/back; `linker-include` + card tag; edit mode shows 6 verb / 9 adjective `multi` fields with labels (English expression + Japanese form name/pattern), none otherwise; comma variants contributed to aliases; `kanji_form` contributes aliases; type change swaps kind tag and returns the keep-forms prompt
   3. Implement: `src/kinds/vocab.ts`
   4. Validate: unit tests through the form store with a fake `IndexReader`
   5. Success: `[ref: PRD/AC-3.1]` `[ref: PRD/AC-3.2]` `[ref: PRD/AC-3.3]` `[ref: PRD/AC-3.4]` `[ref: PRD/AC-3.5]` `[ref: PRD/AC-3.6]` `[ref: PRD/AC-3.7]` `[ref: PRD/AC-11.2]` `[ref: PRD/AC-11.3]` `[ref: PRD/AC-11.5]`
@@ -49,7 +49,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
 - [ ] **T3.3 Kanji kind** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: PRD/Feature 4]`; `[ref: SDD/Data Storage Changes]` (kanji row)
-  2. Test: "Enter exactly one kanji" unless exactly one kanji character; advanced group = strokes, JLPT, flashcard; on/kun readings as lists (katakana/hiragana validated), optional strokes and JLPT; duplicate key `char`; flashcard front/back; companion request shape with `meaning_en`/`meaning_native` pre-fill from a Translate suggestion for the single character (else empty)
+  2. Test: "Enter exactly one kanji" unless exactly one kanji character; advanced group = strokes, JLPT, flashcard; on/kun readings as rows with optional example word and meaning (katakana/hiragana validated), `reading_rows` placeholder value, optional strokes and JLPT; duplicate key `char`; flashcard front/back; companion request shape with `meaning_en`/`meaning_native` pre-fill from a Translate suggestion for the single character (else empty)
   3. Implement: `src/kinds/kanji.ts`
   4. Validate: unit tests
   5. Success: `[ref: PRD/AC-4.1]` `[ref: PRD/AC-4.2]` (fields; readings placement in T4.4)
@@ -73,7 +73,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
 - [ ] **T3.6 Example-sentence form spec** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: PRD/Feature 12]`; `[ref: SDD/Directory Map]` (`kinds/sentence-form.ts`)
-  2. Test: fields Japanese, optional kana reading, native, English (suggested), romaji (derived from the reading only); kanji sentence without reading leaves romaji empty; output lines via `core/sentence`
+  2. Test: fields Japanese, optional kana reading, native, English (suggested), romaji (derived from the reading only); kanji sentence without reading leaves romaji empty; "Insert reading line" only offered when a reading exists; output lines via `core/sentence`
   3. Implement: `src/kinds/sentence-form.ts`
   4. Validate: unit tests
   5. Success: sentence form fields `[ref: PRD/AC-12.1]`; kanji sentences not romanised `[ref: PRD/AC-12.3]`

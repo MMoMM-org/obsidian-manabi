@@ -279,6 +279,28 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
 .diff div { padding: 1px 10px; white-space: pre; }
 .diff .a { background: var(--ob-ok-soft); }
 .diff .d { background: var(--ob-err-soft); }
+.diff.scroll { max-height: 150px; overflow: auto; }
+.modal.wide { width: min(600px, 100%); }
+.tlist { display: flex; flex-direction: column; gap: 4px; }
+.tlist div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--ob-border); border-radius: 6px; }
+.tlist div.sel { border-color: var(--ob-accent); background: var(--ob-accent-soft); }
+.radio { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ob-faint); display: inline-block; }
+.radio.on { border: 4px solid var(--ob-accent); }
+.jpterm { color: var(--ob-faint); font-size: 11.5px; margin-left: 4px; }
+.kv.wide { grid-template-columns: minmax(180px, auto) 1fr; }
+.explain { font-size: 12.5px; color: var(--ob-muted); background: var(--ob-bg-2); border-radius: 6px; padding: 9px 12px; line-height: 1.55; }
+.explain b { color: var(--ob-text); }
+.rtab { display: grid; grid-template-columns: 0.8fr 1.2fr 1.2fr; gap: 6px; }
+.is-mobile .rtab { grid-template-columns: 1fr 1fr; }
+.dd { border: 1px solid var(--ob-border); border-radius: 6px; background: var(--ob-bg); box-shadow: var(--ob-shadow); font-size: 13px; overflow: hidden; }
+.dd div { padding: 6px 10px; display: flex; justify-content: space-between; gap: 10px; }
+.dd div span { color: var(--ob-faint); font-size: 12px; white-space: nowrap; }
+.dd div.sel { background: var(--ob-accent-soft); }
+.dd div.new { color: var(--ob-accent); border-top: 1px solid var(--ob-border); }
+.crumbs { display: flex; flex-direction: column; gap: 2px; }
+.crumbs .in { padding-left: 14px; }
+.crumbs .in2 { padding-left: 28px; }
+.setc { display: flex; align-items: center; gap: 8px; }
 
 /* settings */
 .settings { display: grid; grid-template-columns: 180px minmax(0, 1fr); height: 100%; }
@@ -291,7 +313,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
 .is-mobile .sbody { padding: 12px 14px 40px; }
 .sgroup { margin-bottom: 18px; }
 .sgroup h5 { margin: 0 0 4px; font-size: 15px; }
-.set { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--ob-border); }
+.set { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--ob-border); }
 .set .t { flex: 1 1 260px; }
 .set .t div:first-child { font-size: 14px; }
 .set .t div:last-child { font-size: 12.5px; color: var(--ob-muted); }
@@ -382,6 +404,37 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     `<div class="actions"><span class="btn${o.cancelDis ? " dis" : ""}">Cancel</span><span class="btn cta${create ? "" : " dis"}">${o.label || "Create"}<kbd>⌘↵</kbd></span></div>`;
   const saved = (p) => `<div class="saved">Saved as <code>${p}</code></div>`;
   const VOC = "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)/";
+  // [English expression, Japanese form name · romaji / pattern, example value]
+  const VERB_FORMS = [
+    ["Polite present", "ます形 · masu-form", "食べます"],
+    ["Te-form (connecting, requests)", "て形 · te-form", "食べて"],
+    ["Plain past", "た形 · ta-form", "食べた"],
+    ["Plain negative", "ない形 · nai-form", "食べない"],
+    ["Conditional (if)", "ば形 · ba-form", "食べれば"],
+    ["Volitional (let's)", "意向形 · ikou-kei", "食べよう, 食べましょう"],
+  ];
+  const ADJ_FORMS = [
+    ["Present affirmative, plain", "〜い", "大きい"],
+    ["Present affirmative, polite", "〜いです", "大きいです"],
+    ["Present negative, plain", "〜くない", "大きくない"],
+    ["Present negative, polite", "〜くないです / 〜くありません", "大きくないです, 大きくありません"],
+    ["Past affirmative, plain", "〜かった", "大きかった"],
+    ["Past affirmative, polite", "〜かったです", "大きかったです"],
+    ["Past negative, plain", "〜くなかった", "大きくなかった"],
+    ["Past negative, polite", "〜くなかったです", "大きくなかったです"],
+    ["Adverb", "〜く", "大きく"],
+  ];
+  const FOLDERS = [
+    ["Vocab", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)"],
+    ["Kanji", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)"],
+    ["Grammar", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)"],
+    ["Collections", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙集 - ごいしゅう (Collections)"],
+    ["Notes", "個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)"],
+    ["Books", "学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)"],
+    ["Exercises", "学習資料 - がくしゅうしりょう (Learning Materials)/練習 - れんしゅう (Exercises)"],
+    ["Templates", "サポート - (Support)/テンプレート - (Templates)"],
+    ["Home note", "(vault root) Manabi.md"],
+  ];
 
   // ---------- window frames ----------
   function tree(active) {
@@ -466,9 +519,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
       : s === "handsoff" ? `<div class="banner info"><p>This note is tagged <b>handsoff</b>. Manabi never changes it; the form is read-only.</p></div>`
       : s === "typechange" ? `<div class="banner warn"><p>Type changed to <b>Noun</b>. Keep the verb forms that no longer apply?</p><span class="btn">Keep</span><span class="btn warn">Remove</span></div>` : "";
     const title = adj ? "大きい" : "食べる";
-    const forms = adj
-      ? [["Present affirmative, plain", "大きい"], ["Present affirmative, polite", "大きいです"], ["Present negative, plain", "大きくない"], ["Present negative, polite", "大きくないです, 大きくありません"], ["Past affirmative, plain", "大きかった"], ["Past affirmative, polite", "大きかったです"], ["Past negative, plain", "大きくなかった"], ["Past negative, polite", "大きくなかったです"], ["Adverb form", "大きく"]]
-      : [["masu", "食べます"], ["te", "食べて"], ["ta", "食べた"], ["nai", "食べない"], ["ba", "食べれば"], ["volitional", "食べよう, 食べましょう"]];
+    const forms = adj ? ADJ_FORMS : VERB_FORMS;
     const ro = s === "handsoff";
     const f = (v) => inp(v, { locked: ro });
     let body = `<div class="form"><h1>Edit vocab <small>${title}</small></h1>${banner}`;
@@ -479,7 +530,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     body += row("English", f(adj ? "big" : s === "conflict" ? "to eat" : "to eat"));
     body += row("German", f(adj ? "groß" : "essen"));
     body += row(adj ? "Adjective class" : "Verb class", adj ? segc(["i", "na"], "i") : '<span class="select">Ichidan (ru-verb)</span>');
-    if (s !== "typechange") body += `<div class="grp-h">${adj ? "Adjective forms (9)" : "Verb forms (6)"} · several variants separated by commas</div><div class="forms-grid">${forms.map(([l, v]) => `<div class="ctl"><span>${l}</span>${f(v)}</div>`).join("")}</div>`;
+    if (s !== "typechange") body += `<div class="grp-h">${adj ? "Adjective forms (9)" : "Verb forms (6)"} · several variants separated by commas</div><div class="forms-grid">${forms.map(([en, jp, v]) => `<div class="ctl"><span>${en} <small class="jpterm">${jp}</small></span>${f(v)}</div>`).join("")}</div>`;
     body += row("Flashcard", check("Also update flashcard line", false), { sub: '<span class="help">Only properties change unless this is ticked. Review data (&lt;!--SR:…--&gt;) is kept.</span>' });
     body += `</div>${actions(!ro, { label: "Save" })}`;
     return frame({ tabs: [[title, false], ["Edit vocab", true]], body, active: "taberu" });
@@ -493,8 +544,11 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     body += row("Kanji", inp(ch, { focus: true, err: s === "invalid" }), { req: true, sub: s === "invalid" ? '<span class="errtxt">Enter exactly one kanji</span>' : "" });
     body += row("Meaning (English)", inp(s === "invalid" ? "" : "eat, food", { badge: s === "invalid" ? "" : auto }));
     body += row("Meaning (German)", inp(s === "invalid" ? "" : "essen, Speise", { badge: s === "invalid" ? "" : auto }));
-    body += row("On'yomi", inp(s === "invalid" ? "" : "ショク, ジキ", { ph: "katakana, comma separated" }));
-    body += row("Kun'yomi", inp(s === "invalid" ? "" : "た.べる, く.う", { ph: "hiragana, comma separated" }));
+    const rd = (rows) => `<div class="rtab">${rows.map(([r, w, m]) => `<div class="inp"><span class="v">${r}</span></div><div class="inp"><span class="v${w ? "" : " ph"}">${w || "example word"}</span></div><div class="inp"><span class="v${m ? "" : " ph"}">${m || "meaning"}</span></div>`).join("")}</div><span class="btn" style="align-self:flex-start">＋ Add reading</span>`;
+    const inv = s === "invalid";
+    body += `<div class="explain"><b>Which reading when?</b> <b>On'yomi</b> (音読み) is the reading borrowed from Chinese. It is mostly used when the kanji is part of a compound word: 食事 しょくじ. Written in katakana. <b>Kun'yomi</b> (訓読み) is the native Japanese reading, used when the kanji stands alone or with kana endings (okurigana): 食べる. Written in hiragana; a dot marks where the okurigana starts (た.べる).</div>`;
+    body += row("On'yomi", inv ? rd([["", "", ""]]) : rd([["ショク", "食事 しょくじ", "meal"], ["ジキ", "断食 だんじき", "fasting"]]), { sub: '<span class="help">One row per reading: reading · example word · meaning.</span>' });
+    body += row("Kun'yomi", inv ? rd([["", "", ""]]) : rd([["た.べる", "食べる", "to eat"], ["く.う", "食う", "to eat (casual, rough)"]]), { sub: '<span class="help">The note shows these rows as a readings table; the readings also go into on_readings / kun_readings.</span>' });
     body += `<div class="more"><div class="sum">▾ More (strokes, JLPT, flashcard)</div>${row("Strokes", inp("9"))}${row("JLPT", segc(["N5", "N4", "N3", "N2", "N1"], "N5"))}${row("Flashcard", check("Add flashcard line", true), { sub: '<div class="card-prev">食:=:eat, food</div>' })}</div>`;
     body += saved("日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)/食.md") + `</div>${actions(s === "valid")}`;
     return frame({ tabs: [["New kanji", true]], body });
@@ -517,7 +571,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     } else {
       body = `<div class="form"><h1>New note <small>ノート</small></h1>
         ${row("Title", inp("Counting rules", { focus: true }), { req: true })}
-        ${row("Personal tag", inp("grammar", { badge: '<span class="badge user">existing</span>' }), { sub: '<span class="help">Pick manabi/note/grammar or tips_tricks, or type a new one.</span>' })}
+        ${row("Personal tag", inp("count", { focus: true }) + `<div class="dd"><div class="sel">manabi/note/<b>count</b>ing-rules <span>2 notes</span></div><div>manabi/note/grammar <span>4 notes</span></div><div>manabi/note/tips_tricks <span>1 note</span></div><div class="new">＋ Create new tag “manabi/note/count”</div></div>`, { sub: '<span class="help">Suggests existing personal tags as you type; Enter on the last row creates a new one.</span>' })}
         ${row("Description", inp(""))}
         ${saved("個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Counting rules.md")}</div>${actions(true)}`;
     }
@@ -566,8 +620,9 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
       ${row("German", inp("Jeden Morgen esse ich Brot.", { badge: auto }))}
       ${row("English", inp("I eat bread every morning.", { badge: auto }))}
       ${row("Romaji", inp(s === "noreading" ? "" : "maiasa pan o tabemasu.", { badge: s === "noreading" ? "" : auto, ph: "empty without a kana reading" }))}
+      ${row("Lines", check("Insert reading line", s === "reading"), { sub: '<span class="help">Only available when a reading is entered. Order and icons come from the settings.</span>' })}
       <div class="grp-h">Inserted at the cursor</div>
-      <div class="saved sent"><span>🇯🇵 毎朝パンを食べます。</span><span>🌐 Jeden Morgen esse ich Brot.</span><span>🇬🇧 I eat bread every morning.</span>${s === "noreading" ? "" : "<span>🎌 maiasa pan o tabemasu.</span>"}</div>
+      <div class="saved sent"><span>🇯🇵 毎朝パンを食べます。</span>${s === "reading" ? "<span>あ まいあさ パン を たべます。</span>" : ""}<span>🌐 Jeden Morgen esse ich Brot.</span><span>🇬🇧 I eat bread every morning.</span>${s === "noreading" ? "" : "<span>🎌 maiasa pan o tabemasu.</span>"}</div>
       </div>${actions(true, { label: "Insert" })}`;
     return frame({ tabs: [["食べる", false], ["Add example sentence", true]], body, active: "taberu" });
   }
@@ -579,7 +634,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     const card = s === "error" ? `<div class="blk"><span class="bt">manabi-vocab</span><div class="blkerr">This view could not be shown: the property “romaji” has an invalid value (a list). Edit the note to fix it.</div></div>`
       : `<div class="blk"><span class="bt">manabi-vocab</span><div class="kv"><span>Reading</span><span>たべる</span><span>Romaji</span><span>${s === "romajioff" ? "taberu <span class='help'>(romaji is off; existing value kept)</span>" : "taberu"}</span><span>English</span><span>🇬🇧 to eat</span><span>German</span><span>🌐 essen</span><span>Class</span><span>Verb · Ichidan (ru-verb)</span></div><div class="actbar" style="margin-top:10px"><span class="btn">Edit</span><span class="btn">Add example sentence</span></div></div>`;
     const forms = s === "empty" ? `<div class="blk"><span class="bt">manabi-forms</span><div class="empty">No forms yet. <span class="btn">Add forms</span></div></div>`
-      : `<div class="blk"><span class="bt">manabi-forms</span><div class="kv"><span>masu</span><span>食べます</span><span>te</span><span>食べて</span><span>ta</span><span>食べた</span><span>nai</span><span>食べない</span><span>ba</span><span>食べれば</span><span>volitional</span><span>食べよう, 食べましょう</span></div></div>`;
+      : `<div class="blk"><span class="bt">manabi-forms</span><div class="kv wide">${VERB_FORMS.map(([en, jp, v]) => `<span>${en} <small class="jpterm">${jp}</small></span><span>${v}</span>`).join("")}</div></div>`;
     const body = `<div class="note"><h1>食べる</h1>${props}<div class="callout"><div class="ct">vocab</div>${card}</div><h2>Forms</h2>${forms}
       <h2>Example sentences</h2><div class="sent"><span>🇯🇵 毎朝パンを食べます。</span><span>🌐 Jeden Morgen esse ich Brot.</span><span>🇬🇧 I eat bread every morning.</span><span>🎌 maiasa pan o tabemasu.</span></div>
       <h2>Flashcards</h2><div class="cardline">食べる:=:essen &lt;!--SR:!2026-11-20,14,250--&gt;</div></div>`;
@@ -611,8 +666,9 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
   // ---------- home & side panel ----------
   function home(s) {
     let inner;
-    if (s === "welcome") inner = `<div class="callout"><div class="ct">ganbarou · がんばろう</div><p style="margin:0 0 10px">Welcome to Manabi. Start with one word or register your textbook.</p><div class="actbar"><span class="btn cta">Create your first vocab</span><span class="btn">Add a book</span></div></div>`;
-    else if (s === "uninit") inner = `<div class="banner info"><p>Manabi has not set up its folders and templates in this vault yet.</p><span class="btn cta">Initialize vault</span></div>`;
+    const guide = `<p class="help" style="margin:10px 0 0">Need more information? <a class="il">Read the Manabi guide ↗</a> (opens webpage)</p>`;
+    if (s === "welcome") inner = `<div class="callout"><div class="ct">ganbarou · がんばろう</div><p style="margin:0 0 10px">Welcome to Manabi. Start with one word or register your textbook.</p><div class="actbar"><span class="btn cta">Create your first vocab</span><span class="btn">Add a book</span></div>${guide}</div>`;
+    else if (s === "uninit") inner = `<div class="banner info"><p>Manabi has not set up its folders and templates in this vault yet.</p><span class="btn cta">Initialize vault</span></div>${guide}`;
     else inner = `<div class="cols"><div class="stat"><b>111</b><span>vocab</span></div><div class="stat"><b>12</b><span>kanji</span></div><div class="stat"><b>8</b><span>grammar</span></div><div class="stat"><b>7</b><span>collections</span></div><div class="stat"><b>3</b><span>books</span></div><div class="stat"><b>5</b><span>chapters</span></div></div>
       <h2>Continue with</h2><p style="margin:0"><a class="il">GenSV1C01 - あいさつ</a> <span class="help">· last changed note: 食べる, today 09:12</span></p>
       <h2>Recently changed</h2><ul class="list"><li><a class="il">食べる</a><span>vocab · today 09:12</span></li><li><a class="il">食</a><span>kanji · today 09:12</span></li><li><a class="il">〜ている</a><span>grammar · yesterday</span></li><li><a class="il">Time expressions</a><span>collection · 4 Nov</span></li></ul>`;
@@ -621,8 +677,17 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
   }
   function sidePanel(ctx) {
     const loading = ctx === "loading";
-    const thisNote = ctx === "chapter" ? `<h4>This note · chapter</h4><div class="acts"><span class="btn">＋ Add vocab to GenSV1C01</span><span class="btn">＋ Add grammar</span><span class="btn">＋ Add exercise</span></div>`
-      : ctx === "vocab" ? `<h4>This note · vocab</h4><div class="acts"><span class="btn">✎ Edit vocab</span><span class="btn">＋ Add example sentence</span></div>`
+    const where = ctx === "chapter"
+      ? `<h4>Where this note belongs</h4><div class="crumbs"><div>📘 <a class="il">Genki Vol 1</a></div><div class="in">📄 <b>GenSV1C01 - あいさつ</b> <span class="help">this note</span></div></div>
+         <h4>Neighbours</h4><ul class="list"><li><a class="il">← GenSV1C00 - Introduction</a><span>previous</span></li><li><span class="help">no next chapter yet</span><a class="il">＋ Add</a></li></ul>
+         <h4>In this chapter</h4><ul class="list"><li><a class="il">こんにちは</a><span>vocab</span></li><li><a class="il">さようなら</a><span>vocab</span></li><li><a class="il">食べる</a><span>vocab</span></li><li><a class="il">〜です</a><span>grammar</span></li></ul>`
+      : ctx === "vocab"
+      ? `<h4>Where this note belongs</h4><div class="crumbs"><div>📘 <a class="il">Genki Vol 1</a></div><div class="in">📄 <a class="il">GenSV1C01 - あいさつ</a></div><div class="in2">語 <b>食べる</b> <span class="help">this note</span></div></div>
+         <h4>Neighbours in GenSV1C01</h4><ul class="list"><li><a class="il">← さようなら</a><span>previous</span></li><li><a class="il">〜です →</a><span>next</span></li></ul>
+         <h4>Related</h4><ul class="list"><li><a class="il">食</a><span>kanji</span></li><li><a class="il">Greetings</a><span>collection</span></li></ul>`
+      : "";
+    const thisNote = ctx === "chapter" ? `${where}<h4>This note · chapter</h4><div class="acts"><span class="btn">＋ Add vocab to GenSV1C01</span><span class="btn">＋ Add grammar</span><span class="btn">＋ Add exercise</span></div>`
+      : ctx === "vocab" ? `${where}<h4>This note · vocab</h4><div class="acts"><span class="btn">✎ Edit vocab</span><span class="btn">＋ Add example sentence</span></div>`
       : ctx === "other" ? `<h4>This note</h4><p class="help" style="margin:0">Not a Manabi note.</p>` : "";
     return `<div class="sp"><h4>Manabi</h4>${loading ? '<p class="help" style="margin:0">Loading index…</p>' : `<div class="counts"><div>vocab <b>111</b></div><div>kanji <b>12</b></div><div>grammar <b>8</b></div><div>chapters <b>5</b></div></div>
       <h4>Continue with</h4><a class="il">GenSV1C01 - あいさつ</a><h4>Recent</h4><ul class="list"><li><a class="il">食べる</a><span>09:12</span></li><li><a class="il">食</a><span>09:12</span></li><li><a class="il">〜ている</a><span>Tue</span></li></ul>`}
@@ -642,7 +707,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
       <p class="cur">明日も食べに行こう。<span class="help">← line with the cursor: not linked while you type</span></p>
       <p>Inline code is never linked: <code>食べる</code>. Existing links stay as they are: <a class="il">[[いく]]</a>.</p>
       <p class="help">Dotted = automatic link (render only, file unchanged). 食べ物 wins over 食べ (longest match); 食べた links to 食べる through its alias.</p>
-      ${s === "vlinker" ? '<div class="banner info"><p>Virtual Linker is enabled, so Manabi\'s automatic links start turned off (Settings → Linking).</p></div>' : ""}
+      ${s === "vlinker" ? '<div class="banner info"><p>Virtual Linker is enabled, so Manabi\'s automatic links start turned off. You can turn them on in Settings → Linking.</p></div>' : ""}
       ${hover}</div>`;
     return frame({ tabs: [["Diary 2026-11-07", true]], body });
   }
@@ -650,20 +715,22 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
   // ---------- settings ----------
   function settings(s) {
     const tr = s === "notranslate";
-    const vl = s === "vlinker";
+    const vl = s === "vlinker" || s === "vlinker-on";
+    const vlOn = s === "vlinker-on";
     const t = (on) => `<span class="tog${on ? " on" : ""}"></span>`;
     const set = (n, d, c, dis) => `<div class="set${dis ? " dis" : ""}"><div class="t"><div>${n}</div><div>${d}</div></div>${c}</div>`;
     const sec = s === "templates"
-      ? `<div class="sgroup"><h5>Templates</h5>${[["Vocab", "def"], ["Kanji", "upd"], ["Grammar", "mod"], ["Book", "def"], ["Chapter", "mis"]].map(([n, st]) => set(n, `Support/Templates/${n.toLowerCase()}.md`, `<span class="st ${st}">${{ def: "default", upd: "update available", mod: "modified", mis: "missing" }[st]}</span><span class="btn">${st === "mis" ? "Restore" : "Open"}</span>`)).join("")}
+      ? `<div class="sgroup"><h5>Templates</h5>${[["Vocab", "def"], ["Kanji", "upd"], ["Grammar", "mod"], ["Book", "def"], ["Chapter", "mis"]].map(([n, st]) => set(n, `Support/Templates/${n.toLowerCase()}.md`, `<div class="setc"><span class="st ${st}">${{ def: "default", upd: "update available", mod: "modified", mis: "missing" }[st]}</span><span class="btn">${st === "mis" ? "Restore" : "Open"}</span></div>`)).join("")}
          <div class="actbar" style="margin-top:8px"><span class="btn">Validate templates</span><span class="btn">Check for updates</span></div></div>`
       : `<div class="sgroup"><h5>Languages and translation</h5>
           ${set("Native language", "Applies to new notes; existing notes are not changed.", '<span class="select">German</span>')}
           ${set("English", "Show English meaning fields.", t(true))}
-          ${set("Translation suggestions", tr ? "Install and configure the Translate plugin to get suggestions." : "Suggest meanings through the Translate plugin. Applies to new notes.", t(!tr), tr)}
+          ${set("Translation suggestions", tr ? "Install and configure the <a class='il'>Translate plugin ↗</a> (opens its community plugin page) to get suggestions." : "Suggest meanings through the Translate plugin. Applies to new notes.", t(!tr), tr)}
         </div>
         <div class="sgroup"><h5>Romaji</h5>${set("Generate romaji", "Existing romaji is always kept.", t(true))}${set("Style", "Doubled vowels (toukyou) or macrons (tōkyō).", '<span class="select">Doubled vowels</span>')}${set("Romaji-to-kana typing help", "In reading fields, romaji you type becomes kana.", t(false))}</div>
-        <div class="sgroup"><h5>Linking</h5>${set("Automatic links", vl ? "Off because Virtual Linker is enabled; turn on to use Manabi's links instead." : "Link words, forms and readings to their notes while reading.", t(!vl))}${set("Excluded folders", "No automatic links in these folders.", '<span class="btn">Add folder</span>')}</div>
-        <div class="sgroup"><h5>Notes</h5>${set("Tag root", "All Manabi tags start with this. Existing notes keep their old root if you change it.", '<span class="inp" style="width:140px"><span class="v">manabi</span></span>')}${set("Vocab folder", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)", '<span class="btn">Change</span>')}${set("Open after create", "Where a new note opens.", '<span class="select">New tab</span>')}</div>`;
+        <div class="sgroup"><h5>Linking</h5>${set("Automatic links", vlOn ? "On. Virtual Linker is enabled too, so words may be linked twice." : vl ? "Off by default because Virtual Linker is enabled. You can turn it on." : "Link words, forms and readings to their notes while reading.", t(!vl || vlOn))}${vlOn ? '<div class="banner warn"><p>Both Manabi and Virtual Linker add links. Turn off linking in Virtual Linker, or turn Manabi\'s automatic links off again.</p><span class="btn">Open Virtual Linker settings</span></div>' : ""}${set("Excluded folders", "No automatic links in these folders.", '<span class="btn">Add folder</span>')}</div>
+        <div class="sgroup"><h5>Notes</h5>${set("Tag root", "All Manabi tags start with this. Existing notes keep their old root if you change it.", '<span class="inp" style="width:140px"><span class="v">manabi</span></span>')}${set("Open after create", "Where a new note opens.", '<span class="select">New tab</span>')}</div>
+        <div class="sgroup"><h5>Folders</h5>${FOLDERS.map(([n, p]) => set(n, p, '<span class="btn">Change</span>')).join("")}${set("Book folder pattern", "Inside the books folder; {family}/{level} → Genki/Vol 1", '<span class="inp" style="width:160px"><span class="v">{family}/{level}</span></span>')}<p class="help" style="margin:6px 0 0">Changing a folder offers to rename the existing folder too; links are updated.</p></div>`;
     const body = `<div class="settings"><div class="snav"><div>Editor</div><div>Appearance</div><div class="h" style="margin-top:8px;font-size:11px;color:var(--ob-faint)">COMMUNITY PLUGINS</div><div class="on">Manabi</div><div>Spaced Repetition</div></div>
       <div class="sbody"><div class="search">Search settings…</div><div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div class="seal" style="width:30px;height:30px;border-radius:6px;background:var(--hanko);color:#fff;display:grid;place-items:center;font-weight:700">学</div><div><b>Manabi</b><div class="help">Japanese study notes · v1.0.0</div></div></div>${sec}</div></div>`;
     return frame({ tabs: [["Settings", true]], body, mobileTitle: "Manabi settings" });
@@ -674,12 +741,24 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     let m;
     if (s === "picker") m = `<div class="modal"><h3>New Manabi note</h3><div class="inp focus"><span class="v ph">Type to filter…</span></div><div class="picker">${[["Vocab", "語彙 · a word"], ["Kanji", "漢字 · one character"], ["Grammar", "文法"], ["Collection", "語彙集 · themed list"], ["Note", "personal note"], ["Book", "textbook"], ["Chapter", "of a book"], ["Exercise", "of a chapter"]].map(([a, b], i) => `<div class="${i === 0 ? "sel" : ""}"><b>${a}</b><span>${b}</span></div>`).join("")}</div></div>`;
     else if (s === "setup") m = `<div class="modal"><h3>Set up Manabi</h3><p style="margin:0">Manabi can create its folders, templates and a home note in this vault. You will see a preview first; nothing is written before you confirm.</p><div class="foot"><span class="btn">Not now</span><span class="btn">Choose folder names first</span><span class="btn cta">Initialize</span></div></div>`;
-    else if (s === "folders") m = `<div class="modal"><h3>Folder names</h3><p class="help" style="margin:0">Defaults are the Japanese names; rename any of them.</p>${[["Vocab", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)"], ["Kanji", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)"], ["Grammar", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)"], ["Books", "学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)"], ["Templates", "サポート - (Support)/テンプレート - (Templates)"]].map(([a, b]) => row(a, inp(b))).join("")}<div class="foot"><span class="btn">Back</span><span class="btn cta">Continue to preview</span></div></div>`;
-    else if (s === "preview") m = `<div class="modal"><h3>Initialize vault: preview</h3><div class="prev-l"><div><span class="k c">create</span>語彙 - ごい (Vocabulary)/</div><div><span class="k c">create</span>漢字 - かんじ (Kanji)/</div><div><span class="k c">create</span>テンプレート - (Templates)/vocab.md … 9 templates</div><div><span class="k c">create</span>Manabi.md (home)</div><div><span class="k e">keep</span>本 - ほん (Books)/ (exists)</div><div><span class="k x">conflict</span>文法 - ぶんぽう (Grammar) is a file, a folder is needed</div></div><div class="foot"><span class="btn">Cancel</span><span class="btn cta">Create 12 items</span></div></div>`;
+    else if (s === "folders") m = `<div class="modal"><h3>Folder names</h3><p class="help" style="margin:0">Defaults are the Japanese names. Type to pick an existing folder, or enter a new path; missing folders are created later in the preview step.</p>
+      ${row("Vocab", inp("語彙", { focus: true }) + `<div class="dd"><div class="sel">日本語の柱 - にほんごのはしら (Pillars of Japanese)/<b>語彙</b> - ごい (Vocabulary) <span>default</span></div><div>Japanese/<b>語彙</b> <span>existing folder</span></div><div class="new">＋ New folder “語彙”</div></div>`)}
+      ${FOLDERS.slice(1, 8).map(([a, b]) => row(a, inp(b))).join("")}<div class="foot"><span class="btn">Back</span><span class="btn cta">Continue to preview</span></div></div>`;
+    else if (s === "preview") m = `<div class="modal"><h3>Initialize vault: preview</h3><div class="prev-l"><div><span class="k c">create</span>語彙 - ごい (Vocabulary)/</div><div><span class="k c">create</span>漢字 - かんじ (Kanji)/</div><div><span class="k c">create</span>テンプレート - (Templates)/vocab.md … 9 templates</div><div><span class="k c">create</span>Manabi.md (home)</div><div><span class="k e">keep</span>本 - ほん (Books)/ (exists)</div><div><span class="k x">conflict</span>文法 - ぶんぽう (Grammar) is a file, a folder is needed</div></div><p class="help" style="margin:0">The conflicting item is skipped. Go back to choose another folder name, or create the rest now and fix it later.</p><div class="foot"><span class="btn">Back</span><span class="btn">Cancel</span><span class="btn cta">Create 12 items</span></div></div>`;
     else if (s === "report") m = `<div class="modal"><h3>Manabi is set up</h3><div class="cols"><div class="stat"><b>12</b><span>created</span></div><div class="stat"><b>1</b><span>kept</span></div><div class="stat"><b>1</b><span>conflict</span></div></div><p class="help" style="margin:0">Conflict: rename the file “文法 - ぶんぽう (Grammar)” and run “Initialize vault” again.</p><div class="foot"><span class="btn">Open home</span><span class="btn cta">Create your first vocab</span></div></div>`;
-    else if (s === "update") m = `<div class="modal"><h3>Template updates</h3><div class="prev-l"><div><span class="k c">update</span>Kanji: unchanged by you, newer default available</div><div><span class="k e">modified</span>Grammar: you edited it; a newer default exists</div></div>
-      <div class="diff"><div>  ## Use cases and examples</div><div class="d">- | Kana and Kanji | Kana Only | Romaji |</div><div class="a">+ | Japanese | Reading | Romaji | Meaning |</div><div>  ## Rules</div></div>
-      <div class="foot"><span class="btn">Skip</span><span class="btn">Save new default next to it</span><span class="btn cta">Update Kanji</span></div></div>`;
+    else if (s === "update" || s === "update-mod") {
+      const g = s === "update-mod";
+      const diffK = ["  ---", "  tags: []", "  ---", "  # {{title}}", "- On: {{on_readings}}", "+ | Reading | Example | Meaning |", "+ |---|---|---|", "+ {{reading_rows}}", "  ## Mnemonic", "  > [!kanji]", "  > ", "  ## Okurigana", "  ## Examples", "  ## Look-alikes", "  ## Flashcards"];
+      const diffG = ["  ## General usage", "  ## Use cases and examples", "- | Kana and Kanji | Kana Only | Romaji | English | Translation |", "+ | Japanese | Reading | Romaji | Meaning |", "+ |---|---|---|---|", "  ## Rules", "  ## Your notes (kept: you added this section)", "  Remember: ている also means a resulting state.", "  ## References", "- > [!bookref]-", "+ > [!bookref]", "  > {{book_links}}"];
+      const lines = (g ? diffG : diffK).map((l) => `<div class="${l[0] === "+" ? "a" : l[0] === "-" ? "d" : ""}">${l}</div>`).join("");
+      m = `<div class="modal wide"><h3>Template updates</h3>
+        <div class="tlist"><div class="${g ? "" : "sel"}"><i class="radio${g ? "" : " on"}"></i><b>Kanji</b><span class="st upd">update available</span><span class="help">unchanged by you</span></div>
+        <div class="${g ? "sel" : ""}"><i class="radio${g ? " on" : ""}"></i><b>Grammar</b><span class="st mod">modified</span><span class="help">you edited it; newer default exists</span></div></div>
+        <div class="grp-h">${g ? "Your Grammar template → new default" : "Kanji template → new default"} · scroll to see all changes</div>
+        <div class="diff scroll">${lines}</div>
+        <div class="foot">${g ? '<span class="btn">Skip this update</span><span class="btn cta">Save new default next to it</span>' : '<span class="btn">Skip this update</span><span class="btn cta">Update Kanji</span>'}</div>
+        ${g ? '<p class="help" style="margin:0">Your edited template is never overwritten. The new default is saved as grammar.new.md so you can copy what you need.</p>' : ""}</div>`;
+    }
     else if (s === "rollback") m = `<div class="modal"><h3>Note not created</h3><p style="margin:0">Writing 食べる.md failed (disk full). Manabi removed what it had created, but one file could not be removed:</p><div class="prev-l"><div><span class="k x">left</span><a class="il">漢字 - かんじ (Kanji)/食.md</a></div></div><div class="foot"><span class="btn">Open 食.md</span><span class="btn cta">Back to form</span></div></div>`;
     else m = `<div class="modal"><h3>Keep forms that no longer apply?</h3><p style="margin:0">食べる is now a Noun. Its 6 verb forms are no longer shown.</p><div class="foot"><span class="btn">Remove forms</span><span class="btn cta">Keep forms</span></div></div>`;
     const body = `<div class="note"><h1>${s === "setup" || s === "folders" || s === "preview" || s === "report" ? "Welcome" : "食べる"}</h1><p class="help">(background)</p></div>`;
@@ -728,9 +807,9 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
       states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel."] },
     { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
-      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels."] },
+      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders."] },
     { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,
-      states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template updates", ["AC-16.2", "AC-16.3"]], ["rollback", "Rollback report", ["AC-2.8"]], ["keep", "Keep forms", ["AC-11.5"]]], notes: [] },
+      states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template update · unchanged", ["AC-16.2", "AC-16.4"]], ["update-mod", "Template update · modified", ["AC-16.3", "AC-16.4"]], ["rollback", "Rollback report", ["AC-2.8"]], ["keep", "Keep forms", ["AC-11.5"]]], notes: [] },
     { g: "Dialogs and notices", id: "notices", name: "Notices", file: "Notice", render: notices,
       states: [["first", "First run", ["AC-1.2"]], ["kanji", "Kanji created", ["AC-4.4"]], ["placeholder", "Unknown placeholder", ["AC-15.3"]], ["updates", "Template updates", ["AC-16.1"]]], notes: [] },
   ];

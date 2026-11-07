@@ -142,7 +142,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given the plugin is enabled for the first time in a vault without notes, When the workspace has loaded, Then a "Set up Manabi" dialog opens once with Initialize / Choose folder names first / Not now.
   - [ ] Given the plugin is enabled for the first time in a vault with existing notes, When the workspace has loaded, Then a single notice offers initialisation and no dialog opens.
   - [ ] Given the user chose "Not now" or the notice was shown, When Obsidian restarts, Then neither the dialog nor the notice appears again, and initialisation stays available as a command and in settings.
-  - [ ] Given the user starts initialisation, When the preview opens, Then it lists every folder and file to be created, every existing one that will be kept, and every conflict, before anything is written.
+  - [ ] Given the user starts initialisation, When the preview opens, Then it lists every folder and file to be created, every existing one that will be kept, and every conflict, before anything is written, and offers Back (to change folder names), Cancel and Create; folder-name fields suggest existing folders and accept new paths.
   - [ ] Given some folders or templates already exist, When initialisation runs, Then existing files are not changed, missing ones are created, and a report shows created / kept / conflict counts.
   - [ ] Given the vault is fully initialised, When initialisation runs again, Then the report says there is nothing to do and no file changes.
   - [ ] Given the plugin was just installed and the user did nothing, Then no file or folder has been created.
@@ -177,7 +177,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **User Story:** As a learner, I want to create a kanji note with its readings and meaning so that kanji become first-class, linkable study items.
 - **Acceptance Criteria:**
   - [ ] Given the kanji form, When the user enters anything other than exactly one kanji character, Then "Enter exactly one kanji" is shown and Create is disabled.
-  - [ ] Given a kanji, Then meaning, on'yomi (several, katakana), kun'yomi (several, hiragana) and optional stroke count and JLPT level can be entered, and the readings appear before the first heading so they show in link previews.
+  - [ ] Given a kanji, Then meaning, on'yomi (several, katakana), kun'yomi (several, hiragana), each reading with an optional example word and meaning, and optional stroke count and JLPT level can be entered; the form explains when on'yomi and kun'yomi are used; the readings appear before the first heading so they show in link previews.
   - [ ] Given a kanji note for that character exists, Then the form offers "Open existing".
   - [ ] Given kanji notes are created from the vocab form, Then they are created without further dialogs, with meaning pre-filled where available, and one notice lists them.
 
@@ -237,7 +237,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a match inside the note it points to, an existing link, code, properties or the line being edited, Then no automatic link is shown.
   - [ ] Given an automatic link, Then hovering shows the link preview and clicking opens the note like a normal link.
   - [ ] Given automatic linking is turned off in settings or a folder is excluded from it, Then no automatic links are shown there.
-  - [ ] Given the Virtual Linker plugin is enabled, Then Manabi's automatic linking starts turned off and the setting explains why, so words are not linked twice.
+  - [ ] Given the Virtual Linker plugin is enabled, Then Manabi's automatic linking starts turned off and the setting explains why, so words are not linked twice; the user can still turn it on, and then a warning explains that words may be linked twice.
   - [ ] Given a vocab, kanji or grammar note is created, Then it carries the `linker-include` tag (compatibility with Virtual Linker).
   - [ ] Given conjugated forms or readings are stored for a vocab note, Then they are all listed as aliases of the note, without duplicates, and removed values are removed from the aliases.
   - [ ] Given a note is tagged `handsoff`, Then Manabi never rewrites it.
@@ -246,7 +246,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **User Story:** As a learner, I want to edit all details and forms of a word in one place so that corrections take seconds.
 - **Acceptance Criteria:**
   - [ ] Given a vocab note, When the user runs "Edit vocab" or clicks Edit in the vocab card, Then one form shows all main fields with current values.
-  - [ ] Given a verb, Then the forms section shows masu, te, ta, nai, ba and volitional; given an adjective, it shows the 9 adjective forms (plain/polite × present/past × affirmative/negative, plus adverb form); otherwise no forms section is shown.
+  - [ ] Given a verb, Then the forms section shows masu, te, ta, nai, ba and volitional; given an adjective, it shows the 9 adjective forms (plain/polite × present/past × affirmative/negative, plus adverb form); every form is labelled with its English expression and its Japanese form name or pattern (e.g. "Polite present · ます形 masu-form", "Present negative, plain · 〜くない"); otherwise no forms section is shown.
   - [ ] Given a form field, Then several variants can be entered, separated by commas.
   - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line when the user ticked "Also update flashcard line".
   - [ ] Given the user changes the vocab type, Then the type tag changes and the user is asked whether to keep forms that no longer apply.
@@ -256,7 +256,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **User Story:** As a learner, I want to add an example sentence with its translations and romaji so that words are learned in context.
 - **Acceptance Criteria:**
   - [ ] Given selected text or a typed sentence, When the user runs "Add example sentence", Then a form shows the Japanese sentence, native and English translation (suggested if available) and romaji, all editable.
-  - [ ] Given the user confirms, Then the lines are inserted at the cursor in the configured order and with the configured language icons.
+  - [ ] Given the user confirms, Then the lines are inserted at the cursor in the configured order and with the configured language icons, including the kana reading line when a reading was entered and the user kept "Insert reading line" ticked.
   - [ ] Given the sentence contains kanji, Then romaji is not generated from the kanji; the user is asked for a kana reading or the romaji field stays empty.
 
 #### Feature 13: Views inside notes
@@ -273,9 +273,9 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **User Story:** As a learner, I want a home note and a side panel that show where I am so that I can pick up studying quickly.
 - **Acceptance Criteria:**
   - [ ] Given Manabi notes exist, Then the home view shows counts per note type, recently changed study notes (newest first) and the chapter worked on last.
-  - [ ] Given no Manabi notes exist, Then the home view shows a welcome with "Create your first vocab" and "Add a book", and this welcome disappears once a Manabi note exists.
+  - [ ] Given no Manabi notes exist, Then the home view shows a welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the Manabi guide (opens a webpage), and this welcome disappears once a Manabi note exists.
   - [ ] Given the vault is not initialised, Then the home view offers "Initialize vault".
-  - [ ] Given the user opens the Manabi side panel (command), Then it shows the same overview in the sidebar, plus actions for the active note when that note is a Manabi note (e.g. add vocab to this chapter, edit this vocab).
+  - [ ] Given the user opens the Manabi side panel (command), Then it shows the same overview in the sidebar, plus, when the active note is a Manabi note, where it belongs (book › chapter › note), its direct neighbours (previous/next chapter or note in the same chapter, related kanji and collections) and actions for it (e.g. add vocab to this chapter, edit this vocab).
 
 #### Feature 15: Customisable templates
 - **User Story:** As a vault customiser, I want to edit the templates as normal notes so that new notes look the way I want.
@@ -293,7 +293,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **Acceptance Criteria:**
   - [ ] Given a plugin update ships newer default templates, Then exactly one notice per plugin version suggests checking for template updates, and this notice can be switched off.
   - [ ] Given a template is provably unchanged since Manabi wrote it and a newer default exists, When the user chooses Update, Then it is replaced in place.
-  - [ ] Given a template was edited by the user and a newer default exists, Then it is never overwritten; the user can save the new default next to it, view the differences, or skip.
+  - [ ] Given a template was edited by the user and a newer default exists, Then it is never overwritten; the user can save the new default next to it, view the differences, or skip; the update dialog lists every template with a pending update to choose from, and the differences can be scrolled.
   - [ ] Given the user skipped an update, Then the same update is not offered again.
   - [ ] Given a template is missing, Then the update check offers to restore it.
 
@@ -302,7 +302,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **Acceptance Criteria:**
   - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, romaji-to-kana typing help on/off, flashcards on/off and direction and tag (or follow Spaced Repetition's settings), automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons (text or emoji), example-sentence line order, banner property prefixes copied to chapters, ribbon icon, template update notices.
   - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed.
-  - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation.
+  - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation and a link to the Translate plugin's community page.
   - [ ] Given default folder names, Then they are the Japanese names of the source vault (e.g. `語彙 - ごい (Vocabulary)`), each renamable.
   - [ ] Given settings are searched in Obsidian's settings search, Then Manabi's settings are found.
   - [ ] Given all labels, Then they use sentence case.

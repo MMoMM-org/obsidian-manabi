@@ -449,7 +449,7 @@ interface Settings {
   templateFolder: string;
   openAfterCreate: "tab" | "split" | "none";
   icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string }; // text/emoji only in v1
-  sentenceOrder: Array<"ja" | "native" | "en" | "romaji">;
+  sentenceOrder: Array<"ja" | "reading" | "native" | "en" | "romaji">;
   templateNotices: boolean;
   ribbon: boolean;
   bannerPrefixes: string[];                          // ["banner", "icon"]
@@ -1054,7 +1054,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-1.1 WHEN the workspace is ready AND `initState` is `never` AND the vault has no markdown files, THE SYSTEM SHALL open the "Set up Manabi" modal once with Initialize / Choose folder names first / Not now.
 - [ ] AC-1.2 WHEN the workspace is ready AND `initState` is `never` AND markdown files exist, THE SYSTEM SHALL show one Notice offering initialisation and open no modal.
 - [ ] AC-1.3 WHEN the modal or notice is shown, THE SYSTEM SHALL persist `initState = dismissed` immediately AND keep the `initialize-vault` command and the settings action available.
-- [ ] AC-1.4 WHEN initialisation starts, THE SYSTEM SHALL show the `planInit` preview (create / keep / conflict) before any write.
+- [ ] AC-1.4 WHEN initialisation starts, THE SYSTEM SHALL show the `planInit` preview (create / keep / conflict) with Back / Cancel / Create before any write; folder-name fields use a folder suggester (existing folders, new path allowed).
 - [ ] AC-1.5 WHEN initialisation applies, THE SYSTEM SHALL create only missing items, change no existing file, and report created / kept / conflict counts.
 - [ ] AC-1.6 IF the plan is empty, THEN THE SYSTEM SHALL report "Nothing to do" and write nothing.
 - [ ] AC-1.7 THE SYSTEM SHALL perform 0 vault writes on load, enable and layout-ready without a user action.
@@ -1083,7 +1083,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 
 **F4 Kanji [kinds/kanji]**
 - [ ] AC-4.1 IF the kanji field is not exactly one kanji character, THEN THE SYSTEM SHALL show "Enter exactly one kanji" and disable Create.
-- [ ] AC-4.2 THE SYSTEM SHALL accept meaning, `on_readings` (katakana), `kun_readings` (hiragana), optional `strokes` and `jlpt`, and the default template SHALL place the readings before the first heading.
+- [ ] AC-4.2 THE SYSTEM SHALL accept meaning, `on_readings` (katakana) and `kun_readings` (hiragana) as rows with optional example word and meaning, optional `strokes` and `jlpt`, show the on'yomi/kun'yomi explanation, and the default template SHALL place the readings before the first heading and render the rows as a readings table (`{{reading_rows}}`).
 - [ ] AC-4.3 IF a kanji note for the character exists, THEN THE SYSTEM SHALL offer "Open existing".
 - [ ] AC-4.4 WHEN kanji companions are created from the vocab form, THE SYSTEM SHALL create them without dialogs, with `meaning_en`/`meaning_native` pre-filled from a Translate suggestion for the single character when available (else empty), and list them in one Notice.
 
@@ -1131,14 +1131,14 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-10.3 THE SYSTEM SHALL not link inside the target note itself, existing links, code, frontmatter/properties or lines holding a cursor.
 - [ ] AC-10.4 THE SYSTEM SHALL show the page preview on hover and open the note on click like a normal internal link.
 - [ ] AC-10.5 IF linking is off or the note is in an excluded folder, THEN THE SYSTEM SHALL render no automatic links.
-- [ ] AC-10.6 WHILE Virtual Linker is enabled AND `linker.enabled` is `null`, THE SYSTEM SHALL keep its linker off and explain why in settings.
+- [ ] AC-10.6 WHILE Virtual Linker is enabled AND `linker.enabled` is `null`, THE SYSTEM SHALL keep its linker off and explain why in settings; IF the user sets it on while Virtual Linker is enabled, THEN THE SYSTEM SHALL link and show a double-linking warning.
 - [ ] AC-10.7 WHEN a vocab, kanji or grammar note is created, THE SYSTEM SHALL add `linker-include`.
 - [ ] AC-10.8 WHEN forms, readings or `kanji_form` change, THE SYSTEM SHALL update `aliases` = (aliases − old contributed) ∪ new contributed, deduplicated (NFC).
 - [ ] AC-10.9 IF a note is tagged `handsoff`, THEN THE SYSTEM SHALL never write to it.
 
 **F11 Editing vocabulary [NoteEditor, kinds/vocab]**
 - [ ] AC-11.1 WHEN "Edit vocab" runs or Edit is clicked in `manabi-vocab`, THE SYSTEM SHALL open the vocab spec in edit mode with current values.
-- [ ] AC-11.2 THE SYSTEM SHALL show 6 verb forms for verbs, 9 adjective forms for adjectives, and no forms group otherwise.
+- [ ] AC-11.2 THE SYSTEM SHALL show 6 verb forms for verbs, 9 adjective forms for adjectives, each labelled with English expression + Japanese form name or pattern (labels as in the mockup), and no forms group otherwise.
 - [ ] AC-11.3 THE SYSTEM SHALL accept comma-separated variants in each form field.
 - [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only frontmatter, plus the card line only if "Also update flashcard line" is ticked.
 - [ ] AC-11.5 WHEN the vocab type changes, THE SYSTEM SHALL swap the kind tag and ask whether to keep forms that no longer apply.
@@ -1146,7 +1146,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 
 **F12 Example sentences [kinds/sentence-form, NoteEditor]**
 - [ ] AC-12.1 WHEN "Add example sentence" runs, THE SYSTEM SHALL open the sentence form pre-filled with the selection, with native/English (suggested) and romaji, all editable.
-- [ ] AC-12.2 WHEN confirmed, THE SYSTEM SHALL insert the lines at the cursor in `sentenceOrder` with configured icons.
+- [ ] AC-12.2 WHEN confirmed, THE SYSTEM SHALL insert the lines at the cursor in `sentenceOrder` with configured icons, including the reading line when a reading was entered and "Insert reading line" is ticked.
 - [ ] AC-12.3 IF the sentence contains kanji, THEN THE SYSTEM SHALL not romanise it and ask for an optional kana reading.
 
 **F13 Views [ui/views, VaultIndex]**
@@ -1159,9 +1159,9 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 
 **F14 Home and side panel [core/overview, ui/views/Home, SidePanelView]**
 - [ ] AC-14.1 THE SYSTEM SHALL show counts per kind, recently modified study notes (newest first, ≤ 10) and the last chapter (chapter tag of the most recently modified study note).
-- [ ] AC-14.2 IF no Manabi note exists, THEN THE SYSTEM SHALL show the welcome with "Create your first vocab" and "Add a book", hidden once one exists.
+- [ ] AC-14.2 IF no Manabi note exists, THEN THE SYSTEM SHALL show the welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the guide (README on GitHub, opened in the browser), hidden once one exists.
 - [ ] AC-14.3 IF `initState` is not `done`, THEN THE SYSTEM SHALL offer "Initialize vault" in the home view.
-- [ ] AC-14.4 WHEN the side panel opens, THE SYSTEM SHALL show the overview plus actions for the active note when it is a Manabi note.
+- [ ] AC-14.4 WHEN the side panel opens, THE SYSTEM SHALL show the overview plus, for an active Manabi note, its place (book › chapter › note), direct neighbours (previous/next by `chapter_no` or by order inside the chapter, related kanji/collections) and actions.
 
 **F15 Templates [TemplateStore]**
 - [ ] AC-15.1 THE SYSTEM SHALL use the vault template if present, else the bundled default with a Notice offering restore.
@@ -1175,14 +1175,14 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 **F16 Template updates [TemplateStore]**
 - [ ] AC-16.1 WHERE template notices are on, THE SYSTEM SHALL show at most one notice per plugin version when an update is available.
 - [ ] AC-16.2 IF a template's canonical hash equals its written hash AND a newer default exists, THEN THE SYSTEM SHALL replace it in place on Update.
-- [ ] AC-16.3 IF a template was modified, THEN THE SYSTEM SHALL never overwrite it and offer Save next to it (`.new.md`) / View differences / Skip.
+- [ ] AC-16.3 IF a template was modified, THEN THE SYSTEM SHALL never overwrite it and offer Save next to it (`.new.md`) / View differences / Skip, in a dialog listing every pending template (selectable) with a scrollable diff.
 - [ ] AC-16.4 WHEN an update is skipped, THE SYSTEM SHALL not offer the same bundled hash again.
 - [ ] AC-16.5 IF a template is missing, THEN THE SYSTEM SHALL offer Restore in the update check.
 
 **F17 Settings [ui/settings]**
 - [ ] AC-17.1 THE SYSTEM SHALL provide the settings listed in `Settings` (including tag root, languages, romaji, translation, flashcards, linker, folders, book pattern, template folder, open behaviour, icons, sentence order, notices, ribbon).
 - [ ] AC-17.2 THE SYSTEM SHALL state on language and translation settings that they apply to new notes only.
-- [ ] AC-17.3 IF Translate is unavailable, THEN THE SYSTEM SHALL disable the translation settings with an explanation.
+- [ ] AC-17.3 IF Translate is unavailable, THEN THE SYSTEM SHALL disable the translation settings with an explanation and a link to the Translate plugin's community page.
 - [ ] AC-17.4 THE SYSTEM SHALL default folder names to the Japanese source-vault names, each renamable.
 - [ ] AC-17.5 THE SYSTEM SHALL expose all settings through `getSettingDefinitions()` so Obsidian's settings search finds them.
 - [ ] AC-17.6 THE SYSTEM SHALL use sentence case for all labels (lint).
