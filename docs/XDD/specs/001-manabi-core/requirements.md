@@ -171,7 +171,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given type Verb, Then verb type Godan / Ichidan / Irregular / Unknown can be chosen and defaults to Unknown.
   - [ ] Given type Adjective, Then adjective type i / na can be chosen.
   - [ ] Given the title contains kanji that have no kanji note yet, Then the form offers one "Create kanji note" checkbox per such kanji, unchecked by default, and checked ones are created together with the vocab note.
-  - [ ] Given the note is created, Then it uses the vault's existing property and tag names (e.g. dictionary form, romaji, English and native translation, description, `nihongo/vocab/<type>`), with the description in the preferred language.
+  - [ ] Given the note is created, Then it uses Manabi's note schema: tags under the configurable tag root (e.g. `manabi/vocab/<type>`) and clear property names (reading, kanji form, romaji, English and native meaning, description, verb class), with the description in the preferred language.
 
 #### Feature 4: Kanji notes
 - **User Story:** As a learner, I want to create a kanji note with its readings and meaning so that kanji become first-class, linkable study items.
@@ -300,7 +300,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 #### Feature 17: Settings
 - **User Story:** As a learner or customiser, I want to configure languages, flashcards, folders and display in one place so that the plugin fits my study setup.
 - **Acceptance Criteria:**
-  - [ ] Given the settings, Then they offer: native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, flashcards on/off and direction and tag, automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons, template update notices.
+  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, flashcards on/off and direction and tag, automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons, template update notices.
   - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed.
   - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation.
   - [ ] Given default folder names, Then they are the Japanese names of the source vault (e.g. `語彙 - ごい (Vocabulary)`), each renamable.

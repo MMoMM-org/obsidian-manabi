@@ -1,8 +1,8 @@
 # Context Memory
 
 ## Current focus (2026-11-06)
-- Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) drafted, **awaiting the user's review**.
-  Next: SDD (`/xdd` → xdd-sdd), then decomposition, then implementation.
+- Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 14 ADRs confirmed.
+  Next: decomposition (xdd step 6), then implementation.
 - Decisions so far: README.md Decisions Log in the spec directory. Read it before proposing anything that might contradict it.
 
 ## Roadmap (approved plan, phases)

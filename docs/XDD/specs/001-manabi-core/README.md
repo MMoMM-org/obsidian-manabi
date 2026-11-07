@@ -5,17 +5,17 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-06 |
-| **Current Phase** | SDD |
+| **Current Phase** | PLAN |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
-| **Last Updated** | 2026-11-06 |
+| **Last Updated** | 2026-11-07 |
 
 ## Documents
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | completed | 22 features (18 Must, 4 Should), 103 acceptance criteria; approved 2026-11-06 |
-| solution.md | in_progress | |
+| requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
+| solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -50,6 +50,17 @@
 | 2026-11-06 | PRD written in one pass instead of per-section review cycles | Research and user decisions already covered every section; user reviews the full draft |
 | 2026-11-06 | PRD approved; transition to SDD | User review complete |
 | 2026-11-06 | SDD research mode: Agent Team | User choice; complex Obsidian API surface (views, linker, templates, romaji) |
+| 2026-11-07 | Code structure: schema-driven NoteKind definitions over a pure-TS core, plugin-owned VaultIndex, generic services | One generic form/creator avoids 9 hand-written flows, where the source vault's bugs came from |
+| 2026-11-07 | UI rendering: vanilla Obsidian DOM + small typed form store (no Svelte/Preact) | Zero runtime dependency, native look and mobile CSS, existing mock covers Setting components |
+| 2026-11-07 | Linker matching: character trie, longest-match scan over visible text | Simple, fast for viewport-only scanning, easy to test longest-match cases |
+| 2026-11-07 | Templates: own minimal {{placeholder}} engine with {{#if}} sections, no expressions | Safe (no eval); unknown placeholders detectable exactly as the PRD requires |
+| 2026-11-07 | **Supersedes 2026-11-06 schema decision:** all Manabi tags under a configurable tag root (default `manabi`), language-neutral snake_case properties (`reading`, `kanji_form`, `romaji`, `meaning_en`, `verb_class`, `forms_*`, `book_code` …); other plugins' tags unchanged; PRD AC-3.7 and AC-17.1 updated | User choice: one namespace, room for other languages, schema can grow while learning; old vault mapped by the one-off migration script |
+| 2026-11-07 | Vocab file name = title as typed; `reading` = kana; `kanji_form` can be added later and becomes an alias | Learners start with kana and learn kanji later |
+| 2026-11-07 | Matching keys NFC + Latin lowercase (no NFKC); template hash canonical = NFC, LF, no BOM, one trailing newline; minAppVersion 1.13.1; form drafts persist in view state | User choices (ADR-3, ADR-8, ADR-10, ADR-9) |
+| 2026-11-07 | Romaji: Revised Hepburn post-processing (n' before vowel/y, zu/ji, trailing っ → ', particles only in sentences, fixed greetings) | User choice (ADR-12) |
+| 2026-11-07 | Form rules: clearing an auto field re-enables auto-fill; Esc closes without confirm; duplicate suffix ` 2`; last chapter = chapter tag of most recently modified study note; Cancel disabled while writing; kanji written before vocab, created files trashed on failure | Defaults accepted by user |
+| 2026-11-07 | ADR-4, 5, 6, 7, 13, 14 confirmed (linker widgets, structured YAML, create plan + rollback, edit guard, plugin shim + zero network, test strategy) | Research synthesis; user confirmation |
+| 2026-11-07 | PRD acceptance-criteria count corrected from 103 to 113 | Counted per feature during SDD research |
 
 ## Context
 
