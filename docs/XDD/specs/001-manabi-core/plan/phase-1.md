@@ -49,7 +49,7 @@ Establishes a build, test and lint foundation on which every later task can run 
   4. Validate: `npm test`, `npm run test:coverage` and `npm run test:mutation` (on an empty core) run; existing tests still pass
   5. Success: `.md` imports work in tests `[ref: SDD/Known Technical Issues]`; coverage thresholds configured per glob `[ref: SDD/Quality Requirements]`
 
-- [ ] **T1.3 Behavioural Obsidian fake** `[activity: test-strategy]`
+- [x] **T1.3 Behavioural Obsidian fake** `[activity: test-strategy]`
 
   1. Prime: `[ref: SDD/ADR-14]`; `test/__mocks__/obsidian.ts`; `test/CLAUDE.md`; `[ref: research.md/§6.1 Mock additions]`
   2. Test: `Events` dispatch/offref; `Component` load/unload/addChild/register* cleanup; FakeVault `create`/`createFolder` throw on existing paths, `process` atomic, `failNext()` injection, events on create/modify/delete/rename; MetadataCache `getFileCache` parses frontmatter, fires `changed`/`deleted`/`resolved`; `fileManager.processFrontMatter`/`trashFile`/`renameFile`/`generateMarkdownLink`; workspace `onLayoutReady`, `getLeaf`, `ensureSideLeaf`, `getActiveFile`, `requestSaveLayout`, `updateOptions`; `ItemView`, `WorkspaceLeaf` view state; `MarkdownRenderChild`, `registerMarkdownCodeBlockProcessor` recording; `PluginSettingTab.getSettingDefinitions/update/refreshDomState/get/setControlValue`; `Scope`, `Keymap.isModEvent`, writable `Platform`; `requestUrl` spy that fails the test when called; `app.plugins` registry with fake translate / SR / virtual-linker
