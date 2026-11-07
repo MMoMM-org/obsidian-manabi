@@ -6,8 +6,8 @@
 |-------|-------|
 | **Created** | 2026-11-06 |
 | **Current Phase** | PLAN |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-11-07 |
 
 ## Documents
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
 | solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
-| plan/ | pending | |
+| plan/ | in_progress | Incremental tier |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -61,6 +61,8 @@
 | 2026-11-07 | Form rules: clearing an auto field re-enables auto-fill; Esc closes without confirm; duplicate suffix ` 2`; last chapter = chapter tag of most recently modified study note; Cancel disabled while writing; kanji written before vocab, created files trashed on failure | Defaults accepted by user |
 | 2026-11-07 | ADR-4, 5, 6, 7, 13, 14 confirmed (linker widgets, structured YAML, create plan + rollback, edit guard, plugin shim + zero network, test strategy) | Research synthesis; user confirmation |
 | 2026-11-07 | PRD acceptance-criteria count corrected from 103 to 113 | Counted per feature during SDD research |
+| 2026-11-07 | Decomposition tier: Incremental | Classifier recommended Incremental (18 Must features, 113 ACs, >10 new components; no parallel markers). Accepted. |
+| 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
 
 ## Context
 
