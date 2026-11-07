@@ -50,3 +50,8 @@
 ## Live tests
 - See `docs/live-testing.md` (when present) for vault-backed test setup.
 - Live tests live under `test/live/` and run via `npm run test:live`.
+
+## Traceability gate
+- `traceability.test.ts` maps every PRD AC (`AC-N.k`) to an `it`/`test`/`describe`
+  title naming the id or a dated pass/fail row in `manual/results.md`. Report mode
+  by default; `TRACEABILITY_STRICT=1 npm test` fails on any uncovered AC.
