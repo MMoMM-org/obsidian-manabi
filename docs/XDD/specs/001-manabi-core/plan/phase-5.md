@@ -35,16 +35,16 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
 - [ ] **T5.1 FormView, widgets and input guard** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/User Interface & UX]`; `[ref: SDD/ADR-9]`; `[ref: SDD/Runtime View/Primary Flow]`
-  2. Test: opens in `getLeaf('tab')` with `navigation = false`; all fields of the spec rendered, title focused; widgets for text, textarea, segmented (arrow keys), combobox, multi, toggle, readonly; Esc/Cancel writes nothing and closes; Create disabled with field errors; sanitised save-name preview; duplicate banner with Open existing / Create anyway; locked context chip; translation spinner and "automatic" badge; IME sequences from `test/helpers/ime.ts` never submit; Mod+Enter submits from any field; Tab order = DOM order; mobile: advanced group collapsed, sticky action bar, ≥ 44 px targets class; draft saved and restored, invalid draft shows "This form can no longer be restored"; write failure keeps input; Cancel disabled while submitting; double activation creates once; edit mode reuses an existing tab for the same file and shows conflict choices
+  2. Test: opens in `getLeaf('tab')` with `navigation = false`; all fields of the spec rendered, title focused; Enter in the title moves focus to the visible reading field; kana assist on reading fields when enabled; "Loading index…" while the index builds and no "no duplicate" claim; widgets for text, textarea, segmented (arrow keys), combobox, multi, toggle, readonly; Esc/Cancel writes nothing and closes; Create disabled with field errors; sanitised save-name preview; duplicate banner with Open existing / Create anyway; locked context chip; translation spinner and "automatic" badge; IME sequences from `test/helpers/ime.ts` never submit; Mod+Enter submits from any field; Tab order = DOM order; mobile: advanced group collapsed, sticky action bar, ≥ 44 px targets class; draft saved and restored, invalid draft shows "This form can no longer be restored"; write failure keeps input; after Create the note opens per `openAfterCreate` (tab / split / none); Cancel disabled while submitting; double activation creates once; edit mode reuses an existing tab for the same file and shows conflict choices
   3. Implement: `src/ui/forms/FormView.ts`, `render.ts`, `input-guard.ts`; `styles.css` (`mnb-` classes, `.is-mobile` rules, callout CSS)
   4. Validate: jsdom integration tests; stylelint
-  5. Success: `[ref: PRD/AC-2.1]` `[ref: PRD/AC-2.2]` `[ref: PRD/AC-2.3]` `[ref: PRD/AC-2.4]` `[ref: PRD/AC-2.5]` `[ref: PRD/AC-2.7]` `[ref: PRD/AC-3.1]` `[ref: PRD/AC-4.3]` `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.2]` `[ref: PRD/AC-18.3]`
+  5. Success: `[ref: PRD/AC-2.1]` `[ref: PRD/AC-2.2]` `[ref: PRD/AC-2.3]` `[ref: PRD/AC-2.4]` `[ref: PRD/AC-2.5]` `[ref: PRD/AC-2.7]` `[ref: PRD/AC-2.9]` `[ref: PRD/AC-3.2]` `[ref: PRD/AC-3.1]` `[ref: PRD/AC-4.3]` `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.2]` `[ref: PRD/AC-18.3]`
 
 - [ ] **T5.2 Modals** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/User Interface & UX]` (first run); `[ref: PRD/Feature 1, 16]`
-  2. Test: type picker lists kinds with pre-selection; setup modal offers Initialize / Choose folder names first / Not now; init preview groups create / keep / conflict; report shows counts and next steps; template diff modal renders unified diff (text nodes only); confirm modal for keep-forms and Overwrite/Reload
-  3. Implement: `src/ui/modals/TypePicker.ts`, `SetupModal.ts`, `InitPreview.ts`, `InitReport.ts`, `TemplateDiff.ts`, `Confirm.ts`
+  2. Test: type picker lists kinds with pre-selection; setup modal offers Initialize / Choose folder names first / Not now, the folder-names step validates segments and continues to the preview; init preview groups create / keep / conflict; report shows counts and next steps; template diff modal renders unified diff (text nodes only); rollback report lists leftover files with Open links; confirm modal for keep-forms and Overwrite/Reload
+  3. Implement: `src/ui/modals/TypePicker.ts`, `SetupModal.ts`, `InitPreview.ts`, `InitReport.ts`, `TemplateDiff.ts`, `RollbackReport.ts`, `Confirm.ts`
   4. Validate: jsdom tests
   5. Success: setup dialog `[ref: PRD/AC-1.1]`; preview before writing `[ref: PRD/AC-1.4]`; report counts `[ref: PRD/AC-1.5]`; view differences `[ref: PRD/AC-16.3]`
 
@@ -59,7 +59,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
 - [ ] **T5.4 In-note views** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes]` (code blocks table); `[ref: SDD/Implementation Gotchas]`; `[ref: PRD/Feature 13]`
-  2. Test: each `manabi-*` block renders from the index; re-renders only on affected index changes, unsubscribes on unload; empty states with action buttons; missing reference named, rest shown; render error contained in the block; exact code matching; actions block per host kind; vocab card shows existing romaji even when romaji is disabled and has an Edit button; links are `a.internal-link[data-href]` built with `createEl`; lists capped at 100 + "Show more"; hostile titles render as text
+  2. Test: each `manabi-*` block renders from the index; re-renders only on affected index changes, unsubscribes on unload; empty states with action buttons; missing reference named, rest shown; render error contained in the block; exact code matching; actions block per host kind; vocab card shows existing romaji even when romaji is disabled and has an Edit button; links are `a.internal-link[data-href]` built with `createEl`; lists capped at 100 + "Show more"; hostile titles render as text; "Loading index…" until the index is ready
   3. Implement: `src/ui/views/*.ts`, `shared.ts`
   4. Validate: jsdom tests with fake index events
   5. Success: `[ref: PRD/AC-13.1]` `[ref: PRD/AC-13.2]` `[ref: PRD/AC-13.3]` `[ref: PRD/AC-13.4]` `[ref: PRD/AC-13.5]` `[ref: PRD/AC-13.6]` `[ref: PRD/AC-7.7]` `[ref: PRD/AC-11.1]`
@@ -67,7 +67,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
 - [ ] **T5.5 Home view and side panel** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: PRD/Feature 14]`; `[ref: SDD/Implementation Gotchas]` (`active-leaf-change` on the panel itself)
-  2. Test: home shows counts, recent notes, last chapter; welcome with "Create your first vocab" / "Add a book" when no Manabi note exists and hidden afterwards; "Initialize vault" while not initialised; side panel via `ensureSideLeaf`, `navigation = false`, same overview plus actions for the active Manabi note from `file-open` / `getActiveFile()`
+  2. Test: home shows counts, recent notes, last chapter, "Loading index…" while building; welcome with "Create your first vocab" / "Add a book" when no Manabi note exists and hidden afterwards; "Initialize vault" while not initialised; side panel via `ensureSideLeaf`, `navigation = false`, same overview plus actions for the active Manabi note from `file-open` / `getActiveFile()`
   3. Implement: `src/ui/views/Home.ts`, `src/ui/SidePanelView.ts`
   4. Validate: jsdom tests
   5. Success: `[ref: PRD/AC-14.1]` `[ref: PRD/AC-14.2]` `[ref: PRD/AC-14.3]` `[ref: PRD/AC-14.4]`
@@ -75,8 +75,8 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
 - [ ] **T5.6 Declarative settings** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-10]`; `[ref: SDD/Data Storage Changes]` (`Settings`); `src/settings/*` (scaffold to move)
-  2. Test: definitions cover every setting incl. tag root (with warning that existing notes keep the old root); hints "apply to new notes only" on language/translation; translation settings disabled with explanation when Translate is missing; linker auto state explained when Virtual Linker is enabled; excluded folders list; templates list with status chips and Open/Restore; folder change triggers rename offer; dotted keys persisted via overridden get/setControlValue; HeaderSection rendered as first item; no `display()`; sentence-case lint passes
-  3. Implement: move `src/settings/` to `src/ui/settings/`; rewrite `SettingsTab.ts`; remove `exampleSetting`
+  2. Test: definitions cover every setting incl. tag root (with warning that existing notes keep the old root); hints "apply to new notes only" on language/translation; translation settings disabled with explanation when Translate is missing; linker auto state explained when Virtual Linker is enabled; excluded folders list; templates list with status chips and Open/Restore; folder change triggers rename offer; dotted keys persisted via overridden get/setControlValue; HeaderSection rendered as first item; no `display()`; sentence-case lint passes (`--max-warnings 0`); kana-assist toggle; icons accept text/emoji; settings sections from a newer `schemaVersion` shown read-only
+  3. Implement: move `src/settings/` to `src/ui/settings/` and `test/settings/HeaderSection.test.ts` to `test/ui/settings/` (fix imports); rewrite `SettingsTab.ts`; remove `exampleSetting`
   4. Validate: mock tests with the definitions renderer; lint (`prefer-setting-definitions`, `ui/sentence-case`)
   5. Success: `[ref: PRD/AC-17.1]` `[ref: PRD/AC-17.2]` `[ref: PRD/AC-17.3]` `[ref: PRD/AC-17.4]` `[ref: PRD/AC-17.6]` `[ref: PRD/AC-15.7]` `[ref: PRD/AC-10.5]` `[ref: PRD/AC-20.1]`
 

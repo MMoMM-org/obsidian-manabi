@@ -41,7 +41,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 
 - [ ] **T7.2 Live test harness** `[activity: test-strategy]`
 
-  1. Prime: `[ref: SDD/ADR-14]`; `vitest.live.config.ts`
+  1. Prime: `[ref: SDD/ADR-14]`; `vitest.live.config.ts`; `[ref: research.md/§6.3 Live test list]`
   2. Test: harness self-test launches Obsidian with `--remote-debugging-port` on a temp vault built from fixtures, installs the built plugin, runs `app.commands.executeCommandById` via CDP and reads results from disk
   3. Implement: `test/live/harness.ts`, fixture vault builder, `docs/live-testing.md` (how to run locally on 1.13.1 and latest)
   4. Validate: `npm run test:live` runs the self-test locally
@@ -49,7 +49,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 
 - [ ] **T7.3 Live end-to-end tests** `[activity: test-strategy]`
 
-  1. Prime: test-strategy research live-test list (spec README log); `[ref: PRD/Feature 2, 10, 17, 18]`
+  1. Prime: `[ref: research.md/§6.3 Live test list]`; `[ref: PRD/Feature 2, 10, 17, 18]`
   2. Test: fresh vault shows the setup dialog once with no writes; init + idempotent re-run; vocab with kanji created through the real form (frontmatter, tags, `linker-include`, kanji companion); form tab survives opening other notes; edit conflict via external write; linker decorations in Live Preview and Reading view, not in code/links/properties/cursor line, hover preview and click open; folder rename with link update; view refresh after another note changes; NFD folder on disk found; settings search finds Manabi settings; `emulateMobile(true)` form layout; IME via CDP `Input.imeSetComposition` + Enter does not submit
   3. Implement: `test/live/*.test.ts`
   4. Validate: live suite green on Obsidian 1.13.1 and latest
@@ -59,14 +59,14 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 
   1. Prime: `[ref: SDD/Quality Requirements/Performance]`
   2. Test: generated 20k-note vault (`test/helpers/makeVault.ts`): index slices ≤ 16 ms, total < 1.5 s desktop; burst of 500 changes → one event, one render per affected view; side panel < 100 ms; linker viewport ≤ 4 ms; live smoke on 5k notes with no main-thread frame > 50 ms
-  3. Implement: `test/perf/*.bench.ts` and a live perf smoke
+  3. Implement: `test/perf/*.test.ts` (run by `npm run test:perf`) and a live perf smoke
   4. Validate: benchmarks within budget; results recorded in `docs/ai/memory/tools.md`
   5. Success: all performance quality requirements met `[ref: SDD/Quality Requirements]`
 
 - [ ] **T7.5 Manual device checklist** `[activity: test-strategy]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-14]`; `test/manual/results.md`
-  2. Test: checklist rows for IME (iOS kana + romaji keyboards, Android Gboard, macOS, Windows MS-IME), on-screen keyboard layout and 44 px targets, every feature smoke on one iOS and one Android device
+  2. Test: checklist rows for IME (iOS kana + romaji keyboards, Android Gboard, macOS, Windows MS-IME), on-screen keyboard layout and 44 px targets, every feature smoke on one iOS and one Android device; timed rows on a mid-range phone (index build < 5 s for 20k notes, linker viewport ≤ 8 ms); KPI timing: 10 vocab notes with kanji, ≤ 30 s each including review
   3. Implement: complete `test/manual/results.md` with procedure, device, Obsidian version, result per row
   4. Validate: every manual row recorded for this release
   5. Success: `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]` `[ref: PRD/AC-18.4]`

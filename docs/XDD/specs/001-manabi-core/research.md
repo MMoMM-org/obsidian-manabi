@@ -265,3 +265,27 @@ editor selection "Create vocab/kanji from selection"; `manabi-actions` block in 
   nothing distributed. Single words only; conjugated forms need deinflection.
 - **Recommendation:** v1 Translate adapter + manual (zero network calls). v1.x optional user-imported JMdict lookup.
   Later, only with an ADR: direct DeepL/LibreTranslate client, off by default.
+
+---
+
+## 6. SDD research extracts (2026-11-07)
+
+Condensed from the four SDD research reports; referenced by plan tasks.
+
+### 6.1 Mock additions (T1.3)
+- Events/Component: real emitter (`on` → EventRef, `off`, `offref`, `trigger`); `load`, `unload`, `addChild`, `register*` that bind; `_runCleanup` on every Component.
+- FakeVault: Map-backed; `create`/`createFolder` throw if the path exists; atomic `process`; `modify`, `read`, `cachedRead`, `rename`, `delete`, `trash`, `getFileByPath`, `getFolderByPath`, `getMarkdownFiles`, `getAllLoadedFiles`; events; `failNext(op, err)`; `normalizePath` applies NFC (switchable).
+- TFile/TFolder: real `parent`/`children`, `basename`/`extension` from path, `stat.mtime` changes on modify.
+- MetadataCache: `getFileCache` parses frontmatter (dev dep `yaml`); `changed`/`deleted`/`resolved`; `getFirstLinkpathDest`, `fileToLinktext`.
+- fileManager: `processFrontMatter`, `renameFile` (emits rename), `trashFile`, `generateMarkdownLink`.
+- Workspace: `onLayoutReady`, `file-open`, `active-leaf-change`, `file-menu`, `editor-menu`; `getLeaf`, `ensureSideLeaf`, `getLeavesOfType`, `revealLeaf`, `setActiveLeaf`, `getActiveFile`, `openLinkText`, `requestSaveLayout`, `updateOptions`, `trigger`.
+- WorkspaceLeaf/ItemView: `setViewState`/`getViewState`, `view`, `detach`; `contentEl`, `getViewType`, `getDisplayText`, `getIcon`, `onOpen`/`onClose`, `navigation`; `registerView`.
+- Modal, SuggestModal, FuzzySuggestModal; MarkdownRenderChild, MarkdownRenderer.render, code-block and post-processor registries; editor (`getCursor`, `replaceRange`, `getSelection`, `somethingSelected`); commands with `checkCallback`/`editorCheckCallback` and `executeCommandById`.
+- Settings: `getSettingDefinitions`, `update`, `refreshDomState`, `get/setControlValue`, `SettingGroup`, `controlEl`, `addExtraButton`, `setDisabled`, a definitions renderer.
+- Misc: `Scope`, `Keymap.isModEvent`, writable `Platform`, `debounce` (fake timers), `setIcon`, `Notice` with `noticeEl`, `requestUrl` spy failing the test, `app.plugins` with fake translate / spaced-repetition / virtual-linker.
+
+### 6.2 Romaji golden table (T2.3) — default (doubled) / macron
+とうきょう toukyou / tōkyō · コーヒー koohii / kōhī · おおきい ookii / ōkii · おかあさん okaasan / okāsan · ゆうびん yuubin / yūbin · きって kitte · がっこう gakkou / gakkō · ざっし zasshi · こんや kon'ya · ほんい hon'i · ほんの honno · しんにち shinnichi · きょう kyou / kyō · しゅくだい shukudai · じゃあ jaa / jā · ティ ti · ファイル fairu · ヴァイオリン vaiorin · ヴ vu · ビール biiru / bīru · ラーメン raamen / rāmen · あっ a' · つづく tsuzuku · ちぢむ chijimu · はな hana · かな kana · こんにちは konnichiwa · こんばんは konbanwa · sentence わたし は がくせい です → watashi wa gakusei desu · ほん を よむ → hon o yomu · がっこう へ いく → gakkou e iku / gakkō e iku · 食べる → `{ok:false, reason:"kanji"}` · "" → `{ok:false, reason:"empty"}`.
+
+### 6.3 Live test list (T7.2/T7.3)
+Fresh vault: setup dialog once, no writes before action · init on empty vault, report, idempotent re-run · vocab with kanji through the real form (file, frontmatter, tags, `linker-include`, kanji companion) · "Create anyway" suffix · form tab survives opening other notes · edit conflict via external write · linker in Live Preview and Reading view, not in code/links/properties/cursor line; hover preview and click · folder rename with link update · view refresh after another note changes · NFD folder on disk found by NFC setting · settings search finds Manabi · `emulateMobile(true)` form layout · IME via CDP `Input.imeSetComposition` + Enter does not submit · perf smoke on 5k notes (no main-thread frame > 50 ms). Run on Obsidian 1.13.1 and latest.

@@ -1,6 +1,6 @@
 ---
 title: "Manabi core — Japanese study notes plugin v1"
-status: draft
+status: approved
 version: "1.0"
 ---
 
@@ -300,7 +300,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 #### Feature 17: Settings
 - **User Story:** As a learner or customiser, I want to configure languages, flashcards, folders and display in one place so that the plugin fits my study setup.
 - **Acceptance Criteria:**
-  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, flashcards on/off and direction and tag, automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons, template update notices.
+  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, romaji-to-kana typing help on/off, flashcards on/off and direction and tag (or follow Spaced Repetition's settings), automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons (text or emoji), example-sentence line order, banner property prefixes copied to chapters, ribbon icon, template update notices.
   - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed.
   - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation.
   - [ ] Given default folder names, Then they are the Japanese names of the source vault (e.g. `語彙 - ごい (Vocabulary)`), each renamable.
@@ -451,7 +451,7 @@ the author's own vault.
 ## Open Questions
 
 - [x] Translation strategy — decided: Translate plugin adapter + manual entry in v1; offline dictionary v1.x.
-- [x] Tag/property schema — decided: keep the existing one, cleaned up.
+- [x] Tag/property schema — decided 2026-11-07: tags under a configurable tag root (default `manabi`), clear snake_case property names (SDD ADR-11); supersedes "keep the existing one".
 - [x] Romaji style — decided: doubled vowels, macrons optional.
 - [x] Template update policy — decided: in-place only when provably unchanged.
 

@@ -1,6 +1,6 @@
 ---
 title: "Manabi core — Japanese study notes plugin v1"
-status: draft
+status: approved
 version: "1.0"
 ---
 
@@ -220,7 +220,9 @@ Test:    npm test               # vitest (unit + mock integration)
 Live:    npm run test:live      # vitest live config (harness to be built, see Testing)
 Lint:    npm run lint           # eslint obsidianmd + stylelint
 Build:   npm run build          # tsc --noEmit + esbuild production → build/
-Coverage: npm run test:coverage
+Coverage: npm run test:coverage   # needs @vitest/coverage-v8
+Mutation: npm run test:mutation   # Stryker (NEW script)
+Perf:     npm run test:perf       # budgets in test/perf (NEW script)
 ```
 
 ## Solution Strategy
@@ -305,16 +307,17 @@ graph LR
 ├── src/
 │   ├── main.ts                        # MODIFY: lifecycle wiring only (load data, build services, register views/commands/processors/extensions)
 │   ├── core/                          # NEW: pure TS, no `obsidian` import (lint-enforced)
+│   │   ├── types.ts                   # shared types: KindId, Value, Provenance, FormState, FieldDef, Output, Derivation, Problem, NoteSummary, IndexReader, supporting types
 │   │   ├── text.ts                    # NFC, matching key nk(), filename sanitiser, numbered suffix
 │   │   ├── kana.ts                    # hasKanji, isKanaOnly, isSingleKanji, uniqueKanji
-│   │   ├── romaji.ts                  # wanakana 5.3.1 + Revised-Hepburn post-processor
-│   │   ├── codes.ts                   # book code, chapter number/code, collection code, tag builders
+│   │   ├── romaji.ts                  # wanakana 5.3.1 + Revised-Hepburn post-processor; kana assist (toKana)
+│   │   ├── codes.ts                   # book code, chapter number/code, collection code, folder-pattern rendering
 │   │   ├── aliases.ts                 # contributed-alias merge/diff/dedupe
 │   │   ├── flashcard.ts               # build/parse/replace the card line, keep <!--SR:…-->
 │   │   ├── sentence.ts                # example-sentence lines (order, icons)
 │   │   ├── overview.ts                # counts, recent notes, last chapter (home + side panel)
 │   │   ├── settings.ts                # ManabiData/Settings types, defaults, migrate()
-│   │   ├── schema.ts                  # tag root, tag/property names (single source of truth)
+│   │   ├── schema.ts                  # tag root, tag/property names, tag builders, slug + tag-root validation (single source of truth)
 │   │   ├── yaml.ts                    # Yaml port interface (impl injected: parseYaml/stringifyYaml)
 │   │   ├── form/store.ts              # typed form store: values, provenance, facts, errors, derivations
 │   │   ├── form/submit-guard.ts       # shouldSubmit(event, state): IME/Enter/Mod+Enter decision
@@ -329,7 +332,7 @@ graph LR
 │   │       ├── status.ts              # template status decision table
 │   │       └── diff.ts                # line diff for "View differences"
 │   ├── kinds/                         # NEW: declarative NoteKind definitions
-│   │   ├── types.ts                   # NoteKind, FormSpec, FieldDef, Output, Derivation
+│   │   ├── types.ts                   # NoteKind, FormSpec (field types come from core/types.ts)
 │   │   ├── registry.ts                # all kinds + classify(tags, props, root)
 │   │   ├── shared.ts                  # title/description/translation field factories
 │   │   ├── context.ts                 # context inheritance (book/chapter tags, banner copy)
@@ -355,21 +358,29 @@ graph LR
 │   │   ├── views/                     # code-block renderers (MarkdownRenderChild)
 │   │   │   ├── VocabCard.ts WordForms.ts BookChapters.ts ChapterNotes.ts CollectionNotes.ts VerbList.ts Actions.ts Home.ts
 │   │   │   └── shared.ts              # internal-link element, empty/missing/error states, row cap
-│   │   ├── modals/ TypePicker.ts SetupModal.ts InitPreview.ts InitReport.ts TemplateDiff.ts Confirm.ts
+│   │   ├── modals/ TypePicker.ts SetupModal.ts (incl. folder-names step) InitPreview.ts InitReport.ts TemplateDiff.ts RollbackReport.ts Confirm.ts
 │   │   ├── settings/SettingsTab.ts    # MODIFY: getSettingDefinitions(); display() removed
 │   │   ├── settings/HeaderSection.ts  # MOVE from src/settings/ (render item)
 │   │   └── commands.ts                # commands, ribbon, file/editor menus
 │   ├── assets/templates/*.md          # NEW: bundled default templates (one per kind + home)
-│   └── types/assets.d.ts              # MODIFY: declare module "*.md"
+│   ├── types/assets.d.ts              # MODIFY: declare module "*.md"
+│   └── types/index.ts                 # DELETE: replaced by core/settings.ts
 ├── test/
 │   ├── __mocks__/obsidian.ts          # MODIFY: behavioural fake (see Testing strategy)
 │   ├── helpers/ fakeVault.ts makeApp.ts formHarness.ts ime.ts makeVault.ts
+│   ├── guards.test.ts                 # NEW: static guards (network, innerHTML, lookbehind, node imports, app.plugins)
+│   ├── perf/*.test.ts                 # NEW: performance budgets (run via `npm run test:perf`)
+│   ├── example.test.ts                # DELETE: scaffold placeholder
+│   ├── settings/HeaderSection.test.ts # MOVE → test/ui/settings/HeaderSection.test.ts
 │   ├── core/ kinds/ services/ adapters/ ui/   # mirrors src/
 │   ├── traceability.test.ts           # every AC-N.k has a test or manual record
 │   ├── manual/results.md              # manual AC records per release
 │   └── live/                          # NEW: CDP-driven live tests
 ├── esbuild.config.mjs                 # MODIFY: ".md": "text", charset: "utf8"
-├── vitest.config.ts                   # MODIFY: md-as-text plugin, projects (node/jsdom), coverage thresholds
+├── vitest.config.ts                   # MODIFY: md-as-text plugin, projects (node/jsdom, `extends: true`), coverage thresholds
+├── stryker.config.mjs                 # NEW: mutation testing (vitest runner) for core/ and kinds/
+├── package.json                       # MODIFY: deps, scripts test:mutation, test:perf, typecheck incl. tsconfig.test.json, lint --max-warnings 0
+├── docs/live-testing.md               # NEW: how to run the live suite
 ├── manifest.json                      # MODIFY: minAppVersion 1.13.1
 └── PRIVACY.md                         # MODIFY: no hosts contacted; Translate delegation
 ```
@@ -409,7 +420,7 @@ No database. Two stores: **notes in the vault** (schema below) and **`data.json`
 | chapter | `R/chapter` | `R/book/<code>`, `R/chapter/<code>` (own) | `book` (`"[[…]]"`), `book_code`, `chapter_no` (number), `chapter_code`, `description`, `aliases`, copied `banner*`, `created` |
 | exercise | `R/exercise` | `R/book/<code>`, `R/chapter/<code>` | `chapter` (`"[[…]]"`), `book_code`, `chapter_code`, `description`, `aliases`, copied `banner*`, `created` |
 
-Other tags written: `linker-include` on vocab, kanji, grammar (Virtual Linker compatibility, AC-10.7); the flashcard tag (`ankikaado` or SR's) on vocab/kanji when flashcards are on. Display labels: `verb_class` shows "Godan (u-verb)", "Ichidan (ru-verb)", "Irregular (suru/kuru)", "Unknown". Forms with one value are written as a scalar, several as a list; readers accept both. `kanji_form` values and all `forms_*` values are contributed to `aliases`.
+Other tags written: `linker-include` on vocab, kanji, grammar (Virtual Linker compatibility, AC-10.7); the flashcard tag (`ankikaado` or SR's) on vocab/kanji when flashcards are on. Display labels: `verb_class` shows "Godan (u-verb)", "Ichidan (ru-verb)", "Irregular (suru/kuru)", "Unknown". Forms with one value are written as a scalar, several as a list; readers accept both. `reading` (when it differs from the title), `kanji_form` values and all `forms_*` values are contributed to `aliases`.
 
 **Classification** (`kinds/registry.ts`): first exact match on kind tags `R/vocab/*`, `R/kanji`, `R/grammar`, `R/collection`, `R/book`, `R/chapter`, `R/exercise`, `R/note` or `R/note/*`; else `null` (not a Manabi note). Notes inside the template folder and `*.new.md` files are never classified. `exercise` is a reserved own-note sub-tag name. Changing the tag root later does not rewrite notes; the setting warns that existing notes keep the old root and are no longer recognised.
 
@@ -429,7 +440,7 @@ interface TemplateManifest {
 interface Settings {
   tagRoot: string;                                   // "manabi"
   languages: { english: boolean; native: string /* "" = none */; preferNativeDescription: boolean };
-  romaji: { enabled: boolean; style: "doubled" | "macron" };
+  romaji: { enabled: boolean; style: "doubled" | "macron"; kanaAssist: boolean /* false */ };
   translate: { english: boolean; native: boolean };
   flashcards: { enabled: boolean; direction: "both" | "one"; tag: string /* "ankikaado" */; followSr: boolean };
   linker: { enabled: boolean | null /* null = auto */; excludedFolders: string[] };
@@ -437,7 +448,7 @@ interface Settings {
   bookFolderPattern: string;                         // "{family}/{level}"
   templateFolder: string;
   openAfterCreate: "tab" | "split" | "none";
-  icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string };
+  icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string }; // text/emoji only in v1
   sentenceOrder: Array<"ja" | "native" | "en" | "romaji">;
   templateNotices: boolean;
   ribbon: boolean;
@@ -445,7 +456,7 @@ interface Settings {
 }
 type FolderRole = "vocab" | "kanji" | "grammar" | "collections" | "notes" | "books" | "exercises" | "templates" | "home";
 ```
-Default folders (NFC): `日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)`, `…/漢字 - かんじ (Kanji)`, `…/文法 - ぶんぽう (Grammar)`, `…/語彙集 - ごいしゅう (Collections)`, `個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)`, `学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)`, `…/練習 - れんしゅう (Exercises)`, `サポート - (Support)/テンプレート - (Templates)`. Exact strings are taken from the source vault during implementation.
+Default folders (NFC): `日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)`, `…/漢字 - かんじ (Kanji)`, `…/文法 - ぶんぽう (Grammar)`, `…/語彙集 - ごいしゅう (Collections)`, `個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)`, `学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)`, `…/練習 - れんしゅう (Exercises)`, `サポート - (Support)/テンプレート - (Templates)`; `home` = vault root (home note `Manabi.md`). Exact strings are taken from the source vault during implementation. Folder settings are validated per segment (no `..`, no empty or absolute segments).
 
 `migrate(raw)`: run `migrations[n]` up to `schemaVersion`, then deep-merge defaults **per section** (the scaffold's shallow spread loses nested defaults), drop unknown keys; a newer `schemaVersion` is kept untouched and a Notice warns. `onExternalSettingsChange` reloads and re-migrates (Sync).
 
@@ -454,7 +465,7 @@ Default folders (NFC): `日本語の柱 - にほんごのはしら (Pillars of J
 No HTTP endpoints. Internal contracts:
 
 ```ts
-// kinds/types.ts
+// core/types.ts (shared by core, kinds, services, ui; kinds/types.ts adds NoteKind and FormSpec)
 type KindId = "vocab" | "kanji" | "grammar" | "collection" | "note" | "book" | "chapter" | "exercise";
 type Value = string | number | boolean | string[];
 type Provenance = "empty" | "auto" | "user";
@@ -523,7 +534,11 @@ interface TemplateStore {
   resolve(id: TemplateId): Promise<{ text: string; source: "vault" | "bundled" }>;
   render(id: TemplateId, kind: NoteKind, values: Record<string, Value>, root: string): Promise<RenderResult>;
   status(): Promise<TemplateStatus[]>;   // default | modified | update | missing (+ newerAvailable)
-  update(id): Promise<UpdateResult>; saveNewNext(id); restore(id); skip(id); diff(id): Promise<DiffLine[]>;
+  update(id: TemplateId): Promise<UpdateResult>;
+  saveNewNext(id: TemplateId): Promise<{ ok: true; path: string } | { ok: false; error: ManabiError }>;
+  restore(id: TemplateId): Promise<{ ok: true } | { ok: false; error: ManabiError }>;
+  skip(id: TemplateId): Promise<void>;
+  diff(id: TemplateId): Promise<DiffLine[]>;
   validateAll(): Promise<ValidationReport>;
   placeholders(id: TemplateId): PlaceholderDef[];
 }
@@ -547,6 +562,33 @@ interface TranslateAdapter {
   translate(text: string, to: string): Promise<{ ok: true; value: string } | { ok: false; reason: "missing" | "timeout" | "error" }>;
 }
 ```
+
+```ts
+// core/types.ts — supporting types
+type VocabType = "verb" | "noun" | "adjective" | "adverb" | "other";
+type TemplateId = KindId | "home";
+interface Opt { value: string; label: string }
+interface ContextNote { path: string; kind: "book" | "chapter"; bookCode: string; chapterCode?: string; title: string; tags: string[]; props: Readonly<Record<string, unknown>> }
+type IndexReader = Pick<VaultIndex, "state" | "get" | "byKind" | "byTag" | "findByName" | "bookByCode" | "chapterByCode" | "chaptersOf">;
+interface Ports { translate: TranslateAdapter; settings: Settings }
+interface PlaceholderDef { name: string; description: string; example: string; kinds: TemplateId[] }
+interface KindRequest { kind: KindId; values: Record<string, Value | undefined>; context: ContextNote | null; companions: KindRequest[] }
+interface CreatedNote { path: string; kind: KindId; values: Record<string, Value | undefined> }
+interface FrontmatterPatch { path: string; set: Record<string, Value>; skipIfHandsoff: true }
+interface Prompt { id: string; message: string; choices: Array<{ id: string; label: string }> }   // e.g. keep-forms
+interface RenderResult { text: string; warnings: string[] }
+type RomajiResult = { ok: true; value: string } | { ok: false; reason: "kanji" | "empty" };
+type TemplateStatusKind = "default" | "modified" | "update" | "missing";
+interface TemplateStatus { id: TemplateId; path: string; status: TemplateStatusKind; newerAvailable: boolean }
+type UpdateResult = { ok: true } | { ok: false; reason: "modified" | "changed-during-update" | "missing"; error?: ManabiError };
+interface ValidationReport { entries: Array<{ id: TemplateId; ok: boolean; problems: string[] }> }
+interface DiffLine { op: "same" | "add" | "del"; text: string }
+interface EditSession { path: string; baseline: Record<string, Value | undefined>; cardFront: string | null }  // keys = managed property names of the kind
+interface ManabiError { code: ErrorCode; message: string; detail?: string }
+type ErrorCode = "template-yaml" | "template-property" | "path-blocked" | "path-invalid" | "write-failed" | "rollback-partial"
+  | "conflict" | "handsoff" | "card-not-found" | "card-ambiguous" | "index-building" | "data-newer";
+```
+Property validation after rendering (`template-property`): `tags` and `aliases` must be lists of strings; `strokes`, `chapter_no`, `next_chapter` numbers; `jlpt` one of `N5…N1`; `verb_class`, `adjective_class`, `book_type` within their enums; codes match their patterns; link properties (`book`, `chapter`) of the form `[[…]]`. A violation aborts before any write (AC-15.4).
 
 **Code blocks** (content of the block is empty unless noted; context = host note):
 
@@ -616,8 +658,9 @@ export function toRomaji(kana: string, opts: { style: "doubled" | "macron"; sent
   const tokens = opts.sentence ? splitWords(kana) : [kana];            // sentences: split on spaces/、。
   const out = tokens.map((t) => {
     if (opts.sentence && PARTICLES.has(t)) return PARTICLES.get(t)!;   // は→wa, へ→e, を→o (whole token only)
-    let r = wanakana.toRomaji(preVu(t));                               // ヴァ→ヴぁ handled by preVu mapping to "va"
-    r = r.replace(/n(?=[aiueoy])/g, "n'");                              // ん before vowel/y (wanakana emits n' already; keep idempotent)
+    let r = romanizeWithN(preVu(t));                                   // ヴァ → va; ん is converted separately:
+    // romanizeWithN maps each ん/ン to "n'" only when the next kana starts with a vowel or y, else "n" —
+    // never a regex over Latin output (はな → hana, かな → kana, こんや → kon'ya)
     if (/[っッ]$/.test(t)) r += "'";                                    // trailing っ is not dropped: あっ → a'
     return r;
   });
@@ -681,7 +724,7 @@ Trace with terms {食べ → 食べる.md (alias), 食べ物 → 食べ物.md, �
 
 ```typescript
 describe("NoteCreator", () => {
-  it("AC-2.3 cancel/failure before the first write leaves the vault unchanged", async () => {
+  it("AC-2.8 a failed write rolls back the plan and leaves the vault unchanged", async () => {
     const app = makeApp(); const creator = makeCreator(app);
     app.vault.failNext("create", new Error("disk full"));
     const res = await creator.create(vocabRequest({ title: "食べる", reading: "たべる", kanji: ["食"] }), defaults);
@@ -748,10 +791,11 @@ sequenceDiagram
 | Invalid input (empty title, missing reading, not one kanji, bad code) | form store validators | Create disabled, message at the field (`role=alert`, `aria-describedby`); nothing written |
 | Duplicate (title/alias/code/chapter number) | advisory in form, binding in preflight | "Open existing" / "Create anyway" (suffix ` 2`, ` 3` …); chapter number = warning |
 | Translation unavailable/slow/failed | TranslateAdapter (8 s timeout) | Field stays empty with hint "Translation unavailable, enter manually"; Create stays enabled |
-| Template YAML invalid / would produce invalid properties | TemplateStore.render before any write | No note; form shows template + error with "Open template" / "Use default once" |
+| Template YAML invalid / would produce invalid properties (type rules under Supporting types) | TemplateStore.render before any write | No note; form shows template + error with "Open template" / "Use default once" |
 | Unknown placeholder | TemplateStore.render | Note created, placeholder left as written, one Notice naming template + placeholder |
 | Missing template | TemplateStore.resolve | Bundled default used, Notice offers "Restore template" |
-| Path blocked by a file / write throws | NoteCreator execute | Rollback (trash what this plan created, remove empty folders it created); form stays open with input + error; if rollback is partial, modal lists leftovers with Open links |
+| Path blocked by a file / write throws | NoteCreator execute | Rollback (trash what this plan created, remove empty folders it created); form stays open with input + error; if rollback is partial, `RollbackReport` modal lists leftovers with Open links |
+| Path segment invalid (`..`, empty, absolute, from family/level/sub-folder/folder settings) | core/codes, FolderRoles | Error at the field or setting; nothing written |
 | Edit conflict (managed field changed since open) | NoteEditor.save inside processFrontMatter | No write; Overwrite / Reload |
 | `handsoff` note | NoteEditor.open and inside callback | Form read-only with explanation; no write ever |
 | Flashcard line not found / ambiguous | NoteEditor (vault.process) | Body untouched; notice "Flashcard line not updated"; never a second card |
@@ -797,7 +841,7 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 
 ### Single Application Deployment
 - **Environment:** inside Obsidian desktop (Electron) and mobile (iOS/Android webview); release assets `main.js`, `manifest.json`, `styles.css` via the existing semantic-release workflow.
-- **Configuration:** `manifest.json` `minAppVersion: 1.13.1`; `versions.json` entry per release; package.json peer `obsidian >=1.13.1`, devDependency `obsidian 1.14.4` pinned; new deps `wanakana 5.3.1` (bundled), devDeps `@codemirror/language`, `@lezer/common` (external at runtime), `yaml` + `fast-check` (tests only).
+- **Configuration:** `manifest.json` `minAppVersion: 1.13.1`; `versions.json` entry per release; package.json peer `obsidian >=1.13.1`, devDependency `obsidian 1.14.4` pinned; new deps `wanakana 5.3.1` (bundled), devDeps `@codemirror/language`, `@lezer/common` (external at runtime), `yaml`, `fast-check`, `@vitest/coverage-v8` (3.2.x, matching vitest), `@stryker-mutator/core` + `@stryker-mutator/vitest-runner` (tests only). `versions.json` is written by `version-bump.mjs` at release time, never by hand.
 - **Dependencies:** none at runtime besides Obsidian; optional plugins detected at call time.
 - **Performance:** see Quality Requirements.
 
@@ -832,7 +876,10 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 **Interaction Design:**
 - State: one typed store per form; field flags `source`, `visible`, `required`, `error`, `severity`, `pending`, `locked`, `touched`; derived `canSubmit`, `needsDupAck`, `plannedPath` (sanitised filename preview, AC-2.5).
 - Feedback: auto-filled fields carry an "automatic" badge; spinner on pending translation (never blocks); errors inline; Notices for completion and template warnings.
-- Accessibility: Tab order = visual order; Cmd/Ctrl+Enter submits from any field; Esc cancels; segmented controls with arrow keys; `aria-describedby` for errors; touch targets ≥ 44 px on mobile (`.is-mobile`).
+- Accessibility: Tab order = visual order; Cmd/Ctrl+Enter submits from any field; Esc cancels; Enter in the title (not composing) moves focus to the reading field when it is visible; segmented controls with arrow keys; `aria-describedby` for errors; touch targets ≥ 44 px on mobile (`.is-mobile`).
+- Advanced ("More") group, collapsed on mobile: vocab — description, flashcard toggle + preview; kanji — strokes, JLPT, flashcard toggle + preview; grammar — pattern, JLPT; collection, note, book, chapter, exercise — description. The "Saved as" line is always visible.
+- Kana assist: WHERE `romaji.kanaAssist` is on, Latin letters typed into a reading field are converted to kana as typed (wanakana `toKana`), skipped while composing; off by default.
+- Index not ready: forms, views and the side panel show "Loading index…"; the duplicate check reports nothing (never "no duplicate") until the index is ready.
 
 ```
 ┌ 新しい語彙 — New vocab ─────────────────────── [tab] ┐
@@ -845,7 +892,7 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 │ Native [essen                 ] auto                    │
 │ Verb class (Ichidan (ru-verb) ▾)                        │
 │ ☐ Create kanji note 食                                  │
-│ ▸ More (description, flashcard preview, location)       │
+│ ▸ More (description, flashcard toggle + preview)         │
 │ Saved as: 語彙 - ごい (Vocabulary)/食べる.md             │
 ├────────────────────────────────────────────────────────┤
 │                         [Cancel]  [Create ⌘↵]          │
@@ -877,14 +924,15 @@ stateDiagram-v2
 ```
 Cancel is disabled during `Submitting`. Translation runs as a parallel region per language: Idle → Pending (seq++) → Arrived (applied if seq current and source ≠ user) | Stale (dropped) | Failed (hint). Edit mode adds `Conflict` (Overwrite / Reload / Back) on save.
 
-**First run** (`initState`): on `onLayoutReady` (and `onUserEnable`), if `never`: vault without markdown files → "Set up Manabi" modal (Initialize / Choose folder names first / Not now); else one Notice. `dismissed` is persisted the moment either is shown. Initialize → `InitPreview` (Create / Already exists / Conflict, from pure `planInit`) → Apply → `InitReport` (created / kept / conflict counts) → `done`. Re-run is idempotent ("Nothing to do").
+**First run** (`initState`): on `onLayoutReady` (and `onUserEnable`), if `never`: vault without markdown files → "Set up Manabi" modal (Initialize / Choose folder names first / Not now); else one Notice. "Choose folder names first" switches the modal to a folder-names step (one field per role, pre-filled with the defaults, validated per segment); Continue saves the settings and goes on to the preview. `dismissed` is persisted the moment either is shown. Initialize → `InitPreview` (Create / Already exists / Conflict, from pure `planInit`) → Apply → `InitReport` (created / kept / conflict counts) → `done`. Re-run is idempotent ("Nothing to do").
 
 ### System-Wide Patterns
-- **Security:** no innerHTML/outerHTML/insertAdjacentHTML (lint + repo test); DOM built with `createEl`/`setText`; links as `a.internal-link[data-href]`; YAML only via parse → substitute leaves → stringify; template engine has no eval and uses own-property lookups; filenames sanitised (`\ / : * ? " < > | # ^ [ ]`, control chars, leading `.`, trailing dot/space, reserved names, ≤ 200 UTF-16 units without splitting surrogates).
+- **Security:** no innerHTML/outerHTML/insertAdjacentHTML (lint + repo test); DOM built with `createEl`/`setText`; links as `a.internal-link[data-href]`; YAML only via parse → substitute leaves → stringify; template engine has no eval and uses own-property lookups; filenames sanitised (`\ / : * ? " < > | # ^ [ ]`, control chars, leading `.`, trailing dot/space, reserved names, ≤ 200 UTF-16 units without splitting surrogates); user-derived path segments (family, level, sub-folder, folder settings) sanitised per segment, `..`/empty/absolute segments rejected; slug = NFC, lowercase, whitespace → `-`, characters `# / \ : * ? " < > | ^ [ ]` removed; tag root = one tag segment without spaces, `#` or `/`.
 - **Error Handling:** typed `ManabiError { code, message, detail? }`; services return result unions, UI maps codes to messages; per-block error boundaries in views; console limited to `console.debug` (dev) / `warn` / `error`.
 - **Performance:** index time-sliced (8 ms budget, `setTimeout(0)` yield), frontmatter from `metadataCache` only (no `vault.read`); diffed 250 ms debounced change events; views re-render only when affected and when attached; lists capped at 100 rows + "Show more"; linker scans `visibleRanges` only, trie patched per note.
 - **i18n/L10n:** UI in English, sentence case; Japanese default folder names; no localisation framework in v1.
 - **Unicode:** stored names and values NFC; matching keys `nk(s) = s.normalize("NFC").trim()` + Latin lowercase; folder comparisons NFC on both sides; no NFKC, no kana-script folding (ADR-3).
+- **Imports:** relative imports inside `src/` (vitest does not resolve the tsconfig `baseUrl`).
 - **Lifecycle:** everything via `register*`; no module-level mutable state (hot reload); index build has a `cancelled` flag checked after each slice; debouncers cancelled in `onunload`; leaves are not detached in `onunload`; popout-safe `el.doc`/`el.win`.
 - **Logging/Auditing:** none beyond dev `console.debug`; no telemetry.
 
@@ -1019,7 +1067,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 
 **F3 Vocab [kinds/vocab]**
 - [ ] AC-3.1 THE SYSTEM SHALL offer Verb / Noun / Adjective / Adverb / Other and pre-select `ui.lastVocabType`.
-- [ ] AC-3.2 WHILE the title contains a kanji, THE SYSTEM SHALL show a required `reading` field and derive romaji from it.
+- [ ] AC-3.2 WHILE the title contains a kanji, THE SYSTEM SHALL show a required `reading` field, move focus there on Enter in the title, and derive romaji from it.
 - [ ] AC-3.3 WHILE the title is kana only, THE SYSTEM SHALL hide `reading`, set `reading = title` and derive romaji from the title.
 - [ ] AC-3.4 WHERE type is Verb, THE SYSTEM SHALL offer `verb_class` Godan (u-verb) / Ichidan (ru-verb) / Irregular (suru/kuru) / Unknown, default Unknown (property omitted).
 - [ ] AC-3.5 WHERE type is Adjective, THE SYSTEM SHALL offer `adjective_class` i / na.
@@ -1030,7 +1078,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-4.1 IF the kanji field is not exactly one kanji character, THEN THE SYSTEM SHALL show "Enter exactly one kanji" and disable Create.
 - [ ] AC-4.2 THE SYSTEM SHALL accept meaning, `on_readings` (katakana), `kun_readings` (hiragana), optional `strokes` and `jlpt`, and the default template SHALL place the readings before the first heading.
 - [ ] AC-4.3 IF a kanji note for the character exists, THEN THE SYSTEM SHALL offer "Open existing".
-- [ ] AC-4.4 WHEN kanji companions are created from the vocab form, THE SYSTEM SHALL create them without dialogs, with meaning pre-filled when available, and list them in one Notice.
+- [ ] AC-4.4 WHEN kanji companions are created from the vocab form, THE SYSTEM SHALL create them without dialogs, with `meaning_en`/`meaning_native` pre-filled from a Translate suggestion for the single character when available (else empty), and list them in one Notice.
 
 **F5 Grammar, collection, own notes [kinds/grammar, collection, note]**
 - [ ] AC-5.1 THE SYSTEM SHALL accept title, description, optional `pattern` and `jlpt` and tag grammar notes `R/grammar`.
@@ -1112,7 +1160,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-15.1 THE SYSTEM SHALL use the vault template if present, else the bundled default with a Notice offering restore.
 - [ ] AC-15.2 THE SYSTEM SHALL include a generated help comment listing placeholders and auto-added properties in each template and strip it from created notes.
 - [ ] AC-15.3 IF a template contains an unknown placeholder, THEN THE SYSTEM SHALL create the note with it left as written and name template and placeholder in a Notice.
-- [ ] AC-15.4 IF the template would produce invalid frontmatter, THEN THE SYSTEM SHALL create nothing and offer "Open template" / "Use default once".
+- [ ] AC-15.4 IF the template would produce invalid frontmatter (YAML error or a property type rule violation), THEN THE SYSTEM SHALL create nothing and offer "Open template" / "Use default once".
 - [ ] AC-15.5 THE SYSTEM SHALL inject required system keys (kind tag, codes, links) even if the template removed them.
 - [ ] AC-15.6 WHEN "Validate templates" runs, THE SYSTEM SHALL report each template OK or with problems and create nothing.
 - [ ] AC-15.7 THE SYSTEM SHALL list every template in settings with status default / modified / update available / missing and an Open action.
@@ -1158,7 +1206,6 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 ### Technical Debt
 - `src/settings/` moves to `src/ui/settings/`; `exampleSetting` removed.
 - `PRIVACY.md` and `SECURITY.md` are template text; PRIVACY.md must state "no hosts contacted; Translate delegation".
-- The PRD's AC count reads 103; the actual count is 113 (corrected with this SDD).
 
 ### Implementation Gotchas
 - `Vault.create` / `createFolder` throw if the target exists; folders are created segment by segment tolerating "exists".

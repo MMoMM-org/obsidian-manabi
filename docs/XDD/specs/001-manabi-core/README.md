@@ -56,18 +56,21 @@
 | 2026-11-07 | Templates: own minimal {{placeholder}} engine with {{#if}} sections, no expressions | Safe (no eval); unknown placeholders detectable exactly as the PRD requires |
 | 2026-11-07 | **Supersedes 2026-11-06 schema decision:** all Manabi tags under a configurable tag root (default `manabi`), language-neutral snake_case properties (`reading`, `kanji_form`, `romaji`, `meaning_en`, `verb_class`, `forms_*`, `book_code` …); other plugins' tags unchanged; PRD AC-3.7 and AC-17.1 updated | User choice: one namespace, room for other languages, schema can grow while learning; old vault mapped by the one-off migration script |
 | 2026-11-07 | Vocab file name = title as typed; `reading` = kana; `kanji_form` can be added later and becomes an alias | Learners start with kana and learn kanji later |
-| 2026-11-07 | Matching keys NFC + Latin lowercase (no NFKC); template hash canonical = NFC, LF, no BOM, one trailing newline; minAppVersion 1.13.1; form drafts persist in view state | User choices (ADR-3, ADR-8, ADR-10, ADR-9) |
+| 2026-11-07 | Matching keys NFC + Latin lowercase (no NFKC); template hash canonical = NFC, LF, no BOM, exactly one trailing newline stripped; minAppVersion 1.13.1; form drafts persist in view state | User choices (ADR-3, ADR-8, ADR-10, ADR-9) |
 | 2026-11-07 | Romaji: Revised Hepburn post-processing (n' before vowel/y, zu/ji, trailing っ → ', particles only in sentences, fixed greetings) | User choice (ADR-12) |
 | 2026-11-07 | Form rules: clearing an auto field re-enables auto-fill; Esc closes without confirm; duplicate suffix ` 2`; last chapter = chapter tag of most recently modified study note; Cancel disabled while writing; kanji written before vocab, created files trashed on failure | Defaults accepted by user |
 | 2026-11-07 | ADR-4, 5, 6, 7, 13, 14 confirmed (linker widgets, structured YAML, create plan + rollback, edit guard, plugin shim + zero network, test strategy) | Research synthesis; user confirmation |
 | 2026-11-07 | PRD acceptance-criteria count corrected from 103 to 113 | Counted per feature during SDD research |
 | 2026-11-07 | Decomposition tier: Incremental | Classifier recommended Incremental (18 Must features, 113 ACs, >10 new components; no parallel markers). Accepted. |
+| 2026-11-07 | Spec validation (agent team: completeness, consistency, alignment, coverage): 7 FAIL, 33 WARN, all fixed in the documents | Shared types moved to core/types.ts; supporting types and property rules defined; romaji ん rule fixed; tooling (coverage-v8, Stryker, test:perf) added to the plan |
+| 2026-11-07 | Romaji-to-kana typing help on reading fields in v1, optional, off by default; icons text/emoji only in v1 | User choice (PRD flow step 5) |
+| 2026-11-07 | Additions beyond the PRD text, accepted: `open-home` command, linker off above 500 KB per note, form drafts survive restart | Small, justified by performance and mobile reliability |
 | 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
 
 ## Context
 
 Turns the Templater/Dataview/Meta Bind-scripted Manabi vault (mirror: `../manabi-privat/vault/`) into a self-contained plugin.
-Approved plan: `../MiYo/Kouzou/.claude/plans/sequential-stirring-dahl.md`.
+Approved plan: `../MiYo/Kouzou/.claude/plans/sequential-stirring-dahl.md` (host path; not mounted in the container).
 
 ---
 *This file is managed by the xdd-meta skill.*

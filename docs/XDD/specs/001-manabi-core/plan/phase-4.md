@@ -51,7 +51,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [ ] **T4.3 FolderRoles** `[activity: integration]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Data Storage Changes]` (`FolderRole`, defaults); `[ref: PRD/Feature 20]`
-  2. Test: role → folder path with book pattern; NFC/NFD folder on disk matches NFC setting (all 9 encoding cases); segment-by-segment folder creation tolerating "exists"; rename offer only when old exists and new path free, executes `fileManager.renameFile`; role of a folder for the context-menu pre-selection
+  2. Test: role → folder path with book pattern; folder settings and pattern segments with `..`, empty or absolute parts rejected; NFC/NFD folder on disk matches NFC setting (all 9 encoding cases); segment-by-segment folder creation tolerating "exists"; rename offer only when old exists and new path free, executes `fileManager.renameFile`; role of a folder for the context-menu pre-selection
   3. Implement: `src/services/FolderRoles.ts`
   4. Validate: mock integration tests with generated NFD paths
   5. Success: encoding-independent names `[ref: PRD/AC-18.5]`; rename existing folder `[ref: PRD/AC-20.1]`; note placed in role folder `[ref: PRD/AC-2.9]`
@@ -59,7 +59,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [ ] **T4.4 TemplateStore and bundled templates** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-5]`, `[ref: SDD/ADR-8]`; `[ref: SDD/Complex Logic]` (status); `[ref: PRD/Feature 15, 16, 21]`; source vault templates (read-only) for layouts
-  2. Test: vault template used when present, bundled default + restore notice otherwise; render produces valid frontmatter via `parseYaml`/`stringifyYaml` (pin quoting of `no`, `null`, `~`, `1e3`, numeric titles; add quoting guard if needed); "Open template" / "Use default once" error path; Validate report per template; status list default / modified / update / missing; Update in place re-verifies inside `vault.process`; `.new.md`, diff, skip, restore; one notice per plugin version when updates exist and notices are on; placeholder catalogue per template; kanji template places readings before the first heading; SR card-pattern scan over every bundled template finds only the intended card line
+  2. Test: vault template used when present, bundled default + restore notice otherwise; render produces valid frontmatter via `parseYaml`/`stringifyYaml`; property type violations abort with `template-property` (pin quoting of `no`, `null`, `~`, `1e3`, numeric titles; add quoting guard if needed); "Open template" / "Use default once" error path; Validate report per template; status list default / modified / update / missing; Update in place re-verifies inside `vault.process`; `.new.md`, diff, skip, restore; one notice per plugin version when updates exist and notices are on; placeholder catalogue per template; kanji template places readings before the first heading; SR card-pattern scan over every bundled template finds only the intended card line
   3. Implement: `src/services/TemplateStore.ts`; `src/assets/templates/{vocab,kanji,grammar,collection,note,book,chapter,exercise,home}.md` using `manabi-*` blocks and callouts
   4. Validate: mock integration tests
   5. Success: `[ref: PRD/AC-15.1]` `[ref: PRD/AC-15.4]` `[ref: PRD/AC-15.6]` `[ref: PRD/AC-16.1]` `[ref: PRD/AC-16.2]` `[ref: PRD/AC-16.3]` `[ref: PRD/AC-16.4]` `[ref: PRD/AC-16.5]` `[ref: PRD/AC-9.3]` `[ref: PRD/AC-4.2]`; catalogue for Insert placeholder `[ref: PRD/AC-21.1]`
@@ -67,7 +67,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [ ] **T4.5 NoteCreator** `[activity: integration]`
 
   1. Prime: `[ref: SDD/Complex Logic]` (NoteCreator); `[ref: SDD/ADR-6]`; `[ref: SDD/Error Handling]`
-  2. Test: happy path writes folders → companions → primary and applies patches; preflight collision aborts before the first write; "Create anyway" saves with ` 2`; fault injection at every write position of an 8-file plan leaves no artefacts (or reports leftovers); pre-existing items never touched; template error writes nothing; unknown-placeholder warnings returned; kanji companions created without dialogs and listed; `next_chapter` patched; `linker-include` and card line present; no romaji generated when disabled and nothing backfilled
+  2. Test: happy path writes folders → companions → primary and applies patches; preflight collision aborts before the first write; "Create anyway" saves with ` 2`; fault injection at every write position of an 8-file plan leaves no artefacts (or reports leftovers); pre-existing items never touched; template error writes nothing; unknown-placeholder warnings returned; kanji companions created without dialogs, meanings pre-filled from Translate for the single character when available, and listed; `next_chapter` patched; `linker-include` and card line present; no romaji generated when disabled and nothing backfilled
   3. Implement: `src/services/NoteCreator.ts`
   4. Validate: mock integration tests with FakeVault `failNext`
   5. Success: `[ref: PRD/AC-2.6]` `[ref: PRD/AC-2.8]` `[ref: PRD/AC-2.9]` `[ref: PRD/AC-4.4]` `[ref: PRD/AC-6.4]` `[ref: PRD/AC-7.8]` `[ref: PRD/AC-9.1]` `[ref: PRD/AC-10.7]` `[ref: PRD/AC-15.3]` `[ref: PRD/AC-15.5]`
@@ -83,7 +83,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [ ] **T4.7 Initializer** `[activity: integration]`
 
   1. Prime: `[ref: SDD/User Interface & UX]` (first run); `[ref: PRD/Feature 1]`
-  2. Test: empty vault → setup-modal decision, non-empty → notice decision; `dismissed` persisted when shown; `planInit` lists create / keep / conflict; apply creates only missing items, writes manifest hashes of exactly what it wrote, reports counts; re-run → nothing to do; 0 writes without user action
+  2. Test: empty vault → setup-modal decision, non-empty → notice decision; folder names chosen in the setup step are saved before the preview; `dismissed` persisted when shown; `planInit` lists create / keep / conflict; apply creates only missing items, writes manifest hashes of exactly what it wrote, reports counts; re-run → nothing to do; 0 writes without user action
   3. Implement: `src/services/Initializer.ts`
   4. Validate: mock integration tests (write counter on FakeVault)
   5. Success: `[ref: PRD/AC-1.1]` `[ref: PRD/AC-1.2]` `[ref: PRD/AC-1.3]` `[ref: PRD/AC-1.4]` `[ref: PRD/AC-1.5]` `[ref: PRD/AC-1.6]` `[ref: PRD/AC-1.7]`
