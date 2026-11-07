@@ -1,5 +1,8 @@
 // @vitest-environment node
 /**
+ * Collected by the `dom` project; the pragma above switches this file to the
+ * node environment (esbuild and ESLint need no DOM).
+ *
  * Static guards (SDD ADR-13, System-Wide Patterns / Security; PRD AC-8.4,
  * AC-18.4): no unsafe HTML sinks, no network APIs, no Node built-ins, no regex
  * lookbehind, a pure `src/core`, and `app.plugins` only in the PluginShim.
@@ -18,10 +21,10 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pluginBuildOptions } from "../esbuild.shared.mjs";
-import { scanBundle, scanSource, type StaticGuardRule } from "./helpers/staticGuards";
+import { PLUGIN_SHIM_PATH, scanBundle, scanSource, type StaticGuardRule } from "./helpers/staticGuards";
 
 const REPO_ROOT = path.resolve(__dirname, "..");
-const PLUGIN_SHIM = "src/adapters/PluginShim.ts";
+const PLUGIN_SHIM = PLUGIN_SHIM_PATH;
 
 interface ForbiddenSample {
 	rule: StaticGuardRule;
@@ -31,6 +34,9 @@ interface ForbiddenSample {
 
 const NETWORK_SAMPLES: ForbiddenSample[] = [
 	{ rule: "network-fetch", code: 'void fetch("https://example.invalid");' },
+	{ rule: "network-fetch", code: 'void window["fetch"]("x");' },
+	{ rule: "network-fetch", code: "const f = window.fetch;" },
+	{ rule: "network-fetch", code: "const { fetch: f } = window;" },
 	{ rule: "network-xhr", code: "const xhr = new XMLHttpRequest();" },
 	{ rule: "network-websocket", code: 'const ws = new WebSocket("wss://example.invalid");' },
 	{ rule: "network-eventsource", code: 'const es = new EventSource("/stream");' },
@@ -136,6 +142,15 @@ describe("scanBundle", () => {
 		]);
 	});
 
+	it("AC-18.4 flags Node built-in and electron requires left by externals", () => {
+		const violations = scanBundle('var a=require("fs"),b=require("node:path"),c=require("electron"),d=require("obsidian");');
+		expect(violations.map((v) => [v.rule, v.match])).toEqual([
+			["node-builtin", "fs"],
+			["node-builtin", "node:path"],
+			["node-builtin", "electron"],
+		]);
+	});
+
 	it("accepts the allowlisted documentation URL", () => {
 		expect(scanBundle('var d="https://github.com/MMoMM-org/obsidian-manabi";')).toEqual([]);
 	});
@@ -157,7 +172,7 @@ describe("production bundle", () => {
 			outfile,
 		});
 		bundle = readFileSync(outfile, "utf8");
-	});
+	}, 60_000);
 
 	afterAll(() => {
 		rmSync(outDir, { recursive: true, force: true });
@@ -166,6 +181,11 @@ describe("production bundle", () => {
 	it("AC-8.4 main.js contains no network API identifiers or unlisted URLs", () => {
 		expect(bundle.length).toBeGreaterThan(0);
 		expect(scanBundle(bundle)).toEqual([]);
+	});
+
+	it("AC-18.4 main.js requires no Node built-in or electron module", () => {
+		expect(bundle).toContain('require("obsidian")');
+		expect(scanBundle(bundle).filter((v) => v.rule === "node-builtin")).toEqual([]);
 	});
 });
 
@@ -194,6 +214,14 @@ describe("ESLint guard rules", () => {
 	const LINT_SAMPLES: Array<{ title: string; code: string; path?: string; ruleId: string }> = [
 		{ title: "AC-8.4 global fetch", code: 'void fetch("x");', ruleId: "no-restricted-globals" },
 		{ title: "AC-8.4 window.fetch", code: 'void window.fetch("x");', ruleId: "no-restricted-syntax" },
+		{ title: "AC-8.4 window[\"fetch\"]", code: 'void window["fetch"]("x");', ruleId: "no-restricted-syntax" },
+		{ title: "AC-8.4 fetch aliased from window", code: "export const f = window.fetch;", ruleId: "no-restricted-syntax" },
+		{ title: "AC-8.4 fetch destructured from window", code: "export const { fetch: f } = window;", ruleId: "no-restricted-syntax" },
+		{
+			title: "AC-8.4 requestUrl destructured from a namespace",
+			code: 'export const { "requestUrl": r } = activeWindow as unknown as Record<string, unknown>;',
+			ruleId: "no-restricted-syntax",
+		},
 		{ title: "AC-8.4 XMLHttpRequest", code: "export const x = new XMLHttpRequest();", ruleId: "no-restricted-globals" },
 		{ title: "AC-8.4 WebSocket", code: 'export const x = new WebSocket("x");', ruleId: "no-restricted-globals" },
 		{ title: "AC-8.4 EventSource", code: 'export const x = new EventSource("x");', ruleId: "no-restricted-globals" },

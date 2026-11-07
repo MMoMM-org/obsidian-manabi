@@ -52,9 +52,17 @@ const coreImports = [
 	},
 ];
 
-/** Network APIs reached as properties: window.fetch, activeWindow.fetch, obsidian.requestUrl, navigator.sendBeacon. */
+const NETWORK_NAME = "/^(fetch|XMLHttpRequest|WebSocket|EventSource|requestUrl|sendBeacon)$/";
+
+/** Network APIs reached as properties: window.fetch, window["fetch"], obsidian.requestUrl, navigator.sendBeacon. */
 const NETWORK_MEMBER = {
-	selector: "MemberExpression[property.name=/^(fetch|XMLHttpRequest|WebSocket|EventSource|requestUrl|sendBeacon)$/]",
+	selector: `MemberExpression:matches([property.name=${NETWORK_NAME}], [property.value=${NETWORK_NAME}])`,
+	message: NO_NETWORK,
+};
+
+/** Network APIs destructured from an object: `const { fetch } = window`. */
+const NETWORK_DESTRUCTURE = {
+	selector: `ObjectPattern > Property:matches([key.name=${NETWORK_NAME}], [key.value=${NETWORK_NAME}])`,
 	message: NO_NETWORK,
 };
 
@@ -87,7 +95,7 @@ export default tseslint.config(
 			"no-restricted-globals": restrictedGlobals,
 			"no-restricted-properties": restrictedHtmlProperties,
 			"no-restricted-imports": sourceImports,
-			"no-restricted-syntax": ["error", NETWORK_MEMBER, APP_PLUGINS],
+			"no-restricted-syntax": ["error", NETWORK_MEMBER, NETWORK_DESTRUCTURE, APP_PLUGINS],
 			"obsidianmd/no-nodejs-modules": "error",
 		},
 	},
@@ -100,7 +108,7 @@ export default tseslint.config(
 	{
 		files: [PLUGIN_SHIM],
 		rules: {
-			"no-restricted-syntax": ["error", NETWORK_MEMBER],
+			"no-restricted-syntax": ["error", NETWORK_MEMBER, NETWORK_DESTRUCTURE],
 		},
 	},
 	globalIgnores([

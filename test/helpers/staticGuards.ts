@@ -48,8 +48,9 @@ export const BUNDLE_URL_ALLOWLIST: readonly string[] = ["https://github.com/MMoM
 /** Desktop-only runtime modules that break mobile like Node built-ins (AC-18.4). */
 const DESKTOP_ONLY_MODULES = ["electron"];
 
-const NETWORK_GUARDS = (fetchPattern: RegExp): PatternGuard[] => [
-	{ rule: "network-fetch", pattern: fetchPattern },
+/** Bare identifiers, so aliases, `window["fetch"]` and destructuring count too. */
+const NETWORK_GUARDS: PatternGuard[] = [
+	{ rule: "network-fetch", pattern: /\bfetch\b/g },
 	{ rule: "network-xhr", pattern: /\bXMLHttpRequest\b/g },
 	{ rule: "network-websocket", pattern: /\bWebSocket\b/g },
 	{ rule: "network-eventsource", pattern: /\bEventSource\b/g },
@@ -61,7 +62,7 @@ const SOURCE_GUARDS: PatternGuard[] = [
 	{ rule: "inner-html", pattern: /\binnerHTML\b/g },
 	{ rule: "outer-html", pattern: /\bouterHTML\b/g },
 	{ rule: "insert-adjacent-html", pattern: /\binsertAdjacentHTML\b/g },
-	...NETWORK_GUARDS(/\bfetch\s*\(/g),
+	...NETWORK_GUARDS,
 	{ rule: "regex-lookbehind", pattern: /\(\?<[=!]/g },
 	{
 		rule: "app-plugins",
@@ -70,8 +71,6 @@ const SOURCE_GUARDS: PatternGuard[] = [
 	},
 ];
 
-/** Minified code keeps property names, so any mention of a network API counts. */
-const BUNDLE_GUARDS: PatternGuard[] = NETWORK_GUARDS(/\bfetch\b/g);
 
 const MODULE_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["'`]([^"'`]+)["'`]/g;
 const URL_PATTERN = /https?:\/\/[^\s"'`<>()\\]+/g;
@@ -107,6 +106,7 @@ function scanPatterns(text: string, path: string, guards: PatternGuard[]): Stati
 		);
 }
 
+/** Externals stay as `require("…")` in the bundle, so module specifiers are scanned there too. */
 function scanImports(text: string, path: string): StaticGuardViolation[] {
 	const inCore = path.startsWith("src/core/");
 	const violations: StaticGuardViolation[] = [];
@@ -131,10 +131,14 @@ export function scanSource(text: string, path: string): StaticGuardViolation[] {
 	return [...scanPatterns(text, path, SOURCE_GUARDS), ...scanImports(text, path)].sort(byPosition);
 }
 
-/** Violations in a built bundle: network identifiers and URLs outside the allowlist. */
+/**
+ * Violations in a built bundle: network identifiers (minified code keeps
+ * property names), Node built-in / electron requires, and URLs outside the
+ * allowlist.
+ */
 export function scanBundle(text: string, path = "main.js"): StaticGuardViolation[] {
 	const urls = [...text.matchAll(URL_PATTERN)]
 		.filter((m) => !BUNDLE_URL_ALLOWLIST.includes(m[0]))
 		.map((m) => ({ rule: "bundle-url" as const, path, line: lineAt(text, m.index), match: m[0] }));
-	return [...scanPatterns(text, path, BUNDLE_GUARDS), ...urls].sort(byPosition);
+	return [...scanPatterns(text, path, NETWORK_GUARDS), ...scanImports(text, path), ...urls].sort(byPosition);
 }

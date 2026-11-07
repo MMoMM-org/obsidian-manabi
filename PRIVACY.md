@@ -29,8 +29,8 @@ use it.
 Manabi never calls a network API itself. This is enforced in the code: lint
 rules and a repository test forbid `fetch`, `XMLHttpRequest`, `WebSocket`,
 `EventSource`, `sendBeacon` and Obsidian's `requestUrl`/`request` in the
-source, and every build of `main.js` is scanned for network APIs and unknown
-URLs (`test/guards.test.ts`). The only URL in the bundle is the project's
+source, and the test suite builds and scans the production bundle for network
+APIs, Node/Electron modules and unknown URLs (`test/guards.test.ts`). The only URL in the bundle is the project's
 documentation link.
 
 ## Translate delegation (optional)

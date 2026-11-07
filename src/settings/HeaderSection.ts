@@ -13,7 +13,7 @@
  * Hanko delivery: imported as a build-time data URI via esbuild's `dataurl`
  * loader. The PNG is inlined into `main.js` so the seal renders regardless
  * of installer — the official Obsidian Community Plugins flow and BRAT both
- * fetch only `main.js`, `manifest.json`, and `styles.css` from a release and
+ * download only `main.js`, `manifest.json`, and `styles.css` from a release and
  * silently skip a sibling `assets/` folder. Pre-scale the source PNG to
  * 144×144 (2× HiDPI of the rendered 72×72) — the README-grade 1024×1024
  * original blows up `main.js` by ~1.4 MB; 144×144 adds ~36 KB.
