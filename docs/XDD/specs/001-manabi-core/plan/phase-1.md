@@ -57,7 +57,7 @@ Establishes a build, test and lint foundation on which every later task can run 
   4. Validate: helper self-tests pass; `test/settings/HeaderSection.test.ts` still passes
   5. Success: services can be tested against real event and write semantics `[ref: SDD/ADR-14]`; NFD fixtures are generated, never committed `[ref: SDD/Implementation Gotchas]`
 
-- [ ] **T1.4 Static guards and privacy statement** `[activity: security-assessment]`
+- [x] **T1.4 Static guards and privacy statement** `[activity: security-assessment]`
 
   1. Prime: `[ref: SDD/ADR-13]`; `[ref: SDD/System-Wide Patterns]` (security, unicode); `eslint.config.mts`; `PRIVACY.md`
   2. Test: `test/guards.test.ts` fails when `src/` contains `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `requestUrl`, a regex lookbehind, a Node built-in import, an `obsidian` import under `src/core/`, or `app.plugins` outside `src/adapters/PluginShim.ts`; bundle scan of `build/main.js` finds no network API identifiers (allowlist: licence/doc URLs)
