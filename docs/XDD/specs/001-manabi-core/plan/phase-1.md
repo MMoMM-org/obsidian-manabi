@@ -41,7 +41,7 @@ Establishes a build, test and lint foundation on which every later task can run 
   - Deviation (2026-11-07): `lint --max-warnings 0` failed on the scaffold `display()` settings tab and obsidianmd rules may not be suppressed (inline disable forbidden by the plugin config, config override blocked by the repo hook), so the scaffold tab moves to a minimal `getSettingDefinitions()` here; T5.6 extends it.
   5. Success: bundled templates keep Japanese text unescaped `[ref: SDD/Implementation Gotchas]`; manifest targets 1.13.1 `[ref: SDD/ADR-10]`
 
-- [ ] **T1.2 Test runner configuration** `[activity: test-strategy]`
+- [x] **T1.2 Test runner configuration** `[activity: test-strategy]`
 
   1. Prime: `[ref: SDD/ADR-14]`; `[ref: SDD/Quality Requirements/Test gates]`; `vitest.config.ts`, `vitest.live.config.ts`
   2. Test: a test importing `src/assets/templates/*.md` receives the file text; a `test/core/**` test runs in the node environment, a `test/ui/**` test in jsdom
