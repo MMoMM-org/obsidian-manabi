@@ -30,8 +30,8 @@ Manabi never calls a network API itself. This is enforced in the code: lint
 rules and a repository test forbid `fetch`, `XMLHttpRequest`, `WebSocket`,
 `EventSource`, `sendBeacon` and Obsidian's `requestUrl`/`request` in the
 source, and the test suite builds and scans the production bundle for network
-APIs, Node/Electron modules and unknown URLs (`test/guards.test.ts`). The only URL in the bundle is the project's
-documentation link.
+APIs, Node/Electron modules and unknown URLs (`test/guards.test.ts`). The
+only URL in the bundle is the project's documentation link.
 
 ## Translate delegation (optional)
 
@@ -74,7 +74,8 @@ before it ships.
 ## Dependencies and supply chain
 
 The full list of bundled dependencies is visible in `package-lock.json` in
-this repository. We run `npm audit` on every release; security issues in
+this repository. The release workflow runs `npm audit` (high and critical
+advisories in runtime dependencies) before every release; security issues in
 dependencies are tracked as part of the release checklist (see `SECURITY.md`).
 
 ## Open source
@@ -90,5 +91,5 @@ Privacy-relevant bug reports: open an issue at the tracker above, or email
 
 ## Changes to this policy
 
-Any changes to this policy will be announced in the release notes and in
-`CHANGELOG.md`.
+Any changes to this policy will be announced in the release notes (generated
+by semantic-release).

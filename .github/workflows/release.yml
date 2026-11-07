@@ -31,6 +31,10 @@ jobs:
 
             - run: npm test
 
+            # PRIVACY.md promises a dependency audit on every release: fail
+            # before publishing on any high/critical advisory in runtime deps.
+            - run: npm run audit
+
             - name: Release
               id: release
               env:
