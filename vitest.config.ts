@@ -22,11 +22,15 @@ function mdAsText(): Plugin {
 
 const PURE_TESTS = ["test/core/**/*.test.ts", "test/kinds/**/*.test.ts"];
 const PERF_TESTS = ["test/perf/**/*.test.ts"];
+/** Zero-network guard + guard-violation check for every project (AC-8.4). */
+const GUARD_SETUP = ["test/setup/guards.ts"];
+/** Obsidian DOM helpers and mock-state reset for jsdom projects. */
+const DOM_SETUP = [...GUARD_SETUP, "test/setup/dom.ts"];
 
 /** Pure core and kinds: node env, so an accidental DOM dependency fails (ADR-14). */
 const pureProject: TestProjectInlineConfiguration = {
 	extends: true,
-	test: { name: "pure", environment: "node", include: PURE_TESTS },
+	test: { name: "pure", environment: "node", include: PURE_TESTS, setupFiles: GUARD_SETUP },
 };
 
 /** Everything else (services, adapters, ui, settings, build, config): jsdom. */
@@ -35,6 +39,7 @@ const domProject: TestProjectInlineConfiguration = {
 	test: {
 		name: "dom",
 		environment: "jsdom",
+		setupFiles: DOM_SETUP,
 		include: ["test/**/*.test.ts"],
 		exclude: [...PURE_TESTS, ...PERF_TESTS],
 	},
@@ -43,7 +48,7 @@ const domProject: TestProjectInlineConfiguration = {
 /** Performance budgets: only via `npm run test:perf` (`--mode perf`). */
 const perfProject: TestProjectInlineConfiguration = {
 	extends: true,
-	test: { name: "perf", environment: "jsdom", include: PERF_TESTS },
+	test: { name: "perf", environment: "jsdom", include: PERF_TESTS, setupFiles: DOM_SETUP },
 };
 
 export default defineConfig(({ mode }) => ({

@@ -14,12 +14,25 @@
 - `__mocks__/obsidian.ts` ships factories (`createMockTFile`,
   `createMockCachedMetadata`); add more there rather than inline.
 
-## Obsidian mock
-- The mock fires real DOM events for `Setting` + UI primitives (Text, Toggle,
-  Button, Dropdown). Tests can dispatch clicks/inputs against `inputEl`,
-  `toggleEl`, `buttonEl`, `selectEl`.
-- Reset between tests: `Notice._reset()` to clear notice instances.
-- Lifecycle cleanup: assert plugin cleanup with `plugin._runCleanup()`.
+## Obsidian mock (behavioural fake, SDD ADR-14)
+- `__mocks__/obsidian.ts` re-exports `__mocks__/obsidian/*.ts`; test against real
+  semantics, never `vi.fn` stubs of Obsidian or of core/kinds/index.
+- `helpers/makeApp.ts` — `makeApp({ files, layoutReady, plugins })`: one App whose
+  FakeVault, MetadataCache, FileManager and Workspace share state; fake translate /
+  Spaced Repetition / Virtual Linker. `app._simulateStartup()` replays startup.
+- `helpers/fakeVault.ts` — create/createFolder throw on existing paths, atomic
+  `process`, `failNext(op, err)`, `writeLog`, `seed()` (silent), exact path lookup.
+- `setNormalizePathNfc(false)` emulates the NFD regression; `helpers/makeVault.ts`
+  generates (NFD) vaults — never commit NFD names.
+- `helpers/ime.ts` / `helpers/formHarness.ts` — IME sequences (chromium, safari,
+  ios, android) and a mounted form container with `typeIme`.
+- Setting + UI primitives fire real DOM events (`inputEl`, `toggleEl`,
+  `buttonEl`, `selectEl`); `openSettingTab(tab)` renders declarative definitions.
+- Guards (`helpers/guards.ts`, `setup/guards.ts`): `requestUrl`/`fetch` calls and
+  throwing event listeners fail the test even if swallowed; consume intended ones
+  with `takeGuardViolations()`.
+- Reset is automatic after each jsdom test (Platform, NFC switch, Notice log).
+- Lifecycle cleanup: `_runCleanup()` on any Component/Plugin runs the unload path.
 
 ## Test vault (`test/Manabi/`)
 - Open this folder as a vault in Obsidian for live manual testing.
