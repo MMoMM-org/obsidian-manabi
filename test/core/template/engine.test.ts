@@ -69,6 +69,14 @@ describe("placeholder substitution (AC-15.3)", () => {
 		expect(out.warnings).toEqual([]);
 	});
 
+	it("tolerates several spaces after #if", () => {
+		expect(parts(render("---\n---\n{{#if  reading }}r{{/if}}", { reading: "x" }).text).body).toBe("r");
+	});
+
+	it("gives a whole leaf with inner spaces its typed value", () => {
+		expect(parts(render('---\nk: "{{ kanji_form }}"\n---\n', { kanji_form: ["食"] }).text).fm).toEqual({ k: ["食"] });
+	});
+
 	it("tolerates spaces inside the braces", () => {
 		expect(parts(render("---\n---\n{{ title }}", { title: "a" }).text).body).toBe("a");
 	});
@@ -451,5 +459,5 @@ describe("hostile values round-trip through the frontmatter", () => {
 			}),
 			{ numRuns: 100 },
 		);
-	}, 20_000);
+	});
 });

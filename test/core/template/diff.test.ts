@@ -29,4 +29,57 @@ describe("lineDiff", () => {
 	])("diffs %s", (_, before, after, expected) => {
 		expect(lineDiff(before, after)).toEqual(expected);
 	});
+
+	it("puts deletions before additions inside one change", () => {
+		expect(lineDiff("a\nb\nc\nd", "a\nB\nC\nd")).toEqual([same("a"), del("b"), del("c"), add("B"), add("C"), same("d")]);
+	});
+});
+
+const numbered = (n: number, prefix = "line"): string[] => Array.from({ length: n }, (_, i) => `${prefix} ${i}`);
+
+describe("lineDiff on large files", () => {
+	it("trims a long common prefix and suffix around a change", () => {
+		const head = numbered(3000, "head");
+		const tail = numbered(3000, "tail");
+		const out = lineDiff([...head, "old", ...tail].join("\n"), [...head, "new", ...tail].join("\n"));
+		expect(out).toEqual([...head.map(same), del("old"), add("new"), ...tail.map(same)]);
+	});
+
+	it("diffs a 5k-line file with a few edits exactly and quickly", () => {
+		const before = numbered(5000);
+		const after = [...before];
+		after.splice(4990, 1, "edited 4990");
+		after.splice(2500, 0, "inserted");
+		after.splice(10, 1);
+		const started = performance.now();
+		const out = lineDiff(before.join("\n"), after.join("\n"));
+		expect(performance.now() - started).toBeLessThan(500);
+		const expected: DiffLine[] = [
+			...before.slice(0, 10).map(same),
+			del("line 10"),
+			...before.slice(11, 2500).map(same),
+			add("inserted"),
+			...before.slice(2500, 4990).map(same),
+			del("line 4990"),
+			add("edited 4990"),
+			...before.slice(4991).map(same),
+		];
+		expect(out).toEqual(expected);
+	});
+
+	it("falls back to delete-all then add-all when the edit work is too large", () => {
+		const before = numbered(3000).flatMap((line) => [`old ${line}`, line]);
+		const after = numbered(3000).flatMap((line) => [line, `new ${line}`]);
+		const started = performance.now();
+		const out = lineDiff(before.join("\n"), after.join("\n"));
+		expect(performance.now() - started).toBeLessThan(1000);
+		expect(out).toEqual([...before.map(del), ...after.map(add)]);
+	});
+
+	it("keeps the trimmed common lines around a coarse middle", () => {
+		const middleA = numbered(3000).flatMap((line) => [`old ${line}`, line]);
+		const middleB = numbered(3000).flatMap((line) => [line, `new ${line}`]);
+		const out = lineDiff(["top", ...middleA, "end"].join("\n"), ["top", ...middleB, "end"].join("\n"));
+		expect(out).toEqual([same("top"), ...middleA.map(del), ...middleB.map(add), same("end")]);
+	});
 });

@@ -148,7 +148,7 @@ class Renderer {
 		if (n.t === "text") return n.raw;
 		const { known, value } = this.lookup(n.name);
 		if (n.t === "var") return known ? asText(value) : n.raw;
-		// An unclosed section is left as written, like an unknown one.
+		// Unknown or unclosed (close is still "" from parse): keep the tags as written, render the content.
 		if (!known || n.close === "") return n.open + this.nodes(n.children) + n.close;
 		return isPresent(value) ? this.nodes(n.children) : "";
 	}
@@ -259,6 +259,7 @@ function violation(key: string, rule: PropertyRule, v: unknown): string | null {
 		case "enum":
 			return typeof v === "string" && rule.values.includes(v) ? null : `${key} must be one of ${rule.values.join(", ")}.`;
 		case "pattern":
+			// A caller's /g or /y pattern keeps state between test() calls; reset it.
 			rule.pattern.lastIndex = 0;
 			return typeof v === "string" && rule.pattern.test(v) ? null : `${key} does not match its pattern.`;
 		case "link":

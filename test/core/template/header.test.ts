@@ -69,4 +69,19 @@ describe("stripHelpHeader (AC-15.2)", () => {
 	it("keeps an unclosed header as written", () => {
 		expect(stripHelpHeader(`<!-- ${HELP_MARKER}\nno end`)).toBe(`<!-- ${HELP_MARKER}\nno end`);
 	});
+
+	it("keeps text after the last closed header when a later one is unclosed", () => {
+		expect(stripHelpHeader(`a<!-- ${HELP_MARKER} x -->\nb<!-- ${HELP_MARKER} y`)).toBe(`ab<!-- ${HELP_MARKER} y`);
+	});
+
+	it("keeps a marker without whitespace after it and still strips a later header", () => {
+		expect(stripHelpHeader(`<!-- ${HELP_MARKER}x -->|<!-- ${HELP_MARKER} y -->z`)).toBe(`<!-- ${HELP_MARKER}x -->|z`);
+	});
+
+	it("strips in linear time on many unclosed starts", () => {
+		const text = `<!-- ${HELP_MARKER} x `.repeat(20_000);
+		const started = performance.now();
+		expect(stripHelpHeader(text)).toBe(text);
+		expect(performance.now() - started).toBeLessThan(1000);
+	});
 });

@@ -8,7 +8,8 @@ import type { PlaceholderDef, TemplateId } from "../types";
 
 export const HELP_MARKER = "manabi:help";
 
-const HELP_COMMENT = /<!-- manabi:help\s[\s\S]*?-->(?:\r?\n)?/g;
+const HELP_START = `<!-- ${HELP_MARKER}`;
+const COMMENT_END = "-->";
 
 /** Keeps generated text from closing the comment early. */
 function safe(text: string): string {
@@ -19,7 +20,7 @@ export function buildHelpHeader(id: TemplateId, placeholders: readonly Placehold
 	const own = placeholders.filter((p) => p.kinds.includes(id));
 	const listed = own.map((p) => `  {{${p.name}}}: ${safe(p.description)} (example: ${safe(p.example)})`);
 	return [
-		`<!-- ${HELP_MARKER}`,
+		HELP_START,
 		`Manabi template: ${id}. This help is removed from created notes.`,
 		"",
 		"Placeholders:",
@@ -29,12 +30,32 @@ export function buildHelpHeader(id: TemplateId, placeholders: readonly Placehold
 		'In properties, quote a placeholder: title: "{{title}}".',
 		"",
 		`Added automatically: ${autoKeys.length > 0 ? autoKeys.map(safe).join(", ") : "none"}`,
-		"-->",
+		COMMENT_END,
 		"",
 	].join("\n");
 }
 
-/** Removes every help comment and the line break after it. */
+/** Removes every help comment and the line break after it, in one linear pass. */
 export function stripHelpHeader(text: string): string {
-	return text.replace(HELP_COMMENT, "");
+	let out = "";
+	let from = 0;
+	let search = 0;
+	for (;;) {
+		const start = text.indexOf(HELP_START, search);
+		if (start === -1) break;
+		const bodyStart = start + HELP_START.length;
+		// The marker must be followed by whitespace: `manabi:helpx` is another comment.
+		if (!/\s/.test(text.charAt(bodyStart))) {
+			search = bodyStart;
+			continue;
+		}
+		const end = text.indexOf(COMMENT_END, bodyStart);
+		// No later start can close either, so an unclosed header ends the scan.
+		if (end === -1) break;
+		out += text.slice(from, start);
+		const lineBreak = /^\r?\n/.exec(text.slice(end + COMMENT_END.length, end + COMMENT_END.length + 2));
+		from = end + COMMENT_END.length + (lineBreak?.[0].length ?? 0);
+		search = from;
+	}
+	return out + text.slice(from);
 }

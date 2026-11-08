@@ -56,7 +56,7 @@ describe("hashTemplate", () => {
 			}),
 			{ numRuns: 100 },
 		);
-	}, 20_000);
+	});
 });
 
 describe("canonicalTemplate (ADR-8)", () => {
