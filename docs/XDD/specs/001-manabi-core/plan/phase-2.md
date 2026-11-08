@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Pure core"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
@@ -36,7 +36,7 @@ phase: 2
 
 Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian dependency. Tasks T2.2–T2.10 touch disjoint files and may run in parallel once T2.1 exists (they import `types`/`text`/`schema`).
 
-- [ ] **T2.1 Text, kana and schema primitives** `[activity: domain-modeling]`
+- [x] **T2.1 Text, kana and schema primitives** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/System-Wide Patterns]` (unicode, filename sanitiser); `[ref: SDD/Data Storage Changes]` (tags, properties, classification names)
   2. Test: shared types compile from `core/types.ts` without any `kinds/` import; `nk()` folds NFD が and Latin case, keeps ｶﾀｶﾅ distinct; sanitiser removes `\ / : * ? " < > | # ^ [ ]`, control chars, leading dot, trailing dot/space, reserved names, caps 200 UTF-16 units without splitting surrogates, rejects empty; numbered suffix ` 2`, ` 3`; `hasKanji('食べる')`, `isKanaOnly('たべる')`, `isSingleKanji('食')`, `uniqueKanji('食べ物')` = [食, 物]; tag builders under a custom root; tag-root validation (one segment, no spaces/`#`/`/`); slug rule (NFC, lowercase, whitespace → `-`, forbidden characters removed)
