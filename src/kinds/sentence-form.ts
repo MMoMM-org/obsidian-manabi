@@ -11,7 +11,7 @@ import { PROP } from "../core/schema";
 import { sentenceLines } from "../core/sentence";
 import type { Settings } from "../core/settings";
 import type { Derivation, FieldBase, FieldDef, FormState, Value } from "../core/types";
-import { meaningEnField, meaningNativeField, romajiDerivation, romajiField, translationDerivation } from "./shared";
+import { meaningEnField, meaningNativeField, romajiDerivation, romajiField, textValue, translationDerivation } from "./shared";
 import type { FormSpec } from "./types";
 
 type Values = Readonly<Record<string, Value | undefined>>;
@@ -25,13 +25,9 @@ export const PREVIEW_FIELD = "preview";
 const CREATE_ONLY: FieldBase["modes"] = ["create"];
 const READING_HELP = "The sentence contains kanji, so romaji is generated only from a kana reading.";
 
-function text(v: Value | undefined): string {
-	return typeof v === "string" ? v.trim() : "";
-}
-
 /** A reading is asked for, and its line offered, only for a sentence with kanji (AC-12.3). */
 function needsReading(v: Values): boolean {
-	return hasKanji(text(v[JAPANESE_FIELD]));
+	return hasKanji(textValue(v[JAPANESE_FIELD]));
 }
 
 function hasReading(s: FormState): boolean {
@@ -56,11 +52,11 @@ function sentenceRomaji(): Derivation {
 export function sentenceOutput(v: Values, settings: Settings): string[] {
 	return sentenceLines(
 		{
-			ja: text(v[JAPANESE_FIELD]),
-			reading: text(v[READING_FIELD]),
-			native: text(v[PROP.meaningNative]),
-			en: text(v[PROP.meaningEn]),
-			romaji: text(v[PROP.romaji]),
+			ja: textValue(v[JAPANESE_FIELD]),
+			reading: textValue(v[READING_FIELD]),
+			native: textValue(v[PROP.meaningNative]),
+			en: textValue(v[PROP.meaningEn]),
+			romaji: textValue(v[PROP.romaji]),
 			includeReading: v[INCLUDE_READING_FIELD] === true && needsReading(v),
 		},
 		settings,

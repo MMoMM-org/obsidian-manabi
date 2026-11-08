@@ -20,6 +20,7 @@ import {
 	meaningNativeField,
 	romajiDerivation,
 	romajiField,
+	textValue,
 	titleField,
 	titleOf,
 	translationDerivation,
@@ -83,10 +84,6 @@ export const ADJECTIVE_FORM_FIELDS: readonly string[] = ADJECTIVE_FORMS.map(([id
 /** Types with a forms section, and the forms that apply to each. */
 const FORMS_OF: Partial<Record<VocabType, readonly string[]>> = { verb: VERB_FORM_FIELDS, adjective: ADJECTIVE_FORM_FIELDS };
 
-function text(v: Value | undefined): string {
-	return typeof v === "string" ? v.trim() : "";
-}
-
 function vocabType(v: Value | undefined): VocabType {
 	return VOCAB_TYPES.find((t) => t === v) ?? FALLBACK_TYPE;
 }
@@ -96,7 +93,7 @@ function isType(s: FormState, type: VocabType): boolean {
 }
 
 function titleHasKanji(s: FormState): boolean {
-	return hasKanji(text(s.values[TITLE_FIELD]));
+	return hasKanji(textValue(s.values[TITLE_FIELD]));
 }
 
 function typeField(): FieldDef {
@@ -129,7 +126,7 @@ function readingField(settings: Settings): FieldDef {
 		group: "main",
 		visible: (s) => s.mode === "edit" || titleHasKanji(s),
 		required: titleHasKanji,
-		derive: { deps: [TITLE_FIELD], sync: (s) => (isKanaOnly(text(s.values[TITLE_FIELD])) ? text(s.values[TITLE_FIELD]) : undefined) },
+		derive: { deps: [TITLE_FIELD], sync: (s) => (isKanaOnly(textValue(s.values[TITLE_FIELD])) ? textValue(s.values[TITLE_FIELD]) : undefined) },
 		...(settings.romaji.kanaAssist ? { assist: kanaAssist } : {}),
 		out: { property: PROP.reading, placeholder: PROP.reading, alias: true, omitWhenEmpty: true },
 	};
@@ -174,9 +171,9 @@ function formFields(forms: ReadonlyArray<readonly [string, string, string]>, typ
 
 /** Rule 4: `<title><separator><description>`; null when unticked, disabled or untitled. */
 function card(v: Values, settings: Settings): { front: string; back: string } | null {
-	const front = text(v[TITLE_FIELD]);
+	const front = textValue(v[TITLE_FIELD]);
 	if (!settings.flashcards.enabled || v[FLASHCARD_FIELD] === false || front === "") return null;
-	return { front, back: text(v[PROP.description]) };
+	return { front, back: textValue(v[PROP.description]) };
 }
 
 function flashcardFields(settings: Settings): FieldDef[] {
@@ -228,7 +225,7 @@ function vocabFields(settings: Settings): FieldDef[] {
 /** AC-3.6: kanji of the title that have no kanji note; none while the index is building. */
 function kanjiWithoutNote(s: FormState, ix: IndexReader): string[] {
 	if (s.mode !== "create" || ix.state !== "ready") return [];
-	return uniqueKanji(text(s.values[TITLE_FIELD])).filter((k) => ix.findByName(k, ["kanji"]).length === 0);
+	return uniqueKanji(textValue(s.values[TITLE_FIELD])).filter((k) => ix.findByName(k, ["kanji"]).length === 0);
 }
 
 function kanjiToggle(kanji: string): FieldDef {
@@ -266,10 +263,10 @@ export const vocabKind: KindFactory = (settings): NoteKind => ({
 	dynamicFields: (s, ix) => kanjiWithoutNote(s, ix).map(kanjiToggle),
 	kindTags: (v, root) => [vocabTag(root, vocabType(v[VOCAB_TYPE_FIELD])), LINKER_INCLUDE_TAG],
 	folder: { role: "vocab" },
-	filename: (v) => text(v[TITLE_FIELD]),
+	filename: (v) => textValue(v[TITLE_FIELD]),
 	context: { inherit: true },
 	duplicate: (v) => {
-		const title = text(v[TITLE_FIELD]);
+		const title = textValue(v[TITLE_FIELD]);
 		return title === "" ? [] : [{ space: "name", value: title, kinds: ["vocab"] }];
 	},
 	flashcard: card,

@@ -14,7 +14,7 @@ import type { Settings } from "../core/settings";
 import { nfc } from "../core/text";
 import type { ContextNote, FieldBase, FieldDef, KindRequest, Problem, Value } from "../core/types";
 import type { KindFactory } from "./registry";
-import { TITLE_FIELD, descriptionField, descriptionSourceField, meaningEnField, meaningNativeField, titleField, translationDerivation } from "./shared";
+import { TITLE_FIELD, descriptionField, descriptionSourceField, meaningEnField, meaningNativeField, textValue, titleField, translationDerivation } from "./shared";
 import type { NoteKind } from "./types";
 
 type Values = Record<string, Value | undefined>;
@@ -190,18 +190,19 @@ function flashcardFields(settings: Settings): FieldDef[] {
 
 // ── Flashcard ──────────────────────────────────────────────────────────
 
-function text(v: Value | undefined): string {
-	return typeof v === "string" ? nfc(v).trim() : "";
+/** Trimmed text, NFC (kanji and readings are compared as keys). */
+function nfcText(v: Value | undefined): string {
+	return nfc(textValue(v));
 }
 
 function cardBack(v: Values, settings: Settings): string {
 	const preferred = descriptionSourceField(settings) ?? PROP.meaningEn;
 	const other = preferred === PROP.meaningEn ? PROP.meaningNative : PROP.meaningEn;
-	return text(v[preferred]) || text(v[other]);
+	return nfcText(v[preferred]) || nfcText(v[other]);
 }
 
 function card(v: Values, settings: Settings): { front: string; back: string } | null {
-	const front = text(v[TITLE_FIELD]);
+	const front = nfcText(v[TITLE_FIELD]);
 	const back = cardBack(v, settings);
 	return front === "" || back === "" ? null : { front, back };
 }
@@ -222,7 +223,7 @@ function computed(v: Values): Record<string, Value> {
 		[PROP.kunReadings]: kun.map((r) => plainKun(r.reading)),
 		[READING_ROWS_PLACEHOLDER]: [...on, ...kun].map(tableRow).join("\n"),
 	};
-	const strokes = text(v[PROP.strokes]);
+	const strokes = nfcText(v[PROP.strokes]);
 	if (STROKES.test(strokes)) out[PROP.strokes] = Number(strokes);
 	return out;
 }
@@ -258,10 +259,10 @@ export const kanjiKind: KindFactory = (settings) => ({
 	fields: fields(settings),
 	kindTags: kindTags(settings),
 	folder: { role: "kanji" },
-	filename: (v) => text(v[TITLE_FIELD]),
+	filename: (v) => nfcText(v[TITLE_FIELD]),
 	context: { inherit: true },
 	duplicate: (v) => {
-		const char = text(v[TITLE_FIELD]);
+		const char = nfcText(v[TITLE_FIELD]);
 		return isSingleKanji(char) ? [{ space: "char", value: char, kinds: ["kanji"] }] : [];
 	},
 	flashcard: (v, current) => (cardWanted(v, current) ? card(v, current) : null),

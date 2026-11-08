@@ -11,7 +11,7 @@ import { BOOK_TYPES, PROP, bookTag, kindTag, type BookType } from "../core/schem
 import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
-import { TITLE_FIELD, descriptionField, titleField } from "./shared";
+import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
 import type { NoteKind } from "./types";
 
 type Values = Readonly<Record<string, Value | undefined>>;
@@ -21,28 +21,23 @@ const BOTH: FieldDef["modes"] = ["create", "edit"];
 const FIRST_CHAPTER = 1;
 const TYPE_LABELS: Record<BookType, string> = { study: "Study", work: "Work", utility: "Utility" };
 
-/** A non-blank string value, else "". */
-export function str(v: unknown): string {
-	return typeof v === "string" ? v.trim() : "";
-}
-
 function isBookType(v: unknown): v is BookType {
 	return (BOOK_TYPES as readonly unknown[]).includes(v);
 }
 
 /** Display label of a stored book type; unknown values stay as written. */
 function typeLabel(v: unknown): string {
-	return isBookType(v) ? TYPE_LABELS[v] : str(v);
+	return isBookType(v) ? TYPE_LABELS[v] : textValue(v);
 }
 
 /** The book's folder below the books folder from its properties; "" when the pattern cannot be rendered. */
 export function bookSubFolder(props: Readonly<Record<string, unknown>>, settings: Pick<Settings, "bookFolderPattern">): string {
 	const result = renderFolderPattern(settings.bookFolderPattern, {
-		family: str(props[PROP.bookFamily]),
-		level: str(props[PROP.bookLevel]),
+		family: textValue(props[PROP.bookFamily]),
+		level: textValue(props[PROP.bookLevel]),
 		type: typeLabel(props[PROP.bookType]),
-		code: str(props[PROP.bookCode]),
-		name: str(props[PROP.bookName]),
+		code: textValue(props[PROP.bookCode]),
+		name: textValue(props[PROP.bookName]),
 	});
 	return result.ok ? result.value : "";
 }
@@ -57,13 +52,13 @@ function sorted(values: Iterable<string>): string[] {
 }
 
 function propValues(books: readonly NoteSummary[], prop: string): string[] {
-	return sorted(books.map((b) => str(b.props[prop])).filter((v) => v !== ""));
+	return sorted(books.map((b) => textValue(b.props[prop])).filter((v) => v !== ""));
 }
 
 function levelsFor(s: FormState, ix: IndexReader): string[] {
 	const books = ix.byKind("book");
-	const family = nk(str(s.values[PROP.bookFamily]));
-	const same = books.filter((b) => nk(str(b.props[PROP.bookFamily])) === family);
+	const family = nk(textValue(s.values[PROP.bookFamily]));
+	const same = books.filter((b) => nk(textValue(b.props[PROP.bookFamily])) === family);
 	return propValues(same.length > 0 ? same : books, PROP.bookLevel);
 }
 
@@ -86,12 +81,12 @@ function typeField(): FieldDef {
 }
 
 function existingCodes(ix: IndexReader): string[] {
-	return ix.byKind("book").map((b) => str(b.props[PROP.bookCode]));
+	return ix.byKind("book").map((b) => textValue(b.props[PROP.bookCode]));
 }
 
 function proposeCode(s: FormState, ix: IndexReader): string | undefined {
-	const family = str(s.values[PROP.bookFamily]);
-	const level = str(s.values[PROP.bookLevel]);
+	const family = textValue(s.values[PROP.bookFamily]);
+	const level = textValue(s.values[PROP.bookLevel]);
 	if (family === "" && level === "") return undefined;
 	const raw = s.values[PROP.bookType];
 	const type = isBookType(raw) ? raw : BOOK_TYPES[0];
@@ -115,7 +110,7 @@ function codeField(): FieldDef {
 		group: "main",
 		required: () => true,
 		derive: { deps: [PROP.bookFamily, PROP.bookType, PROP.bookLevel], sync: (s, _settings, ix) => proposeCode(s, ix) },
-		validate: (v, _s, ix) => (isEmptyValue(v) ? null : codeProblem(str(v), validateBookCode(str(v), existingCodes(ix)), ix)),
+		validate: (v, _s, ix) => (isEmptyValue(v) ? null : codeProblem(textValue(v), validateBookCode(textValue(v), existingCodes(ix)), ix)),
 		out: { property: PROP.bookCode, placeholder: PROP.bookCode },
 	};
 }
@@ -146,14 +141,14 @@ function previewField(): FieldDef {
 		modes: ["create"],
 		group: "main",
 		compute: (s, settings) =>
-			`Title ${str(s.values[TITLE_FIELD])} · Folder ${folderPath(settings.folders.books, subFolder(s.values, settings))}`,
+			`Title ${textValue(s.values[TITLE_FIELD])} · Folder ${folderPath(settings.folders.books, subFolder(s.values, settings))}`,
 	};
 }
 
 function duplicateKeys(v: Values): DupKey[] {
 	const keys: DupKey[] = [];
-	const name = str(v[TITLE_FIELD]);
-	const code = str(v[PROP.bookCode]);
+	const name = textValue(v[TITLE_FIELD]);
+	const code = textValue(v[PROP.bookCode]);
 	if (name !== "") keys.push({ space: "name", value: name, kinds: ["book"] });
 	if (code !== "") keys.push({ space: "bookCode", value: code, kinds: ["book"] });
 	return keys;
@@ -177,15 +172,15 @@ export function bookKind(settings: Settings): NoteKind {
 			previewField(),
 		],
 		kindTags: (v, root) => {
-			const code = str(v[PROP.bookCode]);
+			const code = textValue(v[PROP.bookCode]);
 			return code === "" ? [kindTag(root, "book")] : [kindTag(root, "book"), bookTag(root, code)];
 		},
 		folder: { role: "books", sub: (v, _ctx, s) => subFolder(v, s) },
-		filename: (v) => str(v[TITLE_FIELD]),
+		filename: (v) => textValue(v[TITLE_FIELD]),
 		context: { inherit: false },
 		duplicate: duplicateKeys,
 		computed: (v): Record<string, Value> => {
-			const name = str(v[TITLE_FIELD]);
+			const name = textValue(v[TITLE_FIELD]);
 			return name === "" ? {} : { [PROP.bookName]: name };
 		},
 	};

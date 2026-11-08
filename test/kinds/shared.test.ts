@@ -18,6 +18,7 @@ import {
 	romajiField,
 	splitVariants,
 	titleField,
+	textValue,
 	titleOf,
 	translationDerivation,
 } from "../../src/kinds/shared";
@@ -403,5 +404,17 @@ describe("translationDerivation", () => {
 		const noNative = translatingPorts(settingsWith(), table);
 		await expect(translationDerivation({ from: "ja", to: "native" }).async?.(state({ ja: "食べる" }), noNative)).resolves.toBeUndefined();
 		expect([...ports.calls, ...off.calls, ...noNative.calls]).toEqual([]);
+	});
+});
+
+describe("textValue", () => {
+	it("is a string value trimmed", () => {
+		expect(textValue("  食べる ")).toBe("食べる");
+	});
+
+	it("is empty for anything that is not a string", () => {
+		expect(textValue(undefined)).toBe("");
+		expect(textValue(["a"])).toBe("");
+		expect(textValue(3)).toBe("");
 	});
 });

@@ -24,7 +24,8 @@ const RESERVED: ReadonlySet<string> = new Set(RESERVED_NOTE_SUBTAGS);
 const TRAILING_SLASHES = /\/+$/;
 const BELOW_FIRST_SEGMENT = /\/.*$/su;
 
-function text(v: Value | undefined): string {
+/** Untrimmed on purpose: paths and slugs are cleaned by their own rules. */
+function rawText(v: Value | undefined): string {
 	return typeof v === "string" ? v : "";
 }
 
@@ -48,19 +49,19 @@ function relativeToNotes(folder: string, notes: string): string | null {
 }
 
 function subPath(v: Values, notes: string): string {
-	const relative = relativeToNotes(text(v[NOTE_FOLDER_FIELD]), notes);
+	const relative = relativeToNotes(rawText(v[NOTE_FOLDER_FIELD]), notes);
 	if (relative === null) return "";
 	const rendered = renderFolderPattern(relative, {});
 	return rendered.ok ? rendered.value : "";
 }
 
 function folderTag(v: Values, notes: string): string | null {
-	const relative = relativeToNotes(text(v[NOTE_FOLDER_FIELD]), notes);
+	const relative = relativeToNotes(rawText(v[NOTE_FOLDER_FIELD]), notes);
 	return relative === null ? null : usableSlug(relative.replace(BELOW_FIRST_SEGMENT, ""));
 }
 
 function tagsOf(v: Values, root: string, notes: string): string[] {
-	const subs = [usableSlug(text(v[NOTE_SUBTAG_FIELD])), folderTag(v, notes)].filter((s): s is string => s !== null);
+	const subs = [usableSlug(rawText(v[NOTE_SUBTAG_FIELD])), folderTag(v, notes)].filter((s): s is string => s !== null);
 	if (subs.length === 0) return [noteTag(root)];
 	return [...new Set(subs.map((s) => noteTag(root, s)))];
 }
@@ -83,7 +84,7 @@ function existingSubtags(ix: IndexReader, root: string, query: string): string[]
 }
 
 function validateSubtag(v: Value | undefined): Problem | null {
-	const raw = text(v);
+	const raw = rawText(v);
 	const s = slug(raw);
 	if (RESERVED.has(s)) {
 		return { code: "note-subtag-reserved", message: `“${s}” is reserved for exercises; choose another tag.`, severity: "error" };
@@ -103,13 +104,13 @@ function subtagField(root: string): FieldDef {
 		allowNew: true,
 		modes: ["create"],
 		group: "main",
-		suggest: (s, ix) => existingSubtags(ix, root, text(s.values[NOTE_SUBTAG_FIELD])),
+		suggest: (s, ix) => existingSubtags(ix, root, rawText(s.values[NOTE_SUBTAG_FIELD])),
 		validate: validateSubtag,
 	};
 }
 
 function validateFolder(v: Value | undefined, notes: string): Problem | null {
-	const relative = relativeToNotes(text(v), notes);
+	const relative = relativeToNotes(rawText(v), notes);
 	if (relative === null || renderFolderPattern(relative, {}).ok) return null;
 	return {
 		code: "path-invalid",
@@ -119,7 +120,7 @@ function validateFolder(v: Value | undefined, notes: string): Problem | null {
 }
 
 function folderField(notes: string): FieldDef {
-	const current = (s: FormState): string => text(s.values[NOTE_FOLDER_FIELD]);
+	const current = (s: FormState): string => rawText(s.values[NOTE_FOLDER_FIELD]);
 	return {
 		id: NOTE_FOLDER_FIELD,
 		label: "Folder",

@@ -164,10 +164,14 @@ export function fieldAliases(fields: readonly FieldDef[], values: Readonly<Recor
 	return contributedAliases(typeof title === "string" ? title : "", sources);
 }
 
+/** A string value trimmed, "" for anything else. */
+export function textValue(v: unknown): string {
+	return typeof v === "string" ? v.trim() : "";
+}
+
 /** The trimmed title, "" when missing; the filename of title-named kinds. */
 export function titleOf(v: Readonly<Record<string, Value | undefined>>): string {
-	const title = v[TITLE_FIELD];
-	return typeof title === "string" ? title.trim() : "";
+	return textValue(v[TITLE_FIELD]);
 }
 
 /** One type-wide name key, none for an empty title. */

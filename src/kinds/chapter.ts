@@ -10,8 +10,8 @@ import { HANDSOFF_TAG, PROP, bookTag, chapterTag, kindTag } from "../core/schema
 import type { Settings } from "../core/settings";
 import { nk, tagKey } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
-import { bookSubFolder, folderPath, str } from "./book";
-import { TITLE_FIELD, descriptionField, titleField } from "./shared";
+import { bookSubFolder, folderPath } from "./book";
+import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
 import type { NoteKind } from "./types";
 
 type Values = Readonly<Record<string, Value | undefined>>;
@@ -91,14 +91,14 @@ function numberField(): FieldDef {
 
 /** Book code and number of complete values, else null. */
 function codeParts(v: Values): { code: string; n: number } | null {
-	const code = str(v[PROP.bookCode]);
+	const code = textValue(v[PROP.bookCode]);
 	const n = parseChapterNo(v[PROP.chapterNo]);
 	return code === "" || n === null ? null : { code, n };
 }
 
 function fileName(v: Values): string {
 	const parts = codeParts(v);
-	const title = str(v[TITLE_FIELD]);
+	const title = textValue(v[TITLE_FIELD]);
 	return parts === null || title === "" ? "" : chapterTitle(parts.code, parts.n, title);
 }
 
@@ -124,7 +124,7 @@ function previewName(v: Values): string {
 
 function kindTags(v: Values, root: string): string[] {
 	const tags = [kindTag(root, "chapter")];
-	const code = str(v[PROP.bookCode]);
+	const code = textValue(v[PROP.bookCode]);
 	if (code !== "") tags.push(bookTag(root, code));
 	const parts = codeParts(v);
 	if (parts !== null) tags.push(chapterTag(root, chapterCode(parts.code, parts.n)));
