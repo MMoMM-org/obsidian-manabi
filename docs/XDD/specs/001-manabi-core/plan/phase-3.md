@@ -72,7 +72,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
   4. Validate: unit tests with the gensv1 / msa1 / mwa1 traces
   5. Success: `[ref: PRD/AC-6.1]` `[ref: PRD/AC-6.2]` `[ref: PRD/AC-6.3]` `[ref: PRD/AC-6.4]` `[ref: PRD/AC-6.5]` `[ref: PRD/AC-6.6]`
 
-- [ ] **T3.6 Example-sentence form spec** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T3.6 Example-sentence form spec** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: PRD/Feature 12]`; `[ref: SDD/Directory Map]` (`kinds/sentence-form.ts`)
   2. Test: fields Japanese, optional kana reading, native, English (suggested), romaji (derived from the reading only, via the shared romaji derivation from T3.2); kanji sentence without reading, or any other `{ok:false}` romaji result, leaves romaji empty without an error; "Insert reading line" only offered when a reading exists; output lines via `core/sentence`
