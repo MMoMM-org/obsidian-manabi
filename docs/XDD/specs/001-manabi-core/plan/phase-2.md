@@ -44,7 +44,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests (node), mutation-friendly table tests
   5. Success: sanitised save name is computable for the form `[ref: PRD/AC-2.5]`; NFC comparisons on both sides `[ref: PRD/AC-18.5]`; suffix format for "Create anyway" `[ref: PRD/AC-2.6]`
 
-- [ ] **T2.2 Settings model and migration** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.2 Settings model and migration** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Data Storage Changes]` (`ManabiData`, `Settings`, default folders, migrate rules)
   2. Test: defaults contain every setting listed in the SDD incl. `tagRoot = "manabi"` and the Japanese folder names (NFC); `migrate(undefined)` = defaults; nested partial data keeps nested defaults; unknown keys dropped; newer `schemaVersion` returned untouched with a warning flag; `romaji.kanaAssist` defaults to false; home role = vault root
@@ -84,7 +84,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests; mutation ≥ 90 % for engine
   5. Success: help header stripped `[ref: PRD/AC-15.2]`; unknown placeholder kept + reported `[ref: PRD/AC-15.3]`; invalid frontmatter detected before writing `[ref: PRD/AC-15.4]`; system keys re-added `[ref: PRD/AC-15.5]`; update/modified/skip decisions `[ref: PRD/AC-16.2]` `[ref: PRD/AC-16.3]` `[ref: PRD/AC-16.4]`
 
-- [ ] **T2.7 Form store and submit guard** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.7 Form store and submit guard** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes]` (`FormState`, `FieldDef`, `Derivation` in `core/types.ts`); `[ref: SDD/User Interface & UX]` (state diagram, field flags); `[ref: SDD/ADR-9]`
   2. Test: provenance `empty → auto → user`; clearing a user field returns it to `empty` and re-enables auto-fill; sync derivations run on deps change and never overwrite `user`; async derivation results apply only with current token and source ≠ user (reverse-order resolution test); visibility/required/errors derived; `canSubmit` false while composing or invalid; draft serialise/restore with version check; `shouldSubmit()` for Chromium (`isComposing`), Safari/iOS (Enter after `compositionend`, one-tick flag), Android (`keyCode 229`), Mod+Enter, plain Enter in single-line field
