@@ -47,11 +47,11 @@ export interface Output {
 	system?: boolean;
 }
 
+/** A derived value writes to its field only while the field's source is not "user". */
 export interface Derivation {
 	deps: string[];
 	sync?: (s: FormState, settings: Settings) => Value | undefined;
 	async?: (s: FormState, ports: Ports) => Promise<Value | undefined>;
-	/** Writes only while source !== "user". */
 	debounceMs?: number;
 }
 

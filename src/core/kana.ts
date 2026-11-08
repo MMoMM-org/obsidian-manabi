@@ -9,8 +9,11 @@ import { nfc } from "./text";
 const HAN = /\p{Script=Han}/u;
 const ITERATION_MARKS = new Set(["々", "〻"]);
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
-/** Kana, prolonged sound marks (Script=Common, full- and half-width ー ｰ) and whitespace. */
-const KANA_TEXT = /[\p{Script=Hiragana}\p{Script=Katakana}ーｰ\s]/u;
+/**
+ * Kana, whitespace and the Script=Common marks: prolonged sound (ー ｰ) and
+ * voicing (゛ ゜ ﾞ ﾟ, full- and half-width).
+ */
+const KANA_TEXT = /[\p{Script=Hiragana}\p{Script=Katakana}ーｰ゛゜ﾞﾟ\s]/u;
 
 function chars(s: string): string[] {
 	return Array.from(nfc(s));
