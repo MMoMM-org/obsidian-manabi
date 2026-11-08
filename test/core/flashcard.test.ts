@@ -53,12 +53,12 @@ describe("replaceCardLine (AC-9.4)", () => {
 
 	it("replaces the one card line and leaves every other byte", () => {
 		const result = replaceCardLine(body("食べる:=:essen"), "食べる", "食べる:=:speisen", SEPS);
-		expect(result).toEqual({ changed: true, text: body("食べる:=:speisen") });
+		expect(result).toEqual({ ok: true, value: body("食べる:=:speisen") });
 	});
 
 	it("AC-9.4 keeps <!--SR:…--> byte for byte", () => {
 		const result = replaceCardLine(body(`食べる:=:essen ${SR}`), "食べる", "食べる:=:speisen", SEPS);
-		expect(result).toEqual({ changed: true, text: body(`食べる:=:speisen ${SR}`) });
+		expect(result).toEqual({ ok: true, value: body(`食べる:=:speisen ${SR}`) });
 	});
 
 	it.each([
@@ -69,55 +69,55 @@ describe("replaceCardLine (AC-9.4)", () => {
 		["text after it", ` ${SR} note`],
 	])("keeps the review suffix with %s exactly", (_label, suffix) => {
 		const result = replaceCardLine(`食べる:::essen${suffix}`, "食べる", "食べる:::speisen", SEPS);
-		expect(result).toEqual({ changed: true, text: `食べる:::speisen${suffix}` });
+		expect(result).toEqual({ ok: true, value: `食べる:::speisen${suffix}` });
 	});
 
 	it("keeps the review data when the direction changes", () => {
 		const result = replaceCardLine(`x\n食べる::: essen ${SR}\ny`, "食べる", "食べる:=:essen", SEPS);
-		expect(result).toEqual({ changed: true, text: `x\n食べる:=:essen ${SR}\ny` });
+		expect(result).toEqual({ ok: true, value: `x\n食べる:=:essen ${SR}\ny` });
 	});
 
 	it("keeps CRLF line endings", () => {
 		const result = replaceCardLine(`a\r\n食べる:::essen\r\nb\r\n`, "食べる", "食べる:::speisen", SEPS);
-		expect(result).toEqual({ changed: true, text: `a\r\n食べる:::speisen\r\nb\r\n` });
+		expect(result).toEqual({ ok: true, value: `a\r\n食べる:::speisen\r\nb\r\n` });
 	});
 
 	it("keeps CRLF after a review suffix", () => {
 		const result = replaceCardLine(`食べる:::essen ${SR}\r\nb`, "食べる", "食べる:::speisen", SEPS);
-		expect(result).toEqual({ changed: true, text: `食べる:::speisen ${SR}\r\nb` });
+		expect(result).toEqual({ ok: true, value: `食べる:::speisen ${SR}\r\nb` });
 	});
 
 	it("matches the front by NFC", () => {
 		const nfd = "\u304B\u3099"; // か + combining dakuten
 		const result = replaceCardLine(`${nfd}っこう:::school`, "がっこう", "がっこう:::Schule", SEPS);
-		expect(result).toEqual({ changed: true, text: "がっこう:::Schule" });
+		expect(result).toEqual({ ok: true, value: "がっこう:::Schule" });
 	});
 
 	it("finds a line whose separator is a prefix of another", () => {
 		const result = replaceCardLine("食べる:::essen", "食べる", "食べる::essen", ["::", ":::"]);
-		expect(result).toEqual({ changed: true, text: "食べる::essen" });
+		expect(result).toEqual({ ok: true, value: "食べる::essen" });
 	});
 
 	it("ignores lines where the front is only a prefix of a longer word", () => {
 		const text = "食べる物:::food\n食べる:::eat";
 		expect(replaceCardLine(text, "食べる", "食べる:::essen", SEPS)).toEqual({
-			changed: true,
-			text: "食べる物:::food\n食べる:::essen",
+			ok: true,
+			value: "食べる物:::food\n食べる:::essen",
 		});
 	});
 
 	it("ignores the front without a separator directly after it", () => {
 		const text = "食べる is a verb ::: not a card\n食べる:::eat";
 		expect(replaceCardLine(text, "食べる", "食べる:::essen", SEPS)).toEqual({
-			changed: true,
-			text: "食べる is a verb ::: not a card\n食べる:::essen",
+			ok: true,
+			value: "食べる is a verb ::: not a card\n食べる:::essen",
 		});
 	});
 
 	it("ignores indented lines", () => {
 		const text = "  食べる:::eat";
 		expect(replaceCardLine(text, "食べる", "食べる:::essen", SEPS)).toEqual({
-			changed: false,
+			ok: false,
 			reason: "card-not-found",
 		});
 	});
@@ -129,7 +129,7 @@ describe("replaceCardLine (AC-9.4)", () => {
 		["no front recorded", "食べる:::essen", null],
 	])("returns card-not-found for %s", (_label, text, front) => {
 		expect(replaceCardLine(text, front, "食べる:::speisen", SEPS)).toEqual({
-			changed: false,
+			ok: false,
 			reason: "card-not-found",
 		});
 	});
@@ -137,7 +137,7 @@ describe("replaceCardLine (AC-9.4)", () => {
 	it("returns card-ambiguous for two matching lines and never adds a line", () => {
 		const text = `食べる:::essen\n食べる:=:essen ${SR}`;
 		expect(replaceCardLine(text, "食べる", "食べる:::speisen", SEPS)).toEqual({
-			changed: false,
+			ok: false,
 			reason: "card-ambiguous",
 		});
 	});
@@ -146,13 +146,13 @@ describe("replaceCardLine (AC-9.4)", () => {
 		["a front with a dot", "a.b", "axb:::no\na.b:::yes", "axb:::no\na.b:::new"],
 		["a front with parentheses", "(x)", "x:::no\n(x):::yes", "x:::no\n(x):::new"],
 	])("matches %s literally", (_label, front, text, expected) => {
-		expect(replaceCardLine(text, front, `${front}:::new`, SEPS)).toEqual({ changed: true, text: expected });
+		expect(replaceCardLine(text, front, `${front}:::new`, SEPS)).toEqual({ ok: true, value: expected });
 	});
 
 	it.each([
-		["the literal separator", "a::*b", { changed: true, text: "a::*new" }],
-		["no regex reading of the separator", "a::::b", { changed: false, reason: "card-not-found" }],
-		["no regex reading of an empty repeat", "a:b", { changed: false, reason: "card-not-found" }],
+		["the literal separator", "a::*b", { ok: true, value: "a::*new" }],
+		["no regex reading of the separator", "a::::b", { ok: false, reason: "card-not-found" }],
+		["no regex reading of an empty repeat", "a:b", { ok: false, reason: "card-not-found" }],
 	])("matches a ::* separator literally (%s)", (_label, text, expected) => {
 		expect(replaceCardLine(text, "a", "a::*new", ["::*"])).toEqual(expected);
 	});
@@ -165,18 +165,18 @@ describe("replaceCardLine (AC-9.4)", () => {
 		const start = performance.now();
 		const result = replaceCardLine(text, "食べる", "食べる:::speisen", SEPS);
 		expect(performance.now() - start).toBeLessThan(1000);
-		expect(result).toEqual({ changed: true, text: `食べる:::speisen${spaces}${SR}` });
+		expect(result).toEqual({ ok: true, value: `食べる:::speisen${spaces}${SR}` });
 	});
 
 	it("keeps the line when there is no review data after a long whitespace run", () => {
 		const text = `食べる:::essen${" ".repeat(50_000)}`;
-		expect(replaceCardLine(text, "食べる", "食べる:::speisen", SEPS)).toEqual({ changed: true, text: "食べる:::speisen" });
+		expect(replaceCardLine(text, "食べる", "食べる:::speisen", SEPS)).toEqual({ ok: true, value: "食べる:::speisen" });
 	});
 
 	it("matches the front after trimming", () => {
 		expect(replaceCardLine("食べる:::eat", " 食べる ", "食べる:::essen", SEPS)).toEqual({
-			changed: true,
-			text: "食べる:::essen",
+			ok: true,
+			value: "食べる:::essen",
 		});
 	});
 

@@ -19,8 +19,8 @@ export interface Card {
 export type CardDirection = "one" | "both";
 
 export type CardReplaceResult =
-	| { changed: true; text: string }
-	| { changed: false; reason: "card-not-found" | "card-ambiguous" };
+	| { ok: true; value: string }
+	| { ok: false; reason: "card-not-found" | "card-ambiguous" };
 
 /** Fallbacks when Spaced Repetition's settings cannot be read (AC-9.2). */
 export const DEFAULT_SEPARATORS: Readonly<CardSeparators> = { oneWay: ":::", bothWays: ":=:" };
@@ -50,14 +50,14 @@ export function replaceCardLine(
 ): CardReplaceResult {
 	if (/[\r\n]/.test(newLine)) throw new Error("A card line must be one line");
 	const key = nfc(front?.trim() ?? "");
-	if (key === "") return { changed: false, reason: "card-not-found" };
+	if (key === "") return { ok: false, reason: "card-not-found" };
 	const prefixes = separators.map((sep) => key + sep);
 	const lines = text.split("\n");
 	const hits = lines.flatMap((line, i) => (prefixes.some((p) => nfc(line).startsWith(p)) ? [i] : []));
-	if (hits.length === 0) return { changed: false, reason: "card-not-found" };
-	if (hits.length > 1) return { changed: false, reason: "card-ambiguous" };
+	if (hits.length === 0) return { ok: false, reason: "card-not-found" };
+	if (hits.length > 1) return { ok: false, reason: "card-ambiguous" };
 	const replaced = lines.map((line, i) => (i === hits[0] ? withSuffix(line, newLine) : line));
-	return { changed: true, text: replaced.join("\n") };
+	return { ok: true, value: replaced.join("\n") };
 }
 
 /** Keeps the old line's review data (with the whitespace before it) or its CR. */
