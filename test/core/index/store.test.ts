@@ -213,6 +213,20 @@ describe("IndexStore lookups", () => {
 		expect(store.chaptersOf("none")).toEqual([]);
 	});
 
+	it.each<[string, unknown]>([
+		["null", null],
+		["empty string", ""],
+		["blank string", "  "],
+		["boolean", true],
+		["missing", undefined],
+	])("sorts a chapter with a %s chapter_no last", (_name, no) => {
+		const store = makeStore();
+		store.upsert(chapter("blank.md", "G1", no, "G1CX"));
+		store.upsert(chapter("c2.md", "G1", 2, "G1C02"));
+		store.upsert(chapter("c0.md", "G1", "0", "G1C00"));
+		expect(store.chaptersOf("G1").map((s) => s.path)).toEqual(["c0.md", "c2.md", "blank.md"]);
+	});
+
 	it("orders chapters with equal numbers by path", () => {
 		const store = makeStore();
 		store.upsert(chapter("b.md", "G1", 1, "G1C01B"));

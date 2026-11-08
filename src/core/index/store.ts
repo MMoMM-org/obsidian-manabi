@@ -69,9 +69,13 @@ function codeKey(value: unknown): string | null {
 	return null;
 }
 
+/** Numbers and numeric strings count; blank, missing or other values sort last. */
 function chapterNo(s: NoteSummary): number {
-	const n = Number(s.props[PROP.chapterNo]);
-	return typeof s.props[PROP.chapterNo] === "boolean" || Number.isNaN(n) ? Infinity : n;
+	const raw = s.props[PROP.chapterNo];
+	if (typeof raw === "number") return Number.isNaN(raw) ? Infinity : raw;
+	if (typeof raw !== "string" || raw.trim() === "") return Infinity;
+	const n = Number(raw);
+	return Number.isFinite(n) ? n : Infinity;
 }
 
 function byPathOrder(a: NoteSummary, b: NoteSummary): number {
