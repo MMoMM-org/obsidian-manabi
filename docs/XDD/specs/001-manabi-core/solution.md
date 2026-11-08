@@ -424,7 +424,7 @@ No database. Two stores: **notes in the vault** (schema below) and **`data.json`
 | Kind | Kind tag (identifies the note) | Context / membership tags | Properties |
 |---|---|---|---|
 | vocab | `R/vocab/<verb\|noun\|adjective\|adverb\|other>` | `R/book/<code>`, `R/chapter/<code>` (inherited), `R/collection/<code>` (by hand) | `reading`, `kanji_form` (list), `romaji`, `meaning_en`, `meaning_native`, `description`, `verb_class` (`godan\|ichidan\|irregular`; omitted = unknown), `adjective_class` (`i\|na`), `forms_masu`, `forms_te`, `forms_ta`, `forms_nai`, `forms_ba`, `forms_volitional`, `forms_adj_pres_aff_plain`, `forms_adj_pres_aff_polite`, `forms_adj_pres_neg_plain`, `forms_adj_pres_neg_polite`, `forms_adj_past_aff_plain`, `forms_adj_past_aff_polite`, `forms_adj_past_neg_plain`, `forms_adj_past_neg_polite`, `forms_adj_adverb`, `aliases`, `created` |
-| kanji | `R/kanji` | inherited context | `on_readings` (list, katakana), `kun_readings` (list, hiragana), `meaning_en`, `meaning_native`, `description`, `strokes` (number), `jlpt` (`N5…N1`), `aliases`, `created` |
+| kanji | `R/kanji` | inherited context | `on_readings` (list, katakana), `kun_readings` (list, plain hiragana; okurigana dot and affix dashes only in the readings table), `meaning_en`, `meaning_native`, `description`, `strokes` (number), `jlpt` (`N5…N1`), `aliases`, `created` |
 | grammar | `R/grammar` | inherited, `R/collection/<code>` | `pattern`, `jlpt`, `description`, `aliases`, `created` |
 | collection | `R/collection` | `R/collection/<code>` (own), inherited | `collection_code`, `description`, `created` |
 | note (own) | `R/note` or `R/note/<sub>` | inherited | `description`, `aliases`, `created` |

@@ -45,6 +45,7 @@ const CELL_SEPARATOR = "|";
 const STROKES = /^[1-9]\d?$/;
 const KATAKANA_READING = /^[\p{Script=Katakana}ー]+$/u;
 const HIRAGANA_READING = /^[\p{Script=Hiragana}.-]+$/u;
+const KUN_MARKS = /[.-]/g;
 const KATAKANA = /\p{Script=Katakana}/u;
 const HIRAGANA = /\p{Script=Hiragana}/u;
 const ROWS_HELP = "One row per line: reading | example word | meaning (example and meaning optional).";
@@ -101,6 +102,11 @@ function readingRowsField(id: string, script: ReadingScript): FieldDef {
 			return null;
 		},
 	};
+}
+
+/** The property keeps plain hiragana; the okurigana dot and affix dashes stay in the table only. */
+function plainKun(reading: string): string {
+	return reading.replace(KUN_MARKS, "");
 }
 
 function tableRow(row: ReadingRow): string {
@@ -213,7 +219,7 @@ function computed(v: Values): Record<string, Value> {
 	const kun = parseReadingRows(v[KUN_ROWS_FIELD]);
 	const out: Record<string, Value> = {
 		[PROP.onReadings]: on.map((r) => r.reading),
-		[PROP.kunReadings]: kun.map((r) => r.reading),
+		[PROP.kunReadings]: kun.map((r) => plainKun(r.reading)),
 		[READING_ROWS_PLACEHOLDER]: [...on, ...kun].map(tableRow).join("\n"),
 	};
 	const strokes = text(v[PROP.strokes]);

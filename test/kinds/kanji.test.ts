@@ -241,9 +241,15 @@ describe("computed values", () => {
 		);
 		expect(out).toEqual({
 			[PROP.onReadings]: ["ショク", "ジキ"],
-			[PROP.kunReadings]: ["た.べる"],
+			[PROP.kunReadings]: ["たべる"],
 			[READING_ROWS_PLACEHOLDER]: "| ショク | 食事 しょくじ | meal |\n| ジキ |  |  |\n| た.べる | 食べる | to eat |",
 		});
+	});
+
+	it("writes kun readings as plain hiragana, keeping the okurigana dot and affix dashes in the table", () => {
+		const out = kind.computed?.({ [KUN_ROWS_FIELD]: "く.う\n-まみれ\nあ.げ-" }, null);
+		expect(out?.[PROP.kunReadings]).toEqual(["くう", "まみれ", "あげ"]);
+		expect(out?.[READING_ROWS_PLACEHOLDER]).toBe("| く.う |  |  |\n| -まみれ |  |  |\n| あ.げ- |  |  |");
 	});
 
 	it("escapes a pipe in a cell so a table row keeps three cells", () => {
