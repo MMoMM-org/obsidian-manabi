@@ -70,8 +70,6 @@ export interface FormStore {
 	dispose(): void;
 }
 
-const PROVENANCES: readonly Provenance[] = ["empty", "auto", "user"];
-
 export function isEmptyValue(v: Value | undefined): boolean {
 	if (v === undefined) return true;
 	if (typeof v === "string") return v.trim() === "";
@@ -149,13 +147,20 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 
 	function startAsync(f: FieldDef): void {
 		const run = f.derive?.async;
-		if (!run || source[f.id] === "user") return;
+		if (!run || disposed || source[f.id] === "user") return;
 		const token = invalidateAsync(f.id);
 		pending.add(f.id);
 		const current = () => !disposed && tokens.get(f.id) === token;
+		const request = (): Promise<Value | undefined> => {
+			try {
+				return run(snapshot(), ports);
+			} catch (e) {
+				return Promise.reject(e instanceof Error ? e : new Error(String(e)));
+			}
+		};
 		const launch = () => {
 			cancelTimers.delete(f.id);
-			run(snapshot(), ports).then(
+			request().then(
 				(v) => {
 					if (!current()) return;
 					pending.delete(f.id);
@@ -228,10 +233,11 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 		state: snapshot,
 		set(id, value) {
 			field(id);
+			if (disposed) return;
 			values[id] = value;
-			const empty = isEmptyValue(value);
-			source[id] = empty ? "empty" : "user";
-			if (!empty) invalidateAsync(id);
+			source[id] = isEmptyValue(value) ? "empty" : "user";
+			// Any user input, a clear included, drops in-flight work for the field.
+			invalidateAsync(id);
 			refreshFacts();
 			propagate([id]);
 			notify();
@@ -275,36 +281,4 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 			listeners.clear();
 		},
 	};
-}
-
-// ── Draft restore (ADR-9) ─────────────────────────────────────────────
-
-export interface DraftExpectation {
-	specId: string;
-	mode: FormMode;
-	targetPath?: string;
-}
-
-function isRecord(x: unknown): x is Record<string, unknown> {
-	return typeof x === "object" && x !== null && !Array.isArray(x);
-}
-
-function isValue(x: unknown): x is Value {
-	if (Array.isArray(x)) return x.every((e) => typeof e === "string");
-	return typeof x === "string" || typeof x === "number" || typeof x === "boolean";
-}
-
-function isOptionalString(x: unknown): boolean {
-	return x === undefined || typeof x === "string";
-}
-
-/** Returns the draft if it is a v1 draft for this spec, mode and target; else null. */
-export function parseDraft(raw: unknown, expect: DraftExpectation): FormDraft | null {
-	if (!isRecord(raw) || raw.v !== 1) return null;
-	if (raw.specId !== expect.specId || raw.mode !== expect.mode || raw.targetPath !== expect.targetPath) return null;
-	const { context, values, source } = raw;
-	if (!isRecord(context) || !isOptionalString(context.bookPath) || !isOptionalString(context.chapterPath)) return null;
-	if (!isRecord(values) || !Object.values(values).every(isValue)) return null;
-	if (!isRecord(source) || !Object.values(source).every((p) => PROVENANCES.includes(p as Provenance))) return null;
-	return raw as unknown as FormDraft;
 }

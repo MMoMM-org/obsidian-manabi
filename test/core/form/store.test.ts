@@ -1,8 +1,9 @@
 /** Form store (SDD "User Interface & UX" state + field flags; ADR-9 drafts). */
 
 import { describe, expect, it } from "vitest";
-import { createFormStore, parseDraft, type FormStoreOptions } from "../../../src/core/form/store";
-import type { FieldDef, FormDraft, IndexReader, Ports, Value } from "../../../src/core/types";
+import { parseDraft } from "../../../src/core/form/draft";
+import { createFormStore, type FormStoreOptions } from "../../../src/core/form/store";
+import type { FieldDef, IndexReader, Ports, Value } from "../../../src/core/types";
 import type { Settings } from "../../../src/core/settings";
 
 const settings = { tagRoot: "manabi" } as Settings;
@@ -193,6 +194,70 @@ describe("form store async derivations", () => {
 		calls.at(-2)!.resolve("one");
 		await flush();
 		expect(store.flags("meaning").pending).toBe(true);
+		expect(store.state().values.meaning).toBeUndefined();
+	});
+
+	it("AC-8.2 a user clear drops the in-flight result; the field stays empty until a dep changes", async () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		store.set("title", "一");
+		const inFlight = calls.at(-1)!;
+		const callsBefore = calls.length;
+		store.set("meaning", "");
+		expect(store.flags("meaning").pending).toBe(false);
+		inFlight.resolve("one");
+		await flush();
+		expect(store.state().values.meaning).toBe("");
+		expect(store.flags("meaning")).toMatchObject({ source: "empty", pending: false });
+		expect(calls.length).toBe(callsBefore);
+
+		store.set("title", "二");
+		calls.at(-1)!.resolve("two");
+		await flush();
+		expect(store.state().values.meaning).toBe("two");
+	});
+
+	it("treats a synchronous throw from an async derive as a failure", async () => {
+		const field = text("meaning", {
+			derive: {
+				deps: ["title"],
+				async: (s) => {
+					if (s.values.title) throw new Error("boom");
+					return Promise.resolve(undefined);
+				},
+			},
+		});
+		const store = makeStore([text("title"), field]);
+		expect(() => store.set("title", "一")).not.toThrow();
+		await flush();
+		expect(store.flags("meaning")).toMatchObject({ source: "empty", pending: false });
+	});
+
+	it("set after dispose schedules nothing and starts no request", () => {
+		const scheduled: number[] = [];
+		const manual = (_fn: () => void, ms: number) => {
+			scheduled.push(ms);
+			return () => undefined;
+		};
+		const { calls, field } = asyncTranslator();
+		field.derive!.debounceMs = 300;
+		const store = makeStore([text("title"), field], { schedule: manual });
+		const scheduledBefore = scheduled.length;
+		const callsBefore = calls.length;
+		store.dispose();
+		store.set("title", "一");
+		expect(scheduled.length).toBe(scheduledBefore);
+		expect(calls.length).toBe(callsBefore);
+		expect(store.flags("meaning").pending).toBe(false);
+	});
+
+	it("set after dispose starts no undebounced request", () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		const callsBefore = calls.length;
+		store.dispose();
+		store.set("title", "一");
+		expect(calls.length).toBe(callsBefore);
 	});
 
 	it("clears pending and keeps the value on failure", async () => {
@@ -350,26 +415,10 @@ describe("form drafts (ADR-9)", () => {
 		expect(store.state().source.romaji).toBe("user");
 	});
 
-	it("keeps the target path for edit drafts", () => {
+	it("keeps mode and target path in edit drafts", () => {
 		const store = makeStore(fields, { mode: "edit" });
 		const draft = store.toDraft({ specId: "vocab", context: {}, targetPath: "V/x.md" });
+		expect(draft).toMatchObject({ mode: "edit", targetPath: "V/x.md" });
 		expect(parseDraft(draft, { specId: "vocab", mode: "edit", targetPath: "V/x.md" })).toEqual(draft);
-		expect(parseDraft(draft, { specId: "vocab", mode: "edit", targetPath: "V/y.md" })).toBeNull();
-	});
-
-	const valid: FormDraft = { v: 1, specId: "vocab", mode: "create", context: {}, values: {}, source: {} };
-	it.each<[string, unknown]>([
-		["null", null],
-		["a string", "draft"],
-		["a newer version", { ...valid, v: 2 }],
-		["another kind", { ...valid, specId: "kanji" }],
-		["another mode", { ...valid, mode: "edit" }],
-		["missing values", { ...valid, values: undefined }],
-		["a bad provenance", { ...valid, source: { a: "magic" } }],
-		["a bad value", { ...valid, values: { a: { nested: true } } }],
-		["a bad list value", { ...valid, values: { a: [1] } }],
-		["a bad context", { ...valid, context: null }],
-	])("rejects %s", (_, raw) => {
-		expect(parseDraft(raw, { specId: "vocab", mode: "create" })).toBeNull();
 	});
 });
