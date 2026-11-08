@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Note kinds"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -80,6 +80,6 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
   4. Validate: unit tests
   5. Success: sentence form fields `[ref: PRD/AC-12.1]`; kanji sentences not romanised `[ref: PRD/AC-12.3]`
 
-- [ ] **T3.7 Phase Validation** `[activity: validate]`
+- [x] **T3.7 Phase Validation** `[activity: validate]`
 
   - Run all Phase 3 tests; `kinds/**` coverage ≥ 90 / 85; Stryker ≥ 80 %. Verify every property and tag name comes from `core/schema.ts`. Commit.
