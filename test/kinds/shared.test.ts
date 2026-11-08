@@ -15,6 +15,7 @@ import {
 	nativeLanguageName,
 	romajiDerivation,
 	nameDuplicate,
+	nameKey,
 	romajiField,
 	splitVariants,
 	titleField,
@@ -416,5 +417,16 @@ describe("textValue", () => {
 		expect(textValue(undefined)).toBe("");
 		expect(textValue(["a"])).toBe("");
 		expect(textValue(3)).toBe("");
+	});
+});
+
+describe("nameKey", () => {
+	it("is one name key for a non-blank name", () => {
+		expect(nameKey("GenSV1C03 - Shopping", "chapter")).toEqual([{ space: "name", value: "GenSV1C03 - Shopping", kinds: ["chapter"] }]);
+	});
+
+	it("is no key for a blank name", () => {
+		expect(nameKey("", "exercise")).toEqual([]);
+		expect(nameKey("  ", "exercise")).toEqual([]);
 	});
 });

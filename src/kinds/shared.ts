@@ -175,10 +175,15 @@ export function titleOf(v: Values): string {
 	return textValue(v[TITLE_FIELD]);
 }
 
-/** One type-wide name key, none for an empty title. */
-export function nameDuplicate(v: Values, kind: KindId): DupKey[] {
-	const value = titleOf(v);
+/** One type-wide name key for `name` (trimmed), none when blank. */
+export function nameKey(name: string, kind: KindId): DupKey[] {
+	const value = name.trim();
 	return value === "" ? [] : [{ space: "name", value, kinds: [kind] }];
+}
+
+/** The name key of title-named kinds. */
+export function nameDuplicate(v: Values, kind: KindId): DupKey[] {
+	return nameKey(titleOf(v), kind);
 }
 
 /** SDD runtime flow: translation suggestions wait for typing to pause. */

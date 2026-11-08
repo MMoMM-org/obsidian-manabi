@@ -18,6 +18,7 @@ import {
 	descriptionField,
 	meaningEnField,
 	meaningNativeField,
+	nameDuplicate,
 	romajiDerivation,
 	romajiField,
 	textValue,
@@ -263,10 +264,7 @@ export const vocabKind: KindFactory = (settings): NoteKind => ({
 	folder: { role: "vocab" },
 	filename: (v) => textValue(v[TITLE_FIELD]),
 	context: { inherit: true },
-	duplicate: (v) => {
-		const title = textValue(v[TITLE_FIELD]);
-		return title === "" ? [] : [{ space: "name", value: title, kinds: ["vocab"] }];
-	},
+	duplicate: (v) => nameDuplicate(v, "vocab"),
 	flashcard: card,
 	hooks: { companions, onChange: keepFormsPrompt },
 });

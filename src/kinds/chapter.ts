@@ -11,7 +11,7 @@ import type { Settings } from "../core/settings";
 import { nk, tagKey } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
-import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
+import { TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
 export const CHAPTER_PREVIEW_FIELD = "preview";
@@ -132,9 +132,7 @@ function kindTags(v: Values, root: string): string[] {
 function duplicateKeys(v: Values): DupKey[] {
 	const parts = codeParts(v);
 	if (parts === null) return [];
-	const keys: DupKey[] = [];
-	const name = fileName(v);
-	if (name !== "") keys.push({ space: "name", value: name, kinds: ["chapter"] });
+	const keys = nameKey(fileName(v), "chapter");
 	keys.push({ space: "chapterCode", value: chapterCode(parts.code, parts.n), kinds: ["chapter"] });
 	return keys;
 }

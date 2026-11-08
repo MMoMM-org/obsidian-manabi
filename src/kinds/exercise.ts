@@ -11,7 +11,7 @@ import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
-import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
+import { TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
 export const BOOK_FOLDER_FIELD = "book_folder";
@@ -117,8 +117,7 @@ function kindTags(v: Values, root: string): string[] {
 }
 
 function duplicateKeys(v: Values): DupKey[] {
-	const name = fileName(v);
-	return name === "" ? [] : [{ space: "name", value: name, kinds: ["exercise"] }];
+	return nameKey(fileName(v), "exercise");
 }
 
 export function exerciseKind(settings: Settings): NoteKind {

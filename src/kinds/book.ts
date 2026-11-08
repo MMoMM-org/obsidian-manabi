@@ -11,7 +11,7 @@ import { BOOK_TYPES, PROP, bookTag, kindTag, type BookType } from "../core/schem
 import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
-import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
+import { TITLE_FIELD, descriptionField, nameDuplicate, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
 export const BOOK_PREVIEW_FIELD = "preview";
@@ -144,10 +144,8 @@ function previewField(): FieldDef {
 }
 
 function duplicateKeys(v: Values): DupKey[] {
-	const keys: DupKey[] = [];
-	const name = textValue(v[TITLE_FIELD]);
+	const keys = nameDuplicate(v, "book");
 	const code = textValue(v[PROP.bookCode]);
-	if (name !== "") keys.push({ space: "name", value: name, kinds: ["book"] });
 	if (code !== "") keys.push({ space: "bookCode", value: code, kinds: ["book"] });
 	return keys;
 }
