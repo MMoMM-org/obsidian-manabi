@@ -32,7 +32,7 @@ phase: 3
 
 Delivers the eight note kinds and the sentence form as declarative definitions, unit-tested through the form store without Obsidian.
 
-- [ ] **T3.1 Kind types, registry and context** `[activity: domain-modeling]`
+- [x] **T3.1 Kind types, registry and context** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Internal API Changes]`; `[ref: SDD/Data Storage Changes]` (classification rules)
   2. Test: `classify` picks the kind from kind tags under the configured root only; context tags (`R/book/<code>`) never classify; template-folder paths and `*.new.md` return null; context inheritance adds `R/book/<code>` and `R/chapter/<code>`; banner copy takes every key matching `bannerPrefixes`; shared title/description/translation fields honour language settings
