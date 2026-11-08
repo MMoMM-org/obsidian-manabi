@@ -108,7 +108,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests; benchmark
   5. Success: longest match inside words `[ref: PRD/AC-10.2]`; excluded contexts `[ref: PRD/AC-10.3]`
 
-- [ ] **T2.10 Create plan and overview** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.10 Create plan and overview** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Application Data Models]` (`CreatePlan`); `[ref: SDD/Complex Logic]` (NoteCreator steps 2 and 4); `[ref: PRD/Feature 14]`
   2. Test: plan orders folders parent→child, companions before primary; missing-folder computation; overview counts per kind, recent ≤ 10 newest first, last chapter = chapter tag of most recently modified study note, empty-vault flag
