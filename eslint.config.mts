@@ -48,7 +48,13 @@ const coreImports = [
 			{ name: "obsidian", message: "src/core is pure: pass data in, keep Obsidian in services/adapters." },
 			ELECTRON_IMPORT,
 		],
-		patterns: [{ group: ["obsidian/*"], message: "src/core is pure: no Obsidian imports." }],
+		patterns: [
+			{ group: ["obsidian/*"], message: "src/core is pure: no Obsidian imports." },
+			{
+				group: ["**/kinds/**", "**/services/**", "**/ui/**", "**/adapters/**"],
+				message: "src/core is the innermost layer: kinds, services, ui and adapters depend on it, never the reverse.",
+			},
+		],
 	},
 ];
 

@@ -284,6 +284,36 @@ describe("ESLint guard rules", () => {
 			ruleId: "no-restricted-imports",
 		},
 		{
+			title: "kinds import under src/core",
+			code: 'import { x } from "../kinds/registry";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "services import under src/core",
+			code: 'import { x } from "../services/x";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "ui import under src/core",
+			code: 'import { x } from "../ui/x";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "adapters import under src/core",
+			code: 'import { x } from "../adapters/x";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "kinds import from a nested src/core folder",
+			code: 'import { x } from "../../kinds/registry";\nexport const y = x;',
+			path: "src/core/form/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
 			title: "app.plugins outside the PluginShim",
 			code: "export const f = (p: { app: { plugins: unknown } }): unknown => p.app.plugins;",
 			ruleId: "no-restricted-syntax",
@@ -301,6 +331,16 @@ describe("ESLint guard rules", () => {
 
 	it("keeps the network guard in the PluginShim", async () => {
 		expect(await guardErrors('void window.fetch("x");', PLUGIN_SHIM_PATH)).toContain("no-restricted-syntax");
+	});
+
+	it("allows kinds imports outside src/core", async () => {
+		const code = 'import { x } from "../kinds/registry";\nexport const y = x;';
+		expect(await guardErrors(code, "src/services/x.ts")).toEqual([]);
+	});
+
+	it("allows sibling imports inside src/core", async () => {
+		const code = 'import { nk } from "../text";\nexport const y = nk;';
+		expect(await guardErrors(code, "src/core/form/x.ts")).toEqual([]);
 	});
 
 	it("allows obsidian imports outside src/core", async () => {
