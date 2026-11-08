@@ -502,6 +502,11 @@ describe("vocab type change (AC-11.5)", () => {
 		expect(prompt?.message).toBe("大きい is now a Verb. Its 1 adjective form is no longer shown.");
 	});
 
+	it("names the word generically when the title is blank", () => {
+		const prompt = onChange?.(VOCAB_TYPE_FIELD, "adjective", "verb", state({ [TITLE_FIELD]: " ", [PROP.formsAdjAdverb]: "大きく" }));
+		expect(prompt?.message).toBe("This word is now a Verb. Its 1 adjective form is no longer shown.");
+	});
+
 	it("AC-11.5 swaps the kind tag with the type", () => {
 		const kind = vocabKind(english);
 		expect(kind.kindTags({ [VOCAB_TYPE_FIELD]: "verb" }, "manabi")).toContain(vocabTag("manabi", "verb"));

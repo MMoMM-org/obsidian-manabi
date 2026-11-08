@@ -21,6 +21,7 @@ import {
 	romajiDerivation,
 	romajiField,
 	titleField,
+	titleOf,
 } from "./shared";
 import type { NoteKind } from "./types";
 
@@ -248,7 +249,7 @@ function keepFormsPrompt(field: string, prev: Value | undefined, next: Value | u
 	const forms = filled.length === 1 ? "form is" : "forms are";
 	return {
 		id: KEEP_FORMS_PROMPT,
-		message: `${text(s.values[TITLE_FIELD])} is now a ${TYPE_LABELS[vocabType(next)]}. Its ${filled.length} ${oldType} ${forms} no longer shown.`,
+		message: `${titleOf(s.values) || "This word"} is now a ${TYPE_LABELS[vocabType(next)]}. Its ${filled.length} ${oldType} ${forms} no longer shown.`,
 		choices: [
 			{ id: "remove", label: "Remove forms" },
 			{ id: "keep", label: "Keep forms" },
