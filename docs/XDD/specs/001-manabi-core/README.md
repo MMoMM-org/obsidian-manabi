@@ -80,6 +80,7 @@
 | 2026-11-08 | T2.5: reading line uses a fixed icon あ (mockup v3); no `parseCardLine` (YAGNI); shared linear `oneLine` in core/text.ts | `Settings.icons` has no reading entry; nothing consumes a parser; the earlier regexes were quadratic |
 | 2026-11-08 | T2.6: book/chapter/collection code patterns are injected by the caller as `pattern` rules; diff uses Myers with a 4M-cell trace budget and a coarse fallback | Patterns live in core/codes.ts; one side of the diff is an arbitrary vault file. T4.4 must pass the code rules |
 | 2026-11-08 | T2.5 escalated opus → opus@max after two consecutive code-quality FAILs (flaky 50 ms timing asserts) | Model ladder rule (two FAILs at the same rung). Root cause: container CPU quota 2 CPUs per 100 ms period; recorded in docs/ai/memory/troubleshooting.md |
+| 2026-11-08 | T2.11: per-glob Stryker gates use config files (`stryker.core.config.mjs` break 85, `stryker.modules.config.mjs` break 90 for romaji, codes, aliases, flashcard, template engine) instead of per-run CLI flags; coverage thresholds stay aggregate per glob (no `perFile`) | Stryker 10 has no `--thresholds.*` CLI flag; the SDD states coverage targets per glob. Phase 2 result: core coverage 99.85 % lines / 97.9 % branches, Stryker core 92.9 %, every 90 % module ≥ 97.3 %. Files without their own target (trie 82, form/store 79, diff 83, hash 88, overview 86) are noted for later hardening |
 
 ## Context
 
