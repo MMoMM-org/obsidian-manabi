@@ -53,6 +53,7 @@ type ClassifySettings = Pick<Settings, "tagRoot" | "templateFolder">;
 type TagRule = { kind: KindId; matches: (tag: string) => boolean };
 
 const NEW_TEMPLATE_FILE = /\.new\.md$/i;
+const TRAILING_SLASHES = /\/+$/;
 
 /** Kind-tag rules in SDD order; tags are compared as `nk` keys. */
 function tagRules(root: string): TagRule[] {
@@ -78,7 +79,8 @@ function tagRules(root: string): TagRule[] {
 function isExcludedPath(path: string, templateFolder: string): boolean {
 	if (NEW_TEMPLATE_FILE.test(path)) return true;
 	// An empty folder never matches: vault paths have no leading "/".
-	return nfc(path).startsWith(`${nfc(templateFolder)}/`);
+	const folder = nfc(templateFolder).replace(TRAILING_SLASHES, "");
+	return nfc(path).startsWith(`${folder}/`);
 }
 
 function tagKey(tag: string): string {
@@ -95,7 +97,10 @@ export function classifier(settings: ClassifySettings): ClassifyNote {
 	};
 }
 
-/** The note's kind from its kind tag under the configured root, or null (not a Manabi note). */
+/**
+ * The note's kind from its kind tag under the configured root, or null (not a
+ * Manabi note). For one-off use; use `classifier(settings)` in loops and hot paths.
+ */
 export function classify(note: { path: string; tags: readonly string[] }, settings: ClassifySettings): KindId | null {
 	return classifier(settings)(note);
 }

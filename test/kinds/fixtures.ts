@@ -6,7 +6,12 @@ import type { ContextNote, IndexReader, Ports } from "../../src/core/types";
 
 type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends unknown[] ? Settings[K] : Partial<Settings[K]> | Settings[K] };
 
-/** Default settings with per-section overrides (`{ romaji: { enabled: false } }`). */
+/**
+ * Default settings with a one-level merge: an object section (`languages`,
+ * `romaji`, …) is merged key by key, so `{ romaji: { enabled: false } }` keeps
+ * the other romaji defaults; scalars and arrays (`tagRoot`, `bannerPrefixes`)
+ * are replaced whole. The merge goes one level deep only.
+ */
 export function settingsWith(patch: SettingsPatch = {}): Settings {
 	const base = defaultData().settings;
 	const out: Record<string, unknown> = { ...base };

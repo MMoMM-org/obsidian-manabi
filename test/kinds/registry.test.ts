@@ -96,6 +96,17 @@ describe("classify", () => {
 		expect(classify(note([kindTag(R, "kanji")], "Notes/a.new.md notes.md"), settings)).toBe("kanji");
 	});
 
+	it.each(["Templates/", "Templates//"])("ignores trailing slashes in the template folder %j", (templateFolder) => {
+		const s = settingsWith({ templateFolder });
+		expect(classify(note([kindTag(R, "kanji")], "Templates/vocab.md"), s)).toBeNull();
+		expect(classify(note([kindTag(R, "kanji")], "Templates/old/vocab.md"), s)).toBeNull();
+		expect(classify(note([kindTag(R, "kanji")], "Templates old/x.md"), s)).toBe("kanji");
+	});
+
+	it("excludes no folder when the template folder is only a slash", () => {
+		expect(classify(note([kindTag(R, "kanji")], "x.md"), settingsWith({ templateFolder: "/" }))).toBe("kanji");
+	});
+
 	it("excludes no folder when the template folder is empty", () => {
 		expect(classify(note([kindTag(R, "kanji")], "x.md"), settingsWith({ templateFolder: "" }))).toBe("kanji");
 	});
