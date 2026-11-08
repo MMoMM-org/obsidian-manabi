@@ -39,6 +39,8 @@ describe("proposeBookCode (AC-6.2)", () => {
 		["Minna", "study", "Starter", "MinSS"],
 		["Go", "study", "", "GoS"],
 		["Dai Chi", "study", "Vol 1", "DaiSV1"],
+		["げんき", "study", "Vol 1", "BkSV1"],
+		["", "work", "", "BkW"],
 	] as const)("AC-6.2 %s / %s / %s → %s", (family, type, level, expected) => {
 		expect(proposeBookCode({ family, type, level }, [])).toBe(expected);
 	});
@@ -51,15 +53,32 @@ describe("proposeBookCode (AC-6.2)", () => {
 		expect(proposeBookCode(input, taken)).toBe("GenSV1AA");
 	});
 
+	it("AC-6.2 cuts a long base to 16 characters", () => {
+		const code = proposeBookCode({ family: "Genki", type: "study", level: "Vol 12345678901234567" }, []);
+		expect(code).toBe("GenSV12345678901");
+		expect(code).toMatch(BOOK_CODE_PATTERN);
+	});
+
+	it("AC-6.2 shortens the base to keep the suffixed code within 16 characters", () => {
+		const input = { family: "Genki", type: "study", level: "Vol 12345678901234567" } as const;
+		const base = "GenSV12345678901234567";
+		expect(proposeBookCode(input, [base.slice(0, 16)])).toBe(`${base.slice(0, 15)}A`);
+		const taken = [base.slice(0, 16), ...Array.from({ length: 26 }, (_, i) => base.slice(0, 15) + alphaSuffix(i + 1))];
+		expect(proposeBookCode(input, taken)).toBe(`${base.slice(0, 14)}AA`);
+	});
+
 	it("always proposes a code that matches the manual pattern and is free", () => {
 		fc.assert(
 			fc.property(
 				fc.string(),
 				fc.constantFrom("study", "work", "utility"),
-				fc.string(),
+				fc.stringMatching(/^[A-Za-z0-9 ]{0,30}$/),
 				fc.array(fc.string()),
-				(family, type, level, existing) => {
+				(family, type, level, others) => {
+					const unsuffixed = proposeBookCode({ family, type, level }, []);
+					const existing = [unsuffixed, ...others];
 					const code = proposeBookCode({ family, type, level }, existing);
+					expect(code.length).toBeLessThanOrEqual(16);
 					expect(code).toMatch(BOOK_CODE_PATTERN);
 					expect(existing.map((c) => c.toLowerCase())).not.toContain(code.toLowerCase());
 				},
@@ -109,7 +128,9 @@ describe("nextChapterDefault (AC-6.4)", () => {
 		["no chapters, nothing stored", book(), [], 1],
 		["no chapters, stored garbage", book("abc"), [], 1],
 		["string chapter numbers are coerced", book(9), chapters("4", "2"), 5],
-		["non-numeric chapter numbers are ignored", book(7), chapters("x", undefined, null, ""), 7],
+		["non-numeric chapter numbers are ignored", book(7), chapters("x", undefined, null, "", "  ", "\t"), 7],
+		["no chapters, stored blank", book("  "), [], 1],
+		["numeric strings follow Number(): \"1e3\" and \"-5\"", book(1), chapters("1e3", "-5"), 1001],
 	])("AC-6.4 %s → %i", (_label, bookNote, chapterNotes, expected) => {
 		expect(nextChapterDefault(bookNote, chapterNotes)).toBe(expected);
 	});
@@ -150,6 +171,7 @@ describe("suggestCollectionCode (AC-5.2)", () => {
 		["Countries", "countries"],
 		["Name suffix", "name-suffix"],
 		["  Time & Date!  ", "time-date"],
+		["--Time--", "time"],
 		["Café Wörter", "cafe-worter"],
 		["JLPT N5 (core)", "jlpt-n5-core"],
 		["時間", "collection"],
@@ -198,6 +220,7 @@ describe("renderFolderPattern (AC-6.3)", () => {
 		["{family}/{unknown}", { family: "Genki" }, "Genki/{unknown}"],
 		["{constructor}", { family: "Genki" }, "{constructor}"],
 		["{family}/", { family: "Genki" }, "Genki"],
+		["{family}//", { family: "Genki" }, "Genki"],
 	])("AC-6.3 %s with %j → %s", (pattern, values, expected) => {
 		expect(renderFolderPattern(pattern, values)).toEqual({ ok: true, value: expected });
 	});
@@ -206,6 +229,10 @@ describe("renderFolderPattern (AC-6.3)", () => {
 		["{family}/../x", { family: "Genki" }, "parent"],
 		["{family}/{level}", { family: "Genki", level: ".." }, "parent"],
 		["./{family}", { family: "Genki" }, "parent"],
+		[" ./{family}", { family: "Genki" }, "parent"],
+		["{family}/{level}", { family: "Genki", level: " .. " }, "parent"],
+		["{family}/{level}", { family: "Genki", level: "." }, "parent"],
+		["{family}/{level}", { family: "Genki", level: " . " }, "parent"],
 		["{family}//{level}", { family: "Genki", level: "1" }, "empty"],
 		["{family}/{level}", { family: "Genki", level: "" }, "empty"],
 		["{family}/{level}", { family: "Genki", level: "///" }, "empty"],

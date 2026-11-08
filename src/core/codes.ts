@@ -33,10 +33,11 @@ export interface BookCodeInput {
 
 const ALNUM = /[A-Za-z0-9]/gu;
 const DIGIT = /[0-9]/gu;
-const DIGIT_START = /^[0-9]/;
+const DIGIT_CHAR = /[0-9]/;
 const COMBINING_MARK = /\p{M}/gu;
 const NON_CODE_RUN = /[^a-z0-9]+/g;
-const EDGE_HYPHENS = /^-+|-+$/g;
+/** Runs are collapsed to one `-` first, so each edge holds at most one. */
+const EDGE_HYPHENS = /^-|-$/g;
 const ABSOLUTE_PATH = /^(?:[\\/]|[A-Za-z]:)/;
 const PATH_SEPARATOR = /[\\/]/;
 const TRAILING_SEPARATORS = /[\\/]+$/;
@@ -59,7 +60,7 @@ export function alphaSuffix(n: number): string {
 function levelPart(level: string): string {
 	const initial = (level.match(ALNUM) ?? [""])[0].toUpperCase();
 	const digits = (level.match(DIGIT) ?? []).join("");
-	return DIGIT_START.test(initial) ? digits : initial + digits;
+	return DIGIT_CHAR.test(initial) ? digits : initial + digits;
 }
 
 function bookCodeBase(input: BookCodeInput): string {
