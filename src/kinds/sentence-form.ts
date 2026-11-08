@@ -10,7 +10,7 @@ import { kanaAssist } from "../core/romaji";
 import { PROP } from "../core/schema";
 import { sentenceLines } from "../core/sentence";
 import type { Settings } from "../core/settings";
-import type { FieldBase, FieldDef, FormState, Value } from "../core/types";
+import type { Derivation, FieldBase, FieldDef, FormState, Value } from "../core/types";
 import { meaningEnField, meaningNativeField, romajiDerivation, romajiField, translationDerivation } from "./shared";
 import type { FormSpec } from "./types";
 
@@ -36,6 +36,20 @@ function needsReading(v: Values): boolean {
 
 function hasReading(s: FormState): boolean {
 	return needsReading(s.values) && !isEmptyValue(s.values[READING_FIELD]);
+}
+
+/**
+ * A kanji sentence is romanised from its reading only (none → no romaji,
+ * AC-12.3); a kana sentence from itself, so a reading left over from an
+ * earlier kanji version is ignored.
+ */
+function sentenceRomaji(): Derivation {
+	const fromReading = romajiDerivation({ from: [READING_FIELD], sentence: true });
+	const fromSentence = romajiDerivation({ from: [JAPANESE_FIELD], sentence: true });
+	return {
+		deps: [JAPANESE_FIELD, READING_FIELD],
+		sync: (s, settings, ix) => (needsReading(s.values) ? fromReading : fromSentence).sync?.(s, settings, ix),
+	};
 }
 
 /** The lines inserted at the cursor, in `sentenceOrder` with the configured icons (AC-12.2). */
@@ -68,8 +82,7 @@ export function sentenceForm(settings: Settings): FormSpec {
 		},
 		meaningNativeField(settings, { derive: translationDerivation({ from: JAPANESE_FIELD, to: "native" }) }),
 		meaningEnField(settings, { derive: translationDerivation({ from: JAPANESE_FIELD, to: "english" }) }),
-		// Reading first: a kanji sentence without one has no romaji (toRomaji → {ok:false, reason:"kanji"}).
-		romajiField(settings, { derive: romajiDerivation({ from: [READING_FIELD, JAPANESE_FIELD], sentence: true }) }),
+		romajiField(settings, { derive: sentenceRomaji() }),
 		{
 			id: INCLUDE_READING_FIELD,
 			label: "Insert reading line",

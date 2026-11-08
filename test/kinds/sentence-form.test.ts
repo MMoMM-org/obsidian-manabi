@@ -112,6 +112,13 @@ describe("sentence romaji", () => {
 		expect(form({ values: { [JAPANESE_FIELD]: "わたし は がくせい です" } }).value(PROP.romaji)).toBe("watashi wa gakusei desu");
 	});
 
+	it("ignores a reading left over once the sentence has no kanji", () => {
+		const { store, value } = form({ values: { [JAPANESE_FIELD]: KANJI_SENTENCE } });
+		store.set(READING_FIELD, "あさ");
+		store.set(JAPANESE_FIELD, KANA_SENTENCE);
+		expect(value(PROP.romaji)).toBe("maiasa pan o tabemasu.");
+	});
+
 	it("romanises a kana-only sentence directly", () => {
 		expect(form({ values: { [JAPANESE_FIELD]: KANA_SENTENCE } }).value(PROP.romaji)).toBe("maiasa pan o tabemasu.");
 	});
