@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Note kinds"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
