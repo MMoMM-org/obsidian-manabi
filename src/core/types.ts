@@ -236,23 +236,6 @@ export type RomajiResult = { ok: true; value: string } | { ok: false; reason: "k
 
 // ── Create and edit ────────────────────────────────────────────────────
 
-export interface CreatePlanFile {
-	path: string;
-	content: string;
-	role: "companion" | "primary";
-}
-
-export interface CreatePlan {
-	/** NFC, ordered parent → child. */
-	folders: string[];
-	/** Companions before the primary note. */
-	files: CreatePlanFile[];
-	/** E.g. book.next_chapter. */
-	patches: FrontmatterPatch[];
-	/** Unknown placeholders. */
-	warnings: string[];
-}
-
 export interface EditSession {
 	path: string;
 	/** Keys = managed property names of the kind. */

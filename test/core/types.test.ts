@@ -1,13 +1,12 @@
 /**
  * Shared types (SDD Internal API Changes): `core/types.ts` is the single home
- * of the field, form, index and plan types and never depends on `kinds/`.
+ * of the field, form and index types and never depends on `kinds/`.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type {
-	CreatePlan,
 	FieldDef,
 	FormState,
 	IndexChange,
@@ -61,7 +60,7 @@ describe("core/types.ts", () => {
 		expect(field.type).toBe("segmented");
 	});
 
-	it("types index summaries, changes and create plans", () => {
+	it("types index summaries and changes", () => {
 		const note: NoteSummary = {
 			path: "a.md",
 			kind: "vocab",
@@ -77,16 +76,9 @@ describe("core/types.ts", () => {
 			removed: [],
 			changed: [{ old: note, new: note, dirty: new Set(["tags"]) }],
 		};
-		const plan: CreatePlan = {
-			folders: ["a"],
-			files: [{ path: "a/b.md", content: "", role: "primary" }],
-			patches: [],
-			warnings: [],
-		};
 		expectTypeOf<IndexReader>().toHaveProperty("findByName");
 		expectTypeOf<IndexReader>().not.toHaveProperty("subscribe");
 		expectTypeOf<NoteSummary["kind"]>().toEqualTypeOf<KindId | null>();
 		expect(change.changed[0]?.dirty.has("tags")).toBe(true);
-		expect(plan.files[0]?.role).toBe("primary");
 	});
 });
