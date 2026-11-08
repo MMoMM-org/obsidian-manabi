@@ -3,7 +3,7 @@
  * (SDD Internal API Changes `VaultIndex`, `NoteSummary`; ADR-3; `IndexChange`).
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createIndexStore, type ClassifyNote, type IndexStore, type NoteInput } from "../../../src/core/index/store";
 import type { IndexChange, IndexFilter, KindId } from "../../../src/core/types";
 
@@ -294,6 +294,34 @@ describe("IndexStore diffs", () => {
 		expect(paths(store.byKind("vocab"))).toEqual(["new.md"]);
 	});
 
+	it("drops the note at the target path when a rename lands on it", () => {
+		const store = makeStore();
+		store.upsert(vocab("b.md", { aliases: ["bee"] }, ["manabi/collection/x"]));
+		store.upsert(vocab("a.md"));
+		const change = store.rename("a.md", vocab("b.md", {}, ["manabi/collection/y"]));
+		expect(store.byTag("manabi/collection/x")).toEqual([]);
+		expect(paths(store.byTag("manabi/collection/y"))).toEqual(["b.md"]);
+		expect(paths(store.byKind("vocab"))).toEqual(["b.md"]);
+		expect(store.findByName("bee")).toEqual([]);
+		expect(store.get("a.md")).toBeUndefined();
+		expect(store.get("b.md")?.tags).toContain("manabi/collection/y");
+		expect(paths(change.removed)).toEqual(["b.md"]);
+		expect(change.removed[0]?.tags).toContain("manabi/collection/x");
+		expect(change.changed.map((c) => [c.old.path, c.new.path])).toEqual([["a.md", "b.md"]]);
+		expect(change.added).toEqual([]);
+	});
+
+	it("diffs against the note at the target path when the old path is unknown", () => {
+		const store = makeStore();
+		store.upsert(vocab("b.md", {}, ["manabi/collection/x"]));
+		const change = store.rename("ghost.md", vocab("b.md", {}, ["manabi/collection/y"]));
+		expect(store.byTag("manabi/collection/x")).toEqual([]);
+		expect(paths(store.byTag("manabi/collection/y"))).toEqual(["b.md"]);
+		expect(change.added).toEqual([]);
+		expect(change.removed).toEqual([]);
+		expect([...(change.changed[0]?.dirty ?? [])]).toEqual(["tags"]);
+	});
+
 	it("treats a rename of an unknown path as an add", () => {
 		const store = makeStore();
 		const change = store.rename("ghost.md", vocab("new.md"));
@@ -370,6 +398,32 @@ describe("IndexStore subscriptions", () => {
 		const log = received(store, { paths: ["old.md"] });
 		store.publish(store.rename("old.md", vocab("new.md")));
 		expect(log).toHaveLength(1);
+	});
+
+	it("isolates a throwing subscriber and logs it", () => {
+		const store = makeStore();
+		const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const failure = new Error("boom");
+		store.subscribe({}, () => {
+			throw failure;
+		});
+		const log = received(store, {});
+		expect(() => store.publish(store.upsert(vocab("a.md")))).not.toThrow();
+		expect(log).toHaveLength(1);
+		expect(error).toHaveBeenCalledWith("manabi: index subscriber failed", failure);
+		error.mockRestore();
+	});
+
+	it("skips a subscriber that an earlier callback removed during the same publish", () => {
+		const store = makeStore();
+		let offLater = (): void => undefined;
+		const first = received(store, {});
+		store.subscribe({}, () => offLater());
+		const later: IndexChange[] = [];
+		offLater = store.subscribe({}, (c) => later.push(c));
+		store.publish(store.upsert(vocab("a.md")));
+		expect(first).toHaveLength(1);
+		expect(later).toEqual([]);
 	});
 
 	it("publishes nothing for an empty change and stops after unsubscribe", () => {

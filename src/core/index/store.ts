@@ -48,8 +48,12 @@ function isEmpty(c: IndexChange): boolean {
 	return c.added.length === 0 && c.removed.length === 0 && c.changed.length === 0;
 }
 
+function stripHash(tag: string): string {
+	return tag.startsWith("#") ? tag.slice(1) : tag;
+}
+
 function tagKey(tag: string): string {
-	return nk(tag.startsWith("#") ? tag.slice(1) : tag);
+	return nk(stripHash(tag));
 }
 
 function titleOf(path: string): string {
@@ -131,7 +135,11 @@ class MultiMap {
 
 	/** Lowest path, so duplicates resolve deterministically. */
 	first(key: string): NoteSummary | undefined {
-		return this.values(key).sort(byPathOrder)[0];
+		let best: NoteSummary | undefined;
+		for (const s of this.buckets.get(key)?.values() ?? []) {
+			if (best === undefined || byPathOrder(s, best) < 0) best = s;
+		}
+		return best;
 	}
 }
 
@@ -174,7 +182,7 @@ export function createIndexStore(options: IndexStoreOptions): IndexStore {
 
 	function summarize(input: NoteInput): NoteSummary {
 		const fm = input.frontmatter ?? {};
-		const tags = [...new Set(input.tags.map((t) => nfc(t.startsWith("#") ? t.slice(1) : t)))];
+		const tags = [...new Set(input.tags.map((t) => nfc(stripHash(t))))];
 		const props: Record<string, unknown> = {};
 		for (const key of keep) if (fm[key] !== undefined) props[key] = fm[key];
 		return {
@@ -215,14 +223,26 @@ export function createIndexStore(options: IndexStoreOptions): IndexStore {
 		for (const [map, k] of entries(s)) map.delete(k, key);
 	}
 
+	/**
+	 * Stores `next` in place of `old`. A different note already at next's
+	 * path (a rename onto it) is dropped first, so none of its map entries
+	 * linger: with a known `old` it is reported as removed beside the
+	 * old -> next change; with an unknown `old` it is the base of the diff.
+	 */
 	function replace(old: NoteSummary | undefined, next: NoteSummary): IndexChange {
-		if (old !== undefined) drop(old);
-		insert(next);
 		const change = emptyChange();
-		if (old === undefined) change.added.push(next);
+		const clash = byPath.get(nfc(next.path));
+		if (old !== undefined) drop(old);
+		if (clash !== undefined && clash !== old) {
+			drop(clash);
+			if (old !== undefined) change.removed.push(clash);
+		}
+		insert(next);
+		const base = old ?? clash;
+		if (base === undefined) change.added.push(next);
 		else {
-			const dirty = diffSummaries(old, next);
-			if (dirty.size > 0) change.changed.push({ old, new: next, dirty });
+			const dirty = diffSummaries(base, next);
+			if (dirty.size > 0) change.changed.push({ old: base, new: next, dirty });
 		}
 		return change;
 	}
@@ -268,9 +288,16 @@ export function createIndexStore(options: IndexStoreOptions): IndexStore {
 		},
 		publish(change) {
 			if (isEmpty(change)) return;
-			for (const { filter, cb } of [...subscriptions]) {
-				const part = filterChange(change, filter);
-				if (!isEmpty(part)) cb(part);
+			for (const sub of [...subscriptions]) {
+				// an earlier callback may have unsubscribed this one
+				if (!subscriptions.has(sub)) continue;
+				const part = filterChange(change, sub.filter);
+				if (isEmpty(part)) continue;
+				try {
+					sub.cb(part);
+				} catch (e) {
+					console.error("manabi: index subscriber failed", e);
+				}
 			}
 		},
 	};

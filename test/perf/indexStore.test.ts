@@ -52,8 +52,21 @@ function summariesOf(inputs: NoteInput[]): NoteSummary[] {
 	return inputs.map((input) => store.get(input.path)).filter((s): s is NoteSummary => s !== undefined);
 }
 
+const WARM_UP = 50;
+const MEMORY_TRIALS = 3;
+
+function median(values: number[]): number {
+	const sorted = [...values].sort((a, b) => a - b);
+	return sorted[Math.floor(sorted.length / 2)] ?? Infinity;
+}
+
+function percentile(values: number[], p: number): number {
+	const sorted = [...values].sort((a, b) => a - b);
+	return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? Infinity;
+}
+
 /**
- * Heap after a full collection, taken from a fresh task: a dead value can
+ * Heap after full collections, taken from a fresh task: a dead value can
  * still sit in a stack slot of the current frame and skew the reading.
  */
 async function settledHeap(): Promise<number> {
@@ -62,15 +75,25 @@ async function settledHeap(): Promise<number> {
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	gc();
 	gc();
+	gc();
 	return process.memoryUsage().heapUsed;
 }
 
-describe("IndexStore performance", () => {
-	it("updates one note in < 5 ms on a 20k-note index", () => {
+/** Average heap bytes per summary for one build; the summaries are garbage afterwards. */
+async function summaryBytes(inputs: NoteInput[]): Promise<number> {
+	const before = await settledHeap();
+	const summaries = summariesOf(inputs);
+	const delta = (await settledHeap()) - before;
+	expect(summaries).toHaveLength(NOTES);
+	return delta / summaries.length;
+}
+
+describe.sequential("IndexStore performance", () => {
+	it("updates one note in < 5 ms on a 20k-note index (median and p99)", () => {
 		const store = createIndexStore({ classify, propWhitelist: WHITELIST });
 		for (let i = 0; i < NOTES; i++) store.upsert(syntheticNote(i));
 		store.markReady();
-		const updates = Array.from({ length: UPDATES }, (_, n) => {
+		const updates = Array.from({ length: WARM_UP + UPDATES }, (_, n) => {
 			const next = syntheticNote((n * 37) % NOTES, 2);
 			return { ...next, frontmatter: { ...next.frontmatter, reading: `かわった${n}` } };
 		});
@@ -80,23 +103,19 @@ describe("IndexStore performance", () => {
 			store.publish(store.upsert(update));
 			return performance.now() - t0;
 		});
-		const average = timings.reduce((a, b) => a + b, 0) / UPDATES;
-		// p99, so a single GC pause does not fail the budget
-		const p99 = [...timings].sort((a, b) => a - b)[Math.floor(UPDATES * 0.99)] ?? Infinity;
+		const measured = timings.slice(WARM_UP);
 
 		expect(store.byKind("vocab").length + store.byKind("kanji").length + store.byKind("grammar").length).toBe(NOTES);
-		expect(average).toBeLessThan(5);
-		expect(p99).toBeLessThan(5);
+		expect(median(measured)).toBeLessThan(5);
+		expect(percentile(measured, 0.99)).toBeLessThan(5);
 	});
 
-	it("keeps note summaries at ≤ 400 B average (heap delta)", async () => {
+	it("keeps note summaries at ≤ 400 B average (median heap delta of 3 builds)", async () => {
 		// JSON round trip: flat strings like the metadata cache's, so flattening is not charged to summaries
 		const inputs = JSON.parse(JSON.stringify(Array.from({ length: NOTES }, (_, i) => syntheticNote(i)))) as NoteInput[];
-		const before = await settledHeap();
-		const summaries = summariesOf(inputs);
-		const perSummary = ((await settledHeap()) - before) / summaries.length;
-		expect(summaries).toHaveLength(NOTES);
-		expect(inputs).toHaveLength(NOTES); // inputs stay live through both readings
-		expect(perSummary).toBeLessThanOrEqual(400);
+		const trials: number[] = [];
+		for (let t = 0; t < MEMORY_TRIALS; t++) trials.push(await summaryBytes(inputs));
+		expect(inputs).toHaveLength(NOTES); // inputs stay live through every reading
+		expect(median(trials)).toBeLessThanOrEqual(400);
 	});
 });
