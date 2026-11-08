@@ -158,11 +158,14 @@ describe("replaceCardLine (AC-9.4)", () => {
 	});
 
 	it("stays linear on a long whitespace run before the review data", () => {
-		const text = `食べる:::essen${" ".repeat(10_000)}x${" ".repeat(10_000)}${SR}`;
+		// A quadratic scan of this run takes well over 10 s and the linear walk a few ms,
+		// so the loose 1 s budget survives CPU load and still catches a regression.
+		const spaces = " ".repeat(200_000);
+		const text = `食べる:::essen${spaces}x${spaces}${SR}`;
 		const start = performance.now();
 		const result = replaceCardLine(text, "食べる", "食べる:::speisen", SEPS);
-		expect(performance.now() - start).toBeLessThan(50);
-		expect(result).toEqual({ changed: true, text: `食べる:::speisen${" ".repeat(10_000)}${SR}` });
+		expect(performance.now() - start).toBeLessThan(1000);
+		expect(result).toEqual({ changed: true, text: `食べる:::speisen${spaces}${SR}` });
 	});
 
 	it("keeps the line when there is no review data after a long whitespace run", () => {

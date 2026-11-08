@@ -208,14 +208,16 @@ describe("oneLine", () => {
 		expect(oneLine(input)).toBe(expected);
 	});
 
+	// A quadratic regex takes well over 10 s on 200k whitespace and the linear split a few ms,
+	// so the loose 1 s budget survives CPU load and still catches a regression.
 	it.each([
-		["spaces without a break", `a${" ".repeat(50_000)}b`],
-		["spaces and tabs before a break", `a${" \t".repeat(25_000)}\nb`],
-		["breaks only", "\n".repeat(50_000)],
-	])("stays linear on 50k whitespace (%s)", (_label, input) => {
+		["spaces without a break", `a${" ".repeat(200_000)}b`],
+		["spaces and tabs before a break", `a${" \t".repeat(100_000)}\nb`],
+		["breaks only", "\n".repeat(200_000)],
+	])("stays linear on 200k whitespace (%s)", (_label, input) => {
 		const start = performance.now();
 		const result = oneLine(input);
-		expect(performance.now() - start).toBeLessThan(50);
+		expect(performance.now() - start).toBeLessThan(1000);
 		expect(result).not.toMatch(/[\r\n]/);
 	});
 });
