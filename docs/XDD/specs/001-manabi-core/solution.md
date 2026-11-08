@@ -314,7 +314,7 @@ graph LR
 │   │   ├── romaji.ts                  # wanakana 5.3.1 + Revised-Hepburn post-processor; kana assist (toKana)
 │   │   ├── codes.ts                   # book code, chapter number/code, collection code, folder-pattern rendering
 │   │   ├── aliases.ts                 # contributed-alias merge/diff/dedupe
-│   │   ├── flashcard.ts               # build/parse/replace the card line, keep <!--SR:…-->
+│   │   ├── flashcard.ts               # build/replace the card line, keep <!--SR:…-->
 │   │   ├── sentence.ts                # example-sentence lines (order, icons)
 │   │   ├── overview.ts                # counts, recent notes, last chapter (home + side panel)
 │   │   ├── settings.ts                # ManabiData/Settings types, defaults, migrate()
@@ -442,7 +442,7 @@ interface ManabiData {
 }
 interface TemplateManifest {
   lastNotifiedVersion: string;                       // plugin version of the last update notice
-  entries: Record<TemplateId, { writtenHash: string; skippedHashes: string[] }>;
+  entries: Partial<Record<TemplateId, { writtenHash: string; skippedHashes: string[] }>>;   // only templates Manabi has written
 }
 interface Settings {
   tagRoot: string;                                   // "manabi"
@@ -584,7 +584,7 @@ interface CreatedNote { path: string; kind: KindId; values: Record<string, Value
 interface FrontmatterPatch { path: string; set: Record<string, Value>; skipIfHandsoff: true }
 interface Prompt { id: string; message: string; choices: Array<{ id: string; label: string }> }   // e.g. keep-forms
 interface RenderResult { text: string; warnings: string[] }
-type RomajiResult = { ok: true; value: string } | { ok: false; reason: "kanji" | "empty" };
+type RomajiResult = { ok: true; value: string } | { ok: false; reason: "kanji" | "empty" | "unsupported" };   // unsupported: iteration mark with nothing to repeat
 type TemplateStatusKind = "default" | "modified" | "update" | "missing";
 interface TemplateStatus { id: TemplateId; path: string; status: TemplateStatusKind; newerAvailable: boolean }
 type UpdateResult = { ok: true } | { ok: false; reason: "modified" | "changed-during-update" | "missing"; error?: ManabiError };

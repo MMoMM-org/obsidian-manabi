@@ -74,6 +74,12 @@
 | 2026-11-07 | Phase 1 checks: runtime/static network guards stricter than ADR-13 (also EventSource, sendBeacon, electron) accepted; manual ACs count only via recorded manual rows (T7.6); mutation testing needs Node 22+ | Drift and alignment check findings |
 | 2026-11-07 | Model tier: hard | Classifier recommended hard (high_risks=3, adr_count=14; novel_pattern undeterminable → false). Accepted. |
 | 2026-11-07 | Specification finalized — readiness HIGH | PRD, SDD (14 ADRs) and plan complete; validation findings resolved; next: /implement 001 |
+| 2026-11-08 | Phase 2 parallel tasks run in isolated worktrees and are cherry-picked onto `feat/001-manabi-core` | Parallel implementers share no index, lint or test state; each task branched from 87ce0cb because the harness creates worktrees from main |
+| 2026-11-08 | T2.2: `TemplateManifest.entries` is `Partial<Record<…>>`; defaults where the SDD is silent: languages.native "", translate on, flashcards {enabled, both, ankikaado, followSr false}, icons 🇯🇵 🎌 🇬🇧, openAfterCreate tab, lastVocabType noun, initState never | A total Record contradicts "only templates Manabi has written have an entry"; defaults follow research.md and the mockups. Open: `templateFolder` duplicates `folders.templates` (settle in T5.6); confirm `followSr` default in T3/T4 |
+| 2026-11-08 | T2.3: `RomajiResult` gains reason `unsupported` (iteration mark with nothing to repeat); romaji input is NFKC-folded; kana assist uses wanakana IME mode, so ん before a vowel needs `nn` | AC-7.3 forbids dropping characters; ADR-3's no-NFKC rule covers matching keys only; IME mode is what makes as-typed conversion work. Callers (T4/T5) must handle `unsupported`; the kana-assist help text must mention `nn` |
+| 2026-11-08 | T2.5: reading line uses a fixed icon あ (mockup v3); no `parseCardLine` (YAGNI); shared linear `oneLine` in core/text.ts | `Settings.icons` has no reading entry; nothing consumes a parser; the earlier regexes were quadratic |
+| 2026-11-08 | T2.6: book/chapter/collection code patterns are injected by the caller as `pattern` rules; diff uses Myers with a 4M-cell trace budget and a coarse fallback | Patterns live in core/codes.ts; one side of the diff is an arbitrary vault file. T4.4 must pass the code rules |
+| 2026-11-08 | T2.5 escalated opus → opus@max after two consecutive code-quality FAILs (flaky 50 ms timing asserts) | Model ladder rule (two FAILs at the same rung). Root cause: container CPU quota 2 CPUs per 100 ms period; recorded in docs/ai/memory/troubleshooting.md |
 
 ## Context
 
