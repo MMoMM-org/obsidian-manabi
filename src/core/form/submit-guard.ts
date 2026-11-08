@@ -2,9 +2,10 @@
  * Keyboard decisions for forms (SDD Interaction Design; PRD AC-18.1, AC-18.2).
  * Pure logic over a plain key shape: only Mod+Enter submits; plain Enter in
  * a single-line field moves to the next field ("next"), in a textarea it
- * inserts a newline. No Enter acts while an IME composes, including Safari/iOS, which deliver the committing Enter right
- * after `compositionend` with `isComposing = false` (one-tick flag), and
- * Android, which reports keyCode 229.
+ * inserts a newline. No Enter acts while an IME composes, including
+ * Safari/iOS, which deliver the committing Enter right after
+ * `compositionend` with `isComposing = false` (one-tick flag), and Android,
+ * which reports keyCode 229.
  */
 
 /** keyCode browsers report for keys an IME processes. */

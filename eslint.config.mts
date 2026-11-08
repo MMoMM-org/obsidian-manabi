@@ -51,7 +51,16 @@ const coreImports = [
 		patterns: [
 			{ group: ["obsidian/*"], message: "src/core is pure: no Obsidian imports." },
 			{
-				group: ["**/kinds/**", "**/services/**", "**/ui/**", "**/adapters/**"],
+				group: [
+					"**/kinds",
+					"**/kinds/**",
+					"**/services",
+					"**/services/**",
+					"**/ui",
+					"**/ui/**",
+					"**/adapters",
+					"**/adapters/**",
+				],
 				message: "src/core is the innermost layer: kinds, services, ui and adapters depend on it, never the reverse.",
 			},
 		],

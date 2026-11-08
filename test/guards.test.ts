@@ -308,6 +308,30 @@ describe("ESLint guard rules", () => {
 			ruleId: "no-restricted-imports",
 		},
 		{
+			title: "bare kinds directory import under src/core",
+			code: 'import { x } from "../kinds";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "bare services directory import under src/core",
+			code: 'import { x } from "../services";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "bare ui directory import under src/core",
+			code: 'import { x } from "../ui";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
+			title: "bare adapters directory import under src/core",
+			code: 'import { x } from "../adapters";\nexport const y = x;',
+			path: "src/core/x.ts",
+			ruleId: "no-restricted-imports",
+		},
+		{
 			title: "kinds import from a nested src/core folder",
 			code: 'import { x } from "../../kinds/registry";\nexport const y = x;',
 			path: "src/core/form/x.ts",
@@ -341,6 +365,11 @@ describe("ESLint guard rules", () => {
 	it("allows sibling imports inside src/core", async () => {
 		const code = 'import { nk } from "../text";\nexport const y = nk;';
 		expect(await guardErrors(code, "src/core/form/x.ts")).toEqual([]);
+	});
+
+	it.each(["./ui-helpers", "../ui-state"])("allows the core import %s, which only starts like a layer name", async (specifier) => {
+		const code = `import { x } from "${specifier}";\nexport const y = x;`;
+		expect(await guardErrors(code, "src/core/x.ts")).toEqual([]);
 	});
 
 	it("allows obsidian imports outside src/core", async () => {
