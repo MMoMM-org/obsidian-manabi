@@ -12,8 +12,7 @@ import { RESERVED_NOTE_SUBTAGS, noteTag, slug } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { nfc, nk } from "../core/text";
 import type { FieldDef, FormState, IndexReader, Problem, Value } from "../core/types";
-import { nameDuplicate, titleOf } from "./naming";
-import { descriptionField, titleField } from "./shared";
+import { descriptionField, nameDuplicate, titleField, titleOf } from "./shared";
 import type { NoteKind } from "./types";
 
 type Values = Record<string, Value | undefined>;

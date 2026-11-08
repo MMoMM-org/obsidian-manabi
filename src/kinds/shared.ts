@@ -3,7 +3,8 @@
  * romaji. Each factory takes the Settings and closes over them, because
  * `FieldBase.visible` sees only the FormState. Disabled fields are hidden,
  * never omitted, so a kind keeps the same field ids for any settings.
- * Also the one romaji derivation and the alias contribution of `multi` fields.
+ * Also the one romaji derivation, the alias contribution of `multi` fields
+ * and the title-based filename and name duplicate key.
  */
 
 import { contributedAliases } from "../core/aliases";
@@ -11,7 +12,7 @@ import { isEmptyValue } from "../core/form/store";
 import { toRomaji } from "../core/romaji";
 import { PROP } from "../core/schema";
 import type { Settings } from "../core/settings";
-import type { Derivation, FieldBase, FieldDef, FormState, Value } from "../core/types";
+import type { Derivation, DupKey, FieldBase, FieldDef, FormState, KindId, Value } from "../core/types";
 
 export const TITLE_FIELD = "title";
 
@@ -158,4 +159,16 @@ export function fieldAliases(fields: readonly FieldDef[], values: Readonly<Recor
 		.filter((f) => f.out?.alias === true)
 		.map((f) => (f.type === "multi" ? splitVariants(values[f.id]) : values[f.id]));
 	return contributedAliases(typeof title === "string" ? title : "", sources);
+}
+
+/** The trimmed title, "" when missing; the filename of title-named kinds. */
+export function titleOf(v: Readonly<Record<string, Value | undefined>>): string {
+	const title = v[TITLE_FIELD];
+	return typeof title === "string" ? title.trim() : "";
+}
+
+/** One type-wide name key, none for an empty title. */
+export function nameDuplicate(v: Readonly<Record<string, Value | undefined>>, kind: KindId): DupKey[] {
+	const value = titleOf(v);
+	return value === "" ? [] : [{ space: "name", value, kinds: [kind] }];
 }

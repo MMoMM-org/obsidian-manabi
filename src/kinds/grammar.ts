@@ -7,8 +7,7 @@
 import { JLPT_LEVELS, LINKER_INCLUDE_TAG, PROP, kindTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import type { FieldBase, FieldDef } from "../core/types";
-import { nameDuplicate, titleOf } from "./naming";
-import { descriptionField, titleField } from "./shared";
+import { descriptionField, nameDuplicate, titleField, titleOf } from "./shared";
 import type { NoteKind } from "./types";
 
 const BOTH_MODES: FieldBase["modes"] = ["create", "edit"];

@@ -11,8 +11,7 @@ import { PROP, collectionTag, kindTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
-import { nameDuplicate, titleOf } from "./naming";
-import { TITLE_FIELD, descriptionField, titleField } from "./shared";
+import { TITLE_FIELD, descriptionField, nameDuplicate, titleField, titleOf } from "./shared";
 import type { NoteKind } from "./types";
 
 type Values = Record<string, Value | undefined>;

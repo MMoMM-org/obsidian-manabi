@@ -14,9 +14,11 @@ import {
 	meaningNativeField,
 	nativeLanguageName,
 	romajiDerivation,
+	nameDuplicate,
 	romajiField,
 	splitVariants,
 	titleField,
+	titleOf,
 } from "../../src/kinds/shared";
 import { emptyIndex, manualClock, portsFor, settingsWith } from "./fixtures";
 
@@ -331,5 +333,26 @@ describe("fieldAliases", () => {
 
 	it("does not split single-line alias fields and copes with a missing title", () => {
 		expect(fieldAliases(fields, { reading: "a, b" })).toEqual(["a, b"]);
+	});
+});
+
+describe("titleOf", () => {
+	it("is the trimmed title", () => {
+		expect(titleOf({ [TITLE_FIELD]: "  て形  " })).toBe("て形");
+	});
+
+	it("is empty for a missing or non-text title", () => {
+		expect(titleOf({})).toBe("");
+		expect(titleOf({ [TITLE_FIELD]: ["a"] })).toBe("");
+	});
+});
+
+describe("nameDuplicate", () => {
+	it("is one name key for the given kind", () => {
+		expect(nameDuplicate({ [TITLE_FIELD]: " て形 " }, "grammar")).toEqual([{ space: "name", value: "て形", kinds: ["grammar"] }]);
+	});
+
+	it("is no key for a blank title", () => {
+		expect(nameDuplicate({ [TITLE_FIELD]: "   " }, "note")).toEqual([]);
 	});
 });
