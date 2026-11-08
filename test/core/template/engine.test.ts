@@ -191,6 +191,11 @@ describe("frontmatter leaf substitution", () => {
 		expect(parts(render(tpl, { kanji_form: ["食"] }).text).fm).toEqual({ l: [null, ["a"], "x食", "{{nope}}"] });
 	});
 
+	it("spreads only a placeholder item, not a nested list that holds one", () => {
+		const out = render('---\nl:\n  - ["{{kanji_form}}"]\n---\n', { kanji_form: ["食べる", "喰べる"] });
+		expect(parts(out.text).fm).toEqual({ l: [["食べる", "喰べる"]] });
+	});
+
 	it("walks nested maps and leaves non-string scalars alone", () => {
 		const tpl = '---\nouter:\n  inner: "{{title}}"\n  n: 2\n  b: true\n  z: null\n---\n';
 		expect(parts(render(tpl, { title: "t" }).text).fm).toEqual({ outer: { inner: "t", n: 2, b: true, z: null } });
@@ -216,9 +221,22 @@ describe("frontmatter leaf substitution", () => {
 		expect(render("---\n---\nbody").text).toBe("---\n{}\n---\nbody");
 	});
 
+	it("emits frontmatter when the port parses the block to undefined", () => {
+		const port: Yaml = { parse: () => undefined, stringify: yamlPort.stringify };
+		expect(render("---\n---\nbody", {}, { yaml: port }).text).toBe("---\n{}\n---\nbody");
+	});
+
 	it("reads CRLF templates", () => {
 		const out = render('---\r\nt: "{{title}}"\r\n---\r\nb\r\n', { title: "x" });
 		expect(parts(out.text)).toEqual({ fm: { t: "x" }, body: "b\r\n" });
+	});
+
+	it("strips only a line-final CR: a CR inside the first line does not open frontmatter", () => {
+		expect(render("--\r-\nb").text).toBe("---\n{}\n---\n--\r-\nb");
+	});
+
+	it("strips only a line-final CR: a CR inside a frontmatter value is kept", () => {
+		expect(parts(render('---\nt: "a\rb"\n---\n').text).fm).toEqual({ t: "a\rb" });
 	});
 
 	it("accepts a closing line with trailing spaces and a frontmatter at the end of the file", () => {

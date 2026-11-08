@@ -13,6 +13,8 @@
 		"test:coverage": "vitest run --coverage",
 		"test:live": "vitest run --config vitest.live.config.ts",
 		"test:mutation": "stryker run stryker.config.mjs",
+		"test:mutation:core": "stryker run stryker.core.config.mjs",
+		"test:mutation:modules": "stryker run stryker.modules.config.mjs",
 		"test:perf": "vitest run --mode perf --passWithNoTests",
 		"lint": "eslint src/ --max-warnings 0 && stylelint styles.css",
 		"lint:css": "stylelint styles.css",

@@ -223,6 +223,8 @@ Lint:    npm run lint           # eslint obsidianmd + stylelint, --max-warnings 
 Build:   npm run build          # tsc --noEmit + esbuild production → build/
 Coverage: npm run test:coverage   # needs @vitest/coverage-v8
 Mutation: npm run test:mutation   # Stryker, vitest runner (needs Node 22+)
+Mutation: npm run test:mutation:core     # src/core/** only, break 85 (stryker.core.config.mjs)
+Mutation: npm run test:mutation:modules  # romaji, aliases, flashcard, template/engine, break 90
 Perf:     npm run test:perf       # vitest --mode perf: budgets in test/perf only
 ```
 
