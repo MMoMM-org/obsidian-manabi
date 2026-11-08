@@ -494,7 +494,7 @@ interface Output {           // ONE mapping for create, edit prefill, placeholde
 }
 interface Derivation {
   deps: string[];
-  sync?: (s: FormState, settings: Settings) => Value | undefined;
+  sync?: (s: FormState, settings: Settings, ix: IndexReader) => Value | undefined; // ix: book code, chapter number
   async?: (s: FormState, ports: Ports) => Promise<Value | undefined>;
   debounceMs?: number;       // writes only while source !== "user"
 }
@@ -526,7 +526,7 @@ interface NoteKind extends FormSpec {
   computed?: (v: Record<string, Value | undefined>, ctx: ContextNote | null) => Record<string, Value>;
   hooks?: {
     companions?: (s: FormState, ix: IndexReader) => KindRequest[];   // vocab → ticked kanji notes
-    afterCreate?: (created: CreatedNote, ctx: ContextNote | null) => FrontmatterPatch | null; // chapter → book.next_chapter
+    afterCreate?: (created: CreatedNote, ctx: ContextNote | null, ix: IndexReader) => FrontmatterPatch | null; // chapter → book.next_chapter (ix: existing chapters)
     onChange?: (field: string, prev: Value | undefined, next: Value | undefined, s: FormState) => Prompt | null;
   };
 }

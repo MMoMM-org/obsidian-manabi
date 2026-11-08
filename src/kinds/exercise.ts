@@ -1,0 +1,146 @@
+/**
+ * Exercise kind (PRD AC-6.6, AC-6.7; SDD exercise row). Book and chapter are
+ * chosen in the form (pre-filled from a context); the chapter list holds only
+ * chapters of the chosen book. Hidden derived fields carry the chapter link
+ * and the book's folder, both read from the index.
+ */
+
+import { isEmptyValue } from "../core/form/store";
+import { PROP, bookTag, chapterTag, kindTag } from "../core/schema";
+import type { Settings } from "../core/settings";
+import { nk } from "../core/text";
+import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
+import { bookSubFolder, folderPath, str } from "./book";
+import { TITLE_FIELD, descriptionField, titleField } from "./shared";
+import type { NoteKind } from "./types";
+
+type Values = Readonly<Record<string, Value | undefined>>;
+
+export const BOOK_FOLDER_FIELD = "book_folder";
+export const EXERCISE_PREVIEW_FIELD = "preview";
+const BOOK_PROBLEM: Problem = { code: "book", message: "Choose an existing book.", severity: "error" };
+
+function chapterOfBook(s: { values: Values }, ix: IndexReader): NoteSummary | undefined {
+	const chapter = ix.chapterByCode(str(s.values[PROP.chapterCode]));
+	const book = nk(str(s.values[PROP.bookCode]));
+	return chapter !== undefined && nk(str(chapter.props[PROP.bookCode])) === book ? chapter : undefined;
+}
+
+function codesOf(notes: readonly NoteSummary[], prop: string): string[] {
+	return notes.map((n) => str(n.props[prop])).filter((c) => c !== "");
+}
+
+function bookField(): FieldDef {
+	return {
+		id: PROP.bookCode,
+		label: "Book",
+		type: "combobox",
+		allowNew: false,
+		suggest: (_s, ix) => codesOf(ix.byKind("book"), PROP.bookCode).sort((a, b) => a.localeCompare(b)),
+		modes: ["create", "edit"],
+		group: "main",
+		required: () => true,
+		validate: (v, _s, ix) => (isEmptyValue(v) || ix.bookByCode(str(v)) !== undefined ? null : BOOK_PROBLEM),
+		out: { property: PROP.bookCode, placeholder: PROP.bookCode },
+	};
+}
+
+function chapterProblem(s: FormState, ix: IndexReader): Problem | null {
+	if (chapterOfBook(s, ix) !== undefined) return null;
+	return { code: "chapter", message: `Choose a chapter of ${str(s.values[PROP.bookCode])}.`, severity: "error" };
+}
+
+function chapterField(): FieldDef {
+	return {
+		id: PROP.chapterCode,
+		label: "Chapter",
+		help: "Only chapters of the chosen book.",
+		type: "combobox",
+		allowNew: false,
+		suggest: (s, ix) => codesOf(ix.chaptersOf(str(s.values[PROP.bookCode])), PROP.chapterCode),
+		modes: ["create", "edit"],
+		group: "main",
+		required: () => true,
+		validate: (v, s, ix) => (isEmptyValue(v) ? null : chapterProblem(s, ix)),
+		out: { property: PROP.chapterCode, placeholder: PROP.chapterCode },
+	};
+}
+
+function hidden(id: string, label: string, derive: NonNullable<FieldDef["derive"]>, written: boolean): FieldDef {
+	const out = written ? { out: { property: id, placeholder: id } } : {};
+	return { id, label, type: "text", modes: ["create", "edit"], group: "main", visible: () => false, derive, ...out };
+}
+
+/** `chapter`: link to the chosen chapter note. */
+function chapterLinkField(): FieldDef {
+	const sync = (s: FormState, _settings: Settings, ix: IndexReader) => {
+		const chapter = chapterOfBook(s, ix);
+		return chapter === undefined ? undefined : `[[${chapter.title}]]`;
+	};
+	return hidden(PROP.chapter, "Chapter link", { deps: [PROP.bookCode, PROP.chapterCode], sync }, true);
+}
+
+/** The chosen book's folder below the exercises folder; not written to the note. */
+function bookFolderField(): FieldDef {
+	const sync = (s: FormState, settings: Settings, ix: IndexReader) => {
+		const book = ix.bookByCode(str(s.values[PROP.bookCode]));
+		return book === undefined ? undefined : bookSubFolder(book.props, settings);
+	};
+	return hidden(BOOK_FOLDER_FIELD, "Book folder", { deps: [PROP.bookCode], sync }, false);
+}
+
+function fileName(v: Values): string {
+	const chapter = str(v[PROP.chapterCode]);
+	const title = str(v[TITLE_FIELD]);
+	return chapter === "" || title === "" ? "" : `${chapter} - ${title}`;
+}
+
+function previewField(): FieldDef {
+	return {
+		id: EXERCISE_PREVIEW_FIELD,
+		label: "Preview",
+		type: "readonly",
+		modes: ["create"],
+		group: "main",
+		compute: (s, settings) => {
+			const name = fileName(s.values);
+			return folderPath(settings.folders.exercises, str(s.values[BOOK_FOLDER_FIELD])) + (name === "" ? "" : `${name}.md`);
+		},
+	};
+}
+
+function kindTags(v: Values, root: string): string[] {
+	const tags = [kindTag(root, "exercise")];
+	const book = str(v[PROP.bookCode]);
+	const chapter = str(v[PROP.chapterCode]);
+	if (book !== "") tags.push(bookTag(root, book));
+	if (chapter !== "") tags.push(chapterTag(root, chapter));
+	return tags;
+}
+
+function duplicateKeys(v: Values): DupKey[] {
+	const name = fileName(v);
+	return name === "" ? [] : [{ space: "name", value: name, kinds: ["exercise"] }];
+}
+
+export function exerciseKind(settings: Settings): NoteKind {
+	return {
+		id: "exercise",
+		label: "Exercise",
+		icon: "pencil",
+		fields: [
+			bookField(),
+			chapterField(),
+			titleField(),
+			descriptionField(settings, { group: "advanced" }),
+			chapterLinkField(),
+			bookFolderField(),
+			previewField(),
+		],
+		kindTags,
+		folder: { role: "exercises", sub: (v) => str(v[BOOK_FOLDER_FIELD]) },
+		filename: fileName,
+		context: { inherit: false, copyBanner: true },
+		duplicate: duplicateKeys,
+	};
+}

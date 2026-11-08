@@ -148,6 +148,15 @@ describe("form store sync derivations", () => {
 		expect(store.state().facts).toEqual({ long: true });
 		expect(store.state().values.out).toBe("manabi:true");
 	});
+
+	it("receive the index reader, so a value can depend on existing notes", () => {
+		const seen: IndexReader[] = [];
+		const field = text("out", { derive: { deps: ["title"], sync: (_s, _st, ix) => (seen.push(ix), ix.state) } });
+		const store = makeStore([text("title"), field]);
+		store.set("title", "a");
+		expect(seen.every((ix) => ix === index)).toBe(true);
+		expect(store.state().values.out).toBe("ready");
+	});
 });
 
 describe("form store input assist", () => {

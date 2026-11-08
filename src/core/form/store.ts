@@ -181,7 +181,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 
 	function runDerivation(f: FieldDef): boolean {
 		const sync = f.derive?.sync;
-		const changed = sync ? writeDerived(f.id, sync(snapshot(), settings)) : false;
+		const changed = sync ? writeDerived(f.id, sync(snapshot(), settings, index)) : false;
 		startAsync(f);
 		return changed;
 	}

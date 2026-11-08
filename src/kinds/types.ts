@@ -41,8 +41,8 @@ export interface NoteKind extends FormSpec {
 	hooks?: {
 		/** vocab → ticked kanji notes. */
 		companions?: (s: FormState, ix: IndexReader) => KindRequest[];
-		/** chapter → book.next_chapter. */
-		afterCreate?: (created: CreatedNote, ctx: ContextNote | null) => FrontmatterPatch | null;
+		/** chapter → book.next_chapter; `ix` gives the book's existing chapters. */
+		afterCreate?: (created: CreatedNote, ctx: ContextNote | null, ix: IndexReader) => FrontmatterPatch | null;
 		onChange?: (field: string, prev: Value | undefined, next: Value | undefined, s: FormState) => Prompt | null;
 	};
 }

@@ -50,7 +50,8 @@ export interface Output {
 /** A derived value writes to its field only while the field's source is not "user". */
 export interface Derivation {
 	deps: string[];
-	sync?: (s: FormState, settings: Settings) => Value | undefined;
+	/** `ix` lets a value depend on existing notes (book code, chapter number). */
+	sync?: (s: FormState, settings: Settings, ix: IndexReader) => Value | undefined;
 	async?: (s: FormState, ports: Ports) => Promise<Value | undefined>;
 	debounceMs?: number;
 }
