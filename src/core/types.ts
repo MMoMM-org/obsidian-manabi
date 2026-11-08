@@ -78,7 +78,7 @@ export interface FieldBase {
 	required?: (s: FormState) => boolean;
 	validate?: (v: Value | undefined, s: FormState, ix: IndexReader) => Problem | null;
 	derive?: Derivation;
-	/** Rewrites typed text before it is stored, e.g. kana assist; not applied while composing. */
+	/** Rewrites typed text before it is stored, e.g. kana assist; not applied while composing. Must be idempotent: the view may echo the stored value back. */
 	assist?: (input: string, settings: Settings) => string;
 	out?: Output;
 }

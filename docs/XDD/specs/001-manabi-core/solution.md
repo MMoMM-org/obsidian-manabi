@@ -503,7 +503,7 @@ interface FieldBase {
   group: "main" | "forms" | "advanced";               // advanced collapses on mobile
   visible?: (s: FormState) => boolean; required?: (s: FormState) => boolean;
   validate?: (v: Value | undefined, s: FormState, ix: IndexReader) => Problem | null;
-  assist?: (input: string, settings: Settings) => string;  // rewrites typed text before storing (kana assist); skipped while composing
+  assist?: (input: string, settings: Settings) => string;  // rewrites typed text before storing (kana assist); skipped while composing; idempotent
   derive?: Derivation; out?: Output;
 }
 type FieldDef =
@@ -523,7 +523,7 @@ interface NoteKind extends FormSpec {
   context: { inherit: boolean; require?: "book" | "chapter"; copyBanner?: boolean };
   duplicate: (v: Record<string, Value | undefined>) => DupKey[];
   flashcard?: (v: Record<string, Value | undefined>, settings: Settings) => { front: string; back: string } | null;
-  computed?: (v: Record<string, Value | undefined>, ctx: ContextNote | null) => Record<string, Value>;
+  computed?: (v: Record<string, Value | undefined>, ctx: ContextNote | null) => Record<string, Value>; // wins over a field's out.property (strokes, chapter_no as numbers)
   hooks?: {
     companions?: (s: FormState, ix: IndexReader) => KindRequest[];   // vocab → ticked kanji notes
     afterCreate?: (created: CreatedNote, ctx: ContextNote | null, ix: IndexReader) => FrontmatterPatch | null; // chapter → book.next_chapter (ix: existing chapters)

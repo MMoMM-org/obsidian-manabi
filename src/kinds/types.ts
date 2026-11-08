@@ -37,6 +37,7 @@ export interface NoteKind extends FormSpec {
 	context: { inherit: boolean; require?: "book" | "chapter"; copyBanner?: boolean };
 	duplicate: (v: Values) => DupKey[];
 	flashcard?: (v: Values, settings: Settings) => { front: string; back: string } | null;
+	/** Typed or derived properties; a key here wins over a field's `out.property` (strokes, chapter_no as numbers). */
 	computed?: (v: Values, ctx: ContextNote | null) => Record<string, Value>;
 	hooks?: {
 		/** vocab → ticked kanji notes. */
