@@ -52,7 +52,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests
   5. Success: settings shape for the settings tab `[ref: PRD/AC-17.1]`; Japanese default folder names `[ref: PRD/AC-17.4]`
 
-- [ ] **T2.3 Romaji** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.3 Romaji** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Examples/Romaji]`; `[ref: SDD/ADR-12]`; `[ref: research.md/§6.2 Romaji golden table]`
   2. Test: golden table (≥ 30 rows) in doubled and macron style incl. とうきょう, コーヒー, きって, がっこう, こんや → kon'ya, ほんい → hon'i, ほんの → honno, ティ, ファイル, ヴァイオリン → vaiorin, あっ → a', づ → zu, こんにちは → konnichiwa; sentence mode turns whole-token は/へ/を into wa/e/o while はな stays hana; kanji input returns `{ok:false, reason:"kanji"}`; fast-check properties: output has no kana, hiragana and katakana give equal output, macron = doubled with vowel substitution only, no kana dropped, はな/かな never get an apostrophe; kana assist converts Latin input to kana (`taberu` → たべる) and leaves kana unchanged
