@@ -1,7 +1,7 @@
 /**
  * SettingsTab — declarative scaffold tab (Obsidian >= 1.13 settings API).
  * The full settings model arrives with plan task T5.6; this pins the
- * header-first layout and the persistence path of the scaffold setting.
+ * header-first layout and the persistence path of the tag root setting.
  */
 
 import type { SettingDefinitionItem, SettingGroup } from "obsidian";
@@ -38,30 +38,40 @@ describe("SettingsTab", () => {
 		expect(setting.settingEl.textContent).toContain("Documentation");
 	});
 
-	it("declares the example setting as a text control", () => {
+	it("declares the tag root as a text control", () => {
 		const { tab } = makeTab();
 		const keys = tab.getSettingDefinitions().map(controlKeyOf);
-		expect(keys).toContain("exampleSetting");
+		expect(keys).toContain("tagRoot");
 	});
 
-	it("example setting persists via setControlValue", async () => {
+	it("tag root persists via setControlValue", async () => {
 		const { tab, plugin } = makeTab();
 
-		await tab.setControlValue("exampleSetting", "konnichiwa");
+		await tab.setControlValue("tagRoot", "nihongo");
 
-		expect(plugin.settings.exampleSetting).toBe("konnichiwa");
-		expect(tab.getControlValue("exampleSetting")).toBe("konnichiwa");
+		expect(plugin.settings.tagRoot).toBe("nihongo");
+		expect(tab.getControlValue("tagRoot")).toBe("nihongo");
 		expect(plugin.saveData).toHaveBeenCalledWith(
-			expect.objectContaining({ exampleSetting: "konnichiwa" }),
+			expect.objectContaining({ settings: expect.objectContaining({ tagRoot: "nihongo" }) }),
 		);
 	});
 
-	it("ignores unknown control keys", async () => {
+	it.each([
+		["an unknown key", "notASetting", "x"],
+		["a non-string setting", "romaji", "x"],
+		["a non-string value", "tagRoot", 5],
+	])("ignores %s", async (_label, key, value) => {
 		const { tab, plugin } = makeTab();
+		const before = structuredClone(plugin.settings);
 
-		await tab.setControlValue("notASetting", "x");
+		await tab.setControlValue(key, value);
 
 		expect(plugin.saveData).not.toHaveBeenCalled();
+		expect(plugin.settings).toEqual(before);
+	});
+
+	it("reads no value for unknown control keys", () => {
+		const { tab } = makeTab();
 		expect(tab.getControlValue("notASetting")).toBeUndefined();
 	});
 });

@@ -1,8 +1,9 @@
 /**
- * `data.json` shape (SDD "Data Storage Changes"). Types only so far: the
- * defaults and `migrate()` follow with the settings model.
+ * `data.json` shape, defaults and `migrate()` (SDD "Data Storage Changes").
  */
 
+import { DEFAULT_TAG_ROOT, KIND_IDS, VOCAB_TYPES } from "./schema";
+import { nfc } from "./text";
 import type { TemplateId, VocabType } from "./types";
 
 export type FolderRole =
@@ -43,7 +44,8 @@ export interface Settings {
 export interface TemplateManifest {
 	/** Plugin version of the last update notice. */
 	lastNotifiedVersion: string;
-	entries: Record<TemplateId, { writtenHash: string; skippedHashes: string[] }>;
+	/** Only templates Manabi has written have an entry. */
+	entries: Partial<Record<TemplateId, { writtenHash: string; skippedHashes: string[] }>>;
 }
 
 export interface ManabiData {
@@ -52,4 +54,163 @@ export interface ManabiData {
 	initState: "never" | "dismissed" | "done";
 	templates: TemplateManifest;
 	ui: { lastVocabType: VocabType };
+}
+
+export const SCHEMA_VERSION = 1;
+
+const PILLARS = "日本語の柱 - にほんごのはしら (Pillars of Japanese)";
+const PERSONAL = "個人学習 - こじんがくしゅう (Personal Learning)";
+const MATERIALS = "学習資料 - がくしゅうしりょう (Learning Materials)";
+const SUPPORT = "サポート - (Support)";
+
+/** Japanese folder names of the source vault, NFC; `home` = vault root. */
+export const DEFAULT_FOLDERS: Readonly<Record<FolderRole, string>> = Object.freeze({
+	vocab: nfc(`${PILLARS}/語彙 - ごい (Vocabulary)`),
+	kanji: nfc(`${PILLARS}/漢字 - かんじ (Kanji)`),
+	grammar: nfc(`${PILLARS}/文法 - ぶんぽう (Grammar)`),
+	collections: nfc(`${PILLARS}/語彙集 - ごいしゅう (Collections)`),
+	notes: nfc(`${PERSONAL}/ノート - (Notes)`),
+	books: nfc(`${MATERIALS}/本 - ほん (Books)`),
+	exercises: nfc(`${MATERIALS}/練習 - れんしゅう (Exercises)`),
+	templates: nfc(`${SUPPORT}/テンプレート - (Templates)`),
+	home: "",
+});
+
+const ROMAJI_STYLES = ["doubled", "macron"] as const;
+const CARD_DIRECTIONS = ["both", "one"] as const;
+const OPEN_MODES = ["tab", "split", "none"] as const;
+const INIT_STATES = ["never", "dismissed", "done"] as const;
+const SENTENCE_PARTS = ["ja", "reading", "native", "en", "romaji"] as const satisfies readonly SentencePart[];
+const TEMPLATE_IDS: readonly TemplateId[] = [...KIND_IDS, "home"];
+
+/** A fresh, fully populated `data.json`. */
+export function defaultData(): ManabiData {
+	return {
+		schemaVersion: SCHEMA_VERSION,
+		settings: {
+			tagRoot: DEFAULT_TAG_ROOT,
+			languages: { english: true, native: "", preferNativeDescription: false },
+			romaji: { enabled: true, style: "doubled", kanaAssist: false },
+			translate: { english: true, native: true },
+			flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: false },
+			linker: { enabled: null, excludedFolders: [] },
+			folders: { ...DEFAULT_FOLDERS },
+			bookFolderPattern: "{family}/{level}",
+			templateFolder: DEFAULT_FOLDERS.templates,
+			openAfterCreate: "tab",
+			icons: { enabled: true, ja: "🇯🇵", romaji: "🎌", english: "🇬🇧", native: "" },
+			sentenceOrder: [...SENTENCE_PARTS],
+			templateNotices: true,
+			ribbon: true,
+			bannerPrefixes: ["banner", "icon"],
+		},
+		initState: "never",
+		templates: { lastNotifiedVersion: "", entries: {} },
+		ui: { lastVocabType: "noun" },
+	};
+}
+
+export type MigrateResult =
+	| { newerVersion: false; data: ManabiData }
+	| { newerVersion: true; data: unknown };
+
+/**
+ * Brings stored data to the current schema: merges defaults per section and
+ * keeps only known keys whose values have the right shape. Version 1 is the
+ * first schema, so there are no upgrade steps yet. Data from a newer schema
+ * is returned untouched with `newerVersion` set.
+ */
+export function migrate(raw: unknown): MigrateResult {
+	if (isRecord(raw) && typeof raw["schemaVersion"] === "number" && raw["schemaVersion"] > SCHEMA_VERSION) {
+		return { newerVersion: true, data: raw };
+	}
+	return { newerVersion: false, data: readData(raw) };
+}
+
+type Read<T> = (value: unknown, fallback: T) => T;
+type Readers<T> = { [K in keyof T]?: Read<T[K]> };
+
+function readData(raw: unknown): ManabiData {
+	return readSection(raw, defaultData(), {
+		schemaVersion: () => SCHEMA_VERSION,
+		settings: readSettings,
+		initState: oneOf(INIT_STATES),
+		templates: section({ entries: readEntries }),
+		ui: section({ lastVocabType: oneOf(VOCAB_TYPES) }),
+	});
+}
+
+function readSettings(raw: unknown, defaults: Settings): Settings {
+	return readSection(raw, defaults, {
+		languages: section(),
+		romaji: section({ style: oneOf(ROMAJI_STYLES) }),
+		translate: section(),
+		flashcards: section({ direction: oneOf(CARD_DIRECTIONS) }),
+		linker: section({ enabled: (value, fallback) => (value === null || typeof value === "boolean" ? value : fallback) }),
+		folders: (value, fallback) => mapValues(readSection(value, fallback, {}), nfc),
+		openAfterCreate: oneOf(OPEN_MODES),
+		icons: section(),
+		sentenceOrder: listOf((item): item is SentencePart => (SENTENCE_PARTS as readonly unknown[]).includes(item)),
+	});
+}
+
+function readEntries(raw: unknown): TemplateManifest["entries"] {
+	const entries: TemplateManifest["entries"] = {};
+	if (!isRecord(raw)) return entries;
+	for (const id of TEMPLATE_IDS) {
+		const entry = raw[id];
+		if (isRecord(entry) && isString(entry["writtenHash"]) && isStringList(entry["skippedHashes"])) {
+			entries[id] = { writtenHash: entry["writtenHash"], skippedHashes: [...entry["skippedHashes"]] };
+		}
+	}
+	return entries;
+}
+
+/**
+ * Takes each key of `defaults` from `raw` through its reader (otherwise: same
+ * primitive type, or a string list); keys `defaults` lacks are dropped.
+ */
+function readSection<T extends object>(raw: unknown, defaults: T, readers: Readers<T>): T {
+	const source = isRecord(raw) ? raw : {};
+	const out = { ...defaults };
+	for (const key of Object.keys(defaults) as Array<keyof T & string>) {
+		const read: Read<T[typeof key]> = readers[key] ?? readPlain;
+		out[key] = read(source[key], defaults[key]);
+	}
+	return out;
+}
+
+function section<T extends object>(readers: Readers<NoInfer<T>> = {}): Read<T> {
+	return (value, fallback) => readSection(value, fallback, readers);
+}
+
+function readPlain<T>(value: unknown, fallback: T): T {
+	if (Array.isArray(fallback)) return (isStringList(value) ? [...value] : fallback) as T;
+	return typeof value === typeof fallback ? (value as T) : fallback;
+}
+
+function oneOf<T extends string>(allowed: readonly T[]): Read<T> {
+	return (value, fallback) => ((allowed as readonly unknown[]).includes(value) ? (value as T) : fallback);
+}
+
+function listOf<T>(isItem: (item: unknown) => item is T): Read<T[]> {
+	return (value, fallback) => (Array.isArray(value) && value.every(isItem) ? [...value] : fallback);
+}
+
+function mapValues<K extends string>(record: Record<K, string>, map: (s: string) => string): Record<K, string> {
+	const out = { ...record };
+	for (const key of Object.keys(out) as K[]) out[key] = map(out[key]);
+	return out;
+}
+
+function isString(value: unknown): value is string {
+	return typeof value === "string";
+}
+
+function isStringList(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every(isString);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }

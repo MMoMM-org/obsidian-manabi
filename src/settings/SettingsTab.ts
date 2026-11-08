@@ -5,11 +5,11 @@ import {
 	type Setting,
 	type SettingDefinitionItem,
 } from "obsidian";
-import type { PluginSettings } from "../types/index";
+import type { Settings } from "../core/settings";
 
 import { HeaderSection } from "./HeaderSection";
 
-type SettingKey = keyof PluginSettings;
+type TextSettingKey = { [K in keyof Settings]: string extends Settings[K] ? K : never }[keyof Settings];
 
 /**
  * Declarative settings tab (Obsidian >= 1.13). Scaffold only: the full
@@ -25,7 +25,7 @@ export class SettingsTab extends PluginSettingTab {
 		this.header = new HeaderSection({ plugin });
 	}
 
-	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+	getSettingDefinitions(): SettingDefinitionItem<TextSettingKey>[] {
 		return [
 			{
 				name: "Manabi",
@@ -33,25 +33,25 @@ export class SettingsTab extends PluginSettingTab {
 				render: (setting) => this.renderHeader(setting),
 			},
 			{
-				name: "Example setting",
-				desc: "A placeholder setting to demonstrate the pattern.",
+				name: "Tag root",
+				desc: "All Manabi tags start with this.",
 				control: {
 					type: "text",
-					key: "exampleSetting",
-					placeholder: "Enter a value",
+					key: "tagRoot",
+					placeholder: "manabi",
 				},
 			},
 		];
 	}
 
 	getControlValue(key: string): unknown {
-		return isSettingKey(this.plugin.settings, key)
+		return isTextSettingKey(this.plugin.settings, key)
 			? this.plugin.settings[key]
 			: undefined;
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
-		if (!isSettingKey(this.plugin.settings, key) || typeof value !== "string") {
+		if (!isTextSettingKey(this.plugin.settings, key) || typeof value !== "string") {
 			return;
 		}
 		this.plugin.settings[key] = value;
@@ -66,6 +66,7 @@ export class SettingsTab extends PluginSettingTab {
 	}
 }
 
-function isSettingKey(settings: PluginSettings, key: string): key is SettingKey {
-	return Object.prototype.hasOwnProperty.call(settings, key);
+function isTextSettingKey(settings: Settings, key: string): key is TextSettingKey {
+	return Object.prototype.hasOwnProperty.call(settings, key)
+		&& typeof settings[key as keyof Settings] === "string";
 }

@@ -1,0 +1,217 @@
+/** `data.json` defaults and `migrate()` (SDD Data Storage Changes). */
+
+import { describe, expect, it } from "vitest";
+import {
+	DEFAULT_FOLDERS,
+	SCHEMA_VERSION,
+	defaultData,
+	migrate,
+	type FolderRole,
+	type ManabiData,
+} from "../../src/core/settings";
+
+function migrated(raw: unknown): ManabiData {
+	const result = migrate(raw);
+	if (result.newerVersion) throw new Error("expected a current-version result");
+	return result.data;
+}
+
+describe("defaultData", () => {
+	it("AC-17.1 contains every setting of the SDD with its default", () => {
+		expect(defaultData()).toEqual({
+			schemaVersion: 1,
+			settings: {
+				tagRoot: "manabi",
+				languages: { english: true, native: "", preferNativeDescription: false },
+				romaji: { enabled: true, style: "doubled", kanaAssist: false },
+				translate: { english: true, native: true },
+				flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: false },
+				linker: { enabled: null, excludedFolders: [] },
+				folders: DEFAULT_FOLDERS,
+				bookFolderPattern: "{family}/{level}",
+				templateFolder: DEFAULT_FOLDERS.templates,
+				openAfterCreate: "tab",
+				icons: { enabled: true, ja: "🇯🇵", romaji: "🎌", english: "🇬🇧", native: "" },
+				sentenceOrder: ["ja", "reading", "native", "en", "romaji"],
+				templateNotices: true,
+				ribbon: true,
+				bannerPrefixes: ["banner", "icon"],
+			},
+			initState: "never",
+			templates: { lastNotifiedVersion: "", entries: {} },
+			ui: { lastVocabType: "noun" },
+		});
+	});
+
+	it("uses schema version 1", () => {
+		expect(SCHEMA_VERSION).toBe(1);
+	});
+
+	it("defaults the tag root to manabi and kana assist to off", () => {
+		const { settings } = defaultData();
+		expect(settings.tagRoot).toBe("manabi");
+		expect(settings.romaji.kanaAssist).toBe(false);
+	});
+
+	it.each<[FolderRole, string]>([
+		["vocab", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)"],
+		["kanji", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)"],
+		["grammar", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)"],
+		["collections", "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙集 - ごいしゅう (Collections)"],
+		["notes", "個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)"],
+		["books", "学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)"],
+		["exercises", "学習資料 - がくしゅうしりょう (Learning Materials)/練習 - れんしゅう (Exercises)"],
+		["templates", "サポート - (Support)/テンプレート - (Templates)"],
+	])("AC-17.4 default folder for %s is the Japanese name, NFC", (role, expected) => {
+		const folder = defaultData().settings.folders[role];
+		expect(folder).toBe(expected.normalize("NFC"));
+		expect(folder).toBe(folder.normalize("NFC"));
+	});
+
+	it("puts the home role at the vault root", () => {
+		expect(defaultData().settings.folders.home).toBe("");
+	});
+
+	it("returns a fresh copy on every call", () => {
+		const first = defaultData();
+		first.settings.linker.excludedFolders.push("x");
+		first.settings.folders.vocab = "changed";
+		expect(defaultData().settings.linker.excludedFolders).toEqual([]);
+		expect(defaultData().settings.folders.vocab).toBe(DEFAULT_FOLDERS.vocab);
+	});
+});
+
+describe("migrate", () => {
+	it.each([undefined, null, {}, "garbage", 42, []])("turns %j into the defaults", (raw) => {
+		expect(migrate(raw)).toEqual({ newerVersion: false, data: defaultData() });
+	});
+
+	it("keeps nested defaults next to partial nested data", () => {
+		const data = migrated({
+			schemaVersion: 1,
+			settings: { romaji: { style: "macron" }, folders: { vocab: "Japanese/Vocab" } },
+		});
+		expect(data.settings.romaji).toEqual({ enabled: true, style: "macron", kanaAssist: false });
+		expect(data.settings.folders).toEqual({ ...DEFAULT_FOLDERS, vocab: "Japanese/Vocab" });
+		expect(data.settings.tagRoot).toBe("manabi");
+	});
+
+	it("keeps every stored value of the right shape", () => {
+		const stored: ManabiData = {
+			schemaVersion: 1,
+			settings: {
+				tagRoot: "nihongo",
+				languages: { english: false, native: "de", preferNativeDescription: true },
+				romaji: { enabled: false, style: "macron", kanaAssist: true },
+				translate: { english: false, native: false },
+				flashcards: { enabled: false, direction: "one", tag: "cards", followSr: true },
+				linker: { enabled: false, excludedFolders: ["Inbox"] },
+				folders: { ...DEFAULT_FOLDERS, home: "Home" },
+				bookFolderPattern: "{family}",
+				templateFolder: "T",
+				openAfterCreate: "split",
+				icons: { enabled: false, ja: "J", romaji: "R", english: "E", native: "N" },
+				sentenceOrder: ["en", "ja"],
+				templateNotices: false,
+				ribbon: false,
+				bannerPrefixes: ["banner"],
+			},
+			initState: "done",
+			templates: {
+				lastNotifiedVersion: "1.2.0",
+				entries: { vocab: { writtenHash: "abc", skippedHashes: ["def"] } },
+			},
+			ui: { lastVocabType: "verb" },
+		};
+		expect(migrated(structuredClone(stored))).toEqual(stored);
+	});
+
+	it.each([true, false, null])("keeps linker.enabled = %j", (enabled) => {
+		expect(migrated({ settings: { linker: { enabled } } }).settings.linker.enabled).toBe(enabled);
+	});
+
+	it("drops unknown keys at every level", () => {
+		const data = migrated({
+			schemaVersion: 1,
+			exampleSetting: "default",
+			settings: { unknown: 1, romaji: { enabled: false, extra: true }, folders: { attic: "A" } },
+			ui: { lastVocabType: "verb", panelWidth: 3 },
+			templates: { entries: { bogus: { writtenHash: "x", skippedHashes: [] } } },
+		});
+		expect(data).not.toHaveProperty("exampleSetting");
+		expect(data.settings).not.toHaveProperty("unknown");
+		expect(data.settings.romaji).not.toHaveProperty("extra");
+		expect(data.settings.folders).not.toHaveProperty("attic");
+		expect(data.ui).toEqual({ lastVocabType: "verb" });
+		expect(data.templates.entries).toEqual({});
+	});
+
+	it.each([
+		["a wrong primitive type", { settings: { tagRoot: 5 } }, (d: ManabiData) => d.settings.tagRoot, "manabi"],
+		["a value outside an enum", { settings: { romaji: { style: "kunrei" } } }, (d: ManabiData) => d.settings.romaji.style, "doubled"],
+		["an unknown open mode", { settings: { openAfterCreate: "window" } }, (d: ManabiData) => d.settings.openAfterCreate, "tab"],
+		["an unknown direction", { settings: { flashcards: { direction: "back" } } }, (d: ManabiData) => d.settings.flashcards.direction, "both"],
+		["an unknown init state", { initState: "maybe" }, (d: ManabiData) => d.initState, "never"],
+		["an unknown vocab type", { ui: { lastVocabType: "particle" } }, (d: ManabiData) => d.ui.lastVocabType, "noun"],
+		["a non-boolean linker flag", { settings: { linker: { enabled: "auto" } } }, (d: ManabiData) => d.settings.linker.enabled, null],
+		["a non-object section", { settings: { romaji: "on" } }, (d: ManabiData) => d.settings.romaji.enabled, true],
+		["an array section", { settings: { folders: ["a"] } }, (d: ManabiData) => d.settings.folders.vocab, DEFAULT_FOLDERS.vocab],
+	])("falls back to the default for %s", (_label, raw, pick, expected) => {
+		expect(pick(migrated(raw))).toEqual(expected);
+	});
+
+	it.each([
+		["a non-array", { settings: { bannerPrefixes: "banner" } }],
+		["an array with a non-string", { settings: { bannerPrefixes: ["banner", 3] } }],
+	])("falls back to the default list for %s", (_label, raw) => {
+		expect(migrated(raw).settings.bannerPrefixes).toEqual(["banner", "icon"]);
+	});
+
+	it("falls back to the default sentence order when a part is unknown", () => {
+		const data = migrated({ settings: { sentenceOrder: ["ja", "fr"] } });
+		expect(data.settings.sentenceOrder).toEqual(["ja", "reading", "native", "en", "romaji"]);
+	});
+
+	it.each([
+		["a non-string hash", { writtenHash: 1, skippedHashes: [] }],
+		["a non-list of skipped hashes", { writtenHash: "a", skippedHashes: "b" }],
+		["a non-object entry", "a"],
+	])("drops a template entry with %s", (_label, entry) => {
+		expect(migrated({ templates: { entries: { vocab: entry } } }).templates.entries).toEqual({});
+	});
+
+	it("drops only the unknown keys of a template entry", () => {
+		const data = migrated({
+			templates: { entries: { home: { writtenHash: "h", skippedHashes: [], extra: 1 } } },
+		});
+		expect(data.templates.entries).toEqual({ home: { writtenHash: "h", skippedHashes: [] } });
+	});
+
+	it("normalises stored folder names to NFC", () => {
+		const nfd = "語彙 - ごい".normalize("NFD");
+		expect(nfd).not.toBe(nfd.normalize("NFC"));
+		const data = migrated({ settings: { folders: { vocab: nfd } } });
+		expect(data.settings.folders.vocab).toBe(nfd.normalize("NFC"));
+	});
+
+	it("does not share arrays with the raw data", () => {
+		const raw = { settings: { bannerPrefixes: ["banner"] } };
+		const data = migrated(raw);
+		data.settings.bannerPrefixes.push("icon");
+		expect(raw.settings.bannerPrefixes).toEqual(["banner"]);
+	});
+
+	it.each([2, 99])("returns data of the newer schema version %i untouched, flagged", (version) => {
+		const raw = { schemaVersion: version, settings: { tagRoot: 5 }, future: true };
+		const result = migrate(raw);
+		expect(result.newerVersion).toBe(true);
+		expect(result.data).toBe(raw);
+		expect(raw).toEqual({ schemaVersion: version, settings: { tagRoot: 5 }, future: true });
+	});
+
+	it.each([1, 0, "2", undefined])("treats schema version %j as current", (schemaVersion) => {
+		const result = migrate({ schemaVersion, settings: { tagRoot: "x" } });
+		expect(result.newerVersion).toBe(false);
+		expect(result.data).toMatchObject({ schemaVersion: 1, settings: { tagRoot: "x" } });
+	});
+});
