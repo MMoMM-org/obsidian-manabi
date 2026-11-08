@@ -92,7 +92,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests (node)
   5. Success: title required `[ref: PRD/AC-2.4]`; edited romaji never replaced `[ref: PRD/AC-7.5]`; late suggestions discarded `[ref: PRD/AC-8.2]`; IME Enter never submits (logic) `[ref: PRD/AC-18.1]`; Mod+Enter / Esc decisions `[ref: PRD/AC-18.2]`
 
-- [ ] **T2.8 IndexStore** `[activity: data-architecture]` `[parallel: true]`
+- [x] **T2.8 IndexStore** `[activity: data-architecture]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes]` (`VaultIndex`, `NoteSummary`); `[ref: SDD/ADR-3]`; `[ref: SDD/Application Data Models]` (`IndexChange`)
   2. Test: upsert/remove maintain byPath, byKind, byTag (exact), byName (title + aliases, `nk`), code maps, chaptersOf sorted; diff reports dirty bits and ignores mtime-only changes; subscriber filter matches old or new state; `msa1` never matches `msa1c`, `manabi/collection/time` never matches `…/timezone`; NFD and NFC paths map to one key; summary whitelist only
