@@ -64,20 +64,36 @@ const VOWEL_OR_Y_START = /^[aeiouy]/;
 const CONSONANT_START = /^[bcdfghjklmnpqrstvwxz]/;
 const SENTENCE_SEPARATOR = /([\s、。])/u;
 
-/** `syllable` covers every character that is not ん, っ or ー, Latin included. */
-type Unit = { kind: "syllable"; kana: string; text: string } | { kind: "n" } | { kind: "sokuon" } | { kind: "long" };
+/**
+ * `syllable` covers every character that is not ん, っ or ー, Latin included.
+ * `unrepeatable` is an iteration mark with no kana syllable right before it.
+ */
+type Unit =
+	| { kind: "syllable"; kana: string; text: string }
+	| { kind: "n" }
+	| { kind: "sokuon" }
+	| { kind: "long" }
+	| { kind: "unrepeatable" };
 
-/** Romaji for a kana reading; kanji input is refused (AC-12.3). */
+/**
+ * Romaji for a kana reading. Kanji input is refused (AC-12.3), and so is an
+ * iteration mark with nothing to repeat, rather than dropping it (AC-7.3).
+ */
 export function toRomaji(kana: string, opts: RomajiOptions): RomajiResult {
+	// ADR-3's "no NFKC" covers matching keys only; romaji input is NFKC-folded.
 	const input = kana.normalize("NFKC").trim();
 	if (hasKanji(input)) return { ok: false, reason: "kanji" };
 	if (input === "") return { ok: false, reason: "empty" };
 	const hiragana = toHiragana(input);
 	const tokens = opts.sentence ? hiragana.split(SENTENCE_SEPARATOR) : [hiragana];
-	const value = tokens
-		.map((token) => FIXED_EXPRESSIONS.get(token) ?? (opts.sentence ? PARTICLES.get(token) : undefined) ?? render(segment(token), opts.style))
-		.join("");
-	return { ok: true, value };
+	const parts: string[] = [];
+	for (const token of tokens) {
+		const word = FIXED_EXPRESSIONS.get(token) ?? (opts.sentence ? PARTICLES.get(token) : undefined);
+		const units = word === undefined ? [...segment(token)] : [];
+		if (units.some((unit) => unit.kind === "unrepeatable")) return { ok: false, reason: "unsupported" };
+		parts.push(word ?? render(units, opts.style));
+	}
+	return { ok: true, value: parts.join("") };
 }
 
 /** Kana assist: Latin typed into a reading field becomes kana; kana stays. */
@@ -110,23 +126,36 @@ function macron(out: string, vowel: string): string {
 
 function* segment(token: string): Generator<Unit> {
 	const chars = Array.from(token);
+	/** Kana syllable an iteration mark repeats; null after ん, っ, ー or non-kana. */
 	let lastKana: string | null = null;
 	for (let i = 0; i < chars.length; i++) {
 		const ch = chars[i] ?? "";
+		if (ch === "ゝ" || ch === "ゞ") {
+			yield lastKana === null ? { kind: "unrepeatable" } : syllable(ch === "ゞ" ? voiced(lastKana) : lastKana);
+			continue;
+		}
 		if (ch === "ん") yield { kind: "n" };
 		else if (ch === "っ") yield { kind: "sokuon" };
 		else if (ch === "ー") yield { kind: "long" };
-		else if (ch === "ゝ" || ch === "ゞ") {
-			if (lastKana !== null) yield syllable(ch === "ゞ" ? voiced(lastKana) : lastKana);
-		} else {
+		else {
 			// wanakana romanises any other kana + yōon pair the same as its halves.
 			const pair = chars.slice(i, i + 2).join("");
 			const kana = SPELLING.has(pair) || (YOON.has(pair.charAt(1)) && !SPELLING.has(ch)) ? pair : ch;
-			i += kana.length - 1;
-			lastKana = kana;
+			i += Array.from(kana).length - 1;
 			yield syllable(kana);
+			if (isKana(ch)) {
+				lastKana = kana;
+				continue;
+			}
 		}
+		lastKana = null;
 	}
+}
+
+/** Hiragana syllable kana (katakana is already folded to hiragana). */
+function isKana(ch: string): boolean {
+	const cp = ch.codePointAt(0) ?? 0;
+	return cp >= 0x3041 && cp <= 0x3096;
 }
 
 function render(segments: Iterable<Unit>, style: RomajiStyle): string {

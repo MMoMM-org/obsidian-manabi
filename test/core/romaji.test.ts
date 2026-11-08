@@ -115,6 +115,8 @@ describe("toRomaji words", () => {
 		expect(romaji("ABC 12")).toBe("ABC 12");
 		expect(romaji("あっ!")).toBe("a'!");
 		expect(romaji("ほん。")).toBe("hon.");
+		expect(romaji("😀あ")).toBe("😀a");
+		expect(romaji("🍣ねこ")).toBe("🍣neko");
 	});
 
 	it("trims surrounding whitespace", () => {
@@ -153,13 +155,13 @@ describe("toRomaji words", () => {
 
 	it("repeats the previous kana for ゝ and voices it for ゞ", () => {
 		expect(romaji("ここゝ")).toBe("kokoko");
-		expect(romaji("ヽ")).toBe("");
 		expect(romaji("すゞき")).toBe("suzuki");
-		expect(romaji("ゝか")).toBe("ka");
 		expect(romaji("ココヽ")).toBe("kokoko");
 		expect(romaji("スヾキ")).toBe("suzuki");
 		expect(romaji("きゃゞ")).toBe("kyagya");
 		expect(romaji("あゞ")).toBe("aa");
+		expect(romaji("ぁゝ")).toBe("aa");
+		expect(romaji("ゖゝ")).toBe("keke");
 	});
 
 	it("writes - for ー after a Latin consonant", () => {
@@ -201,6 +203,14 @@ describe("toRomaji refusals", () => {
 		expect(toRomaji(input, SENTENCE)).toEqual({ ok: false, reason: "kanji" });
 	});
 
+	it.each(["ゝ", "ゞか", "ヽ", "ヾ", "かんゝ", "かっゝ", "かーゝ", "Aゝ", "😀ゝ", "かな ゝ"])(
+		"AC-7.3 refuses an iteration mark with nothing to repeat: %s",
+		(input) => {
+			expect(toRomaji(input, WORD)).toEqual({ ok: false, reason: "unsupported" });
+			expect(toRomaji(input, SENTENCE)).toEqual({ ok: false, reason: "unsupported" });
+		},
+	);
+
 	it.each(["", "   ", "\n"])("reports empty input %j", (input) => {
 		expect(toRomaji(input, WORD)).toEqual({ ok: false, reason: "empty" });
 	});
@@ -219,6 +229,7 @@ function toKatakana(s: string): string {
 	}).join("");
 }
 
+/** May start with ゝ/ゞ, which toRomaji refuses. */
 const kanaString = fc
 	.array(fc.constantFrom(...KANA_CHARS), { minLength: 1, maxLength: 12 })
 	.map((cs) => cs.join(""));
@@ -245,7 +256,7 @@ describe("toRomaji properties", () => {
 		fc.assert(
 			fc.property(kanaString, style, sentence, (s, st, sen) => {
 				const res = toRomaji(s, { style: st, sentence: sen });
-				return res.ok && !KANA.test(res.value);
+				return res.ok ? !KANA.test(res.value) : res.reason === "unsupported";
 			}),
 		);
 	});
@@ -262,6 +273,7 @@ describe("toRomaji properties", () => {
 	it("AC-7.2 macron equals doubled with vowel substitution only", () => {
 		fc.assert(
 			fc.property(kanaString, sentence, (s, sen) => {
+				fc.pre(toRomaji(s, { style: "doubled", sentence: sen }).ok);
 				const doubled = romaji(s, { style: "doubled", sentence: sen });
 				const macron = romaji(s, { style: "macron", sentence: sen });
 				expect(doubled).toMatch(doubledPattern(macron));
@@ -269,12 +281,28 @@ describe("toRomaji properties", () => {
 		);
 	});
 
-	it("AC-7.3 no kana is dropped: every kana on its own yields output", () => {
+	it("AC-7.3 no kana is dropped: every kana on its own yields output or a refusal", () => {
 		fc.assert(
-			fc.property(fc.array(fc.constantFrom(...KANA_CHARS.filter((c) => c !== "ゝ" && c !== "ゞ")), { minLength: 1, maxLength: 12 }), style, (cs, st) => {
+			fc.property(fc.array(fc.constantFrom(...KANA_CHARS), { minLength: 1, maxLength: 12 }), style, (cs, st) => {
+				const res = toRomaji(cs.join(" "), { style: st, sentence: false });
+				if (cs.some((c) => c === "ゝ" || c === "ゞ")) {
+					expect(res).toEqual({ ok: false, reason: "unsupported" });
+					return;
+				}
 				const parts = romaji(cs.join(" "), { style: st, sentence: false }).split(" ");
 				expect(parts).toHaveLength(cs.length);
 				expect(parts.every((p) => p.length > 0)).toBe(true);
+			}),
+		);
+	});
+
+	it("AC-7.3 no kana is dropped: an iteration mark either repeats or refuses", () => {
+		fc.assert(
+			fc.property(kanaString, style, sentence, (s, st, sen) => {
+				const res = toRomaji(s, { style: st, sentence: sen });
+				if (res.ok) return;
+				expect(res.reason).toBe("unsupported");
+				expect(s).toMatch(/[ゝゞ]/u);
 			}),
 		);
 	});
@@ -299,7 +327,9 @@ describe("toRomaji properties", () => {
 			.map((cs) => cs.join(""));
 		fc.assert(
 			fc.property(noApostropheSource, fc.constantFrom("はな", "かな", "ハナ", "カナ"), noApostropheSource, style, sentence, (a, w, b, st, sen) => {
-				expect(romaji(a + w + b, { style: st, sentence: sen })).not.toContain("'");
+				const res = toRomaji(a + w + b, { style: st, sentence: sen });
+				fc.pre(res.ok);
+				expect(res.ok && res.value).not.toContain("'");
 			}),
 		);
 	});

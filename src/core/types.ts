@@ -232,7 +232,7 @@ export interface DiffLine {
 
 // ── Romaji ─────────────────────────────────────────────────────────────
 
-export type RomajiResult = { ok: true; value: string } | { ok: false; reason: "kanji" | "empty" };
+export type RomajiResult = { ok: true; value: string } | { ok: false; reason: "kanji" | "empty" | "unsupported" };
 
 // ── Create and edit ────────────────────────────────────────────────────
 
