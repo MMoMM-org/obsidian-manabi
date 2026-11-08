@@ -62,3 +62,12 @@ export function firstFreeName(base: string, isTaken: (name: string) => boolean):
 	while (isTaken(numberedName(base, n))) n++;
 	return numberedName(base, n);
 }
+
+/** Lines trimmed and joined by one space, blank lines dropped; linear time. */
+export function oneLine(s: string): string {
+	return s
+		.split(/\r\n|\r|\n/)
+		.map((line) => line.trim())
+		.filter((line) => line !== "")
+		.join(" ");
+}

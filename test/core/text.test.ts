@@ -11,6 +11,7 @@ import {
 	nfcEquals,
 	nk,
 	numberedName,
+	oneLine,
 	sanitizeFileName,
 } from "../../src/core/text";
 
@@ -190,5 +191,31 @@ describe("firstFreeName (AC-2.6)", () => {
 	])("%s", (_name, taken, expected) => {
 		const set = new Set(taken);
 		expect(firstFreeName("食べる", (name) => set.has(name))).toBe(expected);
+	});
+});
+
+describe("oneLine", () => {
+	it.each([
+		["trims the ends", "  to eat \t", "to eat"],
+		["folds LF", "to eat\nto consume", "to eat to consume"],
+		["folds CRLF", "to eat\r\nto consume", "to eat to consume"],
+		["folds CR", "to eat\rto consume", "to eat to consume"],
+		["folds blank lines and spaces around breaks", "to eat \n\n \t\n to consume", "to eat to consume"],
+		["keeps inner spaces and tabs", "a  b\tc", "a  b\tc"],
+		["leaves an empty string", "", ""],
+		["empties whitespace only", " \n\r\n\t ", ""],
+	])("%s", (_label, input, expected) => {
+		expect(oneLine(input)).toBe(expected);
+	});
+
+	it.each([
+		["spaces without a break", `a${" ".repeat(50_000)}b`],
+		["spaces and tabs before a break", `a${" \t".repeat(25_000)}\nb`],
+		["breaks only", "\n".repeat(50_000)],
+	])("stays linear on 50k whitespace (%s)", (_label, input) => {
+		const start = performance.now();
+		const result = oneLine(input);
+		expect(performance.now() - start).toBeLessThan(50);
+		expect(result).not.toMatch(/[\r\n]/);
 	});
 });

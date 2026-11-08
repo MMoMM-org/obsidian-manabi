@@ -39,14 +39,8 @@ describe("buildCardLine (AC-9.1)", () => {
 		expect(buildCardLine({ front: " 食 ", back: " eat, food " }, ":=:")).toBe("食:=:eat, food");
 	});
 
-	it.each([
-		["LF", "to eat\nto consume", "to eat to consume"],
-		["CRLF", "to eat\r\nto consume", "to eat to consume"],
-		["spaced breaks", "to eat \n\n to consume", "to eat to consume"],
-	])("always produces exactly one line (%s)", (_label, back, expected) => {
-		const line = buildCardLine({ front: "食べる\n", back }, ":::");
-		expect(line).toBe(`食べる:::${expected}`);
-		expect(line).not.toMatch(/[\r\n]/);
+	it("always produces exactly one line", () => {
+		expect(buildCardLine({ front: "食べる\n", back: "to eat\r\nto consume" }, ":::")).toBe("食べる:::to eat to consume");
 	});
 
 	it("keeps inner spaces that are not line breaks", () => {
@@ -146,6 +140,34 @@ describe("replaceCardLine (AC-9.4)", () => {
 			changed: false,
 			reason: "card-ambiguous",
 		});
+	});
+
+	it.each([
+		["a front with a dot", "a.b", "axb:::no\na.b:::yes", "axb:::no\na.b:::new"],
+		["a front with parentheses", "(x)", "x:::no\n(x):::yes", "x:::no\n(x):::new"],
+	])("matches %s literally", (_label, front, text, expected) => {
+		expect(replaceCardLine(text, front, `${front}:::new`, SEPS)).toEqual({ changed: true, text: expected });
+	});
+
+	it.each([
+		["the literal separator", "a::*b", { changed: true, text: "a::*new" }],
+		["no regex reading of the separator", "a::::b", { changed: false, reason: "card-not-found" }],
+		["no regex reading of an empty repeat", "a:b", { changed: false, reason: "card-not-found" }],
+	])("matches a ::* separator literally (%s)", (_label, text, expected) => {
+		expect(replaceCardLine(text, "a", "a::*new", ["::*"])).toEqual(expected);
+	});
+
+	it("stays linear on a long whitespace run before the review data", () => {
+		const text = `食べる:::essen${" ".repeat(10_000)}x${" ".repeat(10_000)}${SR}`;
+		const start = performance.now();
+		const result = replaceCardLine(text, "食べる", "食べる:::speisen", SEPS);
+		expect(performance.now() - start).toBeLessThan(50);
+		expect(result).toEqual({ changed: true, text: `食べる:::speisen${" ".repeat(10_000)}${SR}` });
+	});
+
+	it("keeps the line when there is no review data after a long whitespace run", () => {
+		const text = `食べる:::essen${" ".repeat(50_000)}`;
+		expect(replaceCardLine(text, "食べる", "食べる:::speisen", SEPS)).toEqual({ changed: true, text: "食べる:::speisen" });
 	});
 
 	it("matches the front after trimming", () => {

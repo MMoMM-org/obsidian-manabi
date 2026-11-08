@@ -4,6 +4,7 @@
  */
 
 import type { SentencePart, Settings } from "./settings";
+import { oneLine } from "./text";
 
 export type SentenceSettings = Pick<Settings, "sentenceOrder" | "icons">;
 
@@ -20,8 +21,6 @@ export interface SentenceInput {
 /** The settings carry no reading icon; the kana line uses this one (mockup). */
 export const READING_ICON = "あ";
 
-const LINE_BREAKS = /\s*[\r\n]\s*/g;
-
 export function sentenceLines(input: SentenceInput, settings: SentenceSettings): string[] {
 	const { icons } = settings;
 	const parts: Record<SentencePart, { text: string | undefined; icon: string }> = {
@@ -37,8 +36,4 @@ export function sentenceLines(input: SentenceInput, settings: SentenceSettings):
 		const icon = icons.enabled ? parts[part].icon.trim() : "";
 		return [icon === "" ? text : `${icon} ${text}`];
 	});
-}
-
-function oneLine(s: string): string {
-	return s.trim().replace(LINE_BREAKS, " ");
 }

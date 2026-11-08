@@ -4,7 +4,7 @@
  * byte for byte, and a missing or ambiguous line is never duplicated.
  */
 
-import { nfc } from "./text";
+import { nfc, oneLine } from "./text";
 
 export interface CardSeparators {
 	oneWay: string;
@@ -25,9 +25,9 @@ export type CardReplaceResult =
 /** Fallbacks when Spaced Repetition's settings cannot be read (AC-9.2). */
 export const DEFAULT_SEPARATORS: Readonly<CardSeparators> = { oneWay: ":::", bothWays: ":=:" };
 
-/** Review data SR appends to the line: from the whitespace before it to the line end. */
-const REVIEW_SUFFIX = /\s*<!--SR:[^\n]*/;
-const LINE_BREAKS = /\s*[\r\n]\s*/g;
+/** Start of the review data SR appends to a card line. */
+const REVIEW_MARK = "<!--SR:";
+const WHITESPACE = /\s/;
 
 export function cardSeparator(direction: CardDirection, seps: CardSeparators = DEFAULT_SEPARATORS): string {
 	return direction === "both" ? seps.bothWays : seps.oneWay;
@@ -60,12 +60,12 @@ export function replaceCardLine(
 	return { changed: true, text: replaced.join("\n") };
 }
 
+/** Keeps the old line's review data (with the whitespace before it) or its CR. */
 function withSuffix(oldLine: string, newLine: string): string {
-	const review = REVIEW_SUFFIX.exec(oldLine)?.[0];
-	if (review !== undefined) return newLine + review;
-	return oldLine.endsWith("\r") ? `${newLine}\r` : newLine;
-}
-
-function oneLine(s: string): string {
-	return s.trim().replace(LINE_BREAKS, " ");
+	const mark = oldLine.indexOf(REVIEW_MARK);
+	if (mark === -1) return oldLine.endsWith("\r") ? `${newLine}\r` : newLine;
+	let start = mark;
+	// charAt(-1) is "", which ends the walk at the line start.
+	while (WHITESPACE.test(oldLine.charAt(start - 1))) start--;
+	return newLine + oldLine.slice(start);
 }

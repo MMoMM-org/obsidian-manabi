@@ -99,6 +99,7 @@ describe("mergeAliases (AC-10.8)", () => {
 				const keys = mergeAliases(current, oldC, newC).map(key);
 				expect(new Set(keys).size).toBe(keys.length);
 			}),
+			{ numRuns: 100 },
 		);
 	});
 
@@ -109,6 +110,7 @@ describe("mergeAliases (AC-10.8)", () => {
 				const expected = new Set([...current.map(key).filter((k) => !oldKeys.has(k)), ...newC.map(key)]);
 				expect(new Set(mergeAliases(current, oldC, newC))).toEqual(expected);
 			}),
+			{ numRuns: 100 },
 		);
 	});
 
@@ -118,6 +120,7 @@ describe("mergeAliases (AC-10.8)", () => {
 				const once = mergeAliases(current, oldC, newC);
 				expect(mergeAliases(once, newC, newC)).toEqual(once);
 			}),
+			{ numRuns: 100 },
 		);
 	});
 });
