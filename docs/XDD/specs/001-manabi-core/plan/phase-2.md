@@ -100,7 +100,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests; synthetic 20k-note benchmark in `test/perf` asserts < 5 ms per incremental update and ≤ 400 B average summary size (heap delta)
   5. Success: exact matching for views `[ref: PRD/AC-13.5]`; duplicate lookup by title/alias `[ref: PRD/AC-2.6]`; incremental budget `[ref: SDD/Quality Requirements]`
 
-- [ ] **T2.9 Linker trie and exclusion** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.9 Linker trie and exclusion** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Examples/Longest-match linking]`; `[ref: SDD/ADR-4]`
   2. Test: trace `食べ物を食べた` → [食べ物, 食べ]; patch add/remove per note without rebuild; equal keys resolve exact title > alias > path order; exclusion of ranges for syntax-node names (substring match), cursor lines, frontmatter range, own note; 100k-key build memory and scan time within budget
