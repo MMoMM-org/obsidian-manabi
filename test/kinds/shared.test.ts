@@ -19,8 +19,9 @@ import {
 	splitVariants,
 	titleField,
 	titleOf,
+	translationDerivation,
 } from "../../src/kinds/shared";
-import { emptyIndex, manualClock, portsFor, settingsWith } from "./fixtures";
+import { emptyIndex, manualClock, portsFor, settingsWith, translatingPorts } from "./fixtures";
 
 function storeOf(
 	fields: FieldDef[],
@@ -69,6 +70,13 @@ describe("titleField", () => {
 });
 
 describe("meaning fields", () => {
+	it("carries a derivation only while the field is shown", () => {
+		const derive: Derivation = { deps: ["ja"], sync: () => "x" };
+		expect(meaningEnField(english, { derive }).derive).toBe(derive);
+		expect(meaningEnField(settingsWith({ languages: { english: false } }), { derive }).derive).toBeUndefined();
+		expect(meaningNativeField(english, { derive }).derive).toBeUndefined();
+	});
+
 	it("AC-8.5 hides the English meaning when English is disabled", () => {
 		const off = storeOf([meaningEnField(settingsWith({ languages: { english: false } }))], english).store;
 		const on = storeOf([meaningEnField(english)], english).store;
@@ -354,5 +362,46 @@ describe("nameDuplicate", () => {
 
 	it("is no key for a blank title", () => {
 		expect(nameDuplicate({ [TITLE_FIELD]: "   " }, "note")).toEqual([]);
+	});
+});
+
+describe("translationDerivation", () => {
+	const german = settingsWith({ languages: { native: "de" } });
+	const table = { en: { 食べる: "to eat" }, de: { 食べる: "essen" } };
+	const state = (values: Record<string, Value | undefined>) => ({ mode: "create" as const, values, source: {}, context: null, facts: {} });
+
+	it("AC-8.1 suggests the English and native translation of the source field", async () => {
+		const ports = translatingPorts(german, table);
+		const en = translationDerivation({ from: "ja", to: "english" });
+		const de = translationDerivation({ from: "ja", to: "native" });
+		await expect(en.async?.(state({ ja: "食べる" }), ports)).resolves.toBe("to eat");
+		await expect(de.async?.(state({ ja: "食べる" }), ports)).resolves.toBe("essen");
+		expect(ports.calls).toEqual([
+			{ text: "食べる", to: "en" },
+			{ text: "食べる", to: "de" },
+		]);
+	});
+
+	it("depends on the source field and waits 400 ms", () => {
+		const d = translationDerivation({ from: "ja", to: "english" });
+		expect(d.deps).toEqual(["ja"]);
+		expect(d.debounceMs).toBe(400);
+	});
+
+	it("AC-8.3 leaves the field empty when Translate fails or is missing", async () => {
+		const en = translationDerivation({ from: "ja", to: "english" });
+		await expect(en.async?.(state({ ja: "未知" }), translatingPorts(german, table))).resolves.toBeUndefined();
+		await expect(en.async?.(state({ ja: "食べる" }), portsFor(german))).resolves.toBeUndefined();
+	});
+
+	it("asks nothing for a blank source, a disabled translation or no native language", async () => {
+		const ports = translatingPorts(german, table);
+		const en = translationDerivation({ from: "ja", to: "english" });
+		await expect(en.async?.(state({ ja: "  " }), ports)).resolves.toBeUndefined();
+		const off = translatingPorts(settingsWith({ languages: { native: "de" }, translate: { english: false } }), table);
+		await expect(en.async?.(state({ ja: "食べる" }), off)).resolves.toBeUndefined();
+		const noNative = translatingPorts(settingsWith(), table);
+		await expect(translationDerivation({ from: "ja", to: "native" }).async?.(state({ ja: "食べる" }), noNative)).resolves.toBeUndefined();
+		expect([...ports.calls, ...off.calls, ...noNative.calls]).toEqual([]);
 	});
 });

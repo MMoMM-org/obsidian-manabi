@@ -2,7 +2,7 @@
 
 import type { Schedule } from "../../src/core/form/store";
 import { defaultData, type Settings } from "../../src/core/settings";
-import type { ContextNote, IndexReader, Ports } from "../../src/core/types";
+import type { ContextNote, IndexReader, Ports, TranslateResult } from "../../src/core/types";
 
 type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends unknown[] ? Settings[K] : Partial<Settings[K]> | Settings[K] };
 
@@ -48,6 +48,20 @@ export const emptyIndex = { state: "ready" } as IndexReader;
 
 export function portsFor(settings: Settings): Ports {
 	return { settings, translate: { isAvailable: () => false, translate: () => Promise.resolve({ ok: false, reason: "missing" }) } };
+}
+
+/** An available Translate whose answers come from `table[to][text]`; unknown text fails. Records every call. */
+export function translatingPorts(
+	settings: Settings,
+	table: Record<string, Record<string, string>>,
+): Ports & { calls: Array<{ text: string; to: string }> } {
+	const calls: Array<{ text: string; to: string }> = [];
+	const translate = (text: string, to: string): Promise<TranslateResult> => {
+		calls.push({ text, to });
+		const value = table[to]?.[text];
+		return Promise.resolve(value === undefined ? { ok: false, reason: "error" } : { ok: true, value });
+	};
+	return { settings, calls, translate: { isAvailable: () => true, translate } };
 }
 
 export function bookContext(extra: Partial<ContextNote> = {}): ContextNote {

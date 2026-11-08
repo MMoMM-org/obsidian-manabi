@@ -47,6 +47,8 @@ interface MeaningOptions {
 	group?: Group;
 	/** Kind label from the language name, e.g. `Meaning (English)`. */
 	label?: (language: string) => string;
+	/** E.g. a translation suggestion; dropped while the field is hidden. */
+	derive?: Derivation;
 }
 
 function meaningField(id: string, language: string, shown: boolean, opts: MeaningOptions): FieldDef {
@@ -57,6 +59,7 @@ function meaningField(id: string, language: string, shown: boolean, opts: Meanin
 		modes: BOTH_MODES,
 		group: opts.group ?? "main",
 		visible: () => shown,
+		...(shown && opts.derive ? { derive: opts.derive } : {}),
 		out: { property: id, placeholder: id, omitWhenEmpty: true },
 	};
 }
@@ -171,4 +174,34 @@ export function titleOf(v: Readonly<Record<string, Value | undefined>>): string 
 export function nameDuplicate(v: Readonly<Record<string, Value | undefined>>, kind: KindId): DupKey[] {
 	const value = titleOf(v);
 	return value === "" ? [] : [{ space: "name", value, kinds: [kind] }];
+}
+
+/** SDD runtime flow: translation suggestions wait for typing to pause. */
+export const TRANSLATION_DEBOUNCE_MS = 400;
+
+/** Target language code, "" while that language or its translation is off. */
+function translationTarget(to: "english" | "native", settings: Settings): string {
+	const { languages, translate } = settings;
+	if (to === "english") return languages.english && translate.english ? "en" : "";
+	return translate.native ? languages.native : "";
+}
+
+/**
+ * Translate suggestion for the English or native field from `from` (AC-8.1).
+ * Asks only while that language and its translation setting are on; any
+ * failure (missing, timeout, error) leaves the field empty (AC-8.3).
+ */
+export function translationDerivation(opts: { from: string; to: "english" | "native" }): Derivation {
+	return {
+		deps: [opts.from],
+		debounceMs: TRANSLATION_DEBOUNCE_MS,
+		async: async (s, ports) => {
+			const source = s.values[opts.from];
+			if (typeof source !== "string" || source.trim() === "") return undefined;
+			const target = translationTarget(opts.to, ports.settings);
+			if (target === "" || !ports.translate.isAvailable()) return undefined;
+			const result = await ports.translate.translate(source.trim(), target);
+			return result.ok ? result.value : undefined;
+		},
+	};
 }
