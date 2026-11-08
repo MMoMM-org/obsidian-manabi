@@ -76,7 +76,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests; mutation ≥ 90 % for aliases and flashcard
   5. Success: alias maintenance `[ref: PRD/AC-10.8]`; exactly one card line `[ref: PRD/AC-9.1]`; review data kept `[ref: PRD/AC-9.4]`; sentence line order and icons `[ref: PRD/AC-12.2]`
 
-- [ ] **T2.6 Template engine, help header, hash, status, diff** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.6 Template engine, help header, hash, status, diff** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Examples/Frontmatter generation]`; `[ref: SDD/Complex Logic]` (status table); `[ref: SDD/ADR-5]`, `[ref: SDD/ADR-8]`
   2. Test: engine takes a plain list of system keys and placeholder definitions as parameters (no `kinds/` import); known placeholders substituted; unknown `{{x}}` left as written and reported; `{{constructor}}` / `{{__proto__}}` unknown; `{{#if x}}` sections; leaf substitution keeps arrays typed; frontmatter parse error surfaces as `TemplateError`; property type rules (lists, numbers, enums, code patterns, `[[…]]` links) reported as `template-property`; system keys injected and deduplicated; help comment generated per kind and stripped; ≥ 50 hostile strings round-trip (with `yaml` as the test Yaml port; `stringifyYaml` itself pinned in T4.4); canonical hash ignores CRLF/BOM/one trailing newline/NFD but not trailing spaces; status decision for every row of the SDD table incl. missing manifest entry = modified; skipped hash suppresses offer; line diff output
