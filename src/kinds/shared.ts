@@ -13,6 +13,7 @@ import { toRomaji } from "../core/romaji";
 import { PROP } from "../core/schema";
 import type { Settings } from "../core/settings";
 import type { Derivation, DupKey, FieldBase, FieldDef, FormState, KindId, Value } from "../core/types";
+import type { Values } from "./types";
 
 export const TITLE_FIELD = "title";
 
@@ -156,7 +157,7 @@ export function splitVariants(v: Value | undefined): string[] {
 }
 
 /** Contributed aliases of the fields whose Output has `alias` (ADR-11); `multi` values count per variant. */
-export function fieldAliases(fields: readonly FieldDef[], values: Readonly<Record<string, Value | undefined>>): string[] {
+export function fieldAliases(fields: readonly FieldDef[], values: Values): string[] {
 	const title = values[TITLE_FIELD];
 	const sources = fields
 		.filter((f) => f.out?.alias === true)
@@ -170,12 +171,12 @@ export function textValue(v: unknown): string {
 }
 
 /** The trimmed title, "" when missing; the filename of title-named kinds. */
-export function titleOf(v: Readonly<Record<string, Value | undefined>>): string {
+export function titleOf(v: Values): string {
 	return textValue(v[TITLE_FIELD]);
 }
 
 /** One type-wide name key, none for an empty title. */
-export function nameDuplicate(v: Readonly<Record<string, Value | undefined>>, kind: KindId): DupKey[] {
+export function nameDuplicate(v: Values, kind: KindId): DupKey[] {
 	const value = titleOf(v);
 	return value === "" ? [] : [{ space: "name", value, kinds: [kind] }];
 }

@@ -19,7 +19,8 @@ import type {
 	Value,
 } from "../core/types";
 
-type Values = Record<string, Value | undefined>;
+/** Form values as kinds read them; never mutated. */
+export type Values = Readonly<Record<string, Value | undefined>>;
 
 export interface FormSpec {
 	id: string;

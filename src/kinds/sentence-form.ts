@@ -10,11 +10,9 @@ import { kanaAssist } from "../core/romaji";
 import { PROP } from "../core/schema";
 import { sentenceLines } from "../core/sentence";
 import type { Settings } from "../core/settings";
-import type { Derivation, FieldBase, FieldDef, FormState, Value } from "../core/types";
+import type { Derivation, FieldBase, FieldDef, FormState } from "../core/types";
 import { meaningEnField, meaningNativeField, romajiDerivation, romajiField, textValue, translationDerivation } from "./shared";
-import type { FormSpec } from "./types";
-
-type Values = Readonly<Record<string, Value | undefined>>;
+import type { FormSpec, Values } from "./types";
 
 export const SENTENCE_FORM_ID = "sentence";
 export const JAPANESE_FIELD = "ja";

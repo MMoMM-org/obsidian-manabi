@@ -12,9 +12,7 @@ import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Readonly<Record<string, Value | undefined>>;
+import type { NoteKind, Values } from "./types";
 
 export const BOOK_PREVIEW_FIELD = "preview";
 const BOTH: FieldDef["modes"] = ["create", "edit"];

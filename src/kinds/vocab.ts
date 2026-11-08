@@ -25,9 +25,7 @@ import {
 	titleOf,
 	translationDerivation,
 } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Readonly<Record<string, Value | undefined>>;
+import type { NoteKind, Values } from "./types";
 
 export const VOCAB_TYPE_FIELD = "type";
 export const FLASHCARD_FIELD = "add_flashcard";

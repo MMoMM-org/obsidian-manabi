@@ -9,12 +9,10 @@ import { isEmptyValue } from "../core/form/store";
 import { PROP, bookTag, chapterTag, kindTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
-import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
+import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
 import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Readonly<Record<string, Value | undefined>>;
+import type { NoteKind, Values } from "./types";
 
 export const BOOK_FOLDER_FIELD = "book_folder";
 export const EXERCISE_PREVIEW_FIELD = "preview";

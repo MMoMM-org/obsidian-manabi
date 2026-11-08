@@ -12,9 +12,7 @@ import { nk, tagKey } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
 import { TITLE_FIELD, descriptionField, textValue, titleField } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Readonly<Record<string, Value | undefined>>;
+import type { NoteKind, Values } from "./types";
 
 export const CHAPTER_PREVIEW_FIELD = "preview";
 const WHOLE_NUMBER = /^\d+$/;

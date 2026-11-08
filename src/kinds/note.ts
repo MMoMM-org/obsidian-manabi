@@ -13,9 +13,7 @@ import type { Settings } from "../core/settings";
 import { nfc, nk, tagKey } from "../core/text";
 import type { FieldDef, FormState, IndexReader, Problem, Value } from "../core/types";
 import { descriptionField, nameDuplicate, titleField, titleOf } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Record<string, Value | undefined>;
+import type { NoteKind, Values } from "./types";
 
 export const NOTE_SUBTAG_FIELD = "subtag";
 export const NOTE_FOLDER_FIELD = "folder";

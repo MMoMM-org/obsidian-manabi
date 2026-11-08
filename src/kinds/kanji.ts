@@ -15,9 +15,7 @@ import { nfc } from "../core/text";
 import type { ContextNote, FieldBase, FieldDef, KindRequest, Problem, Value } from "../core/types";
 import type { KindFactory } from "./registry";
 import { TITLE_FIELD, descriptionField, descriptionSourceField, meaningEnField, meaningNativeField, textValue, titleField, translationDerivation } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Record<string, Value | undefined>;
+import type { NoteKind, Values } from "./types";
 
 export const ON_ROWS_FIELD = "on_reading_rows";
 export const KUN_ROWS_FIELD = "kun_reading_rows";

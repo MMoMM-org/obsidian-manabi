@@ -12,9 +12,7 @@ import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { TITLE_FIELD, descriptionField, nameDuplicate, titleField, titleOf } from "./shared";
-import type { NoteKind } from "./types";
-
-type Values = Record<string, Value | undefined>;
+import type { NoteKind, Values } from "./types";
 
 const CODE = PROP.collectionCode;
 const PATTERN_HINT = "Use lowercase letters, digits and hyphens.";
