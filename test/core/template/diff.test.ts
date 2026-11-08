@@ -35,6 +35,13 @@ describe("lineDiff", () => {
 	});
 });
 
+/**
+ * Wall-clock bound that survives CPU load: the dev container is throttled to
+ * 2 CPUs per 100 ms period, so a busy run stalls for whole periods
+ * (docs/ai/memory/troubleshooting.md). The bounded diff needs tens of ms.
+ */
+const LOAD_PROOF_MS = 2000;
+
 const numbered = (n: number, prefix = "line"): string[] => Array.from({ length: n }, (_, i) => `${prefix} ${i}`);
 
 describe("lineDiff on large files", () => {
@@ -45,24 +52,27 @@ describe("lineDiff on large files", () => {
 		expect(out).toEqual([...head.map(same), del("old"), add("new"), ...tail.map(same)]);
 	});
 
-	it("diffs a 5k-line file with a few edits exactly and quickly", () => {
-		const before = numbered(5000);
+	it("diffs a 50k-line file with a few edits exactly and quickly", () => {
+		// Myers on the trimmed middle takes a few ms here. A quadratic middle needs
+		// 50k x 50k = 2.5e9 steps: many seconds, or a table too large to allocate.
+		const size = 50_000;
+		const before = numbered(size);
 		const after = [...before];
-		after.splice(4990, 1, "edited 4990");
-		after.splice(2500, 0, "inserted");
+		after.splice(size - 10, 1, "edited");
+		after.splice(size / 2, 0, "inserted");
 		after.splice(10, 1);
 		const started = performance.now();
 		const out = lineDiff(before.join("\n"), after.join("\n"));
-		expect(performance.now() - started).toBeLessThan(500);
+		expect(performance.now() - started).toBeLessThan(LOAD_PROOF_MS);
 		const expected: DiffLine[] = [
 			...before.slice(0, 10).map(same),
 			del("line 10"),
-			...before.slice(11, 2500).map(same),
+			...before.slice(11, size / 2).map(same),
 			add("inserted"),
-			...before.slice(2500, 4990).map(same),
-			del("line 4990"),
-			add("edited 4990"),
-			...before.slice(4991).map(same),
+			...before.slice(size / 2, size - 10).map(same),
+			del(`line ${size - 10}`),
+			add("edited"),
+			...before.slice(size - 9).map(same),
 		];
 		expect(out).toEqual(expected);
 	});
@@ -72,7 +82,7 @@ describe("lineDiff on large files", () => {
 		const after = numbered(3000).flatMap((line) => [line, `new ${line}`]);
 		const started = performance.now();
 		const out = lineDiff(before.join("\n"), after.join("\n"));
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(performance.now() - started).toBeLessThan(LOAD_PROOF_MS);
 		expect(out).toEqual([...before.map(del), ...after.map(add)]);
 	});
 
