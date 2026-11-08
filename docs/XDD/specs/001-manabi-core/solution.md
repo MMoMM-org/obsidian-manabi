@@ -224,7 +224,7 @@ Build:   npm run build          # tsc --noEmit + esbuild production → build/
 Coverage: npm run test:coverage   # needs @vitest/coverage-v8
 Mutation: npm run test:mutation   # Stryker, vitest runner (needs Node 22+)
 Mutation: npm run test:mutation:core     # src/core/** only, break 85 (stryker.core.config.mjs)
-Mutation: npm run test:mutation:modules  # romaji, aliases, flashcard, template/engine, break 90
+Mutation: npm run test:mutation:modules  # romaji, codes, aliases, flashcard, template/engine, break 90
 Perf:     npm run test:perf       # vitest --mode perf: budgets in test/perf only
 ```
 
@@ -388,6 +388,8 @@ graph LR
 ├── esbuild.shared.mjs                 # NEW (T1.1/T1.4): charset utf8, loaders, pluginBuildOptions shared by build and bundle scan
 ├── vitest.config.ts                   # MODIFY: md-as-text plugin, projects (node/jsdom, `extends: true`), coverage thresholds
 ├── stryker.config.mjs                 # NEW: mutation testing (vitest runner) for core/ and kinds/
+├── stryker.core.config.mjs            # NEW (T2.11): extends stryker.config.mjs; src/core/** gate, break 85
+├── stryker.modules.config.mjs         # NEW (T2.11): extends stryker.config.mjs; 90 % module gate (romaji, codes, aliases, flashcard, template/engine)
 ├── package.json                       # MODIFY: deps, scripts test:mutation, test:perf, typecheck incl. tsconfig.test.json, lint --max-warnings 0
 ├── docs/live-testing.md               # NEW: how to run the live suite
 ├── manifest.json                      # MODIFY: minAppVersion 1.13.1

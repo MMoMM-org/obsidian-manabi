@@ -128,7 +128,7 @@ When implementation requires changes from the specification:
 npm test                    # vitest: unit (node) + mock integration (jsdom)
 npm run test:mutation       # Stryker (Node 22+)
 npm run test:mutation:core  # Stryker on src/core/** only, break 85
-npm run test:mutation:modules # Stryker on the 90 % modules (romaji, aliases, flashcard, template/engine), break 90
+npm run test:mutation:modules # Stryker on the 90 % modules (romaji, codes, aliases, flashcard, template/engine), break 90
 npm run test:perf           # performance budgets (--mode perf)
 npm run test:coverage       # with per-glob thresholds
 npm run test:live           # live Obsidian via CDP (Phase 7)
