@@ -147,6 +147,23 @@ describe("patch", () => {
 		]);
 	});
 
+	it("re-resolves the winner of a key with three owners after each patch", () => {
+		const trie = buildTrie([
+			{ path: "b.md", terms: [{ key: "食べ", source: "alias" }] },
+			{ path: "m.md", terms: [{ key: "食べ", source: "title" }] },
+			{ path: "a.md", terms: [{ key: "食べ", source: "alias" }] },
+		]);
+		const winner = (): string | undefined => scan("食べ", trie)[0]?.target;
+		expect(winner()).toBe("m.md");
+		trie.removeNote("m.md");
+		expect(winner()).toBe("a.md");
+		trie.removeNote("a.md");
+		expect(winner()).toBe("b.md");
+		trie.setNote("0.md", [{ key: "食べ", source: "alias" }]);
+		expect(winner()).toBe("0.md");
+		expect(trie.keyCount).toBe(1);
+	});
+
 	it("falls back to the next owner of an equal key", () => {
 		const trie = buildTrie([
 			{ path: "a.md", terms: [{ key: "食べ", source: "alias" }] },

@@ -91,6 +91,10 @@ describe("cursorLineRanges", () => {
 		expect(cursorLineRanges(text, selections)).toEqual(expected);
 	});
 
+	it("a cursor at 0 before a leading newline holds the empty first line", () => {
+		expect(cursorLineRanges("\nab", [{ from: 0, to: 0 }])).toEqual([{ from: 0, to: 0 }]);
+	});
+
 	it("handles CRLF line ends", () => {
 		expect(cursorLineRanges("ab\r\ncd", [{ from: 1, to: 1 }])).toEqual([{ from: 0, to: 2 }]);
 	});
@@ -128,6 +132,7 @@ describe("includedRanges", () => {
 		["exclusion beyond the span", [{ from: -5, to: 1 }, { from: 9, to: 20 }], [{ from: 1, to: 9 }]],
 		["everything excluded", [{ from: 0, to: 10 }], []],
 		["exclusion outside the span", [{ from: 20, to: 30 }], [{ from: 0, to: 10 }]],
+		["zero-width exclusion does not split", [{ from: 5, to: 5 }], [{ from: 0, to: 10 }]],
 	])("%s", (_name, excluded, expected) => {
 		expect(includedRanges({ from: 0, to: 10 }, excluded)).toEqual(expected);
 	});

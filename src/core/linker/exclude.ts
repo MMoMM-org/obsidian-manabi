@@ -48,7 +48,7 @@ export function syntaxNodeRanges(
 }
 
 function lineStart(text: string, pos: number): number {
-	return text.lastIndexOf("\n", pos - 1) + 1;
+	return pos === 0 ? 0 : text.lastIndexOf("\n", pos - 1) + 1;
 }
 
 /** End of the line holding `pos`, before its `\n` or `\r\n`. */
@@ -78,9 +78,9 @@ export function frontmatterRange(text: string): Range | null {
 	return null;
 }
 
-/** `span` minus the union of `excluded`, in order. */
+/** `span` minus the union of `excluded`, in order; zero-width exclusions are ignored. */
 export function includedRanges(span: Range, excluded: readonly Range[]): Range[] {
-	const sorted = [...excluded].sort((a, b) => a.from - b.from);
+	const sorted = excluded.filter((r) => r.to > r.from).sort((a, b) => a.from - b.from);
 	const out: Range[] = [];
 	let pos = span.from;
 	for (const range of sorted) {
