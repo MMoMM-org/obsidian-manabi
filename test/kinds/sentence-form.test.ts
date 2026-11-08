@@ -52,6 +52,22 @@ describe("sentence form fields", () => {
 		]);
 	});
 
+	it("uses one main group with text inputs, a toggle and a read-only preview", () => {
+		const spec = sentenceForm(german);
+		expect(spec.fields.map((f) => [f.id, f.type, f.group])).toEqual([
+			[JAPANESE_FIELD, "text", "main"],
+			[READING_FIELD, "text", "main"],
+			[PROP.meaningNative, "text", "main"],
+			[PROP.meaningEn, "text", "main"],
+			[PROP.romaji, "text", "main"],
+			[INCLUDE_READING_FIELD, "toggle", "main"],
+			[PREVIEW_FIELD, "readonly", "main"],
+		]);
+		expect(spec.fields.find((f) => f.id === INCLUDE_READING_FIELD)?.help).toBe(
+			"Only available when a reading is entered. Order and icons come from the settings.",
+		);
+	});
+
 	it("AC-12.1 is pre-filled with the selection and requires the Japanese sentence", () => {
 		const { store, field, value } = form({ values: { [JAPANESE_FIELD]: KANJI_SENTENCE } });
 		expect(value(JAPANESE_FIELD)).toBe(KANJI_SENTENCE);

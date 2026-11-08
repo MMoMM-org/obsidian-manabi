@@ -22,6 +22,8 @@ export default {
 	ignorePatterns: [
 		"/claude-docker/",
 		"/claude-docker-home/",
+		// Local MCP config, unreadable inside the Claude Code host sandbox (EPERM on copy).
+		"/.mcp.json",
 		"/build/",
 		"/coverage/",
 		"/reports/",
