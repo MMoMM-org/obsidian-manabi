@@ -107,7 +107,7 @@ When implementation requires changes from the specification:
 **Specification**:
 
 - `docs/XDD/specs/001-manabi-core/requirements.md` - Product Requirements (22 features, 113 ACs; AC-N.k = Feature N, bullet k)
-- `docs/XDD/specs/001-manabi-core/solution.md` - Solution Design (14 ADRs, schema, interfaces, EARS criteria)
+- `docs/XDD/specs/001-manabi-core/solution.md` - Solution Design (15 ADRs, schema, interfaces, EARS criteria)
 - `docs/XDD/specs/001-manabi-core/research.md` - Source-vault inventory, platform and integration findings
 - `docs/XDD/specs/001-manabi-core/README.md` - Decisions Log (binding)
 - `src/CLAUDE.md`, `test/CLAUDE.md` - TDD and mock conventions

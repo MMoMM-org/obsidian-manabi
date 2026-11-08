@@ -8,14 +8,14 @@
 | **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-11-07 |
+| **Last Updated** | 2026-11-08 |
 
 ## Documents
 
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
-| solution.md | completed | 14 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
+| solution.md | completed | 15 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
 | mockups/ | in_progress | Clickable prototype v3 (15 screens, 68 states); approved 2026-11-07 |
 | plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
 
@@ -81,6 +81,12 @@
 | 2026-11-08 | T2.6: book/chapter/collection code patterns are injected by the caller as `pattern` rules; diff uses Myers with a 4M-cell trace budget and a coarse fallback | Patterns live in core/codes.ts; one side of the diff is an arbitrary vault file. T4.4 must pass the code rules |
 | 2026-11-08 | T2.5 escalated opus → opus@max after two consecutive code-quality FAILs (flaky 50 ms timing asserts) | Model ladder rule (two FAILs at the same rung). Root cause: container CPU quota 2 CPUs per 100 ms period; recorded in docs/ai/memory/troubleshooting.md |
 | 2026-11-08 | T2.11: per-glob Stryker gates use config files (`stryker.core.config.mjs` break 85, `stryker.modules.config.mjs` break 90 for romaji, codes, aliases, flashcard, template engine) instead of per-run CLI flags; coverage thresholds stay aggregate per glob (no `perFile`) | Stryker 10 has no `--thresholds.*` CLI flag; the SDD states coverage targets per glob. Phase 2 result: core coverage 99.85 % lines / 97.9 % branches, Stryker core 92.9 %, every 90 % module ≥ 97.3 %. Files without their own target (trie 82, form/store 79, diff 83, hash 88, overview 86) are noted for later hardening |
+| 2026-11-08 | Keyboard: plain Enter in a single-line form field never submits; `keyAction` returns `next` (focus moves to the next field); only Cmd/Ctrl+Enter submits; the primary "Create ⌘↵" button stays visible as the explicit submit (approved mockup); field-local Enter actions stay with the view (e.g. the tag picker's "new tag" row). SDD Interaction Design and AC-18.2 updated | User decision |
+| 2026-11-08 | `CardReplaceResult` aligned to the core result convention: `{ok:true, value: text} \| {ok:false, reason: "card-not-found" \| "card-ambiguous"}` | User decision; one result shape across core. NoteEditor maps `reason` to ErrorCode |
+| 2026-11-08 | Core lint rule: `src/core` must not import `kinds/`, `services/`, `ui/` or `adapters/` (relative); lint-enforced alongside the `obsidian` ban | User decision; enforced in eslint.config.mts |
+| 2026-11-08 | Last chapter (overview) = chapter tag of the newest study note that has a chapter tag; accepted refinement of AC-14.1 (SDD AC-14.1 updated) | User decision: a newer untagged note must not blank the home view |
+| 2026-11-08 | Accepted refinements: 々/〻 do not count as kanji; book-code family uses Latin letters and digits only (fallback `Bk`), collection-code fallback `collection`; `replaceCardLine` throws on a multi-line `newLine` (caller bug); Phase 4 adds a combined index + trie patch < 5 ms budget test | User decision (Phase 2 drift check) |
+| 2026-11-08 | Phase 2 drift check: SDD, plan and memory synced with the Phase 2 code (15 ADRs, ADR-14/15 order, romaji NFKC scope, `kanaAssist`, template status table, injected ports, supporting types); downstream tasks T3.2, T3.6, T4.1, T4.4–T4.6, T5.1, T5.6, T6.2, T6.4 updated | Drift check before Phase 3 |
 
 ## Context
 

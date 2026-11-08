@@ -35,7 +35,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [ ] **T4.1 Plugin shim and adapters** `[activity: integration]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-13]`; `[ref: SDD/Integration Points]`; research.md §3
-  2. Test: shim returns null when `app.plugins` is absent or malformed and when a plugin is disabled; Translate: `canTranslate` as property or function, timeout → `{ok:false, reason:"timeout"}`, status ≥ 400 / throw / empty → error, `detect` never called; SR settings read with fallbacks `:::` / `:=:` / `ankikaado` (`#` stripped); Virtual Linker detection by `enabledPlugins`
+  2. Test: shim returns null when `app.plugins` is absent or malformed and when a plugin is disabled; Translate: `canTranslate` as property or function, timeout → `{ok:false, reason:"timeout"}`, status ≥ 400 / throw / empty → error, `detect` never called; SR settings read with fallbacks `:::` / `:=:` / `ankikaado` (`#` stripped); confirm the `flashcards.followSr` default (T2.2 set `false`) and record the decision; Virtual Linker detection by `enabledPlugins`
   3. Implement: `src/adapters/PluginShim.ts`, `TranslateAdapter.ts`, `SrSettings.ts`
   4. Validate: unit tests with fake plugin registry
   5. Success: suggestions when available `[ref: PRD/AC-8.1]`; missing/failing/slow never blocks `[ref: PRD/AC-8.3]`; SR separators and tag `[ref: PRD/AC-9.2]`; Virtual Linker detection `[ref: PRD/AC-10.6]`
@@ -59,7 +59,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [ ] **T4.4 TemplateStore and bundled templates** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-5]`, `[ref: SDD/ADR-8]`; `[ref: SDD/Complex Logic]` (status); `[ref: PRD/Feature 15, 16, 21]`; source vault templates (read-only) for layouts
-  2. Test: vault template used when present, bundled default + restore notice otherwise; render produces valid frontmatter via `parseYaml`/`stringifyYaml`; property type violations abort with `template-property` (pin quoting of `no`, `null`, `~`, `1e3`, numeric titles; add quoting guard if needed); "Open template" / "Use default once" error path; Validate report per template; status list default / modified / update / missing; Update in place re-verifies inside `vault.process`; `.new.md`, diff, skip, restore; one notice per plugin version when updates exist and notices are on; placeholder catalogue per template; kanji template places readings before the first heading; SR card-pattern scan over every bundled template finds only the intended card line
+  2. Test: vault template used when present, bundled default + restore notice otherwise; render produces valid frontmatter via `parseYaml`/`stringifyYaml`; property type violations abort with `template-property` (pin quoting of `no`, `null`, `~`, `1e3`, numeric titles; add quoting guard if needed); "Open template" / "Use default once" error path; Validate report per template; status list default / modified / update / missing; Update in place re-verifies inside `vault.process`; `.new.md`, diff, skip, restore; one notice per plugin version when updates exist and notices are on; placeholder catalogue per template; kanji template places readings before the first heading; SR card-pattern scan over every bundled template finds only the intended card line; render passes `BASE_PROPERTY_RULES` plus `pattern` rules built from core/codes (`BOOK_CODE_PATTERN` for `book_code`, `COLLECTION_CODE_PATTERN` for `collection_code`, a chapter-code pattern for `chapter_code`, added to core/codes); a rendered note with a bad `book_code` aborts with `template-property` and writes nothing
   3. Implement: `src/services/TemplateStore.ts`; `src/assets/templates/{vocab,kanji,grammar,collection,note,book,chapter,exercise,home}.md` using `manabi-*` blocks and callouts
   4. Validate: mock integration tests
   5. Success: `[ref: PRD/AC-15.1]` `[ref: PRD/AC-15.4]` `[ref: PRD/AC-15.6]` `[ref: PRD/AC-16.1]` `[ref: PRD/AC-16.2]` `[ref: PRD/AC-16.3]` `[ref: PRD/AC-16.4]` `[ref: PRD/AC-16.5]` `[ref: PRD/AC-9.3]` `[ref: PRD/AC-4.2]`; catalogue for Insert placeholder `[ref: PRD/AC-21.1]`
@@ -68,14 +68,14 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 
   1. Prime: `[ref: SDD/Complex Logic]` (NoteCreator); `[ref: SDD/ADR-6]`; `[ref: SDD/Error Handling]`
   2. Test: happy path writes folders → companions → primary and applies patches; preflight collision aborts before the first write; "Create anyway" saves with ` 2`; fault injection at every write position of an 8-file plan leaves no artefacts (or reports leftovers); pre-existing items never touched; template error writes nothing; unknown-placeholder warnings returned; kanji companions created without dialogs, meanings pre-filled from Translate for the single character when available, and listed; `next_chapter` patched; `linker-include` and card line present; no romaji generated when disabled and nothing backfilled
-  3. Implement: `src/services/NoteCreator.ts`
+  3. Implement: `src/services/NoteCreator.ts`, consuming `buildCreatePlan` / `missingFolders` from `core/plan.ts` (no own plan type)
   4. Validate: mock integration tests with FakeVault `failNext`
   5. Success: `[ref: PRD/AC-2.6]` `[ref: PRD/AC-2.8]` `[ref: PRD/AC-2.9]` `[ref: PRD/AC-4.4]` `[ref: PRD/AC-6.4]` `[ref: PRD/AC-7.8]` `[ref: PRD/AC-9.1]` `[ref: PRD/AC-10.7]` `[ref: PRD/AC-15.3]` `[ref: PRD/AC-15.5]`
 
 - [ ] **T4.6 NoteEditor** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-7]`; `[ref: PRD/Feature 11, 12]`
-  2. Test: open returns current values from the cache (romaji kept although disabled) or read-only for `handsoff`; save changes only managed frontmatter, body untouched unless card update ticked; card update preserves `<!--SR:…-->`, ambiguity → "not updated"; managed-field change since open → conflict, Overwrite/Reload paths; `handsoff` added after open respected inside callback; aliases updated by contributed diff; sentence lines inserted at the cursor
+  2. Test: open returns current values from the cache (romaji kept although disabled) or read-only for `handsoff`; save changes only managed frontmatter, body untouched unless card update ticked; card update preserves `<!--SR:…-->`, ambiguity → "not updated"; `replaceCardLine`'s `{ok:false, reason}` maps to ErrorCode `card-not-found` / `card-ambiguous`; managed-field change since open → conflict, Overwrite/Reload paths; `handsoff` added after open respected inside callback; aliases updated by contributed diff; sentence lines inserted at the cursor
   3. Implement: `src/services/NoteEditor.ts`
   4. Validate: mock integration tests
   5. Success: `[ref: PRD/AC-11.1]` `[ref: PRD/AC-11.4]` `[ref: PRD/AC-11.6]` `[ref: PRD/AC-10.8]` `[ref: PRD/AC-10.9]` `[ref: PRD/AC-9.4]` `[ref: PRD/AC-12.2]` `[ref: PRD/AC-7.7]`
@@ -90,4 +90,4 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 
 - [ ] **T4.8 Phase Validation** `[activity: validate]`
 
-  - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; guard test confirms `app.plugins` only in PluginShim. Commit.
+  - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; perf test: one incremental note update (index upsert + linker trie patch combined) < 5 ms `[ref: SDD/Quality Requirements/Performance]`; guard test confirms `app.plugins` only in PluginShim. Commit.

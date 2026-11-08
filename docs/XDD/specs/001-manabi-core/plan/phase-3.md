@@ -24,6 +24,8 @@ phase: 3
 **Dependencies**:
 - Phase 2 (`core/schema`, `kana`, `codes`, `romaji`, `form/store`).
 
+**Test conventions** (all form-store tests in T3.1–T3.6): `createFormStore` takes an injected `schedule`; tests pass a deterministic fake `Schedule` (manual clock), never real timers. The view injects window-bound timers (`activeWindow`) in T5.1.
+
 ---
 
 ## Tasks
@@ -41,7 +43,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
 - [ ] **T3.2 Vocab kind** `[activity: domain-modeling]`
 
   1. Prime: `[ref: PRD/Feature 3]`; `[ref: PRD/Detailed Feature Specifications]` (business rules 1–7); `[ref: SDD/Data Storage Changes]` (vocab row)
-  2. Test: type segmented with remembered last type; reading visible + required iff title has kanji, `reading = title` for kana titles; kana-assist derivation on the reading field when enabled; reading becomes a contributed alias when it differs from the title; advanced group = description, flashcard toggle + preview; romaji derived from reading/title; verb class options with display labels and Unknown omitting the property; adjective class i/na; per-kanji companion toggles only for kanji without a kanji note; description = native if preferred or English disabled; flashcard front/back; `linker-include` + card tag; edit mode shows 6 verb / 9 adjective `multi` fields with labels (English expression + Japanese form name/pattern), none otherwise; comma variants contributed to aliases; `kanji_form` contributes aliases; type change swaps kind tag and returns the keep-forms prompt
+  2. Test: type segmented with remembered last type; reading visible + required iff title has kanji, `reading = title` for kana titles; kana-assist derivation on the reading field when enabled; reading becomes a contributed alias when it differs from the title; advanced group = description, flashcard toggle + preview; romaji derived from reading/title, and a `toRomaji` `{ok:false}` result (`kanji`, `empty`, `unsupported`) leaves romaji empty without an error (one shared romaji derivation in `kinds/shared.ts`, reused by T3.6); verb class options with display labels and Unknown omitting the property; adjective class i/na; per-kanji companion toggles only for kanji without a kanji note; description = native if preferred or English disabled; flashcard front/back; `linker-include` + card tag; edit mode shows 6 verb / 9 adjective `multi` fields with labels (English expression + Japanese form name/pattern), none otherwise; comma variants contributed to aliases; `kanji_form` contributes aliases; type change swaps kind tag and returns the keep-forms prompt
   3. Implement: `src/kinds/vocab.ts`
   4. Validate: unit tests through the form store with a fake `IndexReader`
   5. Success: `[ref: PRD/AC-3.1]` `[ref: PRD/AC-3.2]` `[ref: PRD/AC-3.3]` `[ref: PRD/AC-3.4]` `[ref: PRD/AC-3.5]` `[ref: PRD/AC-3.6]` `[ref: PRD/AC-3.7]` `[ref: PRD/AC-11.2]` `[ref: PRD/AC-11.3]` `[ref: PRD/AC-11.5]`
@@ -73,7 +75,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
 - [ ] **T3.6 Example-sentence form spec** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: PRD/Feature 12]`; `[ref: SDD/Directory Map]` (`kinds/sentence-form.ts`)
-  2. Test: fields Japanese, optional kana reading, native, English (suggested), romaji (derived from the reading only); kanji sentence without reading leaves romaji empty; "Insert reading line" only offered when a reading exists; output lines via `core/sentence`
+  2. Test: fields Japanese, optional kana reading, native, English (suggested), romaji (derived from the reading only, via the shared romaji derivation from T3.2); kanji sentence without reading, or any other `{ok:false}` romaji result, leaves romaji empty without an error; "Insert reading line" only offered when a reading exists; output lines via `core/sentence`
   3. Implement: `src/kinds/sentence-form.ts`
   4. Validate: unit tests
   5. Success: sentence form fields `[ref: PRD/AC-12.1]`; kanji sentences not romanised `[ref: PRD/AC-12.3]`

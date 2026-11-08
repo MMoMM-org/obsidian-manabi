@@ -233,7 +233,7 @@ Perf:     npm run test:perf       # vitest --mode perf: budgets in test/perf onl
 - **Architecture Pattern:** layered, ports-and-adapters-lite inside one plugin. A **pure core** (no `obsidian` imports) holds all domain rules; **declarative NoteKind definitions** describe each note type as data; **generic services** (create, edit, templates, init, linking) interpret the definitions; a **plugin-owned VaultIndex** is the single read model; **vanilla-DOM UI** (FormView, SidePanelView, code-block views, declarative settings) renders state; **adapters** isolate optional plugins.
 - **Integration Approach:** everything hooks into Obsidian through `register*` APIs in `main.ts` (thin wiring). Notes are plain markdown with frontmatter; Manabi identifies its notes by **tags under a configurable root** (default `manabi`), never by folder.
 - **Justification:** the source vault failed in nine hand-written flows with duplicated validation, cancel and error logic. One generic form/creator driven by definitions makes those rules exist once and be unit-tested once. A pure core keeps romaji, codes, templates, aliases and matching fast to test (> 50% of ACs). An own index is required anyway by the linker and makes views cheap on 5–20k-note vaults.
-- **Key Decisions:** ADR-1…ADR-14 below.
+- **Key Decisions:** ADR-1…ADR-15 below.
 
 ## Building Block View
 
@@ -309,31 +309,32 @@ graph LR
 .
 ├── src/
 │   ├── main.ts                        # MODIFY: lifecycle wiring only (load data, build services, register views/commands/processors/extensions)
-│   ├── core/                          # NEW: pure TS, no `obsidian` import (lint-enforced)
+│   ├── core/                          # NEW: pure TS, no `obsidian` import, no relative import of kinds/ services/ ui/ adapters/ (lint-enforced)
 │   │   ├── types.ts                   # shared types: KindId, Value, Provenance, FormState, FieldDef, Output, Derivation, Problem, NoteSummary, IndexReader, supporting types
-│   │   ├── text.ts                    # NFC, matching key nk(), filename sanitiser, numbered suffix
-│   │   ├── kana.ts                    # hasKanji, isKanaOnly, isSingleKanji, uniqueKanji
-│   │   ├── romaji.ts                  # wanakana 5.3.1 + Revised-Hepburn post-processor; kana assist (toKana)
-│   │   ├── codes.ts                   # book code, chapter number/code, collection code, folder-pattern rendering
+│   │   ├── text.ts                    # NFC, matching key nk(), filename sanitiser, numbered suffix, linear oneLine() (folds line breaks to one space)
+│   │   ├── kana.ts                    # hasKanji, isKanaOnly, isSingleKanji, uniqueKanji (々/〻 are not kanji)
+│   │   ├── romaji.ts                  # toRomaji: NFKC-folded input, wanakana 5.3.1 + Revised-Hepburn post-processor; kanaAssist (wanakana IME mode: ん before a vowel needs `nn`)
+│   │   ├── codes.ts                   # book code (family: Latin letters + digits only, fallback `Bk`), chapter number/code, collection code (fallback `collection`), folder-pattern rendering; BOOK_CODE_PATTERN, COLLECTION_CODE_PATTERN
 │   │   ├── aliases.ts                 # contributed-alias merge/diff/dedupe
-│   │   ├── flashcard.ts               # build/replace the card line, keep <!--SR:…-->
-│   │   ├── sentence.ts                # example-sentence lines (order, icons)
-│   │   ├── overview.ts                # counts, recent notes, last chapter (home + side panel)
+│   │   ├── flashcard.ts               # buildCardLine / replaceCardLine only (no parser), keep <!--SR:…-->; CardReplaceResult
+│   │   ├── sentence.ts                # example-sentence lines (order, icons; reading line uses the fixed icon あ, READING_ICON)
+│   │   ├── overview.ts                # counts, recent notes, last chapter = newest study note with a chapter tag (home + side panel)
 │   │   ├── settings.ts                # ManabiData/Settings types, defaults, migrate()
 │   │   ├── schema.ts                  # tag root, tag/property names, tag builders, slug + tag-root validation (single source of truth)
 │   │   ├── yaml.ts                    # Yaml port interface (impl injected: parseYaml/stringifyYaml)
-│   │   ├── form/store.ts              # typed form store: values, provenance, facts, errors, derivations
-│   │   ├── form/submit-guard.ts       # shouldSubmit(event, state): IME/Enter/Mod+Enter decision
-│   │   ├── index/store.ts             # IndexStore maps, upsert/remove, diff
+│   │   ├── form/store.ts              # createFormStore: values, provenance, facts, errors, derivations; timers via injected `schedule` (popout-safe)
+│   │   ├── form/draft.ts              # parseDraft: a restored FormDraft only if v1, same spec/mode/target, well-typed values and provenance; else null
+│   │   ├── form/submit-guard.ts       # keyAction(event, ctx) → submit | next | cancel | none; shouldSubmit; IME state reducer
+│   │   ├── index/store.ts             # createIndexStore (injected `classify`), upsert/remove/rename/publish/markReady, diffSummaries, filterChange
 │   │   ├── linker/trie.ts             # trie build/patch, longest-match scan
-│   │   ├── linker/exclude.ts          # range exclusion (syntax nodes, cursor lines, frontmatter)
-│   │   ├── plan.ts                    # CreatePlan types + pure planner helpers
+│   │   ├── linker/exclude.ts          # EXCLUDED_NODE_PATTERNS, syntaxNodeRanges, cursorLineRanges, frontmatterRange, includedRanges, linkMatches
+│   │   ├── plan.ts                    # CreatePlan types, buildCreatePlan, missingFolders
 │   │   └── template/
-│   │       ├── engine.ts              # {{x}} / {{#if x}}…{{/if}}, unknown detection, leaf substitution
+│   │       ├── engine.ts              # {{x}} / {{#if x}}…{{/if}}, unknown detection, leaf substitution; property rules injected (BASE_PROPERTY_RULES + caller `pattern` rules for codes)
 │   │       ├── header.ts              # generate/strip the help comment
 │   │       ├── hash.ts                # canonicalise + SHA-256 (crypto.subtle, pure fallback)
-│   │       ├── status.ts              # template status decision table
-│   │       └── diff.ts                # line diff for "View differences"
+│   │       ├── status.ts              # decideTemplateStatus: template status decision table (+ newerAvailable, adoptHash)
+│   │       └── diff.ts                # lineDiff for "View differences": Myers, 4M-cell trace budget, coarse fallback beyond it
 │   ├── kinds/                         # NEW: declarative NoteKind definitions
 │   │   ├── types.ts                   # NoteKind, FormSpec (field types come from core/types.ts)
 │   │   ├── registry.ts                # all kinds + classify(tags, props, root)
@@ -431,7 +432,7 @@ No database. Two stores: **notes in the vault** (schema below) and **`data.json`
 | chapter | `R/chapter` | `R/book/<code>`, `R/chapter/<code>` (own) | `book` (`"[[…]]"`), `book_code`, `chapter_no` (number), `chapter_code`, `description`, `aliases`, copied `banner*`, `created` |
 | exercise | `R/exercise` | `R/book/<code>`, `R/chapter/<code>` | `chapter` (`"[[…]]"`), `book_code`, `chapter_code`, `description`, `aliases`, copied `banner*`, `created` |
 
-Other tags written: `linker-include` on vocab, kanji, grammar (Virtual Linker compatibility, AC-10.7); the flashcard tag (`ankikaado` or SR's) on vocab/kanji when flashcards are on. Display labels: `verb_class` shows "Godan (u-verb)", "Ichidan (ru-verb)", "Irregular (suru/kuru)", "Unknown". Forms with one value are written as a scalar, several as a list; readers accept both. `reading` (when it differs from the title), `kanji_form` values and all `forms_*` values are contributed to `aliases`.
+Other tags written: `linker-include` on vocab, kanji, grammar (Virtual Linker compatibility, AC-10.7); the flashcard tag (`ankikaado` or SR's) on vocab/kanji when flashcards are on. Other tags read: `handsoff` (`HANDSOFF_TAG`, set by the user, never written by Manabi) marks a note Manabi never writes to (AC-10.9); it sets `NoteSummary.handsoff`. Display labels: `verb_class` shows "Godan (u-verb)", "Ichidan (ru-verb)", "Irregular (suru/kuru)", "Unknown". Forms with one value are written as a scalar, several as a list; readers accept both. `reading` (when it differs from the title), `kanji_form` values and all `forms_*` values are contributed to `aliases`.
 
 **Classification** (`kinds/registry.ts`): first exact match on kind tags `R/vocab/*`, `R/kanji`, `R/grammar`, `R/collection`, `R/book`, `R/chapter`, `R/exercise`, `R/note` or `R/note/*`; else `null` (not a Manabi note). Notes inside the template folder and `*.new.md` files are never classified. `exercise` is a reserved own-note sub-tag name. Changing the tag root later does not rewrite notes; the setting warns that existing notes keep the old root and are no longer recognised.
 
@@ -595,11 +596,13 @@ type UpdateResult = { ok: true } | { ok: false; reason: "modified" | "changed-du
 interface ValidationReport { entries: Array<{ id: TemplateId; ok: boolean; problems: string[] }> }
 interface DiffLine { op: "same" | "add" | "del"; text: string }
 interface EditSession { path: string; baseline: Record<string, Value | undefined>; cardFront: string | null }  // keys = managed property names of the kind
+type CardReplaceResult = { ok: true; value: string } | { ok: false; reason: "card-not-found" | "card-ambiguous" };   // core/flashcard; value = new note text
 interface ManabiError { code: ErrorCode; message: string; detail?: string }
 type ErrorCode = "template-yaml" | "template-property" | "path-blocked" | "path-invalid" | "write-failed" | "rollback-partial"
   | "conflict" | "handsoff" | "card-not-found" | "card-ambiguous" | "index-building" | "data-newer";
 ```
-Property validation after rendering (`template-property`): `tags` and `aliases` must be lists of strings; `strokes`, `chapter_no`, `next_chapter` numbers; `jlpt` one of `N5…N1`; `verb_class`, `adjective_class`, `book_type` within their enums; codes match their patterns; link properties (`book`, `chapter`) of the form `[[…]]`. A violation aborts before any write (AC-15.4).
+Further exported helper types (same files): `FormMode = "create" | "edit"`; `FormDraft` (view-state draft, see Application Data Models); `IndexDirtyFlag`, `IndexFilter` (the `subscribe` filter); `TranslateResult` (the `translate` return union); `MigrateResult = { newerVersion: false; data: ManabiData } | { newerVersion: true; data: unknown }` (core/settings); `IndexStore extends VaultIndex` with `upsert`, `remove`, `rename`, `publish`, `markReady` (core/index/store).
+Property validation after rendering (`template-property`): `tags` and `aliases` must be lists of strings; `strokes`, `chapter_no`, `next_chapter` numbers; `jlpt` one of `N5…N1`; `verb_class`, `adjective_class`, `book_type` within their enums; codes match their patterns; link properties (`book`, `chapter`) of the form `[[…]]`. A violation aborts before any write (AC-15.4). The engine holds only the type rules (`BASE_PROPERTY_RULES`); the caller (TemplateStore, T4.4) adds `{ type: "pattern" }` rules for `book_code` (`BOOK_CODE_PATTERN`), `collection_code` (`COLLECTION_CODE_PATTERN`) and `chapter_code` (`<book code>C<NN>`, the shape `chapterCode` produces; core/codes exports no chapter-code pattern constant yet, T4.4 adds it there).
 
 **Code blocks** (content of the block is empty unless noted; context = host note):
 
@@ -625,7 +628,7 @@ ENTITY: CreatePlan (NEW, core/plan.ts)
           patches: FrontmatterPatch[]                                      // e.g. book.next_chapter
           warnings: string[]                                               // unknown placeholders
 ENTITY: EditSession (NEW)
-  FIELDS: path, baseline: Record<managedKey, Value|undefined>, handsoff: false, cardFront: string|null
+  FIELDS: path, baseline: Record<managedKey, Value|undefined>, cardFront: string|null   // handsoff notes never get a session (open returns { readOnly: "handsoff" })
 ENTITY: FormDraft (NEW, view state)
   FIELDS: v: 1, specId, mode, context: { bookPath?, chapterPath? }, targetPath?, values, source
 ENTITY: IndexChange (NEW)
@@ -663,6 +666,7 @@ Virtual Linker:
 ```typescript
 // core/romaji.ts — guidance, not prescriptive
 export function toRomaji(kana: string, opts: { style: "doubled" | "macron"; sentence: boolean }): RomajiResult {
+  kana = kana.normalize("NFKC");                                      // half-width ｶﾅ → カナ (romaji input only, ADR-12)
   if (hasKanji(kana)) return { ok: false, reason: "kanji" };          // Rule 1: never from kanji
   const fixed = FIXED_EXPRESSIONS.get(kana);                           // こんにちは → konnichiwa, こんばんは → konbanwa
   if (fixed) return { ok: true, value: applyStyle(fixed, opts.style) };
@@ -678,7 +682,7 @@ export function toRomaji(kana: string, opts: { style: "doubled" | "macron"; sent
   return { ok: true, value: applyStyle(out.join(" "), opts.style) };    // doubled: toukyou; macron: tōkyō
 }
 ```
-Note: the lookahead `(?=…)` is allowed; lookbehind is not (CON-1). Particles are only recognised as whole tokens in **sentences**; in single words は stays `ha` (はな → hana).
+Note: the lookahead `(?=…)` is allowed; lookbehind is not (CON-1). Particles are only recognised as whole tokens in **sentences**; in single words は stays `ha` (はな → hana). Romaji derivations (kinds) treat any `{ok:false}` (`kanji`, `empty`, `unsupported`) as "no romaji": the field stays empty and no error is shown; this mapping lives once in shared derivation code.
 
 #### Example: Frontmatter generation without YAML injection
 
@@ -809,7 +813,7 @@ sequenceDiagram
 | Path segment invalid (`..`, empty, absolute, from family/level/sub-folder/folder settings) | core/codes, FolderRoles | Error at the field or setting; nothing written |
 | Edit conflict (managed field changed since open) | NoteEditor.save inside processFrontMatter | No write; Overwrite / Reload |
 | `handsoff` note | NoteEditor.open and inside callback | Form read-only with explanation; no write ever |
-| Flashcard line not found / ambiguous | NoteEditor (vault.process) | Body untouched; notice "Flashcard line not updated"; never a second card |
+| Flashcard line not found / ambiguous | NoteEditor (vault.process) maps `replaceCardLine`'s `{ok:false, reason}` to ErrorCode `card-not-found` / `card-ambiguous` | Body untouched; notice "Flashcard line not updated"; never a second card |
 | View data invalid / referenced note missing | code-block renderer | Error or "Missing: <name>" inside that block only; rest of the note renders |
 | Index not ready | form, views, side panel | "Loading index…"; duplicate check never claims "no duplicate" while building |
 | data.json from a newer version | migrate() | Data kept untouched, Notice; settings read-only for unknown sections |
@@ -844,7 +848,8 @@ default                   if C == W and H_B == W
 update                    if C == W and H_B != W           → Update in place allowed
 default (adopt W := C)    if C != W and C == H_B
 modified                  otherwise; newerAvailable = H_B != W and H_B ∉ S
-no manifest entry         → treat as modified (never overwrite)
+no manifest entry (W, S undefined) → modified, unless C == H_B → default (adopt W := C)
+newerAvailable on update rows = H_B ∉ S (false once the bundled hash was skipped); false for default and missing
 Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 ```
 
@@ -887,11 +892,12 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 **Design System:** Obsidian's own CSS variables and components (`Setting`, buttons, `mod-cta`), classes prefixed `mnb-`; callout CSS for `vocab`, `kanji`, `grammar`, `flashcard`, `bookref`, `description`, `ganbarou` ships in `styles.css`; no inline styles.
 
 **Interaction Design:**
-- State: one typed store per form; field flags `source`, `visible`, `required`, `error`, `severity`, `pending`, `locked`, `touched`; derived `canSubmit`, `needsDupAck`, `plannedPath` (sanitised filename preview, AC-2.5).
+- State: one typed store per form; field flags from the store `source`, `visible`, `required`, `error` (with `severity`), `pending`; derived `canSubmit`. The FormView (T5.1) adds `locked` (context fields), `touched` (show errors after first edit), `needsDupAck` and `plannedPath` (sanitised filename preview, AC-2.5); the core store does not hold them.
 - Feedback: auto-filled fields carry an "automatic" badge; spinner on pending translation (never blocks); errors inline; Notices for completion and template warnings.
-- Accessibility: Tab order = visual order; Cmd/Ctrl+Enter submits from any field; Esc cancels; Enter in the title (not composing) moves focus to the reading field when it is visible; segmented controls with arrow keys; `aria-describedby` for errors; touch targets ≥ 44 px on mobile (`.is-mobile`).
+- Accessibility: Tab order = visual order; Cmd/Ctrl+Enter submits from any field; Esc cancels; segmented controls with arrow keys; `aria-describedby` for errors; touch targets ≥ 44 px on mobile (`.is-mobile`).
+- Keyboard (`keyAction` in core/form/submit-guard): plain Enter in a single-line field (not composing) never submits; it returns `next` and the view moves focus to the next visible field (from the title that is the reading field when visible). In a textarea plain Enter inserts a newline (`none`). Only Cmd/Ctrl+Enter submits (`submit`); the primary "Create ⌘↵" button stays visible as the explicit submit. Field-local Enter actions stay with the view's widget and take precedence (e.g. the tag picker's "create new tag" row).
 - Advanced ("More") group, collapsed on mobile: vocab — description, flashcard toggle + preview; kanji — strokes, JLPT, flashcard toggle + preview; grammar — pattern, JLPT; collection, note, book, chapter, exercise — description. The "Saved as" line is always visible.
-- Kana assist: WHERE `romaji.kanaAssist` is on, Latin letters typed into a reading field are converted to kana as typed (wanakana `toKana`), skipped while composing; off by default.
+- Kana assist: WHERE `romaji.kanaAssist` is on, Latin letters typed into a reading field are converted to kana as typed (`kanaAssist` in core/romaji, wanakana IME mode), skipped while composing; off by default. In IME mode ん before a vowel needs `nn` (`konnichiha` → こんにちは); the setting description says so.
 - Index not ready: forms, views and the side panel show "Loading index…"; the duplicate check reports nothing (never "no duplicate") until the index is ready.
 
 ```
@@ -944,8 +950,9 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
 - **Error Handling:** typed `ManabiError { code, message, detail? }`; services return result unions, UI maps codes to messages; per-block error boundaries in views; console limited to `console.debug` (dev) / `warn` / `error`.
 - **Performance:** index time-sliced (8 ms budget, `setTimeout(0)` yield), frontmatter from `metadataCache` only (no `vault.read`); diffed 250 ms debounced change events; views re-render only when affected and when attached; lists capped at 100 rows + "Show more"; linker scans `visibleRanges` only, trie patched per note.
 - **i18n/L10n:** UI in English, sentence case; Japanese default folder names; no localisation framework in v1.
-- **Unicode:** stored names and values NFC; matching keys `nk(s) = s.normalize("NFC").trim()` + Latin lowercase; folder comparisons NFC on both sides; no NFKC, no kana-script folding (ADR-3).
-- **Imports:** relative imports inside `src/` (vitest does not resolve the tsconfig `baseUrl`).
+- **Unicode:** stored names and values NFC; matching keys `nk(s) = s.normalize("NFC").trim()` + Latin lowercase; folder comparisons NFC on both sides; matching keys get no NFKC and no kana-script folding (ADR-3). Exception: romaji input is NFKC-folded before conversion (ADR-12); stored values are not changed by it.
+- **Imports:** relative imports inside `src/` (vitest does not resolve the tsconfig `baseUrl`). `src/core` imports neither `obsidian` nor (relative) `kinds/`, `services/`, `ui/` or `adapters/`; both rules are lint-enforced.
+- **Result shape:** pure functions that can fail for an expected reason return `{ ok: true; value } | { ok: false; reason }` (romaji, codes, sanitiser, tag root, card replace); a throw is reserved for caller bugs (e.g. `replaceCardLine` with a multi-line `newLine`). Side effects and policies are injected as ports: `schedule` (form-store timers), `classify` (index store), property `rules` (template engine), `yaml`.
 - **Lifecycle:** everything via `register*`; no module-level mutable state (hot reload); index build has a `cancelled` flag checked after each slice; debouncers cancelled in `onunload`; leaves are not detached in `onunload`; popout-safe `el.doc`/`el.win`.
 - **Logging/Auditing:** none beyond dev `console.debug`; no telemetry.
 
@@ -961,7 +968,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Trade-offs: more manual re-render code; discipline to update per field.
   - User confirmed: 2026-11-07
 
-- [x] ADR-3 Read model: plugin-owned VaultIndex (time-sliced build, incremental changed/deleted/rename, diffed debounced events), notes identified by kind tags, matching keys NFC + Latin lowercase (no NFKC).
+- [x] ADR-3 Read model: plugin-owned VaultIndex (time-sliced build, incremental changed/deleted/rename, diffed debounced events), notes identified by kind tags, matching keys NFC + Latin lowercase (no NFKC for matching keys; romaji input is NFKC-folded, see ADR-12).
   - Rationale: required by the linker anyway; makes views cheap; NFC keeps linker offsets exact.
   - Trade-offs: full-/half-width variants (ｶﾀｶﾅ vs カタカナ) are not treated as equal.
   - User confirmed: 2026-11-07 (structure); normalisation 2026-11-07
@@ -986,7 +993,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Trade-offs: a change to an unmanaged field is not reported (by design).
   - User confirmed: 2026-11-07
 
-- [x] ADR-8 Template update detection: SHA-256 over canonical text (NFC, CRLF→LF, no BOM, one trailing newline stripped); missing manifest entry = modified; in-place update re-verifies inside `vault.process`.
+- [x] ADR-8 Template update detection: SHA-256 over canonical text (NFC, CRLF→LF, no BOM, one trailing newline stripped); missing manifest entry = modified unless the file hash equals the bundled hash (then adopted as default); in-place update re-verifies inside `vault.process`.
   - Rationale: safety bias — doubt means modified, never overwrite.
   - Trade-offs: a template whose manifest was lost cannot be auto-updated (user saves `.new.md` instead).
   - User confirmed: 2026-11-07
@@ -1006,7 +1013,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Trade-offs: changing the tag root later does not rewrite notes (warned in settings); the migration script must map every old name.
   - User confirmed: 2026-11-07
 
-- [x] ADR-12 Romaji: wanakana 5.3.1 (pinned, bundled) + Revised-Hepburn post-processor: ん' only before vowel/y, づ→zu, ぢ→ji, trailing っ → `'`, ヴ fixes, particles は/へ/を → wa/e/o only as whole tokens in sentences, fixed-greeting list (こんにちは → konnichiwa, こんばんは → konbanwa), doubled vowels default, macrons optional.
+- [x] ADR-12 Romaji: wanakana 5.3.1 (pinned, bundled) + Revised-Hepburn post-processor: ん' only before vowel/y, づ→zu, ぢ→ji, trailing っ → `'`, ヴ fixes, particles は/へ/を → wa/e/o only as whole tokens in sentences, fixed-greeting list (こんにちは → konnichiwa, こんばんは → konbanwa), doubled vowels default, macrons optional. Romaji input is NFKC-folded first (half-width ｶﾀｶﾅ → カタカナ; ADR-3's no-NFKC rule covers matching keys only); an iteration mark with nothing to repeat yields `{ok:false, reason:"unsupported"}`. Kana assist (`kanaAssist`) uses wanakana IME mode, so ん before a vowel is typed `nn`.
   - Rationale: user decision; no character is ever dropped.
   - Trade-offs: the greeting list is small and hand-maintained.
   - User confirmed: 2026-11-07
@@ -1016,14 +1023,14 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Trade-offs: undocumented runtime paths (`plugins.translate.api`, SR `data.settings`) can drift; fallbacks cover it.
   - User confirmed: 2026-11-07
 
-- [x] ADR-15 UI mockups are the visual contract: every UI surface and state is drawn in the clickable prototype `docs/XDD/specs/001-manabi-core/mockups/index.html` (desktop/mobile, light/dark, AC ids per state) and approved by the user before Phase 5; implementation follows the mockup; a deviation needs the mockup updated and re-approved first; Phase 7 compares live screenshots of each surface with its mockup.
-  - Rationale: user decision; layout and wording are hard to judge from text alone.
-  - Trade-offs: mockups must be kept in sync with design changes.
-  - User confirmed: 2026-11-07
-
 - [x] ADR-14 Test strategy: pure core/kinds unit tests (node env); services and UI against a behavioural FakeVault/mock (real events, create throws on existing paths, injectable failures) — never mocking core/kinds/index; a CDP-driven live harness for linker, layout, settings search and IME smoke; manual device checklist for IME/mobile; `test/traceability.test.ts` enforcing one test or manual record per AC.
   - Rationale: 40 ACs are pure, 66 need the Obsidian surface, 4 need real Obsidian, 3 need devices.
   - Trade-offs: the live harness is its own plan task; without it the linker ACs are manual-only.
+  - User confirmed: 2026-11-07
+
+- [x] ADR-15 UI mockups are the visual contract: every UI surface and state is drawn in the clickable prototype `docs/XDD/specs/001-manabi-core/mockups/index.html` (desktop/mobile, light/dark, AC ids per state) and approved by the user before Phase 5; implementation follows the mockup; a deviation needs the mockup updated and re-approved first; Phase 7 compares live screenshots of each surface with its mockup.
+  - Rationale: user decision; layout and wording are hard to judge from text alone.
+  - Trade-offs: mockups must be kept in sync with design changes.
   - User confirmed: 2026-11-07
 
 ## Quality Requirements
@@ -1053,8 +1060,8 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Install/enable with no user action: 0 vault writes.
   - Unload/reload leaves 0 listeners, intervals or editor extensions; unload during index build stops within one slice.
 - **Test gates**
-  - Coverage: `core/**` ≥ 95 % lines / 90 % branches; `kinds/**` and pure index/store/matcher ≥ 90 / 85; services and adapters ≥ 80 / 70; UI ≥ 60 % lines; `main.ts` excluded.
-  - Mutation score (Stryker, end-of-phase gate): `core/**` ≥ 85 % (romaji, codes, aliases, flashcard, template engine ≥ 90 %); `kinds/**` ≥ 80 %.
+  - Coverage (aggregate per glob, no per-file thresholds): `src/core/**` ≥ 95 % lines / 90 % branches (one gate; it includes the index store, linker trie/matcher and form store); `kinds/**` ≥ 90 / 85; services and adapters ≥ 80 / 70; UI ≥ 60 % lines; `main.ts` excluded.
+  - Mutation score (Stryker, end-of-phase gate): `core/**` ≥ 85 % (`stryker.core.config.mjs`, `npm run test:mutation:core`); romaji, codes, aliases, flashcard, template engine ≥ 90 % (`stryker.modules.config.mjs`, `npm run test:mutation:modules`); `kinds/**` ≥ 80 %.
   - Traceability test passes for all 113 ACs.
 
 ## Acceptance Criteria
@@ -1157,7 +1164,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 
 **F12 Example sentences [kinds/sentence-form, NoteEditor]**
 - [ ] AC-12.1 WHEN "Add example sentence" runs, THE SYSTEM SHALL open the sentence form pre-filled with the selection, with native/English (suggested) and romaji, all editable.
-- [ ] AC-12.2 WHEN confirmed, THE SYSTEM SHALL insert the lines at the cursor in `sentenceOrder` with configured icons, including the reading line when a reading was entered and "Insert reading line" is ticked.
+- [ ] AC-12.2 WHEN confirmed, THE SYSTEM SHALL insert the lines at the cursor in `sentenceOrder` with configured icons, including the reading line when a reading was entered and "Insert reading line" is ticked; the reading line uses the fixed icon あ (`Settings.icons` has no reading entry).
 - [ ] AC-12.3 IF the sentence contains kanji, THEN THE SYSTEM SHALL not romanise it and ask for an optional kana reading.
 
 **F13 Views [ui/views, VaultIndex]**
@@ -1169,7 +1176,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-13.6 THE SYSTEM SHALL render `manabi-actions` with book actions (chapter, collection, note, vocab) or chapter actions (vocab, grammar, exercise, collection, note).
 
 **F14 Home and side panel [core/overview, ui/views/Home, SidePanelView]**
-- [ ] AC-14.1 THE SYSTEM SHALL show counts per kind, recently modified study notes (newest first, ≤ 10) and the last chapter (chapter tag of the most recently modified study note).
+- [ ] AC-14.1 THE SYSTEM SHALL show counts per kind, recently modified study notes (newest first, ≤ 10) and the last chapter (chapter tag of the most recently modified study note that has a chapter tag; a newer untagged note does not blank it).
 - [ ] AC-14.2 IF no Manabi note exists, THEN THE SYSTEM SHALL show the welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the guide (README on GitHub, opened in the browser), hidden once one exists.
 - [ ] AC-14.3 IF `initState` is not `done`, THEN THE SYSTEM SHALL offer "Initialize vault" in the home view.
 - [ ] AC-14.4 WHEN the side panel opens, THE SYSTEM SHALL show, for an active Manabi note, its actions first, then its place (book › chapter › note) and direct neighbours (previous/next by `chapter_no` or by order inside the chapter, related kanji/collections); then "Continue with" and a recent-notes list collapsed by default; no counts (those stay on the home view).
@@ -1200,7 +1207,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 
 **F18 IME, keyboard, mobile [ui/forms, core/form/submit-guard, core/text, FolderRoles]**
 - [ ] AC-18.1 WHILE composing (or one tick after compositionend, or keyCode 229), THE SYSTEM SHALL not submit on Enter.
-- [ ] AC-18.2 THE SYSTEM SHALL keep Tab order = visual order, submit on Cmd/Ctrl+Enter from any field and cancel on Esc.
+- [ ] AC-18.2 THE SYSTEM SHALL keep Tab order = visual order, submit on Cmd/Ctrl+Enter from any field or the Create button, move focus to the next field on plain Enter in a single-line field (never submit), and cancel on Esc.
 - [ ] AC-18.3 WHILE on mobile, THE SYSTEM SHALL keep the action bar visible above the keyboard, collapse the advanced group and use ≥ 44 px targets.
 - [ ] AC-18.4 THE SYSTEM SHALL use no Node APIs or lookbehind so every feature runs on desktop and mobile.
 - [ ] AC-18.5 THE SYSTEM SHALL compare folder and file names after NFC normalisation on both sides.
