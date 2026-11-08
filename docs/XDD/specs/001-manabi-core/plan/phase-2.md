@@ -68,7 +68,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit tests with the SDD traces
   5. Success: unique book code without loops `[ref: PRD/AC-6.2]`; chapter numbering rule `[ref: PRD/AC-6.4]`; collection code format `[ref: PRD/AC-5.2]`; title/folder preview data `[ref: PRD/AC-6.3]`
 
-- [ ] **T2.5 Aliases, flashcard line, example sentence** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.5 Aliases, flashcard line, example sentence** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-7]` (SR comment); `[ref: PRD/Feature 9]`; `[ref: PRD/Feature 12]`
   2. Test: `aliases' = (aliases − oldContributed) ∪ newContributed`, NFC-deduplicated, hand-written aliases kept, stable order, reading contributed when it differs from the title; card line built as `<front><sep><back>` with `:::` / `:=:` per direction; replace keeps `<!--SR:!2026-01-01,4,270-->` byte for byte; not-found / ambiguous returns a no-change result (never a second line); sentence lines in configured order with icons and empty-field omission
