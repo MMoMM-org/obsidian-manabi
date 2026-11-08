@@ -246,6 +246,11 @@ describe("computed values", () => {
 		});
 	});
 
+	it("escapes a pipe in a cell so a table row keeps three cells", () => {
+		const out = kind.computed?.({ [ON_ROWS_FIELD]: "ショク | 食事 | eat | food" }, null);
+		expect(out?.[READING_ROWS_PLACEHOLDER]).toBe("| ショク | 食事 | eat \\| food |");
+	});
+
 	it("is empty lists and an empty table without readings", () => {
 		expect(kind.computed?.({}, null)).toEqual({ [PROP.onReadings]: [], [PROP.kunReadings]: [], [READING_ROWS_PLACEHOLDER]: "" });
 	});

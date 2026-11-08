@@ -68,23 +68,24 @@ export function parseReadingRows(v: Value | undefined): ReadingRow[] {
 		.map(parseRow);
 }
 
-interface Script {
+interface ReadingScript {
+	label: string;
 	name: string;
 	whole: RegExp;
 	kana: RegExp;
 }
 
-const ON_SCRIPT: Script & { label: string } = { label: "On'yomi", name: "katakana", whole: KATAKANA_READING, kana: KATAKANA };
-const KUN_SCRIPT: Script & { label: string } = { label: "Kun'yomi", name: "hiragana", whole: HIRAGANA_READING, kana: HIRAGANA };
+const ON_SCRIPT: ReadingScript = { label: "On'yomi", name: "katakana", whole: KATAKANA_READING, kana: KATAKANA };
+const KUN_SCRIPT: ReadingScript = { label: "Kun'yomi", name: "hiragana", whole: HIRAGANA_READING, kana: HIRAGANA };
 
-function rowProblem(row: ReadingRow, script: Script & { label: string }): Problem | null {
+function rowProblem(row: ReadingRow, script: ReadingScript): Problem | null {
 	if (row.reading === "") return { code: "reading-missing", message: "Each row needs a reading", severity: "error" };
 	if (script.whole.test(row.reading) && script.kana.test(row.reading)) return null;
 	const message = `${script.label} readings are written in ${script.name}: ${row.reading}`;
 	return { code: "reading-script", message, severity: "error" };
 }
 
-function readingRowsField(id: string, script: Script & { label: string }): FieldDef {
+function readingRowsField(id: string, script: ReadingScript): FieldDef {
 	return {
 		id,
 		label: script.label,
@@ -103,7 +104,8 @@ function readingRowsField(id: string, script: Script & { label: string }): Field
 }
 
 function tableRow(row: ReadingRow): string {
-	return `| ${row.reading} | ${row.example} | ${row.meaning} |`;
+	const cell = (s: string) => s.split(CELL_SEPARATOR).join(`\\${CELL_SEPARATOR}`);
+	return `| ${cell(row.reading)} | ${cell(row.example)} | ${cell(row.meaning)} |`;
 }
 
 // ── Fields ─────────────────────────────────────────────────────────────
