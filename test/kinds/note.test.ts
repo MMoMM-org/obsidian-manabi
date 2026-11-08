@@ -96,6 +96,10 @@ describe("noteKind personal-tag suggestions", () => {
 		expect(suggestions("zzz")).toEqual([]);
 	});
 
+	it("AC-5.3 matches typed text the way it would be written back as a tag", () => {
+		expect(suggestions("Counting Rules")).toEqual(["counting-rules"]);
+	});
+
 	it("AC-5.3 never suggests the reserved exercise sub-tag or nested tags it cannot write back", () => {
 		const all = suggestions(undefined);
 		expect(all).not.toContain("exercise");

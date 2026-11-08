@@ -68,7 +68,8 @@ function tagsOf(v: Values, root: string, notes: string): string[] {
 /** Existing personal sub-tags under `root`: one segment, writable, matching `query`, sorted. */
 function existingSubtags(ix: IndexReader, root: string, query: string): string[] {
 	const prefix = nk(`${noteTag(root)}/`);
-	const wanted = nk(query);
+	// Compare as written back: "Counting Rules" finds counting-rules.
+	const wanted = slug(query) || nk(query);
 	const found = new Set<string>();
 	for (const note of ix.byKind("note")) {
 		for (const tag of note.tags) {
