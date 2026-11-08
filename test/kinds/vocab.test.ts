@@ -21,7 +21,7 @@ import {
 	VOCAB_TYPE_FIELD,
 	vocabKind,
 } from "../../src/kinds/vocab";
-import { chapterContext, emptyIndex, manualClock, portsFor, settingsWith } from "./fixtures";
+import { chapterContext, emptyIndex, manualClock, portsFor, settingsWith, translatingPorts } from "./fixtures";
 
 type Values = Record<string, Value | undefined>;
 
@@ -522,5 +522,27 @@ describe("vocab type change (AC-11.5)", () => {
 		["the form is being created", VOCAB_TYPE_FIELD, "verb", "noun", "create", verb],
 	])("raises no prompt when %s", (_label, id, prev, next, mode, values) => {
 		expect(onChange?.(id, prev, next, state(values, mode))).toBeNull();
+	});
+});
+
+describe("vocab translation suggestions", () => {
+	it("AC-8.1 suggests the English and native meaning of the title after typing pauses", async () => {
+		const ports = translatingPorts(german, { en: { 食べる: "to eat" }, de: { 食べる: "essen" } });
+		const clock = manualClock();
+		const store = createFormStore({
+			mode: "create",
+			fields: vocabKind(german).fields,
+			settings: german,
+			ports,
+			index: emptyIndex,
+			values: { [VOCAB_TYPE_FIELD]: "verb", [TITLE_FIELD]: "食べる" },
+			schedule: clock.schedule,
+		});
+		clock.advance(400);
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(store.state().values[PROP.meaningEn]).toBe("to eat");
+		expect(store.state().values[PROP.meaningNative]).toBe("essen");
+		expect(store.flags(PROP.meaningEn).source).toBe("auto");
 	});
 });

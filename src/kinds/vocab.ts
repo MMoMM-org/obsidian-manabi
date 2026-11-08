@@ -22,6 +22,7 @@ import {
 	romajiField,
 	titleField,
 	titleOf,
+	translationDerivation,
 } from "./shared";
 import type { NoteKind } from "./types";
 
@@ -213,8 +214,8 @@ function vocabFields(settings: Settings): FieldDef[] {
 		readingField(settings),
 		kanjiFormField(),
 		romajiField(settings, { derive: romajiDerivation({ from: [PROP.reading, TITLE_FIELD] }) }),
-		meaningEnField(settings),
-		meaningNativeField(settings),
+		meaningEnField(settings, { derive: translationDerivation({ from: TITLE_FIELD, to: "english" }) }),
+		meaningNativeField(settings, { derive: translationDerivation({ from: TITLE_FIELD, to: "native" }) }),
 		classField(PROP.verbClass, "Verb class", VERB_CLASS_OPTIONS, "verb"),
 		classField(PROP.adjectiveClass, "Adjective class", [{ value: "i", label: "i" }, { value: "na", label: "na" }], "adjective"),
 		...formFields(VERB_FORMS, "verb"),

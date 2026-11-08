@@ -14,7 +14,7 @@ import type { Settings } from "../core/settings";
 import { nfc } from "../core/text";
 import type { ContextNote, FieldBase, FieldDef, KindRequest, Problem, Value } from "../core/types";
 import type { KindFactory } from "./registry";
-import { TITLE_FIELD, descriptionField, descriptionSourceField, meaningEnField, meaningNativeField, titleField } from "./shared";
+import { TITLE_FIELD, descriptionField, descriptionSourceField, meaningEnField, meaningNativeField, titleField, translationDerivation } from "./shared";
 import type { NoteKind } from "./types";
 
 type Values = Record<string, Value | undefined>;
@@ -231,8 +231,8 @@ function fields(settings: Settings): FieldDef[] {
 	const meaningLabel = (language: string) => `Meaning (${language})`;
 	return [
 		kanjiTitleField(),
-		meaningEnField(settings, { label: meaningLabel }),
-		meaningNativeField(settings, { label: meaningLabel }),
+		meaningEnField(settings, { label: meaningLabel, derive: translationDerivation({ from: TITLE_FIELD, to: "english" }) }),
+		meaningNativeField(settings, { label: meaningLabel, derive: translationDerivation({ from: TITLE_FIELD, to: "native" }) }),
 		{ ...descriptionField(settings, { fromMeaning: true }), visible: () => false },
 		readingsHelpField(),
 		readingRowsField(ON_ROWS_FIELD, ON_SCRIPT),

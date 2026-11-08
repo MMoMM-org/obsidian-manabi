@@ -17,7 +17,7 @@ import {
 } from "../../src/kinds/kanji";
 import { TITLE_FIELD } from "../../src/kinds/shared";
 import type { NoteKind } from "../../src/kinds/types";
-import { chapterContext, emptyIndex, manualClock, portsFor, settingsWith } from "./fixtures";
+import { chapterContext, emptyIndex, manualClock, portsFor, settingsWith, translatingPorts } from "./fixtures";
 
 type Values = Record<string, Value | undefined>;
 
@@ -383,5 +383,27 @@ describe("AC-4.4 kanjiCompanionRequest", () => {
 	it("yields a card for the companion with the default flashcard choice", () => {
 		const req = kanjiCompanionRequest("食", null, { en: "eat" });
 		expect(kanjiKind(english).flashcard?.(req.values, english)).toEqual({ front: "食", back: "eat" });
+	});
+});
+
+describe("kanji translation suggestions", () => {
+	it("AC-8.1 suggests the English and native meaning of the character after typing pauses", async () => {
+		const german = settingsWith({ languages: { native: "de" } });
+		const ports = translatingPorts(german, { en: { 食: "eat" }, de: { 食: "essen" } });
+		const clock = manualClock();
+		const store = createFormStore({
+			mode: "create",
+			fields: kanjiKind(german).fields,
+			settings: german,
+			ports,
+			index: emptyIndex,
+			values: { [TITLE_FIELD]: "食" },
+			schedule: clock.schedule,
+		});
+		clock.advance(400);
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(store.state().values[PROP.meaningEn]).toBe("eat");
+		expect(store.state().values[PROP.meaningNative]).toBe("essen");
 	});
 });

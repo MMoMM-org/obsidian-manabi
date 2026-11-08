@@ -87,6 +87,8 @@
 | 2026-11-08 | Last chapter (overview) = chapter tag of the newest study note that has a chapter tag; accepted refinement of AC-14.1 (SDD AC-14.1 updated) | User decision: a newer untagged note must not blank the home view |
 | 2026-11-08 | Accepted refinements: 々/〻 do not count as kanji; book-code family uses Latin letters and digits only (fallback `Bk`), collection-code fallback `collection`; `replaceCardLine` throws on a multi-line `newLine` (caller bug); Phase 4 adds a combined index + trie patch < 5 ms budget test | User decision (Phase 2 drift check) |
 | 2026-11-08 | Phase 2 drift check: SDD, plan and memory synced with the Phase 2 code (15 ADRs, ADR-14/15 order, romaji NFKC scope, `kanaAssist`, template status table, injected ports, supporting types); downstream tasks T3.2, T3.6, T4.1, T4.4–T4.6, T5.1, T5.6, T6.2, T6.4 updated | Drift check before Phase 3 |
+| 2026-11-08 | `kun_readings` holds plain hiragana: the okurigana dot and affix dashes (た.べる, -まみれ) are stripped from the property and kept in the `{{reading_rows}}` table | User decision: the SDD says hiragana, and search, Dataview and linking need plain readings; the dot stays visible where it teaches |
+| 2026-11-08 | Translation suggestions (AC-8.1) are wired in the kinds via the shared `translationDerivation` (vocab from the title, kanji from the character, sentence from the Japanese line); T4.1 only supplies the adapter | User decision: plan gap — the SDD runtime flow requires them, but no task wired them |
 
 ## Context
 
