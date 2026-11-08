@@ -231,9 +231,10 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 
 	return {
 		state: snapshot,
-		set(id, value) {
-			field(id);
+		set(id, input) {
+			const assist = field(id).assist;
 			if (disposed) return;
+			const value = assist && typeof input === "string" && !composing ? assist(input, settings) : input;
 			values[id] = value;
 			source[id] = isEmptyValue(value) ? "empty" : "user";
 			// Any user input, a clear included, drops in-flight work for the field.

@@ -503,6 +503,7 @@ interface FieldBase {
   group: "main" | "forms" | "advanced";               // advanced collapses on mobile
   visible?: (s: FormState) => boolean; required?: (s: FormState) => boolean;
   validate?: (v: Value | undefined, s: FormState, ix: IndexReader) => Problem | null;
+  assist?: (input: string, settings: Settings) => string;  // rewrites typed text before storing (kana assist); skipped while composing
   derive?: Derivation; out?: Output;
 }
 type FieldDef =

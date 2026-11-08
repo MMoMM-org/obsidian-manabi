@@ -150,6 +150,30 @@ describe("form store sync derivations", () => {
 	});
 });
 
+describe("form store input assist", () => {
+	const lower = text("reading", { assist: (input, st) => `${input.toLowerCase()}@${st.tagRoot}` });
+
+	it("rewrites typed text before storing it as user input", () => {
+		const store = makeStore([lower, romajiField]);
+		store.set("reading", "TA");
+		expect(store.state().values.reading).toBe("ta@manabi");
+		expect(store.state().source.reading).toBe("user");
+		expect(store.state().values.romaji).toBe("TA@MANABI");
+	});
+
+	it("leaves text alone while an input method composes, and non-text values always", () => {
+		const store = makeStore([lower]);
+		store.setComposing(true);
+		store.set("reading", "TA");
+		expect(store.state().values.reading).toBe("TA");
+		store.setComposing(false);
+		store.set("reading", ["TA"]);
+		expect(store.state().values.reading).toEqual(["TA"]);
+		store.set("reading", undefined);
+		expect(store.state().source.reading).toBe("empty");
+	});
+});
+
 describe("form store async derivations", () => {
 	it("AC-8.2 applies a result while the field is not user and discards it once the user edited", async () => {
 		const { calls, field } = asyncTranslator();

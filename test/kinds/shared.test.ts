@@ -9,10 +9,13 @@ import {
 	TITLE_FIELD,
 	descriptionField,
 	descriptionSourceField,
+	fieldAliases,
 	meaningEnField,
 	meaningNativeField,
 	nativeLanguageName,
+	romajiDerivation,
 	romajiField,
+	splitVariants,
 	titleField,
 } from "../../src/kinds/shared";
 import { emptyIndex, manualClock, portsFor, settingsWith } from "./fixtures";
@@ -215,5 +218,118 @@ describe("romajiField", () => {
 		expect(field.out).toEqual({ property: PROP.romaji, placeholder: PROP.romaji, omitWhenEmpty: true });
 		expect(field.derive).toBeUndefined();
 		expect(romajiField(english, { group: "advanced" }).group).toBe("advanced");
+	});
+});
+
+describe("romajiDerivation", () => {
+	const text = (id: string): FieldDef => ({ id, label: id, modes: ["create", "edit"], group: "main", type: "text" });
+	const vocabLike = (s: Settings) => [
+		text("title"),
+		text("reading"),
+		romajiField(s, { derive: romajiDerivation({ from: ["reading", "title"] }) }),
+	];
+
+	it("depends on its source fields", () => {
+		expect(romajiDerivation({ from: ["reading", "title"] }).deps).toEqual(["reading", "title"]);
+	});
+
+	it("AC-7.1 romanises the first non-blank source in order", () => {
+		const { store } = storeOf(vocabLike(english), english);
+		store.set("title", "ねこ");
+		expect(store.state().values[PROP.romaji]).toBe("neko");
+		store.set("reading", "  ");
+		expect(store.state().values[PROP.romaji]).toBe("neko");
+		store.set("reading", "とうきょう");
+		expect(store.state().values[PROP.romaji]).toBe("toukyou");
+		expect(store.state().source[PROP.romaji]).toBe("auto");
+	});
+
+	it("AC-7.2 follows the romaji style setting", () => {
+		const macron = settingsWith({ romaji: { style: "macron" } });
+		const { store } = storeOf(vocabLike(macron), macron);
+		store.set("reading", "とうきょう");
+		expect(store.state().values[PROP.romaji]).toBe("tōkyō");
+	});
+
+	it.each<[string, Record<string, Value | undefined>]>([
+		["kanji", { title: "食べる", reading: undefined }],
+		["empty", { title: "   ", reading: undefined }],
+		["unsupported", { reading: "ゝ" }],
+	])("leaves romaji empty without an error for a %s result", (_reason, input) => {
+		const { store } = storeOf(vocabLike(english), english);
+		store.set("reading", "たべる");
+		expect(store.state().values[PROP.romaji]).toBe("taberu");
+		for (const [id, v] of Object.entries(input)) store.set(id, v);
+		expect(store.state().values[PROP.romaji]).toBeUndefined();
+		expect(store.errors()[PROP.romaji]).toBeUndefined();
+	});
+
+	it("AC-7.4 writes particles as wa / e / o only in sentence mode", () => {
+		const fields = (sentence: boolean) => [
+			text("reading"),
+			romajiField(english, { derive: romajiDerivation({ from: ["reading"], sentence }) }),
+		];
+		const sentence = storeOf(fields(true), english).store;
+		const word = storeOf(fields(false), english).store;
+		sentence.set("reading", "わたし は がくせい");
+		word.set("reading", "わたし は がくせい");
+		expect(sentence.state().values[PROP.romaji]).toBe("watashi wa gakusei");
+		expect(word.state().values[PROP.romaji]).not.toBe("watashi wa gakusei");
+	});
+
+	it("ignores non-text source values", () => {
+		const fields = [text("reading"), romajiField(english, { derive: romajiDerivation({ from: ["reading"] }) })];
+		const { store } = storeOf(fields, english);
+		store.set("reading", ["ねこ"]);
+		expect(store.state().values[PROP.romaji]).toBeUndefined();
+	});
+});
+
+describe("splitVariants", () => {
+	it.each<[Value | undefined, string[]]>([
+		[undefined, []],
+		["", []],
+		["食べよう", ["食べよう"]],
+		["食べよう, 食べましょう", ["食べよう", "食べましょう"]],
+		["食べよう、食べましょう，食べろ", ["食べよう", "食べましょう", "食べろ"]],
+		[" a ,, b ,", ["a", "b"]],
+		[["a, b", " c "], ["a", "b", "c"]],
+		[true, []],
+		[3, []],
+	])("splits %j into %j", (input, expected) => {
+		expect(splitVariants(input)).toEqual(expected);
+	});
+});
+
+describe("fieldAliases", () => {
+	const field = (id: string, type: "text" | "multi", alias?: boolean): FieldDef => ({
+		id,
+		label: id,
+		modes: ["create", "edit"],
+		group: "main",
+		type,
+		out: { property: id, placeholder: id, ...(alias === undefined ? {} : { alias }) },
+	});
+	const fields = [
+		titleField(),
+		field("reading", "text", true),
+		field("forms", "multi", true),
+		field("note", "text", false),
+		field("plain", "text"),
+	];
+
+	it("AC-10.8 takes alias fields only, splits multi variants and drops the title and duplicates", () => {
+		const aliases = fieldAliases(fields, {
+			title: "食べる",
+			reading: "たべる",
+			forms: "食べて, たべる, 食べる",
+			note: "x",
+			plain: "y",
+		});
+		expect(aliases).toEqual(["たべる", "食べて"]);
+	});
+
+	it("does not split single-line alias fields and copes with a missing title", () => {
+		expect(fieldAliases(fields, { reading: "a, b" })).toEqual(["a, b"]);
 	});
 });

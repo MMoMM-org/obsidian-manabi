@@ -1,0 +1,275 @@
+/**
+ * Vocab kind (PRD Feature 3, Feature 11, Detailed Feature Specification
+ * Rules 1–7; SDD Data Storage Changes, vocab row). Reading, romaji, meanings,
+ * classes and forms are declarative fields; kanji companions come through
+ * `dynamicFields` + `companions`, the keep-forms question through `onChange`.
+ */
+
+import { buildCardLine, cardSeparator } from "../core/flashcard";
+import { isEmptyValue } from "../core/form/store";
+import { hasKanji, isKanaOnly, uniqueKanji } from "../core/kana";
+import { kanaAssist } from "../core/romaji";
+import { LINKER_INCLUDE_TAG, PROP, VOCAB_TYPES, vocabTag } from "../core/schema";
+import type { Settings } from "../core/settings";
+import type { FieldBase, FieldDef, FormState, IndexReader, KindRequest, Opt, Prompt, Value, VocabType } from "../core/types";
+import type { KindFactory } from "./registry";
+import {
+	TITLE_FIELD,
+	descriptionField,
+	meaningEnField,
+	meaningNativeField,
+	romajiDerivation,
+	romajiField,
+	titleField,
+} from "./shared";
+import type { NoteKind } from "./types";
+
+type Values = Readonly<Record<string, Value | undefined>>;
+
+export const VOCAB_TYPE_FIELD = "type";
+export const FLASHCARD_FIELD = "add_flashcard";
+export const CARD_PREVIEW_FIELD = "card_preview";
+/** Companion toggle ids: prefix + the kanji. */
+export const KANJI_NOTE_FIELD_PREFIX = "kanji_note:";
+/** Verb class "Unknown": empty, so the property is omitted. */
+export const UNKNOWN_VERB_CLASS = "";
+export const KEEP_FORMS_PROMPT = "keep-forms";
+
+const BOTH_MODES: FieldBase["modes"] = ["create", "edit"];
+const FALLBACK_TYPE: VocabType = "other";
+
+const TYPE_LABELS: Record<VocabType, string> = {
+	verb: "Verb",
+	noun: "Noun",
+	adjective: "Adjective",
+	adverb: "Adverb",
+	other: "Other",
+};
+
+const VERB_CLASS_OPTIONS: Opt[] = [
+	{ value: "godan", label: "Godan (u-verb)" },
+	{ value: "ichidan", label: "Ichidan (ru-verb)" },
+	{ value: "irregular", label: "Irregular (suru/kuru)" },
+	{ value: UNKNOWN_VERB_CLASS, label: "Unknown" },
+];
+
+/** [property, English expression, Japanese form name or pattern] — labels as in the mockup. */
+const VERB_FORMS = [
+	[PROP.formsMasu, "Polite present", "ます形 · masu-form"],
+	[PROP.formsTe, "Te-form (connecting, requests)", "て形 · te-form"],
+	[PROP.formsTa, "Plain past", "た形 · ta-form"],
+	[PROP.formsNai, "Plain negative", "ない形 · nai-form"],
+	[PROP.formsBa, "Conditional (if)", "ば形 · ba-form"],
+	[PROP.formsVolitional, "Volitional (let's)", "意向形 · ikou-kei"],
+] as const;
+
+const ADJECTIVE_FORMS = [
+	[PROP.formsAdjPresAffPlain, "Present affirmative, plain", "〜い"],
+	[PROP.formsAdjPresAffPolite, "Present affirmative, polite", "〜いです"],
+	[PROP.formsAdjPresNegPlain, "Present negative, plain", "〜くない"],
+	[PROP.formsAdjPresNegPolite, "Present negative, polite", "〜くないです / 〜くありません"],
+	[PROP.formsAdjPastAffPlain, "Past affirmative, plain", "〜かった"],
+	[PROP.formsAdjPastAffPolite, "Past affirmative, polite", "〜かったです"],
+	[PROP.formsAdjPastNegPlain, "Past negative, plain", "〜くなかった"],
+	[PROP.formsAdjPastNegPolite, "Past negative, polite", "〜くなかったです"],
+	[PROP.formsAdjAdverb, "Adverb", "〜く"],
+] as const;
+
+export const VERB_FORM_FIELDS: readonly string[] = VERB_FORMS.map(([id]) => id);
+export const ADJECTIVE_FORM_FIELDS: readonly string[] = ADJECTIVE_FORMS.map(([id]) => id);
+
+/** Types with a forms section, and the forms that apply to each. */
+const FORMS_OF: Partial<Record<VocabType, readonly string[]>> = { verb: VERB_FORM_FIELDS, adjective: ADJECTIVE_FORM_FIELDS };
+
+function text(v: Value | undefined): string {
+	return typeof v === "string" ? v.trim() : "";
+}
+
+function vocabType(v: Value | undefined): VocabType {
+	return VOCAB_TYPES.find((t) => t === v) ?? FALLBACK_TYPE;
+}
+
+function isType(s: FormState, type: VocabType): boolean {
+	return s.values[VOCAB_TYPE_FIELD] === type;
+}
+
+function titleHasKanji(s: FormState): boolean {
+	return hasKanji(text(s.values[TITLE_FIELD]));
+}
+
+function typeField(): FieldDef {
+	return {
+		id: VOCAB_TYPE_FIELD,
+		label: "Type",
+		type: "segmented",
+		options: VOCAB_TYPES.map((t) => ({ value: t, label: TYPE_LABELS[t] })),
+		remember: "lastVocabType",
+		modes: BOTH_MODES,
+		group: "main",
+		required: () => true,
+		out: { placeholder: VOCAB_TYPE_FIELD },
+	};
+}
+
+function readingHelp(settings: Settings): string {
+	const base = "Kana. Shown because the word contains kanji.";
+	return settings.romaji.kanaAssist ? `${base} Type romaji to get kana; type nn for ん before a vowel.` : base;
+}
+
+/** AC-3.2 / AC-3.3: required for a kanji title; a kana-only title is its own reading. */
+function readingField(settings: Settings): FieldDef {
+	return {
+		id: PROP.reading,
+		label: "Reading",
+		help: readingHelp(settings),
+		type: "text",
+		modes: BOTH_MODES,
+		group: "main",
+		visible: (s) => s.mode === "edit" || titleHasKanji(s),
+		required: titleHasKanji,
+		derive: { deps: [TITLE_FIELD], sync: (s) => (isKanaOnly(text(s.values[TITLE_FIELD])) ? text(s.values[TITLE_FIELD]) : undefined) },
+		...(settings.romaji.kanaAssist ? { assist: kanaAssist } : {}),
+		out: { property: PROP.reading, placeholder: PROP.reading, alias: true, omitWhenEmpty: true },
+	};
+}
+
+function kanjiFormField(): FieldDef {
+	return {
+		id: PROP.kanjiForm,
+		label: "Kanji form",
+		help: "Added later when you learn the kanji; becomes an alias.",
+		type: "multi",
+		modes: ["edit"],
+		group: "main",
+		out: { property: PROP.kanjiForm, placeholder: PROP.kanjiForm, alias: true, omitWhenEmpty: true },
+	};
+}
+
+function classField(id: string, label: string, options: Opt[], type: VocabType): FieldDef {
+	return {
+		id,
+		label,
+		type: "segmented",
+		options,
+		modes: BOTH_MODES,
+		group: "main",
+		visible: (s) => isType(s, type),
+		out: { property: id, placeholder: id, omitWhenEmpty: true },
+	};
+}
+
+function formFields(forms: ReadonlyArray<readonly [string, string, string]>, type: VocabType): FieldDef[] {
+	return forms.map(([id, english, japanese]) => ({
+		id,
+		label: `${english} · ${japanese}`,
+		type: "multi",
+		modes: ["edit"],
+		group: "forms",
+		visible: (s: FormState) => isType(s, type),
+		out: { property: id, placeholder: id, alias: true, omitWhenEmpty: true },
+	}));
+}
+
+/** Rule 4: `<title><separator><description>`; null when unticked, disabled or untitled. */
+function card(v: Values, settings: Settings): { front: string; back: string } | null {
+	const front = text(v[TITLE_FIELD]);
+	if (!settings.flashcards.enabled || v[FLASHCARD_FIELD] === false || front === "") return null;
+	return { front, back: text(v[PROP.description]) };
+}
+
+function flashcardFields(settings: Settings): FieldDef[] {
+	const { enabled, tag } = settings.flashcards;
+	const cardTag = tag.trim();
+	const toggle: FieldDef = {
+		id: FLASHCARD_FIELD,
+		label: "Add flashcard line",
+		type: "toggle",
+		modes: ["create"],
+		group: "advanced",
+		visible: () => enabled,
+		derive: { deps: [], sync: () => true },
+		out: { placeholder: FLASHCARD_FIELD, tag: (v) => (enabled && v === true && cardTag !== "" ? [cardTag] : []) },
+	};
+	const preview: FieldDef = {
+		id: CARD_PREVIEW_FIELD,
+		label: "Flashcard preview",
+		type: "readonly",
+		modes: ["create"],
+		group: "advanced",
+		visible: (s) => enabled && s.values[FLASHCARD_FIELD] !== false,
+		compute: (s, st) => {
+			const c = card(s.values, st);
+			return c === null ? "" : buildCardLine(c, cardSeparator(st.flashcards.direction));
+		},
+	};
+	return [toggle, preview];
+}
+
+function vocabFields(settings: Settings): FieldDef[] {
+	return [
+		typeField(),
+		titleField({ label: "Word" }),
+		readingField(settings),
+		kanjiFormField(),
+		romajiField(settings, { derive: romajiDerivation({ from: [PROP.reading, TITLE_FIELD] }) }),
+		meaningEnField(settings),
+		meaningNativeField(settings),
+		classField(PROP.verbClass, "Verb class", VERB_CLASS_OPTIONS, "verb"),
+		classField(PROP.adjectiveClass, "Adjective class", [{ value: "i", label: "i" }, { value: "na", label: "na" }], "adjective"),
+		...formFields(VERB_FORMS, "verb"),
+		...formFields(ADJECTIVE_FORMS, "adjective"),
+		descriptionField(settings, { group: "advanced", fromMeaning: true }),
+		...flashcardFields(settings),
+	];
+}
+
+/** AC-3.6: kanji of the title that have no kanji note; none while the index is building. */
+function kanjiWithoutNote(s: FormState, ix: IndexReader): string[] {
+	if (s.mode !== "create" || ix.state !== "ready") return [];
+	return uniqueKanji(text(s.values[TITLE_FIELD])).filter((k) => ix.findByName(k, ["kanji"]).length === 0);
+}
+
+function kanjiToggle(kanji: string): FieldDef {
+	return { id: `${KANJI_NOTE_FIELD_PREFIX}${kanji}`, label: `Create kanji note ${kanji}`, type: "toggle", modes: ["create"], group: "main" };
+}
+
+function companions(s: FormState, ix: IndexReader): KindRequest[] {
+	return kanjiWithoutNote(s, ix)
+		.filter((k) => s.values[`${KANJI_NOTE_FIELD_PREFIX}${k}`] === true)
+		.map((k) => ({ kind: "kanji", values: { [TITLE_FIELD]: k }, context: s.context, companions: [] }));
+}
+
+/** AC-11.5: in edit mode, a type change away from filled forms asks whether to keep them. */
+function keepFormsPrompt(field: string, prev: Value | undefined, next: Value | undefined, s: FormState): Prompt | null {
+	if (field !== VOCAB_TYPE_FIELD || s.mode !== "edit" || prev === next) return null;
+	const oldType = vocabType(prev);
+	const filled = (FORMS_OF[oldType] ?? []).filter((id) => !isEmptyValue(s.values[id]));
+	if (filled.length === 0) return null;
+	const forms = filled.length === 1 ? "form is" : "forms are";
+	return {
+		id: KEEP_FORMS_PROMPT,
+		message: `${text(s.values[TITLE_FIELD])} is now a ${TYPE_LABELS[vocabType(next)]}. Its ${filled.length} ${oldType} ${forms} no longer shown.`,
+		choices: [
+			{ id: "remove", label: "Remove forms" },
+			{ id: "keep", label: "Keep forms" },
+		],
+	};
+}
+
+export const vocabKind: KindFactory = (settings): NoteKind => ({
+	id: "vocab",
+	label: "Vocab",
+	icon: "languages",
+	fields: vocabFields(settings),
+	dynamicFields: (s, ix) => kanjiWithoutNote(s, ix).map(kanjiToggle),
+	kindTags: (v, root) => [vocabTag(root, vocabType(v[VOCAB_TYPE_FIELD])), LINKER_INCLUDE_TAG],
+	folder: { role: "vocab" },
+	filename: (v) => text(v[TITLE_FIELD]),
+	context: { inherit: true },
+	duplicate: (v) => {
+		const title = text(v[TITLE_FIELD]);
+		return title === "" ? [] : [{ space: "name", value: title, kinds: ["vocab"] }];
+	},
+	flashcard: card,
+	hooks: { companions, onChange: keepFormsPrompt },
+});

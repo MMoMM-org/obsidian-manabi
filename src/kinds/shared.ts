@@ -3,12 +3,15 @@
  * romaji. Each factory takes the Settings and closes over them, because
  * `FieldBase.visible` sees only the FormState. Disabled fields are hidden,
  * never omitted, so a kind keeps the same field ids for any settings.
+ * Also the one romaji derivation and the alias contribution of `multi` fields.
  */
 
+import { contributedAliases } from "../core/aliases";
 import { isEmptyValue } from "../core/form/store";
+import { toRomaji } from "../core/romaji";
 import { PROP } from "../core/schema";
 import type { Settings } from "../core/settings";
-import type { Derivation, FieldBase, FieldDef } from "../core/types";
+import type { Derivation, FieldBase, FieldDef, FormState, Value } from "../core/types";
 
 export const TITLE_FIELD = "title";
 
@@ -110,4 +113,49 @@ export function romajiField(settings: Settings, opts: { group?: Group; derive?: 
 		...(enabled && opts.derive ? { derive: opts.derive } : {}),
 		out: { property: PROP.romaji, placeholder: PROP.romaji, omitWhenEmpty: true },
 	};
+}
+
+function firstText(s: FormState, from: readonly string[]): string | undefined {
+	for (const id of from) {
+		const v = s.values[id];
+		if (typeof v === "string" && v.trim() !== "") return v;
+	}
+	return undefined;
+}
+
+/**
+ * Romaji from the first non-blank source field, in order (PRD Rule 1). Any
+ * `{ ok: false }` result (kanji, empty, unsupported) leaves romaji empty
+ * without an error. `sentence` writes the particles は / へ / を as wa / e / o.
+ */
+export function romajiDerivation(opts: { from: readonly string[]; sentence?: boolean }): Derivation {
+	return {
+		deps: [...opts.from],
+		sync: (s, settings) => {
+			const text = firstText(s, opts.from);
+			if (text === undefined) return undefined;
+			const result = toRomaji(text, { style: settings.romaji.style, sentence: opts.sentence === true });
+			return result.ok ? result.value : undefined;
+		},
+	};
+}
+
+const VARIANT_SEPARATOR = /[,、，]/;
+
+/** Variants of a `multi` value: text split at commas (also 、 and ，), trimmed, blanks dropped. */
+export function splitVariants(v: Value | undefined): string[] {
+	const parts = typeof v === "string" ? [v] : Array.isArray(v) ? v : [];
+	return parts
+		.flatMap((p) => p.split(VARIANT_SEPARATOR))
+		.map((p) => p.trim())
+		.filter((p) => p !== "");
+}
+
+/** Contributed aliases of the fields whose Output has `alias` (ADR-11); `multi` values count per variant. */
+export function fieldAliases(fields: readonly FieldDef[], values: Readonly<Record<string, Value | undefined>>): string[] {
+	const title = values[TITLE_FIELD];
+	const sources = fields
+		.filter((f) => f.out?.alias === true)
+		.map((f) => (f.type === "multi" ? splitVariants(values[f.id]) : values[f.id]));
+	return contributedAliases(typeof title === "string" ? title : "", sources);
 }
