@@ -184,6 +184,7 @@ function section<T extends object>(readers: Readers<NoInfer<T>> = {}): Read<T> {
 	return (value, fallback) => readSection(value, fallback, readers);
 }
 
+// migrate checks types only; value validation (empty tagRoot, absolute folders) happens in the consuming layer.
 function readPlain<T>(value: unknown, fallback: T): T {
 	if (Array.isArray(fallback)) return (isStringList(value) ? [...value] : fallback) as T;
 	return typeof value === typeof fallback ? (value as T) : fallback;

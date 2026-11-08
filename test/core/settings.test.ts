@@ -187,6 +187,32 @@ describe("migrate", () => {
 		expect(data.templates.entries).toEqual({ home: { writtenHash: "h", skippedHashes: [] } });
 	});
 
+	it("ignores hostile prototype keys at every level", () => {
+		const hostile = '{"__proto__": {"polluted": true}, "constructor": {"polluted": true}}';
+		const raw: unknown = JSON.parse(`{
+			"__proto__": {"polluted": true}, "constructor": {"polluted": true},
+			"settings": {
+				"__proto__": {"polluted": true}, "constructor": {"polluted": true},
+				"folders": ${hostile},
+				"romaji": ${hostile}
+			},
+			"templates": {"entries": ${hostile}}
+		}`);
+
+		const result = migrate(raw);
+
+		expect(result).toEqual({ newerVersion: false, data: defaultData() });
+		expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+		if (result.newerVersion) throw new Error("expected a current-version result");
+		expect(Object.keys(result.data.settings.folders)).toEqual(Object.keys(DEFAULT_FOLDERS));
+	});
+
+	it("falls back to nested defaults for wrongly typed nested values", () => {
+		const data = migrated({ settings: { folders: { vocab: 5 }, icons: { ja: 1 } } });
+		expect(data.settings.folders.vocab).toBe(DEFAULT_FOLDERS.vocab);
+		expect(data.settings.icons.ja).toBe("🇯🇵");
+	});
+
 	it("normalises stored folder names to NFC", () => {
 		const nfd = "語彙 - ごい".normalize("NFD");
 		expect(nfd).not.toBe(nfd.normalize("NFC"));
