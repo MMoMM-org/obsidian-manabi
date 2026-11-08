@@ -10,7 +10,7 @@
 import { renderFolderPattern } from "../core/codes";
 import { RESERVED_NOTE_SUBTAGS, noteTag, slug } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { nfc, nk } from "../core/text";
+import { nfc, nk, tagKey } from "../core/text";
 import type { FieldDef, FormState, IndexReader, Problem, Value } from "../core/types";
 import { descriptionField, nameDuplicate, titleField, titleOf } from "./shared";
 import type { NoteKind } from "./types";
@@ -73,7 +73,7 @@ function existingSubtags(ix: IndexReader, root: string, query: string): string[]
 	const found = new Set<string>();
 	for (const note of ix.byKind("note")) {
 		for (const tag of note.tags) {
-			const key = nk(tag.startsWith("#") ? tag.slice(1) : tag);
+			const key = tagKey(tag);
 			if (!key.startsWith(prefix)) continue;
 			const sub = key.slice(prefix.length);
 			if (usableSlug(sub) === sub && sub.includes(wanted)) found.add(sub);

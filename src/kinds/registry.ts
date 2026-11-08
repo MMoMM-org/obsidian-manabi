@@ -9,7 +9,7 @@
 import type { ClassifyNote } from "../core/index/store";
 import { KIND_IDS, kindTag, noteTag, vocabTag, VOCAB_TYPES } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { nfc, nk } from "../core/text";
+import { nfc, nk, tagKey } from "../core/text";
 import type { KindId } from "../core/types";
 import type { NoteKind } from "./types";
 
@@ -81,10 +81,6 @@ function isExcludedPath(path: string, templateFolder: string): boolean {
 	// An empty folder never matches: vault paths have no leading "/".
 	const folder = nfc(templateFolder).replace(TRAILING_SLASHES, "");
 	return nfc(path).startsWith(`${folder}/`);
-}
-
-function tagKey(tag: string): string {
-	return nk(tag.startsWith("#") ? tag.slice(1) : tag);
 }
 
 /** `classify` bound to the settings, for the index store; the tag rules are built once. */

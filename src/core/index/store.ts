@@ -7,7 +7,7 @@
  */
 
 import { HANDSOFF_TAG, PROP } from "../schema";
-import { nfc, nk } from "../text";
+import { nfc, nk, tagKey } from "../text";
 import type { IndexChange, IndexDirtyFlag, IndexFilter, KindId, NoteSummary, VaultIndex } from "../types";
 
 /** One note as read from the metadata cache. */
@@ -50,10 +50,6 @@ function isEmpty(c: IndexChange): boolean {
 
 function stripHash(tag: string): string {
 	return tag.startsWith("#") ? tag.slice(1) : tag;
-}
-
-function tagKey(tag: string): string {
-	return nk(stripHash(tag));
 }
 
 function titleOf(path: string): string {

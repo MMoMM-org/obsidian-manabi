@@ -27,6 +27,11 @@ export function nk(s: string): string {
 		.replace(LATIN_LETTER, (letter) => letter.toLowerCase());
 }
 
+/** Tag matching key: one leading `#` dropped (frontmatter tags may carry it), then `nk`. */
+export function tagKey(tag: string): string {
+	return nk(tag.startsWith("#") ? tag.slice(1) : tag);
+}
+
 /** NFC on both sides (AC-18.5). */
 export function nfcEquals(a: string, b: string): boolean {
 	return nfc(a) === nfc(b);

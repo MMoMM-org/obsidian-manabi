@@ -13,6 +13,7 @@ import {
 	numberedName,
 	oneLine,
 	sanitizeFileName,
+	tagKey,
 } from "../../src/core/text";
 
 const NFD_GA = "が"; // か + combining dakuten
@@ -219,5 +220,17 @@ describe("oneLine", () => {
 		const result = oneLine(input);
 		expect(performance.now() - start).toBeLessThan(1000);
 		expect(result).not.toMatch(/[\r\n]/);
+	});
+});
+
+describe("tagKey", () => {
+	it("drops one leading # and applies the matching key", () => {
+		expect(tagKey("#Manabi/Vocab/Verb")).toBe("manabi/vocab/verb");
+		expect(tagKey("  R/Note ")).toBe("r/note");
+	});
+
+	it("keeps a # that is not the first character", () => {
+		expect(tagKey("R/#x")).toBe("r/#x");
+		expect(tagKey("##double")).toBe("#double");
 	});
 });

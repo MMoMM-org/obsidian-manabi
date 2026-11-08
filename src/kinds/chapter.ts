@@ -8,7 +8,7 @@
 import { chapterCode, chapterTitle, nextChapterAfterCreate, nextChapterDefault } from "../core/codes";
 import { HANDSOFF_TAG, PROP, bookTag, chapterTag, kindTag } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { nk } from "../core/text";
+import { nk, tagKey } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { bookSubFolder, folderPath, str } from "./book";
 import { TITLE_FIELD, descriptionField, titleField } from "./shared";
@@ -150,7 +150,7 @@ function computed(v: Values, ctx: ContextNote | null): Record<string, Value> {
 }
 
 function isHandsoffTag(tag: string): boolean {
-	return nk(tag.startsWith("#") ? tag.slice(1) : tag) === nk(HANDSOFF_TAG);
+	return tagKey(tag) === nk(HANDSOFF_TAG);
 }
 
 /** The book's `next_chapter` after the chapter exists; null for a handsoff book (AC-10.9). */
@@ -160,6 +160,7 @@ function nextChapterPatch(values: Values, ctx: ContextNote | null, ix: IndexRead
 	const book = bookSummary(ctx, ix);
 	if (book.handsoff || ctx.tags.some(isHandsoffTag)) return null;
 	const next = nextChapterAfterCreate(ix.chaptersOf(ctx.bookCode), n);
+	// Re-checked at write time: the book may turn handsoff between opening the form and Create.
 	return { path: book.path, set: { [PROP.nextChapter]: next }, skipIfHandsoff: true };
 }
 
