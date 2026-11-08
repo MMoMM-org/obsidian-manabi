@@ -11,10 +11,9 @@ import type { Settings } from "../core/settings";
 import { nk, tagKey } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
-import { TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
+import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
-export const CHAPTER_PREVIEW_FIELD = "preview";
 const WHOLE_NUMBER = /^\d+$/;
 const NUMBER_PROBLEM: Problem = { code: "number", message: "Enter a whole number, 0 or more.", severity: "error" };
 const CONTEXT_PROBLEM: Problem = { code: "context", message: "Create a chapter from its book.", severity: "error" };
@@ -106,7 +105,7 @@ function subFolder(ctx: ContextNote | null, settings: Settings): string {
 
 function previewField(): FieldDef {
 	return {
-		id: CHAPTER_PREVIEW_FIELD,
+		id: PREVIEW_FIELD,
 		label: "Preview",
 		type: "readonly",
 		modes: ["create"],

@@ -11,14 +11,13 @@ import { PROP } from "../core/schema";
 import { sentenceLines } from "../core/sentence";
 import type { Settings } from "../core/settings";
 import type { Derivation, FieldBase, FieldDef, FormState } from "../core/types";
-import { meaningEnField, meaningNativeField, romajiDerivation, romajiField, textValue, translationDerivation } from "./shared";
+import { PREVIEW_FIELD, meaningEnField, meaningNativeField, romajiDerivation, romajiField, textValue, translationDerivation } from "./shared";
 import type { FormSpec, Values } from "./types";
 
 export const SENTENCE_FORM_ID = "sentence";
 export const JAPANESE_FIELD = "ja";
 export const READING_FIELD = "reading";
 export const INCLUDE_READING_FIELD = "include_reading";
-export const PREVIEW_FIELD = "preview";
 
 const CREATE_ONLY: FieldBase["modes"] = ["create"];
 const READING_HELP = "The sentence contains kanji, so romaji is generated only from a kana reading.";

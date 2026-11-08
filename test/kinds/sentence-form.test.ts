@@ -9,11 +9,11 @@ import type { Ports, Value } from "../../src/core/types";
 import {
 	INCLUDE_READING_FIELD,
 	JAPANESE_FIELD,
-	PREVIEW_FIELD,
 	READING_FIELD,
 	sentenceForm,
 	sentenceOutput,
 } from "../../src/kinds/sentence-form";
+import { PREVIEW_FIELD } from "../../src/kinds/shared";
 import { emptyIndex, manualClock, portsFor, settingsWith, translatingPorts } from "./fixtures";
 
 type Values = Record<string, Value | undefined>;

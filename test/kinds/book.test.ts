@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createIndexStore } from "../../src/core/index/store";
 import { PROP } from "../../src/core/schema";
 import type { FieldDef } from "../../src/core/types";
-import { BOOK_PREVIEW_FIELD, bookKind, bookSubFolder } from "../../src/kinds/book";
-import { TITLE_FIELD } from "../../src/kinds/shared";
+import { bookKind, bookSubFolder } from "../../src/kinds/book";
+import { PREVIEW_FIELD, TITLE_FIELD } from "../../src/kinds/shared";
 import { fieldOf, formFor, tracedIndex } from "./bookIndex";
 import { settingsWith } from "./fixtures";
 
@@ -28,7 +28,7 @@ function suggestions(field: FieldDef, store = formFor(bookKind(settings), settin
 describe("bookKind fields", () => {
 	it("AC-6.1 lists name, type, family, level, code and description in mockup order", () => {
 		const kind = bookKind(settings);
-		const shown = kind.fields.filter((f) => f.id !== PROP.nextChapter && f.id !== BOOK_PREVIEW_FIELD);
+		const shown = kind.fields.filter((f) => f.id !== PROP.nextChapter && f.id !== PREVIEW_FIELD);
 		expect(shown.map((f) => [f.id, f.label])).toEqual([
 			[TITLE_FIELD, "Name"],
 			[PROP.bookType, "Type"],
@@ -37,7 +37,7 @@ describe("bookKind fields", () => {
 			[PROP.bookCode, "Book code"],
 			[PROP.description, "Description"],
 		]);
-		expect(kind.fields.map((f) => f.id).slice(-2)).toEqual([PROP.nextChapter, BOOK_PREVIEW_FIELD]);
+		expect(kind.fields.map((f) => f.id).slice(-2)).toEqual([PROP.nextChapter, PREVIEW_FIELD]);
 		expect(kind.fields.every((f) => f.group === "main")).toBe(true);
 	});
 
@@ -208,7 +208,7 @@ describe("bookKind preview and folder", () => {
 		store.set(TITLE_FIELD, "Genki Vol 1");
 		store.set(PROP.bookFamily, "Genki");
 		store.set(PROP.bookLevel, "Vol 1");
-		const field = fieldOf(bookKind(settings), BOOK_PREVIEW_FIELD);
+		const field = fieldOf(bookKind(settings), PREVIEW_FIELD);
 		const text = field.type === "readonly" ? field.compute(store.state(), settings) : "";
 		expect(text).toBe(`Title Genki Vol 1 · Folder ${BOOKS}/Genki/Vol 1/`);
 		expect(field.modes).toEqual(["create"]);
@@ -220,7 +220,7 @@ describe("bookKind preview and folder", () => {
 		const kind = bookKind(custom);
 		const values = { [PROP.bookFamily]: "Genki", [PROP.bookType]: "work", [PROP.bookCode]: "GenWV1" };
 		expect(kind.folder.sub?.(values, null, custom)).toBe("Work/Genki GenWV1");
-		const field = fieldOf(kind, BOOK_PREVIEW_FIELD);
+		const field = fieldOf(kind, PREVIEW_FIELD);
 		const state = formFor(kind, custom, { values }).state();
 		expect(field.type === "readonly" ? field.compute(state, custom) : "").toBe("Title  · Folder B/Work/Genki GenWV1/");
 	});
@@ -229,7 +229,7 @@ describe("bookKind preview and folder", () => {
 		const kind = bookKind(settings);
 		expect(kind.folder.sub?.({}, null, settings)).toBe("");
 		expect(kind.folder.sub?.({ [PROP.bookFamily]: "Genki" }, null, settings)).toBe("");
-		const field = fieldOf(kind, BOOK_PREVIEW_FIELD);
+		const field = fieldOf(kind, PREVIEW_FIELD);
 		const state = formFor(kind, settings, { values: { [TITLE_FIELD]: "X" } }).state();
 		expect(field.type === "readonly" ? field.compute(state, settings) : "").toBe(`Title X · Folder ${BOOKS}/`);
 	});

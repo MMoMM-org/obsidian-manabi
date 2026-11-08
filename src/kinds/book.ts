@@ -11,10 +11,9 @@ import { BOOK_TYPES, PROP, bookTag, kindTag, type BookType } from "../core/schem
 import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem, Value } from "../core/types";
-import { TITLE_FIELD, descriptionField, nameDuplicate, textValue, titleField } from "./shared";
+import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameDuplicate, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
-export const BOOK_PREVIEW_FIELD = "preview";
 const BOTH: FieldDef["modes"] = ["create", "edit"];
 const FIRST_CHAPTER = 1;
 const TYPE_LABELS: Record<BookType, string> = { study: "Study", work: "Work", utility: "Utility" };
@@ -133,7 +132,7 @@ function subFolder(v: Values, settings: Settings): string {
 
 function previewField(): FieldDef {
 	return {
-		id: BOOK_PREVIEW_FIELD,
+		id: PREVIEW_FIELD,
 		label: "Preview",
 		type: "readonly",
 		modes: ["create"],

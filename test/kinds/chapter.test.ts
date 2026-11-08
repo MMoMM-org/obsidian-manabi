@@ -6,9 +6,9 @@
 import { describe, expect, it } from "vitest";
 import { HANDSOFF_TAG, PROP } from "../../src/core/schema";
 import type { CreatedNote, IndexReader, NoteSummary } from "../../src/core/types";
-import { CHAPTER_PREVIEW_FIELD, chapterKind } from "../../src/kinds/chapter";
+import { chapterKind } from "../../src/kinds/chapter";
 import { inheritedProps } from "../../src/kinds/context";
-import { TITLE_FIELD } from "../../src/kinds/shared";
+import { PREVIEW_FIELD, TITLE_FIELD } from "../../src/kinds/shared";
 import { GENKI, MSA1, MWA1, bookNote, chapterNote, contextOf, fieldOf, formFor, tracedIndex, type BookSeed } from "./bookIndex";
 import { bookContext, settingsWith } from "./fixtures";
 
@@ -37,7 +37,7 @@ describe("chapterKind fields", () => {
 			[PROP.chapterNo, "Number"],
 			[TITLE_FIELD, "Title"],
 			[PROP.description, "Description"],
-			[CHAPTER_PREVIEW_FIELD, "Preview"],
+			[PREVIEW_FIELD, "Preview"],
 		]);
 		expect(kind.fields.every((f) => f.group === "main")).toBe(true);
 	});
@@ -197,14 +197,14 @@ describe("chapterKind title, tags and properties (AC-6.4)", () => {
 	it("AC-6.4 previews the final path in the book's folder", () => {
 		const store = formOf(GENKI);
 		store.set(TITLE_FIELD, "あいさつ");
-		const field = fieldOf(kind, CHAPTER_PREVIEW_FIELD);
+		const field = fieldOf(kind, PREVIEW_FIELD);
 		expect(field.type === "readonly" ? field.compute(store.state(), settings) : "").toBe(`${BOOKS}/Genki/Vol 1/GenSV1C01 - あいさつ.md`);
 		expect(field.modes).toEqual(["create"]);
 	});
 
 	it("previews only the folder until the name is complete", () => {
 		const store = formOf(GENKI);
-		const field = fieldOf(kind, CHAPTER_PREVIEW_FIELD);
+		const field = fieldOf(kind, PREVIEW_FIELD);
 		expect(field.type === "readonly" ? field.compute(store.state(), settings) : "").toBe(`${BOOKS}/Genki/Vol 1/`);
 	});
 

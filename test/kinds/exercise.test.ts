@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { PROP } from "../../src/core/schema";
 import type { FieldDef } from "../../src/core/types";
 import { inheritedProps } from "../../src/kinds/context";
-import { BOOK_FOLDER_FIELD, EXERCISE_PREVIEW_FIELD, exerciseKind } from "../../src/kinds/exercise";
-import { TITLE_FIELD } from "../../src/kinds/shared";
+import { BOOK_FOLDER_FIELD, exerciseKind } from "../../src/kinds/exercise";
+import { PREVIEW_FIELD, TITLE_FIELD } from "../../src/kinds/shared";
 import { fieldOf, formFor, tracedIndex } from "./bookIndex";
 import { chapterContext, settingsWith } from "./fixtures";
 
@@ -36,7 +36,7 @@ describe("exerciseKind fields", () => {
 			[PROP.description, "Description", "advanced"],
 			[PROP.chapter, "Chapter link", "main"],
 			[BOOK_FOLDER_FIELD, "Book folder", "main"],
-			[EXERCISE_PREVIEW_FIELD, "Preview", "main"],
+			[PREVIEW_FIELD, "Preview", "main"],
 		]);
 	});
 
@@ -135,7 +135,7 @@ describe("exerciseKind link, tags, name and folder", () => {
 		const store = chosen("MSA1", "MSA1C01");
 		expect(store.state().values[BOOK_FOLDER_FIELD]).toBe("Marugoto/A1");
 		expect(kind.folder.sub?.(store.state().values, null, settings)).toBe("Marugoto/A1");
-		const field = fieldOf(kind, EXERCISE_PREVIEW_FIELD);
+		const field = fieldOf(kind, PREVIEW_FIELD);
 		const text = field.type === "readonly" ? field.compute(store.state(), settings) : "";
 		expect(text).toBe(`${EXERCISES}/Marugoto/A1/MSA1C01 - Self-introduction drill.md`);
 	});
@@ -144,7 +144,7 @@ describe("exerciseKind link, tags, name and folder", () => {
 		const store = formFor(kind, settings);
 		expect(store.state().values[BOOK_FOLDER_FIELD]).toBeUndefined();
 		expect(kind.folder.sub?.({}, null, settings)).toBe("");
-		const field = fieldOf(kind, EXERCISE_PREVIEW_FIELD);
+		const field = fieldOf(kind, PREVIEW_FIELD);
 		expect(field.type === "readonly" ? field.compute(store.state(), settings) : "x").toBe(`${EXERCISES}/`);
 	});
 });

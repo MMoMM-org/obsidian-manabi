@@ -16,6 +16,8 @@ import type { Derivation, DupKey, FieldBase, FieldDef, FormState, KindId, Value 
 import type { Values } from "./types";
 
 export const TITLE_FIELD = "title";
+/** The read-only "Saved as" / "Inserted at the cursor" preview of a form. */
+export const PREVIEW_FIELD = "preview";
 
 type Group = FieldBase["group"];
 const BOTH_MODES: FieldBase["modes"] = ["create", "edit"];

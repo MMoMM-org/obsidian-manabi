@@ -6,6 +6,7 @@ import { PROP } from "../../src/core/schema";
 import type { Settings } from "../../src/core/settings";
 import type { Derivation, FieldDef, FormMode, Value } from "../../src/core/types";
 import {
+	PREVIEW_FIELD,
 	TITLE_FIELD,
 	descriptionField,
 	descriptionSourceField,
@@ -428,5 +429,12 @@ describe("nameKey", () => {
 	it("is no key for a blank name", () => {
 		expect(nameKey("", "exercise")).toEqual([]);
 		expect(nameKey("  ", "exercise")).toEqual([]);
+	});
+});
+
+describe("shared field ids", () => {
+	it("names the title and the preview field as drafts and templates expect", () => {
+		expect(TITLE_FIELD).toBe("title");
+		expect(PREVIEW_FIELD).toBe("preview");
 	});
 });

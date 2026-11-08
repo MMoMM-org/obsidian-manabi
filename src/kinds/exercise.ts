@@ -11,11 +11,10 @@ import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
-import { TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
+import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
 export const BOOK_FOLDER_FIELD = "book_folder";
-export const EXERCISE_PREVIEW_FIELD = "preview";
 const BOOK_PROBLEM: Problem = { code: "book", message: "Choose an existing book.", severity: "error" };
 
 function chapterOfBook(s: { values: Values }, ix: IndexReader): NoteSummary | undefined {
@@ -95,7 +94,7 @@ function fileName(v: Values): string {
 
 function previewField(): FieldDef {
 	return {
-		id: EXERCISE_PREVIEW_FIELD,
+		id: PREVIEW_FIELD,
 		label: "Preview",
 		type: "readonly",
 		modes: ["create"],
