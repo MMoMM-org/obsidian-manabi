@@ -1,7 +1,8 @@
 /**
  * Keyboard decisions for forms (SDD Interaction Design; PRD AC-18.1, AC-18.2).
- * Pure logic over a plain key shape: Enter never submits while an IME
- * composes, including Safari/iOS, which deliver the committing Enter right
+ * Pure logic over a plain key shape: only Mod+Enter submits; plain Enter in
+ * a single-line field moves to the next field ("next"), in a textarea it
+ * inserts a newline. No Enter acts while an IME composes, including Safari/iOS, which deliver the committing Enter right
  * after `compositionend` with `isComposing = false` (one-tick flag), and
  * Android, which reports keyCode 229.
  */
@@ -48,7 +49,8 @@ export interface GuardContext {
 	isMac: boolean;
 }
 
-export type KeyAction = "submit" | "cancel" | "none";
+/** "next": the view moves focus to the following field. */
+export type KeyAction = "submit" | "next" | "cancel" | "none";
 
 function imeActive(e: KeyInput, ime: ImeState): boolean {
 	return e.isComposing || e.keyCode === IME_PROCESS_KEY_CODE || ime.composing || ime.justComposed;
@@ -63,7 +65,7 @@ export function keyAction(e: KeyInput, ctx: GuardContext): KeyAction {
 	const otherMod = ctx.isMac ? e.ctrlKey : e.metaKey;
 	if (otherMod) return "none";
 	if (mod) return "submit";
-	return ctx.multiline ? "none" : "submit";
+	return ctx.multiline ? "none" : "next";
 }
 
 export function shouldSubmit(e: KeyInput, ctx: GuardContext): boolean {

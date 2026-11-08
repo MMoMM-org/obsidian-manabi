@@ -7,6 +7,7 @@ import {
 	keyAction,
 	shouldSubmit,
 	type GuardContext,
+	type KeyAction,
 	type ImeState,
 	type KeyInput,
 } from "../../../src/core/form/submit-guard";
@@ -25,16 +26,16 @@ function ctx(over: Partial<GuardContext> = {}): GuardContext {
  * same tick, as browsers deliver the committing Enter; a deliberate Enter
  * (`enterAfterCommit`) arrives after a tick.
  */
-function enterDecisions(steps: ImeStep[], multiline = false): boolean[] {
+function enterDecisions(steps: ImeStep[], modifiers: Partial<KeyInput> = {}): KeyAction[] {
 	let ime: ImeState = IDLE_IME;
 	let enters = 0;
-	const out: boolean[] = [];
+	const out: KeyAction[] = [];
 	for (const step of steps) {
 		if (step.kind === "composition" && step.type === "compositionstart") ime = imeReducer(ime, "start");
 		if (step.kind === "composition" && step.type === "compositionend") ime = imeReducer(ime, "end");
 		if (step.kind === "keyboard" && step.type === "keydown" && step.key === "Enter") {
 			if (enters++ > 0) ime = imeReducer(ime, "tick");
-			out.push(shouldSubmit(keyInput({ keyCode: step.keyCode, isComposing: step.isComposing }), ctx({ ime, multiline })));
+			out.push(keyAction(keyInput({ ...modifiers, keyCode: step.keyCode, isComposing: step.isComposing }), ctx({ ime })));
 		}
 	}
 	return out;
@@ -52,12 +53,17 @@ describe("imeReducer", () => {
 });
 
 describe("shouldSubmit with IME", () => {
-	it.each(IME_PLATFORMS)("AC-18.1 the committing Enter never submits on %s", (platform) => {
-		expect(enterDecisions(imeCompositionSequence(platform, "たべる"))).toEqual([false]);
+	it.each(IME_PLATFORMS)("AC-18.1 the committing Enter does nothing on %s", (platform) => {
+		expect(enterDecisions(imeCompositionSequence(platform, "たべる"))).toEqual(["none"]);
+		expect(enterDecisions(imeCompositionSequence(platform, "たべる"), { metaKey: true })).toEqual(["none"]);
 	});
 
-	it.each(IME_PLATFORMS)("AC-18.1 a later deliberate Enter submits on %s", (platform) => {
-		expect(enterDecisions(imeCompositionSequence(platform, "たべる", { enterAfterCommit: true }))).toEqual([false, true]);
+	it.each(IME_PLATFORMS)("a later deliberate plain Enter moves to the next field on %s", (platform) => {
+		expect(enterDecisions(imeCompositionSequence(platform, "たべる", { enterAfterCommit: true }))).toEqual(["none", "next"]);
+	});
+
+	it.each(IME_PLATFORMS)("AC-18.1 a later deliberate Mod+Enter submits on %s", (platform) => {
+		expect(enterDecisions(imeCompositionSequence(platform, "たべる", { enterAfterCommit: true }), { metaKey: true })).toEqual(["none", "submit"]);
 	});
 
 	it.each<[string, Partial<KeyInput>, Partial<ImeState>]>([
@@ -66,8 +72,12 @@ describe("shouldSubmit with IME", () => {
 		["Safari/iOS one tick after compositionend", {}, { justComposed: true }],
 		["composition in progress", {}, { composing: true }],
 	])("AC-18.1 Enter is blocked: %s", (_, key, ime) => {
-		expect(shouldSubmit(keyInput(key), ctx({ ime: { ...IDLE_IME, ...ime } }))).toBe(false);
-		expect(shouldSubmit(keyInput({ ...key, metaKey: true }), ctx({ ime: { ...IDLE_IME, ...ime } }))).toBe(false);
+		for (const multiline of [false, true]) {
+			const context = ctx({ ime: { ...IDLE_IME, ...ime }, multiline });
+			expect(keyAction(keyInput(key), context)).toBe("none");
+			expect(keyAction(keyInput({ ...key, metaKey: true }), context)).toBe("none");
+			expect(shouldSubmit(keyInput({ ...key, metaKey: true }), context)).toBe(false);
+		}
 	});
 });
 
@@ -78,8 +88,11 @@ describe("keyAction", () => {
 		["AC-18.2 Ctrl+Enter elsewhere in a textarea", { ctrlKey: true }, { multiline: true, isMac: false }, "submit"],
 		["Ctrl+Enter on macOS is not Mod", { ctrlKey: true }, { multiline: true }, "none"],
 		["Cmd+Enter elsewhere is not Mod", { metaKey: true }, { multiline: true, isMac: false }, "none"],
-		["plain Enter in a single-line field", {}, {}, "submit"],
+		["plain Enter in a single-line field moves to the next field", {}, {}, "next"],
+		["plain Enter in a single-line field elsewhere moves to the next field", {}, { isMac: false }, "next"],
 		["plain Enter in a textarea is a newline", {}, { multiline: true }, "none"],
+		["AC-18.2 Ctrl+Enter elsewhere in a single-line field", { ctrlKey: true }, { isMac: false }, "submit"],
+		["Ctrl+Enter on macOS in a single-line field is not Mod", { ctrlKey: true }, {}, "none"],
 		["Shift+Enter in a single-line field", { shiftKey: true }, {}, "none"],
 		["Alt+Enter in a single-line field", { altKey: true }, {}, "none"],
 		["Mod+Shift+Enter", { metaKey: true, shiftKey: true }, {}, "none"],
@@ -92,5 +105,25 @@ describe("keyAction", () => {
 	])("%s", (_, key, context, expected) => {
 		expect(keyAction(keyInput(key), ctx(context))).toBe(expected);
 		expect(shouldSubmit(keyInput(key), ctx(context))).toBe(expected === "submit");
+	});
+});
+
+describe("plain Enter never submits", () => {
+	const imeStates: [string, Partial<KeyInput>, ImeState][] = [
+		["idle", {}, IDLE_IME],
+		["isComposing", { isComposing: true }, IDLE_IME],
+		["keyCode 229", { keyCode: 229 }, IDLE_IME],
+		["composing", {}, { composing: true, justComposed: false }],
+		["justComposed", {}, { composing: false, justComposed: true }],
+	];
+	const rows = imeStates.flatMap(([imeName, key, ime]) =>
+		[false, true].flatMap((multiline) =>
+			[false, true].map((isMac) => [`${imeName}, multiline=${multiline}, isMac=${isMac}`, key, { ime, multiline, isMac }] as const),
+		),
+	);
+
+	it.each(rows)("%s", (_, key, context) => {
+		expect(keyAction(keyInput(key), ctx(context))).not.toBe("submit");
+		expect(shouldSubmit(keyInput(key), ctx(context))).toBe(false);
 	});
 });
