@@ -60,7 +60,7 @@ Delivers every domain rule as pure, fast-tested TypeScript with no Obsidian depe
   4. Validate: unit + property tests; mutation score ≥ 90 %
   5. Success: doubled default `[ref: PRD/AC-7.1]`; macron style `[ref: PRD/AC-7.2]`; っ/ん/extensions correct, nothing dropped `[ref: PRD/AC-7.3]`; particles in sentences `[ref: PRD/AC-7.4]`; never from kanji `[ref: PRD/AC-12.3]`
 
-- [ ] **T2.4 Codes and numbering** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.4 Codes and numbering** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Examples/Chapter numbering]` (traces gensv1, msa1, mwa1, book code rules)
   2. Test: book code Genki/Study/"Vol 1" → `GenSV1`; collision suffix A…Z, AA; manual code pattern `^[A-Za-z0-9]{2,16}$`; chapter default = max + 1, else stored `next_chapter` (string "3" coerced); next after creating n = max(existing ∪ {n}) + 1; `ChapterCode` = code + `C` + 2-digit pad; collection code suggestion from title matches `^[a-z0-9-]+$`; book folder pattern `{family}/{level}` rendering with per-segment sanitising; `..`, empty and absolute segments rejected
