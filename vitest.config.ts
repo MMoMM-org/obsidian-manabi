@@ -53,6 +53,8 @@ const perfProject: TestProjectInlineConfiguration = {
 
 export default defineConfig(({ mode }) => ({
 	plugins: [mdAsText()],
+	// Tests run the dev build's code paths; each test can still pass `dev` explicitly.
+	define: { __MANABI_DEV__: "true" },
 	resolve: {
 		alias: {
 			obsidian: path.resolve(__dirname, "test/__mocks__/obsidian.ts"),

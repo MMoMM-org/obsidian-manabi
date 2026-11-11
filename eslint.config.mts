@@ -103,6 +103,8 @@ export default tseslint.config(
 		languageOptions: {
 			globals: {
 				...globals.browser,
+				// Build flag replaced by esbuild `define` (src/types/build.d.ts).
+				__MANABI_DEV__: "readonly",
 			},
 			parserOptions: {
 				projectService: {

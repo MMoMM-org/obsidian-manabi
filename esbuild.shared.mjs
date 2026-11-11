@@ -24,6 +24,18 @@ export const assetBuildOptions = {
 };
 
 /**
+ * Build-flag defines. `__MANABI_DEV__` is true only in the dev watch build
+ * (`npm run dev`), so dev-only code behind `if (__MANABI_DEV__)` is dropped
+ * from the production bundle (dead-code elimination).
+ *
+ * @param {boolean} dev
+ * @returns {Record<string, string>}
+ */
+export function devDefine(dev) {
+	return { __MANABI_DEV__: String(dev) };
+}
+
+/**
  * Plugin bundle options shared by the build (esbuild.config.mjs) and the
  * static-guard bundle scan (test/guards.test.ts), so the scan inspects exactly
  * what ships. Mode-specific options (minify, sourcemap, outfile, plugins) stay
@@ -54,5 +66,7 @@ export const pluginBuildOptions = {
 	format: "cjs",
 	target: "es2018",
 	treeShaking: true,
+	// Production by default; the dev build overrides it (esbuild.config.mjs).
+	define: devDefine(false),
 	...assetBuildOptions,
 };

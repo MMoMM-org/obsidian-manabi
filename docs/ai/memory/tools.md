@@ -14,3 +14,7 @@
 
 ## Deferred leaves in tests (2026-11-11, T5.1)
 - Real `revealLeaf` (since 1.7.2) and the fake both load deferred leaves, so an explicit `loadIfDeferred()` before reading `leaf.view` can only be guarded by call order: pass-through spies + `expect(load).toHaveBeenCalledBefore(reveal)`.
+
+## Syntax-node dump (2026-11-11, T6.4)
+- Dev-only command "Dump syntax nodes of the active editor" (`manabi:dump-syntax-nodes`, `src/services/linker-dev.ts`): exists only in the dev build (`npm run dev`, `__MANABI_DEV__` define from `esbuild.shared.mjs` `devDefine`; vitest defines it true). Open a note in `test/Manabi`, run it from the command palette, read the `console.debug` list (developer console, Verbose level): each node name once with count, sample range/text and whether `EXCLUDED_NODE_PATTERNS` excludes it.
+- Verification of the node names against Obsidian 1.13.1 (and adding new ones to `EXCLUDED_NODE_PATTERNS`) is pending T7.3 (live harness T7.2).

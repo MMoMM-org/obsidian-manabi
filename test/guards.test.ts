@@ -21,6 +21,7 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pluginBuildOptions } from "../esbuild.shared.mjs";
+import { DUMP_SYNTAX_NODES_COMMAND_ID } from "../src/services/linker-dev";
 import { PLUGIN_SHIM_PATH, scanBundle, scanSource, type StaticGuardRule } from "./helpers/staticGuards";
 
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -203,6 +204,10 @@ describe("production bundle", () => {
 	it("AC-8.4 main.js contains no network API identifiers or unlisted URLs", () => {
 		expect(bundle.length).toBeGreaterThan(0);
 		expect(scanBundle(bundle)).toEqual([]);
+	});
+
+	it("main.js does not contain the dev-only syntax-node dump", () => {
+		expect(bundle).not.toContain(DUMP_SYNTAX_NODES_COMMAND_ID);
 	});
 
 	it("AC-18.4 main.js requires no Node built-in or electron module", () => {
