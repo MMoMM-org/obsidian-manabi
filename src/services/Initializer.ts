@@ -75,7 +75,7 @@ export class Initializer {
 		return decision;
 	}
 
-	/** The folder-names step: every name validated, saved only when all are valid. */
+	/** The folder-names step: every name validated, saved only when all are valid. A failed save restores the previous names, matching `data.json`, and rethrows. */
 	async saveFolderNames(names: Readonly<Record<FolderRole, string>>): Promise<FolderNamesResult> {
 		const errors: Partial<Record<FolderRole, ManabiError>> = {};
 		const valid: Partial<Record<FolderRole, string>> = {};
@@ -86,8 +86,14 @@ export class Initializer {
 		}
 		if (Object.keys(errors).length > 0) return { ok: false, errors };
 		const settings = this.deps.data().settings;
+		const previous = { ...settings.folders };
 		Object.assign(settings.folders, valid);
-		await this.deps.save();
+		try {
+			await this.deps.save();
+		} catch (e) {
+			Object.assign(settings.folders, previous);
+			throw e;
+		}
 		return { ok: true };
 	}
 

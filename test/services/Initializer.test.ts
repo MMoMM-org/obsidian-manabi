@@ -160,6 +160,17 @@ describe("Initializer.saveFolderNames", () => {
 		expect(saves()).toBe(0);
 		expect(data.settings.folders).toEqual(FOLDERS);
 	});
+
+	it("keeps the previous folder names when the save fails, so the preview still uses them", async () => {
+		const { init, data, failSaves } = setup();
+		failSaves();
+		await expect(init.saveFolderNames({ ...FOLDERS, vocab: "Words", templates: "Tpl" })).rejects.toThrow("data.json is read-only");
+		expect(data.settings.folders).toEqual(FOLDERS);
+		const paths = planned(init).items.map((i) => i.target.path);
+		expect(paths).toEqual(expect.arrayContaining([FOLDERS.vocab, FOLDERS.templates, tpl("vocab")]));
+		expect(paths).not.toContain("Words");
+		expect(paths).not.toContain("Tpl/vocab.md");
+	});
 });
 
 describe("Initializer.plan", () => {
