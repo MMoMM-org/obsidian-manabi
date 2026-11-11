@@ -6,12 +6,13 @@
 
 import { VIRTUAL_LINKER_ID, isVirtualLinkerEnabled } from "../../../adapters/PluginShim";
 import { nfc, nfcEquals } from "../../../core/text";
+import { effectiveLinkerEnabled } from "../../../services/Linker";
 import { FolderPickModal } from "../../suggest/FolderPickModal";
 import { bannerItem, type Item, type Row, type SettingsContext } from "../context";
 
 /** Automatic links as the toggle shows them: the stored choice, or off while Virtual Linker is enabled. */
 export function effectiveLinking(ctx: SettingsContext): boolean {
-	return ctx.settings().linker.enabled ?? !isVirtualLinkerEnabled(ctx.deps.shim);
+	return effectiveLinkerEnabled(ctx.settings().linker, ctx.deps.shim);
 }
 
 function bothLinkersOn(ctx: SettingsContext): boolean {
