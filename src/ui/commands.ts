@@ -239,8 +239,11 @@ export function registerMenus(plugin: MenuHost, deps: CommandDeps): void {
 	plugin.registerEvent(
 		workspace.on("file-menu", (menu, file) => {
 			if (!(file instanceof TFolder)) return;
-			const preselect = preselectFor(deps, file);
-			menu.addItem((item) => item.setTitle(FOLDER_ITEM).setIcon(ICON).onClick(() => openTypePicker(deps, preselect, file.path)));
+			const role = deps.folders.roleOf(file.path);
+			const preselect = role === null ? undefined : ROLE_KINDS[role];
+			// Only the notes folder and its sub-folders place a note (PRD AC-5.4).
+			const folder = role === "notes" ? file.path : undefined;
+			menu.addItem((item) => item.setTitle(FOLDER_ITEM).setIcon(ICON).onClick(() => openTypePicker(deps, preselect, folder)));
 		}),
 	);
 	plugin.registerEvent(
@@ -248,11 +251,6 @@ export function registerMenus(plugin: MenuHost, deps: CommandDeps): void {
 			for (const [title, run] of selectionItems(deps, editor, fileOf(info))) menu.addItem((item) => item.setTitle(title).setIcon(ICON).onClick(run));
 		}),
 	);
-}
-
-function preselectFor(deps: CommandDeps, folder: TFolder): KindId | undefined {
-	const role = deps.folders.roleOf(folder.path);
-	return role === null ? undefined : ROLE_KINDS[role];
 }
 
 /** The editor menu's items for the current selection; none without a selection. */

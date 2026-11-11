@@ -64,6 +64,25 @@ describe("folder menu (AC-2.11)", () => {
 		expect(await env.app.vault.read(created!)).toMatch(/manabi\/note\/ideas/);
 	});
 
+	it("AC-5.4 a folder outside the notes folder gives the note no folder prefill", async () => {
+		const env = await commandEnv({ files: { "Elsewhere/c.md": "", "Notesy/d.md": "" } });
+		for (const folder of ["Elsewhere", "Notesy"]) {
+			env.fileMenu(folder)._click(HERE);
+			await settle();
+			await choose("Note");
+		}
+		const plain = { mode: "create", kind: "note", context: null };
+		expect(targets(env)).toEqual([plain, plain]);
+	});
+
+	it("AC-5.4 the notes folder itself fills the folder field", async () => {
+		const env = await commandEnv({ files: { "Notes/x.md": "" } });
+		env.fileMenu("Notes")._click(HERE);
+		await settle();
+		await choose("Note");
+		expect(targets(env)).toEqual([{ mode: "create", kind: "note", context: null, prefill: { folder: "Notes" } }]);
+	});
+
 	it("a type without a folder field gets no folder prefill", async () => {
 		const env = await commandEnv({ files: { "Notes/Ideas/x.md": "" } });
 		env.fileMenu("Notes/Ideas")._click(HERE);
