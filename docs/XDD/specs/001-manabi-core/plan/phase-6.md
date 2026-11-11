@@ -46,7 +46,7 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
   4. Validate: unit tests of the builder; manual smoke in `test/Manabi`
   5. Success: links in Live Preview without file changes `[ref: PRD/AC-10.1]`; excluded contexts `[ref: PRD/AC-10.3]`; hover and click `[ref: PRD/AC-10.4]` (verified live in T7.3)
 
-- [ ] **T6.3 Reading-view post-processor** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T6.3 Reading-view post-processor** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-4]`; obsidian.d.ts `registerMarkdownPostProcessor` (7257), `MarkdownView.previewMode` (6153), `rerender` (5999)
   2. Test: text nodes split into `a.internal-link` via `createEl`; ancestors `a, code, pre, .internal-link, .external-link, .math, .tag, .frontmatter`, `manabi-*` blocks skipped; own note and excluded folders skipped; hostile titles stay text; open reading views re-render after trie changes
@@ -54,7 +54,7 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
   4. Validate: jsdom tests
   5. Success: links in Reading view `[ref: PRD/AC-10.1]`; no links in code/links/own note `[ref: PRD/AC-10.3]`
 
-- [ ] **T6.4 Syntax-node discovery command (dev only)** `[activity: integration]`
+- [x] **T6.4 Syntax-node discovery command (dev only)** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-4]` trade-offs (unverified node names)
   2. Test: command registered only in dev builds; dumps node names of the active editor via `console.debug`
