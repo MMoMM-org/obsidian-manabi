@@ -9,7 +9,7 @@ import { SR_PLUGIN_URL } from "../../../src/ui/settings/links";
 import { button, clickToggle, descOf, isDisabled, openTab } from "./harness";
 
 describe("SettingsTab linking", () => {
-	it("explains that automatic links start off while Virtual Linker is enabled", async () => {
+	it("AC-10.6 explains that automatic links start off while Virtual Linker is enabled", async () => {
 		const h = await openTab({ plugins: { virtualLinker: true } });
 		const row = h.row("Automatic links");
 		expect(descOf(row)).toContain("Off by default because Virtual Linker is enabled. You can turn it on.");
@@ -17,7 +17,7 @@ describe("SettingsTab linking", () => {
 		expect(h.row("Double linking").hidden).toBe(true);
 	});
 
-	it("lets the user turn links on despite Virtual Linker and then warns about double links", async () => {
+	it("AC-10.6 lets the user turn links on despite Virtual Linker and then warns about double links", async () => {
 		const h = await openTab({ plugins: { virtualLinker: true } });
 		clickToggle(h.row("Automatic links"));
 		await h.flush();
@@ -32,7 +32,7 @@ describe("SettingsTab linking", () => {
 		expect(h.app.setting._opened).toEqual({ open: true, tabId: "virtual-linker" });
 	});
 
-	it("hides the Virtual Linker settings button when the settings window cannot be opened", async () => {
+	it("AC-10.6 hides the Virtual Linker settings button when the settings window cannot be opened", async () => {
 		const h = await openTab({ plugins: { virtualLinker: true }, stored: { settings: { linker: { enabled: true } } } });
 		delete (h.app as unknown as Record<string, unknown>)["setting"];
 		h.tab.update();
@@ -70,12 +70,14 @@ describe("SettingsTab linking", () => {
 		expect(h.row(folder)).toBeTruthy();
 	});
 
-	it("AC-10.5 removes an excluded folder and shows the empty state", async () => {
+	it("AC-10.5 removes an excluded folder and shows the empty state: no links in or to these notes", async () => {
 		const h = await openTab({ stored: { settings: { linker: { excludedFolders: ["Inbox"] } } } });
 		h.tab.containerEl.querySelector<HTMLElement>(".setting-list-delete")?.click();
 		await h.flush();
 		expect(h.plugin.settings.linker.excludedFolders).toEqual([]);
-		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe("No excluded folders. No automatic links in these folders once you add them.");
+		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe(
+			"No excluded folders. Notes in excluded folders get no automatic links and are not linked to from other notes.",
+		);
 	});
 });
 

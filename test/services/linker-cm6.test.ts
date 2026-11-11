@@ -33,7 +33,7 @@ function linked(text: string, overrides: Partial<AutoLinkInput> = {}): string[] 
 }
 
 describe("autoLinkRanges", () => {
-	it("AC-10.1 links the longest match: 食べ物 wins over 食べ", () => {
+	it("AC-10.2 links the longest match: 食べ物 wins over 食べ", () => {
 		expect(linked("今日は食べ物を食べた")).toEqual(["食べ物→Vocab/食べ物.md", "食べ→Vocab/食べ.md"]);
 	});
 
@@ -200,7 +200,7 @@ describe("Live Preview linker view plugin", () => {
 		expect(e.links().map((a) => a.textContent)).toEqual(["友達", "先生"]);
 	});
 
-	it("AC-10.3 draws nothing in a document the linker refuses (excluded folder, too large, disabled)", () => {
+	it("AC-10.5 draws nothing in a document the linker refuses (excluded folder, too large, disabled)", () => {
 		const e = mount({ doc: "友達\n", notes: NOTES, path: "Archive/Old.md", size: 600 * 1024 });
 		e.linker.decision = { link: false, reason: "too-large" };
 		e.linker.publish(NOTES);

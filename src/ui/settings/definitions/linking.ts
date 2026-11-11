@@ -53,7 +53,7 @@ function excludedFolders(ctx: SettingsContext): Item {
 	return {
 		type: "list",
 		heading: "Excluded folders",
-		emptyState: "No excluded folders. No automatic links in these folders once you add them.",
+		emptyState: "No excluded folders. Notes in excluded folders get no automatic links and are not linked to from other notes.",
 		addItem: {
 			name: "Add folder",
 			action: () => {

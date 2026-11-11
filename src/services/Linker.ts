@@ -4,11 +4,12 @@
  * patches it from index changes and rebuilds it, time-sliced into a fresh trie
  * with an atomic swap, only when `reconfigure()` is called after a settings
  * change. The Live Preview facet and the Reading-view post-processor read
- * `config` and `shouldLink`, and redraw on `onChange`.
+ * `config` and `shouldLink`, and redraw on `onChange`. A note refused for its
+ * size gets one notice per session (decision 2026-11-11 D2).
  * Add it with `plugin.addChild(...)` so unload stops a rebuild and the subscription.
  */
 
-import { Component } from "obsidian";
+import { Component, Notice } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
 import { isVirtualLinkerEnabled } from "../adapters/PluginShim";
 import { LinkTrie, type LinkTerm } from "../core/linker/trie";
@@ -22,6 +23,9 @@ export const LINK_KINDS: readonly KindId[] = ["vocab", "kanji", "grammar"];
 
 /** Notes above this size are not linked (SDD Quality Requirements). */
 export const MAX_LINKED_NOTE_BYTES = 500 * 1024;
+
+/** Shown once per note and session when a note is too large to link. */
+export const TOO_LARGE_NOTICE = "Automatic links are off for this note because it is larger than 500 KB.";
 
 const DEFAULT_SLICE_BUDGET_MS = 8;
 const TRAILING_SLASHES = /\/+$/;
@@ -76,6 +80,8 @@ export class Linker extends Component {
 	private readonly now: () => number;
 	private readonly sliceBudgetMs: number;
 	private builds = 0;
+	/** Too-large notes already told about in this session (Live Preview and Reading view share it). */
+	private readonly tooLargeNoticed = new Set<string>();
 	private unloaded = false;
 
 	constructor(private readonly options: LinkerOptions) {
@@ -109,11 +115,18 @@ export class Linker extends Component {
 		return this.rebuild !== null;
 	}
 
-	/** Whether a document at `path` of `size` bytes gets automatic links, and why not. */
+	/**
+	 * Whether a document at `path` of `size` bytes gets automatic links, and
+	 * why not. Asked by the renderers for the note they draw; the first
+	 * too-large answer for a path in this session shows `TOO_LARGE_NOTICE`.
+	 */
 	shouldLink(path: string, size: number): LinkDecision {
 		if (!this.current.enabled) return { link: false, reason: "disabled" };
 		if (isExcludedDocument(path, this.current)) return { link: false, reason: "excluded" };
-		if (size > MAX_LINKED_NOTE_BYTES) return { link: false, reason: "too-large" };
+		if (size > MAX_LINKED_NOTE_BYTES) {
+			this.noticeTooLarge(path);
+			return { link: false, reason: "too-large" };
+		}
 		return { link: true };
 	}
 
@@ -134,6 +147,7 @@ export class Linker extends Component {
 		this.unloaded = true;
 		this.cancelRebuild();
 		this.listeners.clear();
+		this.tooLargeNoticed.clear();
 	}
 
 	/**
@@ -166,6 +180,13 @@ export class Linker extends Component {
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────
+
+	private noticeTooLarge(path: string): void {
+		const key = nfc(path);
+		if (this.unloaded || this.tooLargeNoticed.has(key)) return;
+		this.tooLargeNoticed.add(key);
+		new Notice(TOO_LARGE_NOTICE);
+	}
 
 	private generation(): Generation {
 		const settings = this.options.settings();

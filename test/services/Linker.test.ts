@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { App } from "../__mocks__/obsidian";
+import { Notice, type App } from "../__mocks__/obsidian";
 import { createPluginShim } from "../../src/adapters/PluginShim";
 import { scan } from "../../src/core/linker/trie";
 import { kindTag, vocabTag } from "../../src/core/schema";
@@ -340,5 +340,47 @@ describe("Linker note size cap", () => {
 		expect(MAX_LINKED_NOTE_BYTES).toBe(500 * 1024);
 		expect(linker.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES)).toEqual({ link: true });
 		expect(linker.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1)).toEqual({ link: false, reason: "too-large" });
+	});
+});
+
+describe("Linker too-large notice", () => {
+	const TOO_LARGE = "Automatic links are off for this note because it is larger than 500 KB.";
+	const notices = (): string[] => Notice._instances.map((n) => n.message);
+
+	it("shows one notice per too-large note and session", async () => {
+		const { linker } = setup({});
+		await settle();
+
+		linker.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1);
+		expect(notices()).toEqual([TOO_LARGE]);
+		linker.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1);
+		expect(notices()).toEqual([TOO_LARGE]);
+		linker.shouldLink("Notes/other.md", MAX_LINKED_NOTE_BYTES + 1);
+		expect(notices()).toEqual([TOO_LARGE, TOO_LARGE]);
+		linker.shouldLink("Notes/small.md", MAX_LINKED_NOTE_BYTES);
+		expect(notices()).toHaveLength(2);
+	});
+
+	it("shows no notice for a too-large note that is disabled or excluded", async () => {
+		const off = setup({}, { enabled: false });
+		const excluded = setup({}, { excluded: ["Archive"] });
+		await settle();
+
+		expect(off.linker.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1)).toEqual({ link: false, reason: "disabled" });
+		expect(excluded.linker.shouldLink("Archive/big.md", MAX_LINKED_NOTE_BYTES + 1)).toEqual({ link: false, reason: "excluded" });
+		expect(notices()).toEqual([]);
+	});
+
+	it("shows the notice again in a new session after unload", async () => {
+		const first = setup({});
+		await settle();
+		first.linker.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1);
+		first.linker.unload();
+
+		const second = new Linker({ index: first.index, shim: createPluginShim(first.app as never), settings: () => first.settings });
+		second.load();
+		second.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1);
+		expect(notices()).toEqual([TOO_LARGE, TOO_LARGE]);
+		second.unload();
 	});
 });
