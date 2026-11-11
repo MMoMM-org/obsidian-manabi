@@ -1,19 +1,24 @@
-// Plugin entry point: wires settings and (later) commands, views and code-block
-// processors that replace the old Templater/Dataview/Meta Bind scripts.
-import { Notice, Plugin, parseYaml, stringifyYaml } from "obsidian";
-import { createPluginShim } from "./adapters/PluginShim";
-import { createTranslateAdapter } from "./adapters/TranslateAdapter";
+// Plugin entry point: lifecycle glue only. The service graph is built in
+// composition.ts; here it is added, registered and told about settings changes.
+import { Notice, Plugin } from "obsidian";
+import { createBaseServices, createServices, type BaseServices, type CompositionHost, type ManabiServices } from "./composition";
 import { type ManabiData, type Settings, defaultData, migrate, readStoredSettings } from "./core/settings";
-import { registry } from "./kinds/registry";
-import { FolderRoles } from "./services/FolderRoles";
-import { TemplateStore } from "./services/TemplateStore";
-import { TemplateUpdateModal } from "./ui/modals/TemplateDiff";
+import { registerLivePreviewLinker } from "./services/linker-cm6";
+import { registerSyntaxNodeDump } from "./services/linker-dev";
+import { registerReadingLinker } from "./services/linker-reading";
+import { registerCommands, registerMenus, registerRibbon, type RibbonHandle } from "./ui/commands";
+import { FORM_VIEW_TYPE, FormView } from "./ui/forms/FormView";
 import { SettingsTab, type SettingsTabDeps } from "./ui/settings/SettingsTab";
+import { SIDE_PANEL_VIEW_TYPE, SidePanelView } from "./ui/SidePanelView";
+import { registerCodeBlocks } from "./ui/views/registry";
 
 export default class ManabiPlugin extends Plugin {
 	data: ManabiData = defaultData();
 	/** Always `data.settings`. */
 	settings: Settings = this.data.settings;
+	/** The service graph while loaded; null before onload and after unload. */
+	services: ManabiServices | null = null;
+	private ribbon: RibbonHandle | null = null;
 	/** Set when data.json comes from a newer schema: it is never overwritten. */
 	private storedDataIsNewer = false;
 
@@ -24,10 +29,44 @@ export default class ManabiPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
-		const tab = new SettingsTab(this.app, this, this.createSettingsTabDeps());
+		const base = createBaseServices(this.compositionHost());
+		const tab = new SettingsTab(this.app, this, this.createSettingsTabDeps(base));
 		this.addSettingTab(tab);
 		// Hidden on unload, so a template status load still running then cannot re-render the removed tab.
 		this.register(() => tab.hide());
+
+		const services = createServices(this.compositionHost(), base);
+		this.services = services;
+		this.register(() => {
+			this.services = null;
+			this.ribbon = null;
+		});
+		// The index waits for layout-ready itself; unload stops its build and the linker's rebuild.
+		this.addChild(services.index);
+		this.addChild(services.linker);
+
+		this.registerView(FORM_VIEW_TYPE, (leaf) => new FormView(leaf, services.forms));
+		this.registerView(SIDE_PANEL_VIEW_TYPE, (leaf) => new SidePanelView(leaf, services.sidePanel));
+		registerCodeBlocks(this, services.views);
+		registerCommands(this, services.commands);
+		registerMenus(this, services.commands);
+		this.ribbon = registerRibbon(this, services.commands);
+		registerLivePreviewLinker(this, services.linker);
+		registerReadingLinker(this, services.linker);
+		if (__MANABI_DEV__) registerSyntaxNodeDump(this);
+
+		this.app.workspace.onLayoutReady(() => this.checkFirstRun());
+	}
+
+	/** `onUserEnable` may not fire for Sync-enabled plugins, so onLayoutReady checks too; the check is idempotent. */
+	onUserEnable(): void {
+		this.checkFirstRun();
+	}
+
+	async onExternalSettingsChange(): Promise<void> {
+		if (this.services === null) return;
+		await this.loadSettings();
+		this.afterSettingsChange(true);
 	}
 
 	async loadSettings(): Promise<void> {
@@ -43,26 +82,34 @@ export default class ManabiPlugin extends Plugin {
 	async saveSettings(): Promise<void> {
 		if (this.storedDataIsNewer) return;
 		await this.saveData(this.data);
+		this.afterSettingsChange(false);
 	}
 
-	/** The services the settings tab uses; constructing them writes nothing (T7.1 shares them with the other surfaces). */
-	createSettingsTabDeps(): SettingsTabDeps {
-		const shim = createPluginShim(this.app);
-		const folders = new FolderRoles(this.app, () => this.settings);
-		const templates = new TemplateStore({
+	/** The services the settings tab uses; constructing them writes nothing. onload passes the ones it shares with the other surfaces. */
+	createSettingsTabDeps(base: BaseServices = createBaseServices(this.compositionHost())): SettingsTabDeps {
+		const { shim, translate, folders, templates, onCheckUpdates } = base;
+		return { shim, translate, folders, templates, readOnly: () => this.isReadOnly, onCheckUpdates };
+	}
+
+	private compositionHost(): CompositionHost {
+		return {
 			app: this.app,
-			folders,
-			kinds: registry,
-			settings: () => this.settings,
-			manifest: () => this.data.templates,
-			save: () => this.saveSettings(),
 			pluginVersion: this.manifest.version,
-			yaml: { parse: (text) => parseYaml(text) as unknown, stringify: (value) => stringifyYaml(value) },
-		});
-		// The settings button and the once-per-version notice open the same dialog (AC-16.1, AC-16.3).
-		const onCheckUpdates = (): void => new TemplateUpdateModal(this.app, { templates }).open();
-		templates.onCheckUpdates = onCheckUpdates;
-		return { shim, translate: createTranslateAdapter(shim), folders, templates, readOnly: () => this.isReadOnly, onCheckUpdates };
+			settings: () => this.settings,
+			data: () => this.data,
+			save: () => this.saveSettings(),
+		};
+	}
+
+	/** Data from a newer schema is never set up from here: its state is unknown and nothing would be saved. */
+	private checkFirstRun(): void {
+		if (this.services === null || this.isReadOnly) return;
+		void this.services.checkFirstRun();
+	}
+
+	private afterSettingsChange(external: boolean): void {
+		this.ribbon?.sync();
+		this.services?.settingsChanged(external);
 	}
 }
 
