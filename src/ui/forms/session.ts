@@ -6,27 +6,25 @@
  * flow for create, edit and example-sentence mode. Services never see DOM.
  */
 
-import { Component, MarkdownView, Notice, Platform, type App, type Editor, type TFile } from "obsidian";
+import { Platform, type App, type Component } from "obsidian";
 import { createFormStore, type FormStore, type Schedule } from "../../core/form/store";
-import { VOCAB_TYPES } from "../../core/schema";
 import type { ManabiData, Settings } from "../../core/settings";
 import { errorText, sanitizeFileName } from "../../core/text";
-import type { ContextNote, FieldDef, FormDraft, FormMode, FormState, IndexReader, KindRequest, Prompt, Provenance, TranslateAdapter, Value, VocabType } from "../../core/types";
+import type { ContextNote, FieldDef, FormDraft, FormMode, FormState, IndexReader, KindRequest, Prompt, Provenance, TranslateAdapter, Value } from "../../core/types";
 import { kanjiCompanionRequest } from "../../kinds/kanji";
 import type { KindRegistry } from "../../kinds/registry";
-import { sentenceOutput } from "../../kinds/sentence-form";
 import { PREVIEW_FIELD, TITLE_FIELD, textValue } from "../../kinds/shared";
 import type { FormSpec, NoteKind } from "../../kinds/types";
 import { KANJI_NOTE_FIELD_PREFIX, KEEP_FORMS_PROMPT, VOCAB_TYPE_FIELD } from "../../kinds/vocab";
 import type { FolderRoles } from "../../services/FolderRoles";
-import type { CreateResult, NoteCreator } from "../../services/NoteCreator";
+import type { NoteCreator } from "../../services/NoteCreator";
 import type { NoteEditor, OpenedNote } from "../../services/NoteEditor";
-import { TemplateRenderError } from "../../services/TemplateStore";
-import { renderBanners, rollbackBanner, type Banner } from "./banners";
+import { BannerList, type Banner } from "./banners";
 import { duplicateNotice, findDuplicates, plannedPath, plannedPathText, sanitisedNameNote, type DuplicateNotice, type PlannedPath } from "./duplicates";
 import { attachInputGuard, type GuardAction } from "./input-guard";
 import { KanjiPrefetch } from "./prefetch";
 import { renderField, type FieldControl, type FieldContext, type FieldNote } from "./render";
+import { openPath, runSubmit, type SubmitDeps, type SubmitOptions, type SubmitOutcome } from "./submit";
 
 export interface FormServices {
 	app: App;
@@ -86,11 +84,6 @@ export interface FormFlags {
 	plannedPath: string | null;
 }
 
-interface SubmitOptions {
-	allowDuplicate?: boolean;
-	useDefault?: boolean;
-	overwrite?: boolean;
-}
 
 const KANJI_GROUP = "kanji-notes";
 const SHORTCUT_MAC = "⌘↵";
@@ -138,6 +131,8 @@ export class FormSession {
 	private updateCard = false;
 	private planned: PlannedPath | null = null;
 	private notice: DuplicateNotice | null = null;
+	private indexBroken = false;
+	private bannerList: BannerList | null = null;
 
 	constructor(
 		private readonly host: SessionHost,
@@ -163,7 +158,7 @@ export class FormSession {
 		this.prefetch = new KanjiPrefetch({ translate: services.translate, settings: this.settings, schedule });
 		this.el = this.layout(schedule);
 		this.store.subscribe(() => this.changed());
-		if (services.index.state !== "ready") void services.index.whenReady().then(() => this.refresh());
+		if (services.index.state !== "ready") void services.index.whenReady().then(() => this.refresh(), (e: unknown) => this.indexFailed(e));
 		this.refresh();
 	}
 
@@ -200,6 +195,12 @@ export class FormSession {
 		this.prefetch.dispose();
 	}
 
+	private indexFailed(e: unknown): void {
+		this.failure = { tone: "error", message: `The index could not be built: ${errorText(e)}` };
+		this.indexBroken = true;
+		this.refresh();
+	}
+
 	// ── Layout ──────────────────────────────────────────────────────────
 
 	private layout(schedule: Schedule): FormSession["el"] {
@@ -211,6 +212,7 @@ export class FormSession {
 		if (this.setup.heading.sub !== "") h1.createEl("small", { text: this.setup.heading.sub });
 		this.renderContextChip(form);
 		const banners = form.createDiv({ cls: "mnb-banners" });
+		this.bannerList = new BannerList(banners, this.owner);
 		const main = form.createDiv({ cls: "mnb-group mnb-group-main" });
 		const formsHead = form.createDiv({ cls: "mnb-group-heading" });
 		const formsGroup = form.createDiv({ cls: "mnb-group mnb-group-forms mnb-forms-grid" });
@@ -371,7 +373,7 @@ export class FormSession {
 		this.syncKanji(s);
 		this.computeChecks(s);
 		for (const [id, control] of this.controls) this.updateControl(id, control);
-		renderBanners(this.el.banners, this.banners());
+		this.bannerList?.render(this.banners());
 		this.renderSaved();
 		this.renderGroups(s);
 		this.prefetch.track(this.tickedKanji());
@@ -415,7 +417,7 @@ export class FormSession {
 		const out: Banner[] = [];
 		if (this.setup.restoreFailed) out.push({ tone: "info", message: RESTORE_FAILED });
 		if (this.setup.readOnly) out.push({ tone: "info", message: HANDSOFF });
-		if (this.setup.action === "create" && this.setup.kind !== null && this.services.index.state !== "ready") out.push({ tone: "info", message: LOADING });
+		if (this.setup.action === "create" && this.setup.kind !== null && this.services.index.state !== "ready" && !this.indexBroken) out.push({ tone: "info", message: LOADING });
 		if (this.notice !== null) out.push(this.duplicateBanner(this.notice));
 		if (this.prompt !== null) out.push(this.promptBanner(this.prompt));
 		if (this.failure !== null) out.push(this.failure);
@@ -534,7 +536,7 @@ export class FormSession {
 		this.failure = null;
 		this.refresh();
 		try {
-			await this.run(opts);
+			this.apply(await runSubmit(this.submitDeps(), opts));
 		} catch (e) {
 			this.failure = { tone: "error", message: `Something went wrong: ${errorText(e)} Your input is kept.` };
 		} finally {
@@ -543,139 +545,36 @@ export class FormSession {
 		}
 	}
 
-	private run(opts: SubmitOptions): Promise<void> {
-		if (this.setup.action === "insert") return this.insert();
-		if (this.setup.action === "save") return this.save(opts.overwrite === true);
-		return this.create(opts.useDefault === true);
+	private apply(outcome: SubmitOutcome): void {
+		if (outcome.kind !== "stay") return;
+		this.failure = outcome.failure ?? null;
+		if (outcome.titleError !== undefined) this.titleError = outcome.titleError;
 	}
 
-	private values(): Record<string, Value | undefined> {
-		return { ...this.store.state().values };
-	}
-
-	private async create(useDefault: boolean): Promise<void> {
-		const kind = this.setup.kind;
-		if (kind === null) return;
-		const request: KindRequest = { kind: kind.id, values: this.values(), context: this.setup.context, companions: this.companions(kind) };
-		const acknowledged = this.notice !== null && this.ackSignature === this.notice.signature;
-		const res = await this.services.creator.create(request, { allowDuplicate: acknowledged, useDefaultTemplateOnce: useDefault });
-		if (res.ok) await this.created(res.files, res.warnings);
-		else this.failure = this.createFailure(res);
-	}
-
-	private async created(files: TFile[], warnings: string[]): Promise<void> {
-		await this.remember();
-		const [primary, ...companions] = files;
-		if (primary !== undefined && companions.length > 0) {
-			const n = companions.length;
-			new Notice(`Created ${primary.basename} and ${n} kanji note${n === 1 ? "" : "s"}: ${companions.map((f) => f.basename).join(", ")}.`);
-		}
-		for (const warning of warnings) new Notice(warning);
-		this.host.close();
-		if (primary !== undefined) await this.openCreated(primary);
-	}
-
-	private async openCreated(file: TFile): Promise<void> {
-		const mode = this.settings.openAfterCreate;
-		if (mode === "none") return;
-		await this.services.app.workspace.getLeaf(mode).openFile(file);
-	}
-
-	/** Remembered choices (AC-3.1 last vocab type) are saved only after a successful create. */
-	private async remember(): Promise<void> {
-		const field = this.setup.spec.fields.find((f) => f.type === "segmented" && f.remember === "lastVocabType");
-		const value = field === undefined ? undefined : this.store.state().values[field.id];
-		const type = VOCAB_TYPES.find((t) => t === value);
-		const data = this.services.data();
-		if (type === undefined || data.ui.lastVocabType === type) return;
-		data.ui.lastVocabType = type satisfies VocabType;
-		await this.services.saveData();
-	}
-
-	private createFailure(res: Extract<CreateResult, { ok: false }>): Banner {
-		const { error } = res;
-		if (res.stage === "template") return this.templateBanner(error);
-		const open = (path: string) => void this.openPath(path);
-		if (error.code === "rollback-partial") return rollbackBanner(`Could not create the note: ${error.message}`, res.leftovers, open);
+	private submitDeps(): SubmitDeps {
+		const { services } = this;
 		return {
-			tone: "error",
-			message: `Could not create the note: ${error.message} Nothing was written; your input is kept.`,
-			buttons: [{ label: "Retry", run: () => void this.submit() }],
+			app: services.app,
+			creator: services.creator,
+			editor: services.editor,
+			data: services.data,
+			saveData: services.saveData,
+			settings: this.settings,
+			setup: this.setup,
+			values: () => ({ ...this.store.state().values }),
+			companions: () => (this.setup.kind === null ? [] : this.companions(this.setup.kind)),
+			acknowledged: () => this.notice !== null && this.ackSignature === this.notice.signature,
+			updateCard: () => this.updateCard,
+			close: () => this.host.close(),
+			reload: () => this.host.reload(),
+			resubmit: (opts) => void this.submit(opts),
 		};
-	}
-
-	private templateBanner(error: Extract<CreateResult, { ok: false }>["error"]): Banner {
-		const detail = error.detail ? ` ${error.detail}` : "";
-		const buttons: Banner["buttons"] = [];
-		if (error instanceof TemplateRenderError && error.source === "vault") {
-			const path = error.path;
-			buttons.push({ label: "Open template", run: () => void this.openPath(path) });
-		}
-		buttons.push({ label: "Use default once", run: () => void this.submit({ useDefault: true }) });
-		return { tone: "error", message: `${error.message}${detail} No note was created.`, buttons };
-	}
-
-	private async save(overwrite: boolean): Promise<void> {
-		const opened = this.setup.opened;
-		if (opened === null) return;
-		const res = await this.services.editor.save(opened, this.values(), { updateCard: this.updateCard, overwrite });
-		if (res.ok) return this.host.close();
-		if ("conflict" in res) {
-			this.failure = this.conflictBanner(res.conflict);
-			return;
-		}
-		const { error } = res;
-		if (error.code === "card-not-found" || error.code === "card-ambiguous") {
-			new Notice(error.message);
-			return this.host.close();
-		}
-		if (error.code === "path-blocked" || error.code === "path-invalid") this.titleError = error.message;
-		else this.failure = { tone: "error", message: `${error.message} Your input is kept.`, buttons: [{ label: "Retry", run: () => void this.submit() }] };
-	}
-
-	private conflictBanner(keys: string[]): Banner {
-		const label = (key: string) => this.setup.spec.fields.find((f) => f.out?.property === key)?.label ?? key;
-		const names = keys.map(label);
-		const list = names.length <= 1 ? (names[0] ?? "A field") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
-		return {
-			tone: "warning",
-			message: `${list} changed in the note since this form opened.`,
-			buttons: [
-				{ label: "Reload", run: () => this.host.reload() },
-				{ label: "Overwrite", style: "warning", run: () => void this.submit({ overwrite: true }) },
-			],
-		};
-	}
-
-	private async insert(): Promise<void> {
-		const path = this.setup.targetPath ?? "";
-		const editor = this.editorFor(path);
-		if (editor === null) {
-			new Notice(`“${path}” is no longer open. Open it and try again.`);
-			return;
-		}
-		if (this.setup.range) editor.setSelection(this.setup.range.from, this.setup.range.to);
-		this.services.editor.insertSentence(editor, sentenceOutput(this.values(), this.settings));
-		this.host.close();
-	}
-
-	private editorFor(path: string): Editor | null {
-		for (const leaf of this.services.app.workspace.getLeavesOfType("markdown")) {
-			const view = leaf.view;
-			if (view instanceof MarkdownView && view.file?.path === path) return view.editor;
-		}
-		return null;
 	}
 
 	private async openExisting(): Promise<void> {
 		const path = this.notice?.existing.path;
 		if (path === undefined) return;
 		this.host.close();
-		await this.openPath(path);
-	}
-
-	private async openPath(path: string): Promise<void> {
-		const file = this.services.app.vault.getFileByPath(path);
-		if (file) await this.services.app.workspace.getLeaf("tab").openFile(file);
+		await openPath(this.services.app, path);
 	}
 }

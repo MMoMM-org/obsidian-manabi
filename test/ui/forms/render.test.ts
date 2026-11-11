@@ -137,6 +137,29 @@ describe("errors, badges and flags", () => {
 		expect(h.query('[data-field="meaning"]')?.textContent).toContain("Translation unavailable, enter manually.");
 	});
 
+	it("keeps one persistent status element for the spinner and only updates it", async () => {
+		let resolve: (v: Value) => void = () => undefined;
+		const meaning = base("meaning", "text", { derive: { deps: ["title"], async: (s: { values: Record<string, Value | undefined> }) => (s.values.title ? new Promise<Value>((r) => (resolve = r)) : Promise.resolve(undefined)) } });
+		const { h, store, refresh } = setup([base("title", "text"), meaning]);
+		await new Promise((r) => setTimeout(r, 0));
+		refresh();
+		const status = h.query('[data-field="meaning"] [role=status]')!;
+		expect(status.textContent).toBe("");
+		store.set("title", "食");
+		refresh();
+		expect(h.query('[data-field="meaning"] [role=status]')).toBe(status);
+		expect(status.textContent).toBe("Loading");
+		expect(status.classList.contains("mnb-spinner")).toBe(true);
+		refresh();
+		expect(h.queryAll('[data-field="meaning"] [role=status]')).toEqual([status]);
+		resolve("eat");
+		await new Promise((r) => setTimeout(r, 0));
+		refresh();
+		expect(h.query('[data-field="meaning"] [role=status]')).toBe(status);
+		expect(status.textContent).toBe("");
+		expect(status.classList.contains("mnb-spinner")).toBe(false);
+	});
+
 	it("hides invisible rows and disables locked controls with a lock badge", () => {
 		const { h, store, refresh } = setup([base("title", "text"), base("reading", "text", { visible: (s: { values: Record<string, Value | undefined> }) => s.values.title === "食" })]);
 		expect(h.query<HTMLElement>('[data-field="reading"]')!.hidden).toBe(true);
@@ -268,6 +291,66 @@ describe("combobox widget", () => {
 		const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
 		input.dispatchEvent(enter);
 		expect(enter.defaultPrevented).toBe(false);
+	});
+
+	const selected = (h: FormHarness) => h.queryAll("[role=option]").findIndex((o) => o.getAttribute("aria-selected") === "true");
+
+	it("ArrowUp with nothing highlighted goes to the last row", () => {
+		const { h, refresh } = setup([subtag]);
+		const input = h.getByLabel("Subtag") as HTMLInputElement;
+		input.focus();
+		h.type(input, "count");
+		refresh();
+		expect(selected(h)).toBe(-1);
+		h.press(input, "ArrowUp");
+		expect(selected(h)).toBe(1);
+		expect(input.getAttribute("aria-activedescendant")).toBe(h.queryAll("[role=option]")[1]!.id);
+	});
+
+	it("arrow keys wrap around in both directions", () => {
+		const { h, refresh } = setup([subtag]);
+		const input = h.getByLabel("Subtag") as HTMLInputElement;
+		input.focus();
+		h.type(input, "count");
+		refresh();
+		h.press(input, "ArrowDown");
+		expect(selected(h)).toBe(0);
+		h.press(input, "ArrowUp");
+		expect(selected(h)).toBe(1);
+		h.press(input, "ArrowDown");
+		expect(selected(h)).toBe(0);
+		h.press(input, "ArrowDown");
+		h.press(input, "ArrowDown");
+		expect(selected(h)).toBe(0);
+	});
+
+	it("clamps the highlighted row when the rows shrink on repaint", () => {
+		const { h, store, refresh } = setup([subtag]);
+		const input = h.getByLabel("Subtag") as HTMLInputElement;
+		input.focus();
+		h.type(input, "count");
+		refresh();
+		h.press(input, "ArrowUp");
+		expect(selected(h)).toBe(1);
+		store.set("subtag", "counting-rules");
+		refresh();
+		expect(h.queryAll("[role=option]").map((o) => o.textContent)).toEqual(["counting-rules"]);
+		expect(selected(h)).toBe(0);
+		expect(input.getAttribute("aria-activedescendant")).toBe(h.queryAll("[role=option]")[0]!.id);
+	});
+
+	it("a mouse press on a row picks it", () => {
+		const { h, store, refresh } = setup([subtag]);
+		const input = h.getByLabel("Subtag") as HTMLInputElement;
+		input.focus();
+		h.type(input, "count");
+		refresh();
+		const option = h.queryAll("[role=option]")[0]!;
+		const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+		option.dispatchEvent(press);
+		expect(press.defaultPrevented).toBe(true);
+		expect(store.state().values.subtag).toBe("counting-rules");
+		expect(h.query("[role=option]")).toBeNull();
 	});
 
 	it("uses the generic create-new label without newLabel", () => {

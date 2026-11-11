@@ -2,8 +2,12 @@
  * Form banners (mockups/index.html: duplicate, template error, write failed,
  * index loading, conflict, handsoff, type change): a message with buttons,
  * rebuilt only when its content changes so focus on a banner button survives
- * unrelated refreshes.
+ * unrelated refreshes. One delegated click listener per list, registered on
+ * the owner, runs the action of the banner currently shown.
  */
+
+import type { Component } from "obsidian";
+import { elementOf } from "./input-guard";
 
 export type BannerTone = "info" | "warning" | "error";
 
@@ -31,33 +35,51 @@ function signature(banners: readonly Banner[]): string {
 	return JSON.stringify(banners.map((b) => [b.tone, b.message, b.buttons?.map((x) => x.label), b.links?.map((l) => l.text)]));
 }
 
-function renderBanner(parent: HTMLElement, banner: Banner): void {
+/** Builds one banner; `data-action` = "<banner>:<b|l>:<index>" for the delegated listener. */
+export function renderBanner(parent: HTMLElement, banner: Banner, at = 0): void {
 	const el = parent.createDiv({ cls: `mnb-banner mod-${banner.tone}`, attr: { role: banner.tone === "info" ? "status" : "alert" } });
 	el.createEl("p", { text: banner.message });
 	if (banner.links && banner.links.length > 0) {
 		const list = el.createEl("ul", { cls: "mnb-banner-links" });
-		for (const link of banner.links) {
-			const a = list.createEl("li").createEl("a", { text: link.text, href: "#" });
-			a.addEventListener("click", (e) => {
-				e.preventDefault();
-				link.run();
-			});
-		}
+		banner.links.forEach((link, i) => list.createEl("li").createEl("a", { text: link.text, href: "#", attr: { "data-action": `${at}:l:${i}` } }));
 	}
-	for (const b of banner.buttons ?? []) {
-		const button = el.createEl("button", { text: b.label, cls: `mnb-target${b.style === "warning" ? " mod-warning" : ""}`, attr: { type: "button" } });
-		button.addEventListener("click", () => b.run());
-	}
+	(banner.buttons ?? []).forEach((b, i) => {
+		const cls = `mnb-target${b.style === "warning" ? " mod-warning" : ""}`;
+		el.createEl("button", { text: b.label, cls, attr: { type: "button", "data-action": `${at}:b:${i}` } });
+	});
 }
 
-/** Keeps `el` showing `banners`; returns whether it was rebuilt. */
-export function renderBanners(el: HTMLElement, banners: readonly Banner[]): boolean {
-	const key = signature(banners);
-	if (el.dataset.signature === key) return false;
-	el.dataset.signature = key;
-	el.empty();
-	for (const banner of banners) renderBanner(el, banner);
-	return true;
+export class BannerList {
+	private shown: readonly Banner[] = [];
+	private key = "";
+
+	constructor(
+		private readonly el: HTMLElement,
+		owner: Component,
+	) {
+		owner.registerDomEvent(el, "click", (e) => this.onClick(e));
+	}
+
+	/** Shows `banners`; the DOM is rebuilt only when their content changed, actions always follow the latest list. */
+	render(banners: readonly Banner[]): void {
+		this.shown = banners;
+		const key = signature(banners);
+		if (key === this.key) return;
+		this.key = key;
+		this.el.empty();
+		banners.forEach((banner, i) => renderBanner(this.el, banner, i));
+	}
+
+	private onClick(e: MouseEvent): void {
+		const action = elementOf(e.target)?.closest<HTMLElement>("[data-action]")?.dataset.action;
+		if (action === undefined) return;
+		const [at, kind, index] = action.split(":");
+		const banner = this.shown[Number(at)];
+		const target = kind === "l" ? banner?.links?.[Number(index)] : banner?.buttons?.[Number(index)];
+		if (target === undefined) return;
+		e.preventDefault();
+		target.run();
+	}
 }
 
 /**

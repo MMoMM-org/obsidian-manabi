@@ -212,6 +212,9 @@
 	border: 2px solid var(--background-modifier-border);
 	border-top-color: var(--interactive-accent);
 	border-radius: 50%;
+	/* The live-region text ("Loading") is for screen readers only. */
+	font-size: 0;
+	overflow: hidden;
 	animation: mnb-spin 0.8s linear infinite;
 }
 

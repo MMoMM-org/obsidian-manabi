@@ -13,7 +13,7 @@ import type { FieldFlags } from "../../core/form/store";
 import type { Settings } from "../../core/settings";
 import type { FieldDef, FormState, IndexReader, Opt, Value } from "../../core/types";
 import { KUN_ROWS_FIELD, ON_ROWS_FIELD, parseReadingRows, type ReadingRow } from "../../kinds/kanji";
-import { legacyKeyCode } from "./input-guard";
+import { elementOf, legacyKeyCode } from "./input-guard";
 
 export interface FieldContext {
 	/** Owns DOM listeners. */
@@ -108,6 +108,8 @@ function rowParts(parent: HTMLElement, field: FieldDef, ctx: FieldContext, label
 }
 
 interface Messages {
+	/** Persistent live region; the spinner is a class on it (never rebuilt). */
+	status: HTMLElement;
 	badges: HTMLElement;
 	help: HTMLElement | null;
 	hint: HTMLElement;
@@ -117,17 +119,23 @@ interface Messages {
 
 function messages(parts: RowParts, field: FieldDef, ctx: FieldContext): Messages {
 	const id = ctx.idFor(field.id);
+	const status = parts.lineEl.createSpan({ cls: "mnb-status", attr: { role: "status", "aria-live": "polite" } });
 	const badges = parts.lineEl.createSpan({ cls: "mnb-badges" });
 	const help = field.help ? parts.controlEl.createDiv({ cls: "mnb-help", text: field.help, attr: { id: `${id}-help` } }) : null;
 	const hint = parts.controlEl.createDiv({ cls: "mnb-help mnb-hint", attr: { id: `${id}-hint` } });
 	const note = parts.controlEl.createDiv({ cls: "mnb-note", attr: { id: `${id}-note` } });
 	const error = parts.controlEl.createDiv({ cls: "mnb-error", attr: { id: `${id}-error` } });
-	return { badges, help, hint, note, error };
+	return { status, badges, help, hint, note, error };
+}
+
+function renderStatus(el: HTMLElement, pending: boolean): void {
+	el.toggleClass("mnb-spinner", pending);
+	const text = pending ? "Loading" : "";
+	if (el.textContent !== text) el.setText(text);
 }
 
 function renderBadges(el: HTMLElement, field: FieldDef, view: FieldView): void {
 	el.empty();
-	if (view.flags.pending) el.createSpan({ cls: "mnb-spinner", attr: { "aria-label": "Loading", role: "status" } });
 	if (view.locked) el.createSpan({ cls: "mnb-badge mod-lock", text: "🔒 locked" });
 	else if (field.derive && view.flags.source === "auto") el.createSpan({ cls: "mnb-badge mod-auto", text: "automatic" });
 	else if (field.derive && view.flags.source === "user") el.createSpan({ cls: "mnb-badge mod-user", text: "edited" });
@@ -145,6 +153,7 @@ function showText(el: HTMLElement, text: string): void {
 }
 
 function renderMessages(m: Messages, field: FieldDef, view: FieldView): void {
+	renderStatus(m.status, view.flags.pending);
 	renderBadges(m.badges, field, view);
 	showText(m.hint, hintText(field, view));
 	showText(m.note, view.note?.text ?? "");
@@ -387,16 +396,13 @@ function suggestWidget(parent: HTMLElement, field: ComboField, ctx: FieldContext
 
 	const paint = (): void => {
 		list.empty();
-		list.hidden = !open || rows.length === 0;
-		input.setAttribute("aria-expanded", String(open && rows.length > 0));
 		if (!open) rows = [];
+		active = Math.min(active, rows.length - 1);
+		list.hidden = rows.length === 0;
+		input.setAttribute("aria-expanded", String(rows.length > 0));
 		rows.forEach((row, i) => {
-			const el = list.createDiv({ cls: row.isNew ? "mnb-suggest-new" : "mnb-suggest-item", text: row.text, attr: { role: "option", id: `${id}-opt-${i}`, "aria-selected": String(i === active) } });
+			const el = list.createDiv({ cls: row.isNew ? "mnb-suggest-new" : "mnb-suggest-item", text: row.text, attr: { role: "option", id: `${id}-opt-${i}`, "data-index": String(i), "aria-selected": String(i === active) } });
 			el.toggleClass("is-selected", i === active);
-			el.addEventListener("mousedown", (e) => {
-				e.preventDefault();
-				pick(i);
-			});
 		});
 		if (active >= 0) input.setAttribute("aria-activedescendant", `${id}-opt-${active}`);
 		else input.removeAttribute("aria-activedescendant");
@@ -404,7 +410,6 @@ function suggestWidget(parent: HTMLElement, field: ComboField, ctx: FieldContext
 	const show = (): void => {
 		rows = suggestRows(field, ctx, input.value);
 		open = true;
-		active = Math.min(active, rows.length - 1);
 		paint();
 	};
 	const close = (): void => {
@@ -426,6 +431,13 @@ function suggestWidget(parent: HTMLElement, field: ComboField, ctx: FieldContext
 		show();
 	});
 	ctx.owner.registerDomEvent(input, "focus", show);
+	// One delegated listener: mousedown keeps the focus in the input and picks the row.
+	ctx.owner.registerDomEvent(list, "mousedown", (e) => {
+		const option = elementOf(e.target)?.closest<HTMLElement>("[role=option]") ?? null;
+		if (option === null) return;
+		e.preventDefault();
+		pick(Number(option.dataset.index));
+	});
 	ctx.owner.registerDomEvent(input, "blur", () => {
 		close();
 		ctx.onBlur(field.id);
@@ -446,6 +458,13 @@ function suggestWidget(parent: HTMLElement, field: ComboField, ctx: FieldContext
 	};
 }
 
+/** Next highlighted row with wrap-around; from no highlight (-1) Down goes to the first row, Up to the last. */
+export function nextIndex(active: number, count: number, step: 1 | -1): number {
+	if (count <= 0) return -1;
+	if (active < 0) return step === 1 ? 0 : count - 1;
+	return (active + step + count) % count;
+}
+
 interface SuggestKeys {
 	isOpen: () => boolean;
 	count: () => number;
@@ -462,8 +481,7 @@ function onSuggestKey(e: KeyboardEvent, k: SuggestKeys): void {
 	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
 		e.preventDefault();
 		if (!k.isOpen()) return k.show();
-		const n = k.count();
-		k.move(e.key === "ArrowDown" ? (k.active() + 1) % n : (k.active() - 1 + n) % n);
+		k.move(nextIndex(k.active(), k.count(), e.key === "ArrowDown" ? 1 : -1));
 		return;
 	}
 	if (!k.isOpen()) return;

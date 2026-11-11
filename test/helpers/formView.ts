@@ -12,6 +12,7 @@ import { harnessFor, type FormHarness } from "./formHarness";
 import { manualClock, settingsWith } from "../kinds/fixtures";
 import { createPluginShim } from "../../src/adapters/PluginShim";
 import { createTranslateAdapter } from "../../src/adapters/TranslateAdapter";
+import type { Schedule } from "../../src/core/form/store";
 import { defaultData, type ManabiData, type Settings } from "../../src/core/settings";
 import type { Yaml } from "../../src/core/yaml";
 import { registry } from "../../src/kinds/registry";
@@ -35,6 +36,8 @@ export interface FormEnvOptions {
 	data?: (data: ManabiData) => void;
 	/** Leave `schedule` unset, so the view uses the window's timers. */
 	windowTimers?: boolean;
+	/** Replace parts of the services (e.g. a failing `saveData`). */
+	services?: (services: FormServices) => FormServices;
 }
 
 export interface FormEnv {
@@ -44,6 +47,8 @@ export interface FormEnv {
 	data: ManabiData;
 	saves: () => number;
 	clock: ReturnType<typeof manualClock>;
+	/** Scheduled callbacks that neither ran nor were cancelled. */
+	liveTimers: () => number;
 	index: VaultIndexService;
 	startIndex: () => Promise<void>;
 	open: (target: FormTarget) => Promise<FormView | null>;
@@ -73,7 +78,22 @@ export async function formEnv(opts: FormEnvOptions = {}): Promise<FormEnv> {
 	index.load();
 	const templates = new TemplateStore({ app: app as never, folders, kinds: registry, settings: () => settings, manifest: () => data.templates, save: async () => {}, pluginVersion: "1.0.0", yaml: yamlPort });
 	const clock = manualClock();
-	const services: FormServices = {
+	let live = 0;
+	const schedule: Schedule = (fn, ms) => {
+		let done = false;
+		live++;
+		const cancel = clock.schedule(() => {
+			done = true;
+			live--;
+			fn();
+		}, ms);
+		return () => {
+			if (!done) live--;
+			done = true;
+			cancel();
+		};
+	};
+	const base: FormServices = {
 		app: app as never,
 		settings: () => settings,
 		data: () => data,
@@ -86,8 +106,9 @@ export async function formEnv(opts: FormEnvOptions = {}): Promise<FormEnv> {
 		editor: new NoteEditor({ app: app as never, kinds: registry, shim, settings: () => settings }),
 		folders,
 		translate: createTranslateAdapter(shim),
-		...(opts.windowTimers === true ? {} : { schedule: clock.schedule }),
+		...(opts.windowTimers === true ? {} : { schedule }),
 	};
+	const services = opts.services ? opts.services(base) : base;
 	app.viewCreators.set(FORM_VIEW_TYPE, (leaf) => {
 		const view = new FormView(leaf as never, services);
 		document.body.appendChild(view.containerEl);
@@ -110,6 +131,7 @@ export async function formEnv(opts: FormEnvOptions = {}): Promise<FormEnv> {
 		data,
 		saves: () => saves,
 		clock,
+		liveTimers: () => live,
 		index,
 		startIndex,
 		open: (target) => openForm(services, target),

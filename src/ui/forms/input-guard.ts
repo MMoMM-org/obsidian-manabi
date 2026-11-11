@@ -43,7 +43,7 @@ function keyInput(e: KeyboardEvent): KeyInput {
 }
 
 /** The event target as an element of any window (popout-safe; plain `instanceof` fails across windows). */
-function elementOf(target: EventTarget | null): HTMLElement | null {
+export function elementOf(target: EventTarget | null): HTMLElement | null {
 	if (typeof target !== "object" || target === null || !("instanceOf" in target)) return null;
 	const node = target as Node;
 	return node.instanceOf(HTMLElement) ? node : null;

@@ -17,7 +17,7 @@ import { JAPANESE_FIELD, sentenceForm } from "../../kinds/sentence-form";
 import type { NoteKind } from "../../kinds/types";
 import { KANJI_NOTE_FIELD_PREFIX } from "../../kinds/vocab";
 import type { OpenResult } from "../../services/NoteEditor";
-import { renderBanners } from "./banners";
+import { renderBanner } from "./banners";
 import { FormSession, type EditorRange, type FormFlags, type FormServices, type SessionSetup } from "./session";
 
 export type { FormFlags, FormServices } from "./session";
@@ -77,6 +77,7 @@ export class FormView extends ItemView {
 	private sessionOwner: Component | null = null;
 	private builds = 0;
 	private ids = 0;
+	private unloaded = false;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -123,6 +124,13 @@ export class FormView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.builds++;
+		this.disposeSession();
+	}
+
+	onunload(): void {
+		this.unloaded = true;
+		this.builds++;
 		this.disposeSession();
 	}
 
@@ -138,8 +146,9 @@ export class FormView extends ItemView {
 		const target = this.viewState?.target;
 		if (target === undefined) return;
 		this.disposeSession();
-		const setup = await prepare(this.services, target, draft, () => this.showLoading());
-		if (run !== this.builds) return;
+		const current = () => run === this.builds && !this.unloaded;
+		const setup = await prepare(this.services, target, draft, () => current() && this.showLoading());
+		if (!current()) return;
 		if (setup === null) return this.leaf.detach();
 		this.sessionOwner = this.addChild(new Component());
 		this.session = new FormSession(this.host(this.sessionOwner), this.services, setup);
@@ -160,7 +169,7 @@ export class FormView extends ItemView {
 	private showLoading(): void {
 		this.contentEl.empty();
 		this.contentEl.addClass("mnb-form-view");
-		renderBanners(this.contentEl.createDiv({ cls: "mnb-form mnb-banners" }), [{ tone: "info", message: LOADING }]);
+		renderBanner(this.contentEl.createDiv({ cls: "mnb-form mnb-banners" }), { tone: "info", message: LOADING });
 	}
 }
 
@@ -176,6 +185,7 @@ export async function openForm(services: FormServices, target: FormTarget): Prom
 	if (target.mode === "edit") {
 		const existing = editLeafFor(services, target.path);
 		if (existing !== null) {
+			await existing.loadIfDeferred();
 			await workspace.revealLeaf(existing);
 			workspace.setActiveLeaf(existing, { focus: true });
 			return existing.view instanceof FormView ? existing.view : null;
@@ -222,7 +232,7 @@ interface Base {
 	source: Record<string, Provenance>;
 }
 
-async function prepare(services: FormServices, target: FormTarget, draft: unknown, onWait: () => void): Promise<SessionSetup | null> {
+async function prepare(services: FormServices, target: FormTarget, draft: unknown, onWait: () => unknown): Promise<SessionSetup | null> {
 	const base = await baseFor(services, target, onWait);
 	if (base === null) return null;
 	if (draft === undefined) return { ...base.setup, values: base.values, source: base.source, dynamic: {}, restoreFailed: false };
@@ -241,7 +251,7 @@ function restored(draft: FormDraft): Pick<SessionSetup, "values" | "source" | "d
 	return { values, source: draft.source, dynamic };
 }
 
-function baseFor(services: FormServices, target: FormTarget, onWait: () => void): Promise<Base | null> | Base | null {
+function baseFor(services: FormServices, target: FormTarget, onWait: () => unknown): Promise<Base | null> | Base | null {
 	if (target.mode === "create") return createBase(services, target);
 	if (target.mode === "edit") return editBase(services, target.path, onWait);
 	return sentenceBase(services, target);
@@ -280,10 +290,15 @@ function rememberedValues(kind: NoteKind, services: FormServices): Record<string
 	return out;
 }
 
-async function editBase(services: FormServices, path: string, onWait: () => void): Promise<Base | null> {
+async function editBase(services: FormServices, path: string, onWait: () => unknown): Promise<Base | null> {
 	if (services.index.state !== "ready") {
 		onWait();
-		await services.index.whenReady();
+		try {
+			await services.index.whenReady();
+		} catch (e) {
+			new Notice(`Cannot edit “${path}”: the index could not be built: ${errorText(e)}`);
+			return null;
+		}
 	}
 	const opened = await openNote(services, path);
 	if (opened === null) return null;
