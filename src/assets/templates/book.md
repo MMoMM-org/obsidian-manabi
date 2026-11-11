@@ -16,3 +16,8 @@ created: "{{created}}"
 
 ```manabi-chapters
 ```
+
+## Collections
+
+```manabi-collection
+```

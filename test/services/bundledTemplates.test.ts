@@ -164,6 +164,14 @@ describe("bundled templates", () => {
 		expect(all).not.toMatch(/dataview|BUTTON\[|<%/);
 	});
 
+	it("AC-13.5 the book note lists its collections under a Collections heading after the chapters", async () => {
+		const { text } = await renderDefault("book", sampleValues("book"));
+		const chapters = text.indexOf("## Chapters\n\n```manabi-chapters\n```");
+		const collections = text.indexOf("## Collections\n\n```manabi-collection\n```");
+		expect(chapters).toBeGreaterThan(0);
+		expect(collections).toBeGreaterThan(chapters);
+	});
+
 	it("AC-4.2 the kanji note shows the readings before the first heading", async () => {
 		const { text } = await renderDefault("kanji", { ...sampleValues("kanji"), reading_rows: "| ショク | 食事 | meal |\n| た.べる | 食べる | to eat |" });
 		const body = text.replace(/^---\n[\s\S]*?---\n/, "");

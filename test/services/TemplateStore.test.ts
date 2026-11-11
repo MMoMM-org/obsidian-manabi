@@ -290,6 +290,15 @@ describe("TemplateStore.status", () => {
 		expect(s.saves()).toBe(1);
 	});
 
+	it("AC-16.1 a book template written before the Collections section is offered the update", async () => {
+		const s = setup();
+		const previous = s.store.bundledText("book").replace("\n## Collections\n\n```manabi-collection\n```\n", "");
+		s.app.vault.seed({ [path("book")]: previous });
+		s.data.templates.entries = { book: { writtenHash: await hashTemplate(previous), skippedHashes: [] } };
+		const rows = await s.store.status();
+		expect(rows.find((r) => r.id === "book")).toMatchObject({ status: "update", newerAvailable: true });
+	});
+
 	it("AC-15.7 a template without a manifest entry that differs from the default is modified", async () => {
 		const s = setup({ [path("note")]: "mine" });
 		const rows = await s.store.status();
