@@ -24,10 +24,10 @@ import {
 	type SyntaxNodeSpan,
 } from "../core/linker/exclude";
 import type { LinkTrie, Match } from "../core/linker/trie";
+import { AUTO_LINK_CLASS, createAutoLink } from "./autoLink";
 import type { Linker } from "./Linker";
 
-/** Class of every automatic link, next to Obsidian's `internal-link`. */
-export const AUTO_LINK_CLASS = "mnb-auto-link";
+export { AUTO_LINK_CLASS } from "./autoLink";
 
 // ── Pure builder ────────────────────────────────────────────────────
 
@@ -93,11 +93,6 @@ export const livePreviewLinkerFacet = Facet.define<LivePreviewLinkerSource, Live
 
 // ── Widget ──────────────────────────────────────────────────────────
 
-/** Link text Obsidian resolves: the vault path without `.md`. */
-function linkTextOf(path: string): string {
-	return path.replace(/\.md$/i, "");
-}
-
 export class AutoLinkWidget extends WidgetType {
 	constructor(
 		readonly text: string,
@@ -112,13 +107,7 @@ export class AutoLinkWidget extends WidgetType {
 
 	/** CM6 inserts the node into the editor's own window (popouts adopt it). */
 	toDOM(): HTMLElement {
-		const linktext = linkTextOf(this.target);
-		return createEl("a", {
-			cls: ["internal-link", AUTO_LINK_CLASS],
-			text: this.text,
-			href: linktext,
-			attr: { "data-href": linktext },
-		});
+		return createAutoLink(this.text, this.target);
 	}
 
 	/** The editor handles events in the link, so the fallback handlers see them. */

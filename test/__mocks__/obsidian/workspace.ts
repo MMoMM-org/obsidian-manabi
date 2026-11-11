@@ -11,6 +11,8 @@
  *   it is a file view, otherwise the most recently active file (so a sidebar
  *   panel or form being active still gives the note); null once deleted.
  * - `requestSaveLayout` / `updateOptions` are recording spies.
+ * - `MarkdownView.getMode()` is "source" until `_setMode("preview")`;
+ *   `previewMode.rerender` is a recording spy.
  */
 
 import { vi } from "vitest";
@@ -125,9 +127,27 @@ class DeferredView extends ItemView {
 	}
 }
 
+export type MarkdownViewModeType = "source" | "preview";
+
+/** The Reading-view sub view; `rerender(full)` only records the call. */
+export class MarkdownPreviewView {
+	rerender = vi.fn((_full?: boolean) => {});
+}
+
 export class MarkdownView extends ItemView {
 	editor = new Editor();
 	file: TFile | null = null;
+	previewMode = new MarkdownPreviewView();
+	private mode: MarkdownViewModeType = "source";
+
+	getMode(): MarkdownViewModeType {
+		return this.mode;
+	}
+
+	/** Test hook: switch between editing (source / Live Preview) and Reading view. */
+	_setMode(mode: MarkdownViewModeType): void {
+		this.mode = mode;
+	}
 
 	get data(): string {
 		return this.editor.getValue();

@@ -40,11 +40,13 @@ export { parseYaml, stringifyYaml } from "./obsidian/yaml";
 export { Editor, editorInfoField, editorLivePreviewField, type EditorPosition, type FakeMarkdownFileInfo } from "./obsidian/editor";
 export {
 	ItemView,
+	MarkdownPreviewView,
 	MarkdownView,
 	View,
 	Workspace,
 	WorkspaceLeaf,
 	WorkspaceSplit,
+	type MarkdownViewModeType,
 	type OpenViewState,
 	type ViewCreator,
 	type ViewState,
