@@ -15,7 +15,8 @@ import { sentenceOutput } from "../../kinds/sentence-form";
 import type { NoteCreator, CreateResult } from "../../services/NoteCreator";
 import type { NoteEditor } from "../../services/NoteEditor";
 import { TemplateRenderError } from "../../services/TemplateStore";
-import { rollbackBanner, type Banner } from "./banners";
+import { RollbackReport } from "../modals/RollbackReport";
+import type { Banner } from "./banners";
 import type { SessionSetup } from "./session";
 
 export interface SubmitOptions {
@@ -113,7 +114,10 @@ function createFailure(deps: SubmitDeps, res: Extract<CreateResult, { ok: false 
 	const { error } = res;
 	if (res.stage === "template") return templateBanner(deps, error);
 	const open = (path: string) => void openPath(deps.app, path);
-	if (error.code === "rollback-partial") return rollbackBanner(`Could not create the note: ${error.message}`, res.leftovers, open);
+	if (error.code === "rollback-partial") {
+		new RollbackReport(deps.app, { message: error.message, leftovers: res.leftovers, open }).open();
+		return { tone: "error", message: `${error.message} Your input is kept.` };
+	}
 	return {
 		tone: "error",
 		message: `Could not create the note: ${error.message} Nothing was written; your input is kept.`,

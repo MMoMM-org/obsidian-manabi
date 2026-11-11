@@ -104,4 +104,20 @@ describe("ManabiPlugin onload", () => {
 		expect(update).not.toHaveBeenCalled();
 		expect(tab.containerEl.childElementCount).toBe(0);
 	});
+
+	it("wires Check for template updates to the template updates dialog, in the settings and the store", async () => {
+		const plugin = makePlugin(null);
+		await plugin.loadSettings();
+		const deps = plugin.createSettingsTabDeps();
+		const store = deps.templates as TemplateStore;
+		expect(deps.onCheckUpdates).toBeTypeOf("function");
+		expect(store.onCheckUpdates).toBe(deps.onCheckUpdates);
+		const status = vi.spyOn(TemplateStore.prototype, "status").mockResolvedValue([]);
+		onTestFinished(() => status.mockRestore());
+		deps.onCheckUpdates?.();
+		expect(document.querySelector(".modal-container .modal-title")?.textContent).toBe("Template updates");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(document.querySelector(".modal-container")?.textContent).toContain("All templates are up to date.");
+		document.body.empty();
+	});
 });

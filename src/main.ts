@@ -7,6 +7,7 @@ import { type ManabiData, type Settings, defaultData, migrate, readStoredSetting
 import { registry } from "./kinds/registry";
 import { FolderRoles } from "./services/FolderRoles";
 import { TemplateStore } from "./services/TemplateStore";
+import { TemplateUpdateModal } from "./ui/modals/TemplateDiff";
 import { SettingsTab, type SettingsTabDeps } from "./ui/settings/SettingsTab";
 
 export default class ManabiPlugin extends Plugin {
@@ -58,7 +59,10 @@ export default class ManabiPlugin extends Plugin {
 			pluginVersion: this.manifest.version,
 			yaml: { parse: (text) => parseYaml(text) as unknown, stringify: (value) => stringifyYaml(value) },
 		});
-		return { shim, translate: createTranslateAdapter(shim), folders, templates, readOnly: () => this.isReadOnly };
+		// The settings button and the once-per-version notice open the same dialog (AC-16.1, AC-16.3).
+		const onCheckUpdates = (): void => new TemplateUpdateModal(this.app, { templates }).open();
+		templates.onCheckUpdates = onCheckUpdates;
+		return { shim, translate: createTranslateAdapter(shim), folders, templates, readOnly: () => this.isReadOnly, onCheckUpdates };
 	}
 }
 

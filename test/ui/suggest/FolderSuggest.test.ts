@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { FolderPickModal } from "../../../src/ui/suggest/FolderPickModal";
-import { FolderSuggest, vaultFolders } from "../../../src/ui/suggest/FolderSuggest";
+import { FolderSuggest, vaultFolders, type FolderSuggestOptions } from "../../../src/ui/suggest/FolderSuggest";
 import { makeApp } from "../../helpers/makeApp";
 
 const FILES = { "Japanese/語彙/a.md": "x", "Notes/b.md": "y" };
@@ -48,6 +48,56 @@ describe("FolderSuggest", () => {
 	it("lists the vault folders in path order", () => {
 		const app = makeApp({ files: FILES });
 		expect(vaultFolders(app as never).map((f) => f.path)).toEqual(["Japanese", "Japanese/語彙", "Notes"]);
+	});
+});
+
+describe("FolderSuggest with options (setup folder names)", () => {
+	function mountWith(options: FolderSuggestOptions, files: Record<string, string> = FILES) {
+		const app = makeApp({ files });
+		const input = document.createElement("input");
+		document.body.appendChild(input);
+		const picked: string[] = [];
+		const suggest = new FolderSuggest(app as never, input, (path) => picked.push(path), options);
+		const hooks = suggest as unknown as { _settled(): Promise<void>; _rendered(): string[]; _choose(i: number): Promise<void> };
+		const type = async (value: string): Promise<void> => {
+			input.value = value;
+			input.dispatchEvent(new Event("input"));
+			await hooks._settled();
+		};
+		return { input, picked, type, rendered: () => hooks._rendered(), choose: (i: number) => hooks._choose(i) };
+	}
+
+	it("lists the matching default first, then existing folders, then a new-folder row", async () => {
+		const m = mountWith({ defaultPath: "Pillars/語彙", offerNew: true });
+		await m.type("語彙");
+		expect(m.rendered()).toEqual(["Pillars/語彙default", "Japanese/語彙existing folder", "＋ New folder “語彙”"]);
+	});
+
+	it("shows an existing default folder once, as the default", async () => {
+		const m = mountWith({ defaultPath: "Japanese/語彙", offerNew: true });
+		await m.type("語彙");
+		expect(m.rendered()).toEqual(["Japanese/語彙default", "＋ New folder “語彙”"]);
+	});
+
+	it("offers no new-folder row for a path that exists", async () => {
+		const m = mountWith({ offerNew: true });
+		await m.type("Notes");
+		expect(m.rendered()).toEqual(["Notesexisting folder"]);
+	});
+
+	it("choosing the new-folder row keeps the typed path", async () => {
+		const m = mountWith({ offerNew: true });
+		await m.type("Brand/new ");
+		await m.choose(0);
+		expect(m.input.value).toBe("Brand/new");
+		expect(m.picked).toEqual(["Brand/new"]);
+	});
+
+	it("choosing the default row sets the default path", async () => {
+		const m = mountWith({ defaultPath: "Pillars/語彙" });
+		await m.type("");
+		await m.choose(0);
+		expect(m.picked).toEqual(["Pillars/語彙"]);
 	});
 });
 

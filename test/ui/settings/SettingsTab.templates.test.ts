@@ -97,7 +97,7 @@ describe("SettingsTab templates", () => {
 		button(h.tab.containerEl, "Check for updates").click();
 		expect(onCheckUpdates).toHaveBeenCalledTimes(1);
 
-		const plain = await templatesPage();
+		const plain = await templatesPage({}, { onCheckUpdates: undefined });
 		expect(() => button(plain.tab.containerEl, "Check for updates")).toThrow();
 	});
 });

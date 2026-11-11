@@ -12,7 +12,8 @@ import { FolderChangeModal } from "../FolderChangeModal";
 import { RELOAD_HINT, helpItem, type Item, type Row, type SettingsContext } from "../context";
 import { writeSetting } from "../settingPath";
 
-const ROLE_LABELS: ReadonlyArray<[FolderRole, string]> = [
+/** Folder role labels, shared with the setup folder-names step (T5.2). */
+export const ROLE_LABELS: ReadonlyArray<[FolderRole, string]> = [
 	["vocab", "Vocab"],
 	["kanji", "Kanji"],
 	["grammar", "Grammar"],
