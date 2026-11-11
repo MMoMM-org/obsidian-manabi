@@ -20,7 +20,7 @@
 import { Component, ItemView, Keymap, MarkdownView, type Workspace, type WorkspaceLeaf } from "obsidian";
 import { buildOverview } from "../core/overview";
 import { chapterMembers, chapterNeighbours, memberNeighbours, placeOf, relatedCollections, relatedKanji, type Neighbours, type Place } from "../core/place";
-import { PROP } from "../core/schema";
+import { KIND_IDS, PROP } from "../core/schema";
 import { nfc } from "../core/text";
 import type { KindId, NoteSummary } from "../core/types";
 import { elementOf } from "./forms/input-guard";
@@ -115,8 +115,9 @@ export class SidePanelView extends ItemView {
 		this.opened = false;
 	}
 
+	/** Only Manabi notes feed the panel (the note, its place, Continue with, Recent), so other changes skip the render. */
 	private start(): void {
-		this.register(this.deps.index.subscribe({}, () => this.render()));
+		this.register(this.deps.index.subscribe({ kinds: [...KIND_IDS] }, () => this.render()));
 		this.render();
 	}
 

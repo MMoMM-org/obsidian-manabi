@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { Plugin, type WorkspaceLeaf } from "../__mocks__/obsidian";
+import type { IndexChange } from "../../src/core/types";
 import { SIDE_PANEL_VIEW_TYPE, SidePanelView, openSidePanel } from "../../src/ui/SidePanelView";
 import { BOOK, CH0, CH1, book, chapter, tagged, vocabIn } from "./views/fixtures";
 import { R, button, buttons, links, note, settle, textOf, viewEnv, type ViewEnv, type ViewEnvOptions } from "./views/harness";
@@ -270,6 +271,20 @@ describe("SidePanelView tracking the active note", () => {
 		env.app.workspace.trigger("file-open", null);
 		await settle();
 		expect(headings(el)[0]).toBe("This note · vocab");
+	});
+
+	it("re-renders only for index changes that touch a Manabi note", async () => {
+		const env = await panelEnv(studyVault());
+		await env.show(TABEMU);
+		const { el } = await env.openPanel();
+		const published: IndexChange[] = [];
+		env.index.subscribe({}, (change) => published.push(change));
+		const rendered = el.querySelector(".mnb-panel");
+		await env.write("Notes/Shopping list.md", note(["other", "errands"]));
+		expect(published).toHaveLength(1);
+		expect(el.querySelector(".mnb-panel")).toBe(rendered);
+		await env.write("Vocab/あさ.md", vocabIn(C1));
+		expect(el.querySelector(".mnb-panel")).not.toBe(rendered);
 	});
 
 	it("updates when the index changes and follows a rename of the active note", async () => {
