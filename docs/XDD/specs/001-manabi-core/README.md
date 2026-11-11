@@ -128,6 +128,7 @@
 | 2026-11-11 | T5.6 complete (declarative settings, FolderChangeModal, FolderSuggest, `copyBookProperties`, icon embeds); merged with T5.1: 2922 tests | Spec + code-quality review PASS after escalation to opus@max |
 | 2026-11-11 | Keep-forms (AC-11.5) and Overwrite/Reload (AC-11.6) stay inline banners in the form; the "Keep forms" dialog state is removed from the mockup; `Confirm.ts` is not built in T5.2 (no caller, YAGNI) | User decision: a banner does not block while stepping through the type options |
 | 2026-11-11 | `manabi-collection` has two host modes: in a collection note it lists the collection's notes; in a book note it lists the book's collections with their note counts (Book note mockup) | User decision; resolves the mockup/SDD mismatch |
+| 2026-11-11 | "Save new default next to it" also records the bundled version as skipped: the `.new.md` handles that version; the template is offered again only for a newer bundled version | T5.2 review: otherwise the next dialog offered it again and a second save hit `path-blocked` |
 
 ## Context
 
