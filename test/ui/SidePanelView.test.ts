@@ -186,6 +186,17 @@ describe("SidePanelView for the active note", () => {
 });
 
 describe("SidePanelView tracking the active note", () => {
+	it("keeps Recent open across re-renders once the user opened it", async () => {
+		const env = await panelEnv(studyVault());
+		const { el } = await env.openPanel();
+		const details = (): HTMLDetailsElement => el.querySelector("details.mnb-panel-recent") as HTMLDetailsElement;
+		details().open = true;
+		details().dispatchEvent(new Event("toggle"));
+		await env.write("Vocab/あさ.md", vocabIn(C1));
+		expect(links(details())[0]).toBe("あさ");
+		expect(details().open).toBe(true);
+	});
+
 	it("starts with the active file and follows file-open", async () => {
 		const env = await panelEnv(studyVault());
 		await env.show(CH1);

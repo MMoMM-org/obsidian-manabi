@@ -70,6 +70,7 @@ export class SidePanelView extends ItemView {
 	private activePath: string | null = null;
 	private renderScope: Component | null = null;
 	private opened = false;
+	private recentOpen = false;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -161,8 +162,18 @@ export class SidePanelView extends ItemView {
 		if (ready) this.renderActiveNote(scope, panel);
 		const bar = panel.createDiv({ cls: "mnb-panel-acts" });
 		actionButton(scope, bar, { label: "＋ New Manabi note…", onClick: () => this.deps.newNote() });
-		if (ready) renderGeneral(this.deps, panel);
+		if (ready) this.renderRecent(scope, panel);
 		else panel.createEl("p", { cls: "mnb-view-help", text: LOADING_TEXT });
+	}
+
+	/** Recent starts collapsed; once the user opens it, it stays open across re-renders. */
+	private renderRecent(scope: Component, panel: HTMLElement): void {
+		const recent = renderGeneral(this.deps, panel);
+		if (recent === null) return;
+		recent.open = this.recentOpen;
+		scope.registerDomEvent(recent, "toggle", () => {
+			this.recentOpen = recent.open;
+		});
 	}
 
 	private renderActiveNote(scope: Component, panel: HTMLElement): void {
@@ -291,7 +302,8 @@ function renderRelated({ deps, el, note, root }: NoteSection): void {
 
 // ── Continue with, recent ──────────────────────────────────────────────
 
-function renderGeneral(deps: SidePanelDeps, panel: HTMLElement): void {
+/** Continue with and the Recent list; returns the list's `details`, or null when there are no recent notes. */
+function renderGeneral(deps: SidePanelDeps, panel: HTMLElement): HTMLDetailsElement | null {
 	const overview = buildOverview(manabiNotes(deps.index), deps.settings().tagRoot);
 	const code = overview.lastChapterCode;
 	if (code !== null) {
@@ -301,9 +313,10 @@ function renderGeneral(deps: SidePanelDeps, panel: HTMLElement): void {
 		if (chapter === undefined) renderMissing(line, `chapter “${code}”`);
 		else noteLink(line, chapter);
 	}
-	if (overview.recent.length === 0) return;
+	if (overview.recent.length === 0) return null;
 	const recent = panel.createEl("details", { cls: "mnb-panel-recent" });
 	recent.createEl("summary", { text: `Recent (${overview.recent.length})` });
 	const list = recent.createEl("ul", { cls: "mnb-view-list" });
 	for (const n of overview.recent) noteRow(list.createEl("li"), n, n.kind ?? "");
+	return recent;
 }
