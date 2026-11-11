@@ -13,3 +13,8 @@
 - Sentence reading line: fixed icon あ; `Settings.icons` has no reading entry.
 - Template status: no manifest entry → modified, unless file hash = bundled hash (adopt as default).
 - Keyboard: plain Enter → next field; only Cmd/Ctrl+Enter or the Create button submits.
+
+## Templates (2026-11-11, T4.4)
+- Placeholder catalogue (`src/services/TemplateCatalogue.ts`) is static and settings-independent, so the generated help header and the bundled hash never change with settings. A new kind placeholder must be added there (test enforces it).
+- `render` injects only kind-derived keys (kind tags, `out.tag`, `out.property`, contributed aliases); context tags, `computed`, banners and the card tag come from the caller via `opts.systemKeys`. `{{card_line}}` and `{{created}}` are caller-supplied values.
+- YAML guard (`core/yaml.ts` `guardedYaml`) quotes YAML-1.1 words/numbers (`no`, `off`, `1_000`, `1:20`) but leaves ISO dates plain, as Obsidian writes date properties.

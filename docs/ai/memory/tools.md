@@ -9,3 +9,4 @@
 - obsidianmd lint rules cannot be suppressed: inline disables are forbidden by the plugin config and config overrides are blocked by a repo hook. Fix the code instead.
 - Stryker 10 has no `--thresholds.*` CLI flag (`unknown option`): per-run gates live in `stryker.core.config.mjs` (core, break 85) and `stryker.modules.config.mjs` (5 modules: romaji, codes, aliases, flashcard, template engine; break 90), each spreading the base config; run via `npm run test:mutation:core` / `test:mutation:modules`.
 - vitest glob coverage thresholds are aggregates over all matched files (no `perFile`): one uncovered branch in `src/core` does not fail the gate. v8 counts no branches inside a never-called function, only its lines (T2.11 check).
+- DOM mock: `createFragment` fragments carry `createEl`/`createDiv`/`createSpan`/`appendText` like Obsidian's (used for Notices with buttons).

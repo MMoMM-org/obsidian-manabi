@@ -65,6 +65,9 @@ const helpers = {
 	createSpan(this: HTMLElement, info?: DomElementInfo | string, callback?: Callback<HTMLSpanElement>) {
 		return createChild(this, "span", info, callback);
 	},
+	appendText(this: HTMLElement, text: string) {
+		this.append(text);
+	},
 	empty(this: HTMLElement) {
 		this.replaceChildren();
 	},
@@ -119,6 +122,8 @@ export function augmentEl<T extends HTMLElement>(el: T): T {
 	return el;
 }
 
+const FRAGMENT_HELPERS = ["createEl", "createDiv", "createSpan", "appendText"] as const;
+
 let installed = false;
 
 export function installDomHelpers(): void {
@@ -126,6 +131,10 @@ export function installDomHelpers(): void {
 	installed = true;
 	for (const [name, fn] of Object.entries(helpers)) {
 		Object.defineProperty(HTMLElement.prototype, name, { value: fn, configurable: true, writable: true });
+	}
+	// Obsidian gives fragments (createFragment) the element-building helpers too.
+	for (const name of FRAGMENT_HELPERS) {
+		Object.defineProperty(DocumentFragment.prototype, name, { value: helpers[name], configurable: true, writable: true });
 	}
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
