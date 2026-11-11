@@ -17,8 +17,8 @@
 - T5.6 done: `folders.templates` is the only template folder setting; the index snapshots `tagRoot` and the template folder (reload needed, the settings say so). T7.1 should reuse the services `ManabiPlugin.createSettingsTabDeps()` builds and wire `onCheckUpdates` (T5.2 dialog).
 - Before T7.4: `test/helpers/makeVault.ts` tags vocab `manabi/vocab`, which classify rejects (only ~13k of 20k notes get a kind); fix in T7.4.
 - T7.1 wiring: `Initializer.checkFirstRun`, `onSetup`/`onInitialize` (= `new SetupModal(app, deps, { start: "intro" | "preview" }).open()`, T5.2; `onCheckUpdates` already wired in `main.ts`), `VaultIndexService` `propWhitelist` + registry from `KIND_FACTORIES`.
-- T7.1 wiring: `Initializer.checkFirstRun`, `onSetup`/`onInitialize`, `VaultIndexService` `propWhitelist` + registry from `KIND_FACTORIES`.
 - T7.1 wiring (T5.5): `ViewDeps.home: HomeServices` — `initState()` reads `data.initState`, `initialize()` calls `initializer.onInitialize`, and `onInitStateChange(cb)` **must fire** after `Initializer.markDone` and after the first-run dismissal (else the home banner stays). Register `SIDE_PANEL_VIEW_TYPE` with `new SidePanelView(leaf, { app, index, settings, actions, newNote })` (`newNote` = T5.2 type picker); T5.3's `open-side-panel` calls `openSidePanel(workspace)`.
+- T7.1 follow-up: `Initializer.checkFirstRun` sets `initState = "dismissed"` before `await save()`; when wiring it, catch a rejected save and decide whether to restore the state (as `markDone` does).
 - Guide link (home welcome) = bare repo URL `https://github.com/MMoMM-org/obsidian-manabi` (already allowlisted); unverifiable while the repo is private — check at publish.
 - tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
 - GitHub repo `MMoMM-org/obsidian-manabi` is **private** until phase 6.
@@ -35,4 +35,3 @@
 ## Never
 - Copy `manabi-privat/vault/.obsidian/plugins/translate/data.json` anywhere: it holds a live DeepL key.
 - Ship book cover banners or the textbook PDFs from the mirror.
-- T7.1 follow-up: `Initializer.checkFirstRun` sets `initState = "dismissed"` before `await save()`; when wiring it, catch a rejected save and decide whether to restore the state (as `markDone` does).

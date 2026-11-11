@@ -1264,6 +1264,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - `MarkdownRenderChild`s unload on every section re-render (cursor leaving a block) → subscriptions must be idempotent.
 - `navigation = false` on FormView/SidePanelView, otherwise `getLeaf(false)` reuses the form tab.
 - Deferred leaves (`isDeferred`) → check `leaf.view instanceof FormView` before reuse.
+- `active-leaf-change` also fires for the side panel's own leaf and for FormView; `getActiveFile()` then returns the most recently active file (obsidian.d.ts), which may be a note the panel already dropped → the panel reads the newly active leaf's `MarkdownView.file` instead and keeps the last real note otherwise.
 - Frontmatter links: `"[[" + fileToLinktext(file, source) + "]]"`, body links: `generateMarkdownLink`.
 - `onUserEnable` may not fire for Sync-enabled plugins → fallback check in `onLayoutReady`.
 - Safari/iOS fires the committing Enter after `compositionend` with `isComposing = false` → one-tick `justComposed` flag.

@@ -65,7 +65,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
   4. Validate: jsdom tests with fake index events
   5. Success: `[ref: PRD/AC-13.1]` `[ref: PRD/AC-13.2]` `[ref: PRD/AC-13.3]` `[ref: PRD/AC-13.4]` `[ref: PRD/AC-13.5]` `[ref: PRD/AC-13.6]` `[ref: PRD/AC-7.7]` `[ref: PRD/AC-11.1]`
 
-- [ ] **T5.5 Home view and side panel** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.5 Home view and side panel** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: mockups/index.html: Home, Side panel]`; `[ref: PRD/Feature 14]`; `[ref: SDD/Implementation Gotchas]` (`active-leaf-change` on the panel itself)
   2. Test: home shows counts, recent notes, last chapter, "Loading index…" while building; welcome with "Create your first vocab" / "Add a book" when no Manabi note exists and hidden afterwards; "Initialize vault" while not initialised; side panel via `ensureSideLeaf`, `navigation = false`, actions for the active Manabi note first (from `file-open` / `getActiveFile()`), then place (book › chapter › note) and neighbours (previous/next, related kanji/collections), then "Continue with" and a collapsed recent list, no counts; home welcome links to the guide (add the guide URL to `BUNDLE_URL_ALLOWLIST` in `test/helpers/staticGuards.ts`)
