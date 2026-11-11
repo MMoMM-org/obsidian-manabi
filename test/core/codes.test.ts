@@ -7,6 +7,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
 	BOOK_CODE_PATTERN,
+	CHAPTER_CODE_PATTERN,
 	COLLECTION_CODE_PATTERN,
 	alphaSuffix,
 	chapterCode,
@@ -163,6 +164,20 @@ describe("chapterCode and chapterTitle (AC-6.4)", () => {
 
 	it("AC-6.4 previews <BOOKCODE>C<NN> - <title>", () => {
 		expect(chapterTitle("GenSV1", 1, "Neue Freunde")).toBe("GenSV1C01 - Neue Freunde");
+	});
+});
+
+describe("CHAPTER_CODE_PATTERN", () => {
+	it("matches every code chapterCode produces for a valid book code", () => {
+		fc.assert(
+			fc.property(fc.stringMatching(BOOK_CODE_PATTERN), fc.nat(999), (book, n) => {
+				expect(chapterCode(book, n)).toMatch(CHAPTER_CODE_PATTERN);
+			}),
+		);
+	});
+
+	it.each(["GenSV1", "GenSV1C", "GenSV1C1", "G!C01", "GenSV1C01 ", "XC01", "GenSV1c01"])("rejects %j", (code) => {
+		expect(code).not.toMatch(CHAPTER_CODE_PATTERN);
 	});
 });
 

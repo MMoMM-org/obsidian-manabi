@@ -12,6 +12,8 @@ import type { NoteSummary } from "./types";
 
 export const BOOK_CODE_PATTERN = /^[A-Za-z0-9]{2,16}$/;
 export const COLLECTION_CODE_PATTERN = /^[a-z0-9-]+$/;
+/** `<book code>C<NN>`, the shape `chapterCode` produces (two or more digits). */
+export const CHAPTER_CODE_PATTERN = /^[A-Za-z0-9]{2,16}C\d{2,}$/;
 
 const BOOK_CODE_MAX = 16;
 const FAMILY_CODE_POINTS = 3;
