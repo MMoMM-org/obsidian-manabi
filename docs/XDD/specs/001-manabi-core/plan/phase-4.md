@@ -90,4 +90,4 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 
 - [ ] **T4.8 Phase Validation** `[activity: validate]`
 
-  - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; perf test: one incremental note update (index upsert + linker trie patch combined) < 5 ms `[ref: SDD/Quality Requirements/Performance]`; guard test confirms `app.plugins` only in PluginShim. Commit.
+  - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; perf test: one incremental note update (index upsert + linker trie patch combined) < 5 ms `[ref: SDD/Quality Requirements/Performance]`; guard test confirms `app.plugins` only in PluginShim; register all nine kinds in `KIND_FACTORIES` (`src/kinds/registry.ts`) with a test that every schema kind id is registered and builds for default settings. Commit.
