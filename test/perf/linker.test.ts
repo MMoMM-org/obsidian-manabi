@@ -1,14 +1,18 @@
 /**
  * Linker trie budgets (SDD Quality Requirements / Performance): linker
  * structure < 20 MB at 100k keys, one-note patch < 5 ms, Live Preview update
- * ≤ 4 ms desktop per 50-line viewport.
+ * ≤ 4 ms desktop per 50-line viewport, linker disabled above 500 KB per note.
  */
 
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { Decoration } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { linkMatches } from "../../src/core/linker/exclude";
 import { buildTrie, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
+import { MAX_LINKED_NOTE_BYTES } from "../../src/services/Linker";
+import { AutoLinkWidget, autoLinkRanges, documentFrontmatter } from "../../src/services/linker-cm6";
 import { expectBudget } from "./budget";
 
 const KEY_COUNT = 100_000;
@@ -50,6 +54,23 @@ function makeNotes(rand: () => number): NoteTerms[] {
 		for (let k = 1; k < KEYS_PER_NOTE; k++) terms.push({ key: title + word(rand, 1, 3), source: "alias" });
 		return { path: `Vocab/${n}.md`, terms };
 	});
+}
+
+/**
+ * A note just under `MAX_LINKED_NOTE_BYTES` (UTF-8): frontmatter, then lines
+ * of `LINE_UNITS` key-alphabet units until the next line would reach the cap.
+ */
+function makeLargeNote(rand: () => number): string {
+	const encoder = new TextEncoder();
+	const lines = ["---", `title: ${word(rand, 2, 4)}`, `aliases: [${word(rand, 2, 3)}, ${word(rand, 2, 3)}]`, "tags: [vocab]", "---"];
+	let bytes = encoder.encode(lines.join("\n")).length;
+	for (;;) {
+		const line = word(rand, LINE_UNITS, LINE_UNITS);
+		const lineBytes = encoder.encode(line).length + 1;
+		if (bytes + lineBytes >= MAX_LINKED_NOTE_BYTES) return lines.join("\n");
+		lines.push(line);
+		bytes += lineBytes;
+	}
 }
 
 function exposeGc(): () => void {
@@ -111,6 +132,59 @@ describe("linker trie at 100k keys", () => {
 		console.debug(`linker scan: ${viewport.length} units, ${found} links, median ${ms.toFixed(3)} ms`);
 		expect(found).toBeGreaterThan(0);
 		expectBudget("linker viewport scan", ms, MAX_VIEWPORT_MS);
+	});
+
+	it("updates a Live Preview viewport at the end of a note just under the size cap within budget", () => {
+		const doc = makeLargeNote(prng(7));
+		const docBytes = new TextEncoder().encode(doc).length;
+		const draft = EditorState.create({ doc });
+		const lineCount = draft.doc.lines;
+		const firstVisible = lineCount - VIEWPORT_LINES + 1;
+		const lineStart = (n: number): number => draft.doc.line(n).from;
+		// Two selections on viewport lines: a cursor and a 20-unit range.
+		const state = EditorState.create({
+			doc,
+			selection: EditorSelection.create([
+				EditorSelection.cursor(lineStart(firstVisible + 10) + 5),
+				EditorSelection.range(lineStart(lineCount - 5), lineStart(lineCount - 5) + 20),
+			]),
+		});
+		const visibleRanges = [{ from: lineStart(firstVisible), to: state.doc.length }];
+
+		// The per-update work of buildDecorations (src/services/linker-cm6.ts).
+		// Syntax nodes are an empty list: no Markdown parser runs in node, so
+		// syntaxTree(state) would yield none here anyway.
+		let found = 0;
+		const update = (): void => {
+			const last = visibleRanges[visibleRanges.length - 1]!;
+			const text = state.sliceDoc(0, state.doc.lineAt(last.to).to);
+			const matches = autoLinkRanges({
+				text,
+				visibleRanges,
+				selections: state.selection.ranges,
+				nodes: [],
+				ownPath: "Vocab/large.md",
+				trie,
+				frontmatter: documentFrontmatter(state),
+			});
+			found = Decoration.set(
+				matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.target) }).range(m.from, m.to)),
+			).size;
+		};
+		const warmUp = 5;
+		const rounds = 21;
+		for (let r = 0; r < warmUp; r++) update();
+		const ms = time(update, rounds);
+		console.debug(
+			`linker live preview: note ${docBytes} B (cap ${MAX_LINKED_NOTE_BYTES} B), ${lineCount} lines, ` +
+				`${state.doc.length} units, viewport lines ${firstVisible}-${lineCount}, ${found} links, ` +
+				`median of ${rounds} after ${warmUp} warm-up ${ms.toFixed(3)} ms`,
+		);
+		expect(docBytes).toBeLessThan(MAX_LINKED_NOTE_BYTES);
+		expect(docBytes).toBeGreaterThan(MAX_LINKED_NOTE_BYTES - 1024);
+		expect(documentFrontmatter(state)).not.toBeNull();
+		expect(found).toBeGreaterThan(0);
+		expectBudget("linker live preview viewport", ms, MAX_VIEWPORT_MS);
 	});
 
 	it("patches one note without a rebuild within the update budget", () => {
