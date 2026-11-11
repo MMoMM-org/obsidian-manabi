@@ -67,7 +67,7 @@ function propWhitelist(settings: Settings): string[] {
 export async function formEnv(opts: FormEnvOptions = {}): Promise<FormEnv> {
 	const ready = opts.indexReady ?? true;
 	const app = makeApp({ files: opts.files, plugins: opts.plugins, layoutReady: ready });
-	const settings = settingsWith({ templateFolder: "Templates", ...opts.settings, folders: { ...defaultData().settings.folders, ...TEST_FOLDERS, ...opts.settings?.folders } });
+	const settings = settingsWith({ ...opts.settings, folders: { ...defaultData().settings.folders, ...TEST_FOLDERS, templates: "Templates", ...opts.settings?.folders } });
 	const data = defaultData();
 	data.settings = settings;
 	opts.data?.(data);
