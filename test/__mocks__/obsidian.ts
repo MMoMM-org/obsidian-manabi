@@ -58,7 +58,8 @@ export {
 } from "./obsidian/markdown";
 export { App, Commands, PluginRegistry, type Command, type FakeCommunityPlugin, type FakeTranslateApi } from "./obsidian/app";
 export { Plugin, type PluginManifest } from "./obsidian/plugin";
-export { PluginSettingTab, openSettingTab } from "./obsidian/settings";
+export { PluginSettingTab, openSettingPage, openSettingTab, reorderSettingList } from "./obsidian/settings";
+export { AbstractInputSuggest, PopoverSuggest } from "./obsidian/suggest";
 export {
 	ButtonComponent,
 	DropdownComponent,

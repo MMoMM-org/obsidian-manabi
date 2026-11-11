@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { App, Plugin, PluginSettingTab, openSettingTab } from "../__mocks__/obsidian";
+import { App, Plugin, PluginSettingTab, openSettingPage, openSettingTab, reorderSettingList } from "../__mocks__/obsidian";
 
 class SettingsPlugin extends Plugin {
 	settings: Record<string, unknown> = { flag: false, name: "a", level: "n5" };
@@ -132,5 +132,124 @@ describe("openSettingTab renderer", () => {
 
 		expect(tab.containerEl.childElementCount).toBe(0);
 		expect(tab.cleanups).toBe(1);
+	});
+});
+
+class ListTab extends PluginSettingTab {
+	entries = ["a", "b", "c"];
+	added = 0;
+	statusValue: "warning" | null = null;
+	getSettingDefinitions(): unknown[] {
+		return [
+			{
+				type: "list",
+				heading: "Entries",
+				emptyState: "Nothing yet",
+				addItem: { name: "Add entry", action: () => this.added++ },
+				onDelete: (index: number) => this.entries.splice(index, 1),
+				onReorder: (from: number, to: number) => {
+					const [moved] = this.entries.splice(from, 1);
+					if (moved !== undefined) this.entries.splice(to, 0, moved);
+				},
+				items: this.entries.map((name) => ({ name })),
+			},
+			{
+				type: "page",
+				name: "More",
+				displayValue: () => `${this.entries.length} entries`,
+				status: () => this.statusValue,
+				items: [{ name: "Inner", control: { type: "toggle", key: "flag" } }],
+			},
+		];
+	}
+}
+
+function listTab(): ListTab {
+	const plugin = new SettingsPlugin(new App());
+	return new ListTab(plugin.app, plugin);
+}
+
+describe("openSettingTab renderer: lists and pages", () => {
+	it("renders list items, the add affordance and delete buttons", () => {
+		const tab = listTab();
+		openSettingTab(tab);
+
+		const add = tab.containerEl.querySelector<HTMLElement>(".setting-list-add");
+		add?.click();
+		const deletes = tab.containerEl.querySelectorAll<HTMLElement>(".setting-list-delete");
+		deletes[1]?.click();
+
+		expect(add?.getAttribute("aria-label")).toBe("Add entry");
+		expect(tab.added).toBe(1);
+		expect(deletes).toHaveLength(3);
+		expect(tab.entries).toEqual(["a", "c"]);
+	});
+
+	it("shows the empty state of an empty list", () => {
+		const tab = listTab();
+		tab.entries = [];
+		openSettingTab(tab);
+		expect(tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe("Nothing yet");
+	});
+
+	it("reorders through the reorderSettingList hook", () => {
+		const tab = listTab();
+		openSettingTab(tab);
+		reorderSettingList(tab, "Entries", 0, 2);
+		expect(tab.entries).toEqual(["b", "c", "a"]);
+	});
+
+	it("update re-renders an open tab", () => {
+		const tab = listTab();
+		openSettingTab(tab);
+		tab.entries.push("d");
+
+		tab.update();
+
+		expect(tab.containerEl.querySelectorAll(".setting-list-delete")).toHaveLength(4);
+	});
+
+	it("update does not render a closed tab", () => {
+		const tab = listTab();
+		tab.update();
+		expect(tab.containerEl.childElementCount).toBe(0);
+	});
+
+	it("shows a page entry with its value and status and opens its items", () => {
+		const tab = listTab();
+		tab.statusValue = "warning";
+		openSettingTab(tab);
+		const entry = settingNamed(tab, "More");
+		expect(entry.querySelector(".setting-page-value")?.textContent).toBe("3 entries");
+		expect(entry.dataset["status"]).toBe("warning");
+
+		openSettingPage(tab, "More");
+
+		expect(tab.containerEl.querySelector('[data-setting-name="Inner"]')).not.toBeNull();
+		expect(tab.containerEl.querySelector('[data-setting-name="More"]')).toBeNull();
+	});
+
+	it("update keeps an open page open", () => {
+		const tab = listTab();
+		openSettingTab(tab);
+		openSettingPage(tab, "More");
+		tab.update();
+		expect(tab.containerEl.querySelector('[data-setting-name="Inner"]')).not.toBeNull();
+	});
+
+	it("throws for an unknown page or list", () => {
+		const tab = listTab();
+		openSettingTab(tab);
+		expect(() => openSettingPage(tab, "Nope")).toThrow("no page Nope");
+		expect(() => reorderSettingList(tab, "Nope", 0, 1)).toThrow("no list Nope");
+	});
+});
+
+describe("SettingRegistry", () => {
+	it("records the settings window opening on a tab", () => {
+		const app = new App();
+		app.setting.open();
+		app.setting.openTabById("virtual-linker");
+		expect(app.setting._opened).toEqual({ open: true, tabId: "virtual-linker" });
 	});
 });

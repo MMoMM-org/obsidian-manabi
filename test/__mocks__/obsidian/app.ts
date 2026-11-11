@@ -120,6 +120,18 @@ export class PluginRegistry {
 
 export class SettingRegistry {
 	pluginTabs: PluginSettingTab[] = [];
+	/** Test hook: what `open` / `openTabById` were asked to show. */
+	_opened: { open: boolean; tabId: string | null } = { open: false, tabId: null };
+
+	/** Undocumented: opens the settings window (only PluginShim may call it in src). */
+	open(): void {
+		this._opened.open = true;
+	}
+
+	/** Undocumented: selects a settings tab by plugin id. */
+	openTabById(id: string): void {
+		this._opened.tabId = id;
+	}
 
 	addSettingTab(tab: PluginSettingTab): void {
 		this.pluginTabs.push(tab);
