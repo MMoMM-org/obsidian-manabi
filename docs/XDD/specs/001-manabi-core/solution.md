@@ -569,7 +569,7 @@ interface TemplateStore {
   // context tags, computed values, banners and the card tag come from the caller via `systemKeys`; `{{card_line}}`, `{{created}}` are caller values.
   status(): Promise<TemplateStatus[]>;   // default | modified | update | missing (+ newerAvailable)
   update(id: TemplateId): Promise<UpdateResult>;
-  saveNewNext(id: TemplateId): Promise<{ ok: true; path: string } | { ok: false; error: ManabiError }>;
+  saveNewNext(id: TemplateId): Promise<{ ok: true; path: string } | { ok: false; error: ManabiError }>;   // also records the bundled hash as skipped, like `skip`; nothing is recorded on failure
   restore(id: TemplateId): Promise<{ ok: true } | { ok: false; error: ManabiError }>;
   skip(id: TemplateId): Promise<void>;
   diff(id: TemplateId): Promise<DiffLine[]>;
