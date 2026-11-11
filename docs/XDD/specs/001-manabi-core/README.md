@@ -126,6 +126,8 @@
 | 2026-11-11 | Template status is read only when the Manabi settings tab or the Templates page renders, never at plugin load or search indexing; unload hides the tab and drops a late load | T5.6 review: plugin load read template files and could save data.json; an un-awaited load made `main.test.ts` flaky |
 | 2026-11-11 | Settings wording changed from mockup v4.2 where the sentence-case lint flags names in `createEl` text ("this plugin", "the virtual linker plugin", "Open virtual linker settings", "the example sentence command"); folder row "Template folder" (mockup updated) | No eslint config change: the community review uses the rule defaults |
 | 2026-11-11 | T5.6 complete (declarative settings, FolderChangeModal, FolderSuggest, `copyBookProperties`, icon embeds); merged with T5.1: 2922 tests | Spec + code-quality review PASS after escalation to opus@max |
+| 2026-11-11 | Keep-forms (AC-11.5) and Overwrite/Reload (AC-11.6) stay inline banners in the form; the "Keep forms" dialog state is removed from the mockup; `Confirm.ts` is not built in T5.2 (no caller, YAGNI) | User decision: a banner does not block while stepping through the type options |
+| 2026-11-11 | `manabi-collection` has two host modes: in a collection note it lists the collection's notes; in a book note it lists the book's collections with their note counts (Book note mockup) | User decision; resolves the mockup/SDD mismatch |
 
 ## Context
 
