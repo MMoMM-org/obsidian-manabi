@@ -1,7 +1,7 @@
 /** Settings tab harness: the real plugin, its real services and the definitions renderer. */
 
 import type { SettingDefinitionItem } from "obsidian";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { DEFAULT_FOLDERS } from "../../../src/core/settings";
 import ManabiPlugin from "../../../src/main";
 import { SettingsTab, type SettingsTabDeps } from "../../../src/ui/settings/SettingsTab";
@@ -33,6 +33,8 @@ export async function openTab(options: HarnessOptions = {}): Promise<Harness> {
 	vi.mocked(plugin.loadData).mockResolvedValue(options.stored ?? null);
 	await plugin.loadSettings();
 	const tab = new SettingsTab(app as never, plugin, { ...plugin.createSettingsTabDeps(), ...options.deps });
+	// Closed at test end like the settings modal: a template status load still running is dropped, never outlives teardown.
+	onTestFinished(() => tab.hide());
 	if (options.render !== false) openSettingTab(tab as never);
 	const harness: Harness = {
 		app,

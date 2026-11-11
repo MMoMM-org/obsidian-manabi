@@ -23,7 +23,10 @@ export default class ManabiPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
-		this.addSettingTab(new SettingsTab(this.app, this, this.createSettingsTabDeps()));
+		const tab = new SettingsTab(this.app, this, this.createSettingsTabDeps());
+		this.addSettingTab(tab);
+		// Hidden on unload, so a template status load still running then cannot re-render the removed tab.
+		this.register(() => tab.hide());
 	}
 
 	async loadSettings(): Promise<void> {

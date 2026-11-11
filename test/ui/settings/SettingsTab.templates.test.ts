@@ -4,9 +4,11 @@
  * One file per topic: vitest keeps every vi.fn of a file alive.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { type Settings } from "../../../src/core/settings";
-import { Notice, TFile, openSettingPage } from "../../__mocks__/obsidian";
+import type { TemplateStatus } from "../../../src/core/types";
+import { TemplateStore } from "../../../src/services/TemplateStore";
+import { Notice, TFile, openSettingPage, openSettingTab } from "../../__mocks__/obsidian";
 import { button, descOf, isDisabled, openTab, savedCount, TEMPLATES } from "./harness";
 
 describe("SettingsTab templates", () => {
@@ -42,6 +44,37 @@ describe("SettingsTab templates", () => {
 
 		expect(h.app.vault.getAbstractFileByPath(`${TEMPLATES}/kanji.md`)).toBeInstanceOf(TFile);
 		expect(h.row("Kanji").querySelector(".mnb-template-status")?.textContent).toBe("default");
+	});
+
+	it("reads the template status when the Templates page opens, not when the definitions are built", async () => {
+		const h = await openTab({ files: { [vocabPath]: "mine" }, render: false });
+		const status = vi.spyOn(TemplateStore.prototype, "status");
+		onTestFinished(() => status.mockRestore());
+
+		h.tab.update();
+		expect(status).not.toHaveBeenCalled();
+
+		openSettingPage(h.tab as never, "Templates");
+		await vi.waitFor(() => expect(h.row("Vocab").querySelector(".mnb-template-status")?.textContent).toBe("modified"), { timeout: 5000 });
+
+		expect(status).toHaveBeenCalledTimes(1);
+		expect(h.row("Kanji").querySelector(".mnb-template-status")?.textContent).toBe("missing");
+	});
+
+	it("drops a template status load that finishes after the tab is closed", async () => {
+		const finish: Array<(rows: TemplateStatus[]) => void> = [];
+		const templates = { status: () => new Promise<TemplateStatus[]>((resolve) => finish.push(resolve)), restore: vi.fn(), validateAll: vi.fn() };
+		const h = await openTab({ deps: { templates: templates as never }, render: false });
+		openSettingTab(h.tab as never);
+		expect(finish).toHaveLength(1);
+		const rebuild = vi.spyOn(h.tab, "getSettingDefinitions");
+
+		h.tab.hide();
+		finish[0]?.([]);
+		await h.flush();
+
+		expect(rebuild).not.toHaveBeenCalled();
+		expect(h.tab.containerEl.childElementCount).toBe(0);
 	});
 
 	it("marks the templates page with a warning while templates are missing", async () => {

@@ -1,9 +1,11 @@
 /** Plugin settings lifecycle: `data.json` goes through `migrate()`. */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { defaultData } from "../src/core/settings";
+import type { TemplateStatus } from "../src/core/types";
 import ManabiPlugin from "../src/main";
-import { App, Notice } from "./__mocks__/obsidian";
+import { TemplateStore } from "../src/services/TemplateStore";
+import { App, Notice, Plugin as MockPlugin, openSettingTab } from "./__mocks__/obsidian";
 
 function makePlugin(stored: unknown): ManabiPlugin {
 	const plugin = new ManabiPlugin(new App() as never, {} as never);
@@ -66,5 +68,40 @@ describe("ManabiPlugin onload", () => {
 
 		expect(app.setting.pluginTabs).toHaveLength(1);
 		expect(app.vault.writeLog).toEqual([]);
+	});
+
+	it("reads no template while loading, although the tab's definitions are built for search", async () => {
+		const plugin = makePlugin(null);
+		const app = plugin.app as unknown as App;
+		const status = vi.spyOn(TemplateStore.prototype, "status");
+		onTestFinished(() => status.mockRestore());
+		const read = vi.spyOn(app.vault, "read");
+
+		await plugin.onload();
+
+		expect(app.setting.pluginTabs[0]?.settingItems.length).toBeGreaterThan(0);
+		expect(status).not.toHaveBeenCalled();
+		expect(read).not.toHaveBeenCalled();
+	});
+
+	it("drops a template status load that is still running at unload", async () => {
+		const plugin = makePlugin(null);
+		const app = plugin.app as unknown as App;
+		const finish: Array<(rows: TemplateStatus[]) => void> = [];
+		const status = vi.spyOn(TemplateStore.prototype, "status").mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+		onTestFinished(() => status.mockRestore());
+		await plugin.onload();
+		const tab = app.setting.pluginTabs[0];
+		if (!tab) throw new Error("no settings tab");
+		openSettingTab(tab);
+		expect(finish).toHaveLength(1);
+		const update = vi.spyOn(tab, "update");
+
+		(plugin as unknown as MockPlugin)._runCleanup();
+		for (const resolve of finish) resolve([]);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(update).not.toHaveBeenCalled();
+		expect(tab.containerEl.childElementCount).toBe(0);
 	});
 });

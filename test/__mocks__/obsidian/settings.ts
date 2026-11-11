@@ -7,8 +7,10 @@
  * Lists render `emptyState`, an add affordance (`.setting-list-add`) and a
  * delete button per item (`.setting-list-delete`); `reorderSettingList` stands
  * in for drag-to-reorder. Pages show `displayValue` and `status`; clicking the
- * entry or `openSettingPage(tab, name)` renders the page's items. `update()`
- * re-renders an open tab (or open page), as the settings modal does.
+ * entry or `openSettingPage(tab, name)` renders the page's items, and the tab
+ * counts as open (the modal shows a page only inside its tab). `update()`
+ * re-renders an open tab (or open page), as the settings modal does; render
+ * callbacks run only then, never in `update()` alone (search indexing).
  *
  * Defaults: `getSettingDefinitions()` is empty; `getControlValue` /
  * `setControlValue` use `plugin.settings` and persist via `plugin.saveData`.
@@ -124,6 +126,7 @@ export class PluginSettingTab {
 	/** Internal: used by openSettingPage. */
 	_openPage(name: string): void {
 		if (!findItem(this.settingItems as ItemDef[], (i) => i.type === "page" && i.name === name)) throw new Error(`no page ${name}`);
+		this._open = true;
 		this._show(name);
 	}
 

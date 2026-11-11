@@ -3,7 +3,9 @@
  * through `getSettingDefinitions()` (searchable), the header as the first
  * render item, dotted keys (`romaji.style`) through the overridden
  * `getControlValue` / `setControlValue`. Data from a newer schema is shown
- * read-only with its stored values.
+ * read-only with its stored values. The template status is read only from
+ * render callbacks (the tab is shown); a load still running when the tab is
+ * hidden is dropped.
  */
 
 import { PluginSettingTab, type App, type Setting } from "obsidian";
@@ -94,6 +96,8 @@ export class SettingsTab extends PluginSettingTab {
 	}
 
 	private renderHeader(setting: Setting): void {
+		// The header renders when the tab is shown: the template status for the Templates entry is read then.
+		this.templates.ensure();
 		const { settingEl } = setting;
 		settingEl.empty();
 		settingEl.addClass("mnb-settings-header");

@@ -229,6 +229,17 @@ describe("openSettingTab renderer: lists and pages", () => {
 		expect(tab.containerEl.querySelector('[data-setting-name="More"]')).toBeNull();
 	});
 
+	it("update re-renders a page opened directly, as the settings modal shows it", () => {
+		const tab = listTab();
+		tab.update();
+		openSettingPage(tab, "More");
+		tab.containerEl.empty();
+
+		tab.update();
+
+		expect(tab.containerEl.querySelector('[data-setting-name="Inner"]')).not.toBeNull();
+	});
+
 	it("update keeps an open page open", () => {
 		const tab = listTab();
 		openSettingTab(tab);

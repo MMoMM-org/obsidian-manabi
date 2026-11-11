@@ -1,9 +1,11 @@
 /**
  * "Templates" page (PRD AC-15.7, mockup state templates): every template with
  * its status chip and Open / Restore, plus "Validate templates" and "Check for
- * updates". Status is read asynchronously, cached until the tab is hidden or a
- * template is restored, and the page entry carries a warning while templates
- * need attention.
+ * updates". Status is read asynchronously once the tab or this page is shown
+ * (render callbacks), never while the definitions are built: Obsidian builds
+ * them at plugin load for search indexing, and plugin load reads no template.
+ * It is cached until the tab is hidden or a template is restored, and the page
+ * entry carries a warning while templates need attention.
  */
 
 import { Notice, TFile, type Setting } from "obsidian";
@@ -49,7 +51,7 @@ export class TemplateStatusCache {
 		return this.rows === null ? null : [...this.rows.values()];
 	}
 
-	/** Starts a load when nothing is cached; refreshes the tab when done. */
+	/** Starts a load when nothing is cached; refreshes the tab when done. Call it from render callbacks only. */
 	ensure(): void {
 		if (this.rows !== null || this.loading) return;
 		this.loading = true;
@@ -108,6 +110,8 @@ async function restoreTemplate(ctx: SettingsContext, cache: TemplateStatusCache,
 }
 
 function renderRow(ctx: SettingsContext, cache: TemplateStatusCache, id: TemplateId, setting: Setting): void {
+	// A rendered row means the Templates page is shown, however it was reached.
+	cache.ensure();
 	const row = cache.get(id);
 	if (row === undefined) {
 		setting.setDesc(cache.error);
@@ -153,7 +157,6 @@ function actionsItem(ctx: SettingsContext): Item {
 }
 
 export function templateItems(ctx: SettingsContext, cache: TemplateStatusCache): Item[] {
-	cache.ensure();
 	return [
 		{
 			type: "page",
