@@ -75,9 +75,9 @@ export class FormView extends ItemView {
 	private viewState: FormViewState | null = null;
 	private session: FormSession | null = null;
 	private sessionOwner: Component | null = null;
-	private builds = 0;
+	/** Counts builds, so a newer one makes older ones stale; null once the view closed, so none runs again. */
+	private builds: number | null = 0;
 	private ids = 0;
-	private unloaded = false;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -124,13 +124,16 @@ export class FormView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
-		this.builds++;
-		this.disposeSession();
+		this.shutDown();
 	}
 
 	onunload(): void {
-		this.unloaded = true;
-		this.builds++;
+		this.shutDown();
+	}
+
+	/** Ends the form for good: the running build goes stale, no other starts, the session is disposed. */
+	private shutDown(): void {
+		this.builds = null;
 		this.disposeSession();
 	}
 
@@ -142,12 +145,13 @@ export class FormView extends ItemView {
 	}
 
 	private async build(draft: unknown): Promise<void> {
+		if (this.builds === null) return;
 		const run = ++this.builds;
 		const target = this.viewState?.target;
 		if (target === undefined) return;
 		this.disposeSession();
-		const current = () => run === this.builds && !this.unloaded;
-		const setup = await prepare(this.services, target, draft, () => current() && this.showLoading());
+		const current = () => run === this.builds;
+		const setup = await prepare(this.services, target, draft, { current, loading: () => current() && this.showLoading() });
 		if (!current()) return;
 		if (setup === null) return this.leaf.detach();
 		this.sessionOwner = this.addChild(new Component());
@@ -232,8 +236,14 @@ interface Base {
 	source: Record<string, Provenance>;
 }
 
-async function prepare(services: FormServices, target: FormTarget, draft: unknown, onWait: () => unknown): Promise<SessionSetup | null> {
-	const base = await baseFor(services, target, onWait);
+/** A form build waiting for the index: `loading` shows Loading index…, `current` tells whether the form build still counts. */
+interface IndexWait {
+	loading: () => unknown;
+	current: () => boolean;
+}
+
+async function prepare(services: FormServices, target: FormTarget, draft: unknown, wait: IndexWait): Promise<SessionSetup | null> {
+	const base = await baseFor(services, target, wait);
 	if (base === null) return null;
 	if (draft === undefined) return { ...base.setup, values: base.values, source: base.source, dynamic: {}, restoreFailed: false };
 	const parsed = parseDraft(draft, { specId: base.setup.spec.id, mode: base.setup.mode, ...(base.setup.targetPath !== undefined ? { targetPath: base.setup.targetPath } : {}) });
@@ -251,9 +261,9 @@ function restored(draft: FormDraft): Pick<SessionSetup, "values" | "source" | "d
 	return { values, source: draft.source, dynamic };
 }
 
-function baseFor(services: FormServices, target: FormTarget, onWait: () => unknown): Promise<Base | null> | Base | null {
+function baseFor(services: FormServices, target: FormTarget, wait: IndexWait): Promise<Base | null> | Base | null {
 	if (target.mode === "create") return createBase(services, target);
-	if (target.mode === "edit") return editBase(services, target.path, onWait);
+	if (target.mode === "edit") return editBase(services, target.path, wait);
 	return sentenceBase(services, target);
 }
 
@@ -290,16 +300,8 @@ function rememberedValues(kind: NoteKind, services: FormServices): Record<string
 	return out;
 }
 
-async function editBase(services: FormServices, path: string, onWait: () => unknown): Promise<Base | null> {
-	if (services.index.state !== "ready") {
-		onWait();
-		try {
-			await services.index.whenReady();
-		} catch (e) {
-			new Notice(`Cannot edit “${path}”: the index could not be built: ${errorText(e)}`);
-			return null;
-		}
-	}
+async function editBase(services: FormServices, path: string, wait: IndexWait): Promise<Base | null> {
+	if (services.index.state !== "ready" && !(await waitForIndex(services, path, wait))) return null;
 	const opened = await openNote(services, path);
 	if (opened === null) return null;
 	const readOnly = "readOnly" in opened;
@@ -311,6 +313,21 @@ async function editBase(services: FormServices, path: string, onWait: () => unkn
 		values: { ...opened.values },
 		source: {},
 	};
+}
+
+/**
+ * Waits for the index: true once it is ready and the form build still counts.
+ * A failed index build is reported (Notice) only while the form build counts.
+ */
+async function waitForIndex(services: FormServices, path: string, wait: IndexWait): Promise<boolean> {
+	wait.loading();
+	try {
+		await services.index.whenReady();
+	} catch (e) {
+		if (wait.current()) new Notice(`Cannot edit “${path}”: the index could not be built: ${errorText(e)}`);
+		return false;
+	}
+	return wait.current();
 }
 
 function sentenceBase(services: FormServices, target: Extract<FormTarget, { mode: "sentence" }>): Base {

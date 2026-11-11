@@ -84,7 +84,6 @@ export interface FormFlags {
 	plannedPath: string | null;
 }
 
-
 const KANJI_GROUP = "kanji-notes";
 const SHORTCUT_MAC = "⌘↵";
 const SHORTCUT_OTHER = "Ctrl+↵";

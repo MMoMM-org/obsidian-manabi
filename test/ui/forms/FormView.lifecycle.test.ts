@@ -24,9 +24,30 @@ function formViews(env: FormEnv): FormView[] {
 	return env.app.workspace.getLeavesOfType(FORM_VIEW_TYPE).flatMap((l) => (l.view instanceof FormView ? [l.view] : []));
 }
 
-function failingIndex(s: FormServices): FormServices {
-	const index = Object.assign(Object.create(s.index) as FormServices["index"], { whenReady: () => Promise.reject(new Error("index broken")) });
-	return { ...s, index };
+/** The services with an index whose build ends as `whenReady` says. */
+function indexWith(whenReady: () => Promise<void>): (s: FormServices) => FormServices {
+	return (s) => ({ ...s, index: Object.assign(Object.create(s.index) as FormServices["index"], { whenReady }) });
+}
+
+const failingIndex = indexWith(() => Promise.reject(new Error("index broken")));
+
+/** An index build that fails only when the test calls `fail()`. */
+function lateFailingIndex(): { services: (s: FormServices) => FormServices; fail: () => void } {
+	let fail = (): void => undefined;
+	const failed = new Promise<void>((_, reject) => {
+		fail = () => reject(new Error("index broken"));
+	});
+	return { services: indexWith(() => failed), fail };
+}
+
+/** Opens an edit form while the index builds; resolves once the view shows Loading index…. */
+async function waitingEditForm(env: FormEnv) {
+	const leaf = env.app.workspace.getLeaf("tab");
+	const pending = leaf.setViewState({ type: FORM_VIEW_TYPE, state: { target: EDIT } });
+	await settle();
+	const view = leaf.view as unknown as FormView;
+	expect(view.contentEl.textContent).toContain("Loading index…");
+	return { leaf, view, pending };
 }
 
 async function createNeko(env: FormEnv) {
@@ -41,13 +62,9 @@ async function createNeko(env: FormEnv) {
 }
 
 describe("closing a form", () => {
-	it("closing the leaf while Loading index… shows stops the build: no session, no form, no timers", async () => {
+	it("closing the leaf during Loading index… stops the build: no session, no form, no timers", async () => {
 		const env = await formEnv({ files: { [PATH]: NOTE }, indexReady: false });
-		const leaf = env.app.workspace.getLeaf("tab");
-		const pending = leaf.setViewState({ type: FORM_VIEW_TYPE, state: { target: EDIT } });
-		await settle();
-		const view = leaf.view as unknown as FormView;
-		expect(view.contentEl.textContent).toContain("Loading index…");
+		const { leaf, view, pending } = await waitingEditForm(env);
 		leaf.detach();
 		await env.startIndex();
 		await pending;
@@ -55,6 +72,28 @@ describe("closing a form", () => {
 		expect(view.formFlags()).toBeNull();
 		expect(view.contentEl.querySelector(".mnb-row")).toBeNull();
 		expect(env.liveTimers()).toBe(0);
+	});
+
+	it("closing an edit form during Loading index… raises no Notice when the index build then fails", async () => {
+		const index = lateFailingIndex();
+		const env = await formEnv({ files: { [PATH]: NOTE }, indexReady: false, services: index.services });
+		const { leaf, pending } = await waitingEditForm(env);
+		leaf.detach();
+		index.fail();
+		await pending;
+		await settle();
+		expect(notices()).toEqual([]);
+	});
+
+	it("closing an edit form during Loading index… does not open the note once the index is ready: a deleted note raises no Notice", async () => {
+		const env = await formEnv({ files: { [PATH]: NOTE }, indexReady: false });
+		const { leaf, pending } = await waitingEditForm(env);
+		leaf.detach();
+		await env.app.vault.delete(env.app.vault.getFileByPath(PATH)!);
+		await env.startIndex();
+		await pending;
+		await settle();
+		expect(notices()).toEqual([]);
 	});
 
 	it("closing a form with pending debounced work leaves no timers", async () => {
@@ -105,13 +144,17 @@ describe("deferred leaves", () => {
 		expect(formViews(env)).toEqual([]);
 	});
 
-	it("edit reuses a deferred tab that edits the same note", async () => {
+	it("edit reuses a deferred tab that edits the same note, loading it before revealing it", async () => {
 		const env = await formEnv({ files: { [PATH]: NOTE } });
 		const leaf = env.app.workspace.getLeaf("tab");
 		leaf._setDeferred(true);
 		await leaf.setViewState({ type: FORM_VIEW_TYPE, state: { target: EDIT } });
 		expect(leaf.view).not.toBeInstanceOf(FormView);
+		// revealLeaf loads a deferred leaf too (Obsidian 1.7.2+, and the fake), so only the order shows the form's own load.
+		const load = vi.spyOn(leaf, "loadIfDeferred");
+		const reveal = vi.spyOn(env.app.workspace, "revealLeaf");
 		const view = await env.open(EDIT);
+		expect(load).toHaveBeenCalledBefore(reveal);
 		expect(view).toBe(leaf.view);
 		expect(view).toBeInstanceOf(FormView);
 		expect(env.app.workspace.getLeavesOfType(FORM_VIEW_TYPE)).toEqual([leaf]);
