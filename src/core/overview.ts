@@ -18,6 +18,8 @@ export interface Overview {
 	recent: NoteSummary[];
 	/** Code from the `R/chapter/<code>` tag, or null. */
 	lastChapterCode: string | null;
+	/** The study note the last chapter comes from, or null. */
+	lastChapterNote: NoteSummary | null;
 	/** No Manabi note exists. */
 	empty: boolean;
 }
@@ -43,15 +45,43 @@ export function buildOverview(notes: readonly NoteSummary[], tagRoot: string): O
 	const study = notes.filter(isStudyNote).sort(newestFirst);
 	const prefix = `${tagRoot}/chapter/`;
 	let lastChapterCode: string | null = null;
+	let lastChapterNote: NoteSummary | null = null;
 	for (const n of study) {
 		lastChapterCode = chapterCodeOf(n, prefix);
-		if (lastChapterCode !== null) break;
+		if (lastChapterCode === null) continue;
+		lastChapterNote = n;
+		break;
 	}
 
 	return {
 		counts,
 		recent: study.slice(0, RECENT_LIMIT),
 		lastChapterCode,
+		lastChapterNote,
 		empty: notes.every((n) => n.kind === null),
 	};
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+function sameDay(a: Date, b: Date): boolean {
+	return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function twoDigits(n: number): string {
+	return String(n).padStart(2, "0");
+}
+
+/**
+ * When a note changed, in local time (mockups/index.html: Home):
+ * `today 09:12`, `yesterday`, `4 Nov`, or `31 Dec 2025` in another year.
+ */
+export function changedLabel(mtime: number, now: number): string {
+	const when = new Date(mtime);
+	const today = new Date(now);
+	if (sameDay(when, today)) return `today ${twoDigits(when.getHours())}:${twoDigits(when.getMinutes())}`;
+	const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+	if (sameDay(when, yesterday)) return "yesterday";
+	const day = `${when.getDate()} ${MONTHS[when.getMonth()] ?? ""}`;
+	return when.getFullYear() === today.getFullYear() ? day : `${day} ${when.getFullYear()}`;
 }

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { buildOverview, RECENT_LIMIT } from "../../src/core/overview";
+import { buildOverview, changedLabel, RECENT_LIMIT } from "../../src/core/overview";
 import type { KindId, NoteSummary } from "../../src/core/types";
 
 const ROOT = "manabi";
@@ -94,5 +94,37 @@ describe("buildOverview", () => {
 		["one Manabi note", [note("book", 1)], false],
 	])("empty flag: %s → %s", (_name, notes, empty) => {
 		expect(buildOverview(notes, ROOT).empty).toBe(empty);
+	});
+
+	it("AC-14.1 lastChapterNote is the newest study note with a chapter tag", () => {
+		const tagged = note("vocab", 2, [`${ROOT}/chapter/g1-l1`]);
+		const o = buildOverview([note("vocab", 1, [`${ROOT}/chapter/g1-l0`]), tagged, note("kanji", 5)], ROOT);
+		expect(o.lastChapterNote).toBe(tagged);
+	});
+
+	it("lastChapterNote is null without a chapter tag", () => {
+		expect(buildOverview([note("vocab", 1)], ROOT).lastChapterNote).toBeNull();
+	});
+});
+
+describe("changedLabel", () => {
+	const now = new Date(2026, 10, 11, 18, 30).getTime();
+
+	it.each([
+		["same day", new Date(2026, 10, 11, 9, 5), "today 09:05"],
+		["start of today", new Date(2026, 10, 11, 0, 0), "today 00:00"],
+		["later today (clock skew)", new Date(2026, 10, 11, 23, 59), "today 23:59"],
+		["previous day", new Date(2026, 10, 10, 23, 59), "yesterday"],
+		["two days ago", new Date(2026, 10, 9, 12, 0), "9 Nov"],
+		["earlier this year", new Date(2026, 0, 4, 12, 0), "4 Jan"],
+		["previous year", new Date(2025, 11, 31, 12, 0), "31 Dec 2025"],
+		["tomorrow", new Date(2026, 10, 12, 8, 0), "12 Nov"],
+	])("%s → %s", (_name, when, label) => {
+		expect(changedLabel(when.getTime(), now)).toBe(label);
+	});
+
+	it("yesterday across a month boundary", () => {
+		const first = new Date(2026, 2, 1, 8, 0).getTime();
+		expect(changedLabel(new Date(2026, 1, 28, 20, 0).getTime(), first)).toBe("yesterday");
 	});
 });
