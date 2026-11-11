@@ -14,6 +14,9 @@
 - `__mocks__/obsidian.ts` ships factories (`createMockTFile`,
   `createMockCachedMetadata`); add more there rather than inline.
 
+## Perf budgets
+- `test/perf/budget.ts` `expectBudget(label, value, limit, unit)`: logs OK/MISS, warns on a miss, fails only with `PERF_STRICT=1`. Keep correctness checks as hard `expect`s.
+
 ## Obsidian mock (behavioural fake, SDD ADR-14)
 - `__mocks__/obsidian.ts` re-exports `__mocks__/obsidian/*.ts`; test against real
   semantics, never `vi.fn` stubs of Obsidian or of core/kinds/index.

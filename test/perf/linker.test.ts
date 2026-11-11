@@ -9,6 +9,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { linkMatches } from "../../src/core/linker/exclude";
 import { buildTrie, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
+import { expectBudget } from "./budget";
 
 const KEY_COUNT = 100_000;
 const KEYS_PER_NOTE = 5;
@@ -99,7 +100,7 @@ describe("linker trie at 100k keys", () => {
 				`${(trieBytes / 1024 / 1024).toFixed(1)} MB, build ${buildMs.toFixed(0)} ms`,
 		);
 		expect(trie.keyCount).toBeGreaterThan(KEY_COUNT * 0.95);
-		expect(trieBytes).toBeLessThan(MAX_TRIE_BYTES);
+		expectBudget("linker trie heap", trieBytes, MAX_TRIE_BYTES, "B");
 	});
 
 	it("scans a 50-line viewport within the Live Preview budget", () => {
@@ -109,7 +110,7 @@ describe("linker trie at 100k keys", () => {
 		});
 		console.debug(`linker scan: ${viewport.length} units, ${found} links, median ${ms.toFixed(3)} ms`);
 		expect(found).toBeGreaterThan(0);
-		expect(ms).toBeLessThan(MAX_VIEWPORT_MS);
+		expectBudget("linker viewport scan", ms, MAX_VIEWPORT_MS);
 	});
 
 	it("patches one note without a rebuild within the update budget", () => {
@@ -121,6 +122,6 @@ describe("linker trie at 100k keys", () => {
 			else trie.removeNote(note.path);
 		});
 		console.debug(`linker patch: median ${ms.toFixed(3)} ms`);
-		expect(ms).toBeLessThan(MAX_PATCH_MS);
+		expectBudget("linker patch", ms, MAX_PATCH_MS);
 	});
 });

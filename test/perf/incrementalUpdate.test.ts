@@ -16,6 +16,7 @@ import type { NoteSummary } from "../../src/core/types";
 import { VaultIndexService } from "../../src/services/VaultIndexService";
 import { makeApp } from "../helpers/makeApp";
 import { generateVaultFiles } from "../helpers/makeVault";
+import { expectBudget } from "./budget";
 
 const NOTES = 20_000;
 const WARM_UP = 50;
@@ -84,7 +85,7 @@ describe.sequential("incremental note update at 20k notes", () => {
 		const mid = median(measured);
 		const p99 = percentile(measured, 0.99);
 		console.debug(`incremental update: ${notes.length} indexed notes, median ${mid.toFixed(3)} ms, p99 ${p99.toFixed(3)} ms`);
-		expect(mid).toBeLessThan(MAX_UPDATE_MS);
-		expect(p99).toBeLessThan(MAX_UPDATE_MS);
+		expectBudget("incremental update median", mid, MAX_UPDATE_MS);
+		expectBudget("incremental update p99", p99, MAX_UPDATE_MS);
 	}, 60_000);
 });

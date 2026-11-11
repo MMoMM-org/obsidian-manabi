@@ -12,6 +12,7 @@ import { defaultData } from "../../src/core/settings";
 import { VaultIndexService } from "../../src/services/VaultIndexService";
 import { makeApp } from "../helpers/makeApp";
 import { generateVaultFiles } from "../helpers/makeVault";
+import { expectBudget } from "./budget";
 
 const NOTES = 20_000;
 const RUNS = 5;
@@ -50,8 +51,8 @@ describe.sequential("VaultIndexService build budget", () => {
 		console.debug(`index build: ${NOTES} notes, median longest slice ${slice.toFixed(2)} ms, median total ${total.toFixed(0)} ms`);
 
 		expect(runs.every((s) => s.notes === NOTES)).toBe(true);
-		expect(slice).toBeLessThanOrEqual(16);
-		expect(total).toBeLessThan(1500);
+		expectBudget("index build longest slice", slice, 16);
+		expectBudget("index build total", total, 1500);
 		expect(read).not.toHaveBeenCalled();
 		expect(cachedRead).not.toHaveBeenCalled();
 	}, 60_000);

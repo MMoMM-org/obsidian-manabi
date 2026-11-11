@@ -8,6 +8,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { createIndexStore, type ClassifyNote, type NoteInput } from "../../src/core/index/store";
 import type { NoteSummary } from "../../src/core/types";
+import { expectBudget } from "./budget";
 
 const NOTES = 20_000;
 const UPDATES = 500;
@@ -106,8 +107,8 @@ describe.sequential("IndexStore performance", () => {
 		const measured = timings.slice(WARM_UP);
 
 		expect(store.byKind("vocab").length + store.byKind("kanji").length + store.byKind("grammar").length).toBe(NOTES);
-		expect(median(measured)).toBeLessThan(5);
-		expect(percentile(measured, 0.99)).toBeLessThan(5);
+		expectBudget("store update median", median(measured), 5);
+		expectBudget("store update p99", percentile(measured, 0.99), 5);
 	});
 
 	it("keeps note summaries at ≤ 400 B average (median heap delta of 3 builds)", async () => {
@@ -116,6 +117,6 @@ describe.sequential("IndexStore performance", () => {
 		const trials: number[] = [];
 		for (let t = 0; t < MEMORY_TRIALS; t++) trials.push(await summaryBytes(inputs));
 		expect(inputs).toHaveLength(NOTES); // inputs stay live through every reading
-		expect(median(trials)).toBeLessThanOrEqual(400);
+		expectBudget("note summary size", median(trials), 400, "B");
 	});
 });
