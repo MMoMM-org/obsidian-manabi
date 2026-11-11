@@ -70,14 +70,24 @@ describe("SettingsTab linking", () => {
 		expect(h.row(folder)).toBeTruthy();
 	});
 
-	it("AC-10.5 removes an excluded folder and shows the empty state: no links in or to these notes", async () => {
+	it("AC-10.5 removes an excluded folder and shows the empty state", async () => {
 		const h = await openTab({ stored: { settings: { linker: { excludedFolders: ["Inbox"] } } } });
 		h.tab.containerEl.querySelector<HTMLElement>(".setting-list-delete")?.click();
 		await h.flush();
 		expect(h.plugin.settings.linker.excludedFolders).toEqual([]);
-		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe(
-			"No excluded folders. Notes in excluded folders get no automatic links and are not linked to from other notes.",
-		);
+		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe("No excluded folders.");
+	});
+
+	it("AC-10.5 states above the list, empty or not, that excluded notes are neither linked nor link targets", async () => {
+		const statement = "Notes in excluded folders get no automatic links and are not linked to from other notes.";
+		for (const excludedFolders of [["Inbox"], []]) {
+			const h = await openTab({ stored: { settings: { linker: { excludedFolders } } } });
+			const help = h.row("Excluded folders help");
+			expect(help.hidden).toBe(false);
+			expect(help.textContent).toBe(statement);
+			const list = h.tab.containerEl.querySelector(".setting-list-add")?.closest(".setting-group");
+			expect(help.compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		}
 	});
 });
 

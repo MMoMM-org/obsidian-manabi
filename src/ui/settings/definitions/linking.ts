@@ -8,7 +8,7 @@ import { VIRTUAL_LINKER_ID, isVirtualLinkerEnabled } from "../../../adapters/Plu
 import { nfc, nfcEquals } from "../../../core/text";
 import { effectiveLinkerEnabled } from "../../../services/Linker";
 import { FolderPickModal } from "../../suggest/FolderPickModal";
-import { bannerItem, type Item, type Row, type SettingsContext } from "../context";
+import { bannerItem, helpItem, type Item, type Row, type SettingsContext } from "../context";
 
 /** Automatic links as the toggle shows them: the stored choice, or off while Virtual Linker is enabled. */
 export function effectiveLinking(ctx: SettingsContext): boolean {
@@ -53,7 +53,7 @@ function excludedFolders(ctx: SettingsContext): Item {
 	return {
 		type: "list",
 		heading: "Excluded folders",
-		emptyState: "No excluded folders. Notes in excluded folders get no automatic links and are not linked to from other notes.",
+		emptyState: "No excluded folders.",
 		addItem: {
 			name: "Add folder",
 			action: () => {
@@ -70,7 +70,14 @@ export function linkingItems(ctx: SettingsContext): Item[] {
 		{
 			type: "group",
 			heading: "Linking",
-			items: [{ name: "Automatic links", desc: linksDesc(ctx), control: { type: "toggle", key: "linker.enabled" } }, doubleLinkingWarning(ctx)],
+			items: [
+				{ name: "Automatic links", desc: linksDesc(ctx), control: { type: "toggle", key: "linker.enabled" } },
+				doubleLinkingWarning(ctx),
+				// Always shown above the list (decision 2026-11-11 D3): exclusion works both ways.
+				helpItem("Excluded folders help", (el) =>
+					el.setText("Notes in excluded folders get no automatic links and are not linked to from other notes."),
+				),
+			],
 		},
 		excludedFolders(ctx),
 	];
