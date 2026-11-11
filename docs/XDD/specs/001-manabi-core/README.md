@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
 | solution.md | completed | 15 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
-| mockups/ | in_progress | Clickable prototype v3 (15 screens, 68 states); approved 2026-11-07 |
+| mockups/ | completed | Clickable prototype v4.2 (Settings Display/Notes groups, two translation toggles, Copy book properties, 8 Home tiles, Keep-forms dialog removed); approved 2026-11-11 |
 | plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -138,6 +138,10 @@
 | 2026-11-11 | T5.5 complete (`manabi-home` block with all 8 counts, welcome, init banner; `SidePanelView` with actions, place, neighbours, related, Continue with, Recent; `core/place.ts`; `schema.tagCode` as the single tag-code parser; panel re-renders only for Manabi note changes); merged: 3143 tests. SDD gotcha added for `active-leaf-change` on the panel | Spec + code-quality review PASS after escalation to opus@max |
 | 2026-11-11 | T5.3 complete (all commands, folder/editor menus, ribbon with live `sync()`, `createAddExampleSentence`, PlaceholderPicker; `nativeLanguageName("")` fix); picker entry points open forms without context (AC-2.7 only locks a given context); merged: 3184 tests | Spec + code-quality review PASS first round |
 | 2026-11-11 | Phase 5 manual smoke (T5.7) deferred to Phase 7: the UI is only reachable after the T7.1 `main.ts` wiring; the Phase 7 live screenshot test covers every mockup screen and state (desktop + mobile, light + dark) | User decision; T5.7 automated checks green (3184 tests, UI coverage ≥ 96 % lines, guard test, build) |
+| 2026-11-11 | `new-<kind>` and the from-selection commands lock the active book/chapter as form context (kinds with `context.inherit`); the type picker (`new-any`, ribbon, folder menu, side panel) stays context-free | User decision after the Phase 5 drift check (D-F4) |
+| 2026-11-11 | AC-17.2: the "English" toggle and both suggestion toggles say "Applies to new notes; existing notes are not changed." | User decision (drift D-F5); mockup text updated |
+| 2026-11-11 | CI runs on Node 22 only, on PRs and pushes to `main`; CodeQL on `main`, skipped while the repo is private; release attestation skipped while private | Node 20 EOL (April 2026), Stryker needs 22+; feature-branch pushes produced failed runs; attestations and code scanning are unavailable for private user-owned repos |
+| 2026-11-11 | Phase 5 drift check: no AC without code; spec text lagged the 2026-11-11 decisions (PRD ACs 6.7/11.5/13/14.1/16.4/17.1/17.2, SDD map + API contracts + code-block table, plan T5.2/T5.6/T7.1/T7.3, mockup) → synced; code fixes as T5.8 (folder prefill for folder-menu notes, `book.md` collection block, AC-10.5 test titles, split test, reading-rows FieldDef property, English hint) | Drift, Alignment and Consistency validators; user chose "update spec + code fixes" |
 
 ## Context
 
