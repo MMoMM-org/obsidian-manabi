@@ -6,6 +6,7 @@ import {
 	SCHEMA_VERSION,
 	defaultData,
 	migrate,
+	readStoredSettings,
 	type FolderRole,
 	type ManabiData,
 } from "../../src/core/settings";
@@ -238,6 +239,15 @@ describe("migrate", () => {
 		const raw = { settings: { templateFolder: "Legacy", folders: { templates: "Other" } } };
 		migrated(raw);
 		expect(raw).toEqual({ settings: { templateFolder: "Legacy", folders: { templates: "Other" } } });
+	});
+
+	it("readStoredSettings reads known settings of any data with the migrate rules", () => {
+		const settings = readStoredSettings({ tagRoot: "jp", romaji: { style: "macron", future: 1 }, newSection: {}, templateFolder: "T" });
+		expect(settings.tagRoot).toBe("jp");
+		expect(settings.romaji).toEqual({ enabled: true, style: "macron", kanaAssist: false });
+		expect(settings.folders.templates).toBe("T");
+		expect(settings).not.toHaveProperty("newSection");
+		expect(readStoredSettings(undefined)).toEqual(defaultData().settings);
 	});
 
 	it("normalises stored folder names to NFC", () => {

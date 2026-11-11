@@ -126,6 +126,15 @@ export function migrate(raw: unknown): MigrateResult {
 	return { newerVersion: false, data: readData(raw) };
 }
 
+/**
+ * Known settings of any stored `settings` object, read with the migrate rules
+ * (defaults per key, unknown keys dropped). Used to show data of a newer
+ * schema read-only and to check a single changed value.
+ */
+export function readStoredSettings(raw: unknown): Settings {
+	return readSettings(withLegacyTemplateFolder(raw), defaultData().settings);
+}
+
 type Read<T> = (value: unknown, fallback: T) => T;
 type Readers<T> = { [K in keyof T]?: Read<T[K]> };
 
