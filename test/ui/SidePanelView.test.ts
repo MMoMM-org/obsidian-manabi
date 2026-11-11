@@ -73,6 +73,13 @@ function crumbs(el: HTMLElement): string {
 	return textOf(el.querySelector(".mnb-panel-crumbs") as HTMLElement);
 }
 
+/** Closes every note tab; Obsidian then fires `file-open` with null. */
+async function closeAllNotes(env: PanelEnv): Promise<void> {
+	env.app.workspace.detachLeavesOfType("markdown");
+	env.app.workspace.trigger("file-open", null);
+	await settle();
+}
+
 afterEach(() => {
 	document.body.empty();
 });
@@ -212,7 +219,7 @@ describe("SidePanelView tracking the active note", () => {
 		const { el, leaf } = await env.openPanel();
 		env.app.workspace.setActiveLeaf(leaf);
 		await settle();
-		expect(env.app.workspace.getActiveFile()).toBeNull();
+		expect(env.app.workspace.getActiveFile()?.path).toBe(TABEMU);
 		expect(headings(el)[0]).toBe("This note · vocab");
 		button(el, "✎ Edit vocab").click();
 		await settle();
@@ -224,10 +231,36 @@ describe("SidePanelView tracking the active note", () => {
 		const env = await panelEnv(studyVault());
 		await env.show(TABEMU);
 		const { el } = await env.openPanel();
-		env.app.workspace.detachLeavesOfType("markdown");
-		env.app.workspace.trigger("file-open", null);
-		await settle();
+		await closeAllNotes(env);
 		expect(headings(el)).toEqual(["Continue with"]);
+	});
+
+	it("does not bring a closed note back when its own leaf or a form becomes active", async () => {
+		const env = await panelEnv(studyVault());
+		await env.show(TABEMU);
+		const { el, leaf } = await env.openPanel();
+		await closeAllNotes(env);
+		env.app.workspace.setActiveLeaf(leaf);
+		await settle();
+		expect(env.app.workspace.getActiveFile()?.path).toBe(TABEMU);
+		expect(headings(el)).toEqual(["Continue with"]);
+		const form = await env.open({ mode: "create", kind: "vocab", context: null });
+		await settle();
+		expect(env.app.workspace.activeLeaf).toBe(form?.leaf);
+		expect(env.app.workspace.getActiveFile()?.path).toBe(TABEMU);
+		expect(headings(el)).toEqual(["Continue with"]);
+	});
+
+	it("shows a closed note again once a tab showing it becomes active, even without file-open", async () => {
+		const env = await panelEnv(studyVault());
+		await env.show(TABEMU);
+		const { el } = await env.openPanel();
+		await closeAllNotes(env);
+		const opened: unknown[] = [];
+		env.app.workspace.on("file-open", (file: unknown) => opened.push(file));
+		await env.show(TABEMU);
+		expect(opened).toEqual([]);
+		expect(headings(el)[0]).toBe("This note · vocab");
 	});
 
 	it("keeps the note on file-open with null while the note is still open in a tab (a form became active)", async () => {

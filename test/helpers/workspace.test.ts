@@ -119,19 +119,41 @@ describe("Workspace active file", () => {
 		expect(app.workspace.getActiveFile()).toBe(file);
 	});
 
-	it("getActiveFile is null while the active leaf's view is not a file view, and returns once a file leaf is active again", async () => {
+	it("getActiveFile returns the most recently active file while a view without a file (sidebar panel) is active", async () => {
 		const app = appWithViews();
 		app.vault.seed({ "a.md": "A" });
 		const file = app.vault.getFileByPath("a.md") as TFile;
-		const noteLeaf = app.workspace.getLeaf(false);
-		await noteLeaf.openFile(file);
+		await app.workspace.getLeaf(false).openFile(file);
 
 		const panel = await app.workspace.ensureSideLeaf("panel", "right", { active: true });
-		app.workspace.setActiveLeaf(panel);
-		expect(app.workspace.getActiveFile()).toBeNull();
 
-		app.workspace.setActiveLeaf(noteLeaf);
+		expect(app.workspace.activeLeaf).toBe(panel);
 		expect(app.workspace.getActiveFile()).toBe(file);
+	});
+
+	it("getActiveFile is null once the most recently active file is deleted", async () => {
+		const app = appWithViews();
+		app.vault.seed({ "a.md": "A" });
+		const file = app.vault.getFileByPath("a.md") as TFile;
+		await app.workspace.getLeaf(false).openFile(file);
+		await app.workspace.ensureSideLeaf("panel", "right", { active: true });
+
+		await app.vault.delete(file);
+
+		expect(app.workspace.getActiveFile()).toBeNull();
+	});
+
+	it("getActiveFile prefers the active file view's own file over the most recently active one", async () => {
+		const app = new App();
+		app.vault.seed({ "a.md": "A", "b.md": "B" });
+		const b = app.vault.getFileByPath("b.md") as TFile;
+		const leaf = app.workspace.getLeaf(false);
+		await leaf.openFile(app.vault.getFileByPath("a.md") as TFile);
+
+		await leaf.openFile(b, { active: false });
+
+		expect(app.workspace.activeLeaf).toBe(leaf);
+		expect(app.workspace.getActiveFile()).toBe(b);
 	});
 
 	it("setActiveLeaf fires active-leaf-change and file-open", async () => {

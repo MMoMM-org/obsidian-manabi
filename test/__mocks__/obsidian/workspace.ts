@@ -7,8 +7,9 @@
  *   them and awaits `onOpen`; replacing or detaching calls `onClose` and
  *   unloads the view. Deferred leaves (`_setDeferred`) hold a placeholder
  *   view until `loadIfDeferred()`.
- * - `getActiveFile()` is the active leaf's file: null while a view without a
- *   file (sidebar panel, form) is active.
+ * - `getActiveFile()` as obsidian.d.ts documents it: the active view's file if
+ *   it is a file view, otherwise the most recently active file (so a sidebar
+ *   panel or form being active still gives the note); null once deleted.
  * - `requestSaveLayout` / `updateOptions` are recording spies.
  */
 
@@ -85,6 +86,11 @@ export abstract class View extends Component {
 
 	async onOpen(): Promise<void> {}
 	async onClose(): Promise<void> {}
+}
+
+/** A file view's file (null while it shows none); undefined for a view without files (sidebar panel, form). */
+function fileOf(view: View | undefined): TFile | null | undefined {
+	return (view as { file?: TFile | null } | undefined)?.file;
 }
 
 export abstract class ItemView extends View {
@@ -339,16 +345,17 @@ export class Workspace extends Events {
 	setActiveLeaf(leaf: WorkspaceLeaf, _params?: unknown): void {
 		this.activeLeaf = leaf;
 		this.trigger("active-leaf-change", leaf);
-		const file = (leaf.view as { file?: TFile | null }).file;
+		const file = fileOf(leaf.view);
 		if (file !== undefined && file !== this.lastActiveFile) {
 			this.lastActiveFile = file;
 			this.trigger("file-open", file);
 		}
 	}
 
-	/** The active leaf's file, as Obsidian does: null while a view without a file (sidebar panel, form) is active. */
+	/** obsidian.d.ts: the active view's file if it is a file view, otherwise the most recently active file; null once deleted. */
 	getActiveFile(): TFile | null {
-		const file = (this.activeLeaf?.view as { file?: TFile | null } | undefined)?.file;
+		const own = fileOf(this.activeLeaf?.view);
+		const file = own === undefined ? this.lastActiveFile : own;
 		return file && this.app.vault.getFileByPath(file.path) === file ? file : null;
 	}
 

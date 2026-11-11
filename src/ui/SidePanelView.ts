@@ -6,13 +6,15 @@
  * recent notes, collapsed. Counts stay on the home view.
  *
  * The active note comes from `getActiveFile()` at open and `file-open`
- * afterwards; when another leaf becomes active (`active-leaf-change`) the
- * panel re-reads the active file and keeps the last note if there is none.
- * That covers the panel's own leaf (Implementation Gotchas): while it is
- * active, `getActiveFile()` is null. `file-open` with no file drops the note
- * only once no tab shows it. `navigation = false`, so `getLeaf(false)`
- * never reuses the panel. T7.1 registers the view type; the
- * `open-side-panel` command (T5.3) calls `openSidePanel`.
+ * afterwards. When a leaf becomes active (`active-leaf-change`), a note it
+ * shows becomes the active note, and a leaf without one keeps the last
+ * note: the panel's own leaf (Implementation Gotchas), a form or a sidebar.
+ * For those `getActiveFile()` returns the most recently active file, which
+ * can be a note the panel already dropped, so the leaf's view is read
+ * instead. `file-open` with no file drops the note only once no tab shows
+ * it. `navigation = false`, so `getLeaf(false)` never reuses the panel. T7.1
+ * registers the view type; the `open-side-panel` command (T5.3) calls
+ * `openSidePanel`.
  */
 
 import { Component, ItemView, Keymap, MarkdownView, type Workspace, type WorkspaceLeaf } from "obsidian";
@@ -97,7 +99,7 @@ export class SidePanelView extends ItemView {
 		const { workspace, vault } = this.deps.app;
 		this.activePath = workspace.getActiveFile()?.path ?? null;
 		this.registerEvent(workspace.on("file-open", (file) => this.onFileOpen(file?.path ?? null)));
-		this.registerEvent(workspace.on("active-leaf-change", () => this.onLeafChange()));
+		this.registerEvent(workspace.on("active-leaf-change", (leaf) => this.onLeafChange(leaf)));
 		this.registerEvent(vault.on("rename", (file, oldPath) => this.onRename(file.path, oldPath)));
 		this.registerDomEvent(this.contentEl, "click", (evt) => this.onLinkClick(evt));
 		const { index } = this.deps;
@@ -133,9 +135,9 @@ export class SidePanelView extends ItemView {
 		return this.deps.app.workspace.getLeavesOfType("markdown").some((leaf) => leaf.view instanceof MarkdownView && leaf.view.file?.path === path);
 	}
 
-	/** A leaf without a file (this panel, a form) gives no active file, so the last note stays. */
-	private onLeafChange(): void {
-		const file = this.deps.app.workspace.getActiveFile();
+	/** A leaf showing a note brings it; this panel, a form or a sidebar keep the last note (see the header). */
+	private onLeafChange(leaf: WorkspaceLeaf | null): void {
+		const file = leaf?.view instanceof MarkdownView ? leaf.view.file : null;
 		if (file !== null && file.path !== this.activePath) this.show(file.path);
 	}
 
