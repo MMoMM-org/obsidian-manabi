@@ -24,7 +24,11 @@ export interface FormHarness {
 export function mountForm(): FormHarness {
 	const container = augmentEl(document.createElement("div"));
 	document.body.appendChild(container);
+	return harnessFor(container);
+}
 
+/** The same helpers over an existing, mounted element (e.g. a view's container). */
+export function harnessFor(container: HTMLElement): FormHarness {
 	const queryAll = <T extends Element = HTMLElement>(selector: string): T[] => [...container.querySelectorAll<T>(selector)];
 
 	const getByText = (text: string): HTMLElement => {

@@ -1,0 +1,81 @@
+/**
+ * Input guard (SDD Interaction Design: Keyboard; PRD AC-18.1, AC-18.2): one
+ * listener set on the form root tracks IME composition with `imeReducer` and
+ * turns keydowns into form actions with `keyAction`. A keydown a widget has
+ * already handled (`defaultPrevented`, e.g. the combobox's "new" row or an
+ * open dropdown's Esc) is left alone, so field-local actions take
+ * precedence. Plain Enter moves on only from text inputs, selects and
+ * checkboxes; on a button it stays the button's own activation.
+ */
+
+import { Platform, type Component } from "obsidian";
+import type { Schedule } from "../../core/form/store";
+import { IDLE_IME, imeReducer, keyAction, type ImeState, type KeyInput } from "../../core/form/submit-guard";
+
+export type GuardAction = "submit" | "next" | "cancel";
+
+export interface InputGuardOptions {
+	root: HTMLElement;
+	/** Owns the listeners and the pending tick (removed on unload). */
+	owner: Component;
+	/** Window-bound timer for the one-tick `justComposed` flag. */
+	schedule: Schedule;
+	onComposing: (composing: boolean) => void;
+	onAction: (action: GuardAction, target: HTMLElement) => void;
+}
+
+/** `keyCode` is deprecated but still the only IME signal on Android (229). */
+export function legacyKeyCode(e: KeyboardEvent): number {
+	const legacy: { keyCode?: unknown } = e;
+	return typeof legacy.keyCode === "number" ? legacy.keyCode : 0;
+}
+
+function keyInput(e: KeyboardEvent): KeyInput {
+	return {
+		key: e.key,
+		keyCode: legacyKeyCode(e),
+		isComposing: e.isComposing,
+		metaKey: e.metaKey,
+		ctrlKey: e.ctrlKey,
+		shiftKey: e.shiftKey,
+		altKey: e.altKey,
+	};
+}
+
+/** Plain Enter means "next field" only where it has no meaning of its own. */
+function movesOn(target: HTMLElement): boolean {
+	if (target.instanceOf(HTMLSelectElement)) return true;
+	return target.instanceOf(HTMLInputElement) && !["button", "submit", "reset"].includes(target.type);
+}
+
+export function attachInputGuard(opts: InputGuardOptions): void {
+	const { root, owner } = opts;
+	let ime: ImeState = IDLE_IME;
+	let cancelTick: (() => void) | null = null;
+	owner.register(() => cancelTick?.());
+
+	const signal = (s: "start" | "end" | "tick"): void => {
+		ime = imeReducer(ime, s);
+	};
+	owner.registerDomEvent(root, "compositionstart", () => {
+		signal("start");
+		opts.onComposing(true);
+	});
+	owner.registerDomEvent(root, "compositionend", () => {
+		signal("end");
+		opts.onComposing(false);
+		cancelTick?.();
+		cancelTick = opts.schedule(() => {
+			cancelTick = null;
+			signal("tick");
+		}, 0);
+	});
+	owner.registerDomEvent(root, "keydown", (e) => {
+		if (e.defaultPrevented || !(e.target instanceof HTMLElement)) return;
+		const target = e.target;
+		const action = keyAction(keyInput(e), { ime, multiline: target.instanceOf(HTMLTextAreaElement), isMac: Platform.isMacOS });
+		if (action === "none" || (action === "next" && !movesOn(target))) return;
+		e.preventDefault();
+		opts.onAction(action, target);
+	});
+}

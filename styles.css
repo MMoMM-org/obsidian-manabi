@@ -60,3 +60,442 @@
 	color: var(--text-muted);
 	font-size: var(--font-small);
 }
+
+/* ── Form ─────────────────────────────────────────────────────────────
+ * FormView (T5.1; mockups/index.html form screens). Theme tokens only;
+ * `.is-mobile` (set by Obsidian on the body) stacks rows, enlarges touch
+ * targets to 44 px and keeps the action bar above the keyboard.
+ */
+
+.mnb-form-view {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+}
+
+.mnb-form {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 640px;
+	margin: 0 auto;
+	padding: 22px 26px 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.is-mobile .mnb-form {
+	padding: 14px 14px 24px;
+}
+
+.mnb-form h1 {
+	margin: 0;
+	font-size: var(--h2-size);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 10px;
+}
+
+.mnb-form h1 small {
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-normal);
+	color: var(--text-muted);
+}
+
+.mnb-context-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-l);
+	background: var(--background-secondary);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.mnb-context-chip b {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+
+.mnb-group {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.mnb-group[hidden],
+.mnb-row[hidden],
+.mnb-group-heading[hidden],
+.mnb-more[hidden],
+.mnb-saved[hidden],
+.mnb-help[hidden],
+.mnb-note[hidden],
+.mnb-error[hidden],
+.mnb-suggest[hidden] {
+	display: none;
+}
+
+.mnb-row {
+	display: grid;
+	grid-template-columns: 150px minmax(0, 1fr);
+	gap: 4px 14px;
+	align-items: start;
+}
+
+.is-mobile .mnb-row {
+	grid-template-columns: 1fr;
+}
+
+.mnb-label {
+	padding-top: 7px;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+.mnb-label.is-required::after {
+	content: " *";
+	color: var(--text-error);
+}
+
+.mnb-control {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.mnb-input-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.mnb-input-line > .mnb-input,
+.mnb-input-line > .mnb-select,
+.mnb-input-line > .mnb-rows {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mnb-input[aria-invalid="true"] {
+	border-color: var(--text-error);
+}
+
+.mnb-badges {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.mnb-badge {
+	padding: 1px 6px;
+	border-radius: var(--radius-s);
+	font-size: var(--font-smallest);
+	white-space: nowrap;
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
+.mnb-badge.mod-auto {
+	background: hsla(var(--interactive-accent-hsl), 0.15);
+	color: var(--text-accent);
+}
+
+.mnb-spinner {
+	width: 13px;
+	height: 13px;
+	box-sizing: border-box;
+	border: 2px solid var(--background-modifier-border);
+	border-top-color: var(--interactive-accent);
+	border-radius: 50%;
+	animation: mnb-spin 0.8s linear infinite;
+}
+
+@keyframes mnb-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mnb-spinner {
+		animation: none;
+	}
+}
+
+.mnb-help,
+.mnb-note {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.mnb-note.mod-warn,
+.mnb-error.mod-warning {
+	color: var(--text-warning);
+}
+
+.mnb-error,
+.mnb-note.mod-error {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-error);
+}
+
+.mnb-segmented {
+	display: inline-flex;
+	flex-wrap: wrap;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	overflow: hidden;
+}
+
+.mnb-segmented button {
+	border: 0;
+	border-right: 1px solid var(--background-modifier-border);
+	border-radius: 0;
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.mnb-segmented button:last-child {
+	border-right: 0;
+}
+
+.mnb-segmented button.is-active {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.mnb-check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: var(--font-ui-small);
+}
+
+.mnb-kanji-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+}
+
+.mnb-readonly {
+	padding: 6px 10px;
+	border-radius: var(--radius-s);
+	background: var(--background-secondary);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	line-height: var(--line-height-normal);
+}
+
+.mnb-rows {
+	display: grid;
+	grid-template-columns: 0.8fr 1.2fr 1.2fr;
+	gap: 6px;
+	flex-basis: 100%;
+}
+
+.is-mobile .mnb-rows {
+	grid-template-columns: 1fr 1fr;
+}
+
+.mnb-add-row::before {
+	content: "＋ ";
+}
+
+.mnb-suggest {
+	flex-basis: 100%;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+}
+
+.mnb-suggest-item,
+.mnb-suggest-new {
+	padding: 6px 10px;
+	cursor: pointer;
+}
+
+.mnb-suggest-item.is-selected,
+.mnb-suggest-new.is-selected {
+	background: var(--background-modifier-hover);
+}
+
+.mnb-suggest-new {
+	border-top: 1px solid var(--background-modifier-border);
+	color: var(--text-accent);
+}
+
+.mnb-group-heading {
+	margin-top: 6px;
+	font-size: var(--font-ui-smaller);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--text-faint);
+}
+
+.mnb-forms-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px 14px;
+}
+
+.is-mobile .mnb-forms-grid {
+	grid-template-columns: 1fr;
+}
+
+.mnb-forms-grid .mnb-row {
+	grid-template-columns: 1fr;
+}
+
+.mnb-more {
+	padding-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.mnb-more > summary {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.mnb-more > .mnb-group {
+	margin-top: 12px;
+}
+
+.mnb-saved {
+	padding: 7px 10px;
+	border-radius: var(--radius-s);
+	background: var(--background-secondary);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.mnb-saved code {
+	color: var(--text-normal);
+	word-break: break-all;
+}
+
+.mnb-banners {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.mnb-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	font-size: var(--font-ui-small);
+}
+
+.mnb-banner p {
+	flex: 1 1 260px;
+	margin: 0;
+}
+
+.mnb-banner.mod-info {
+	border-color: var(--interactive-accent);
+	background: hsla(var(--interactive-accent-hsl), 0.08);
+}
+
+.mnb-banner.mod-warning {
+	border-color: var(--text-warning);
+	background: rgba(var(--color-orange-rgb), 0.08);
+}
+
+.mnb-banner.mod-error {
+	border-color: var(--text-error);
+	background: rgba(var(--color-red-rgb), 0.08);
+}
+
+.mnb-banner-links {
+	flex: 1 1 100%;
+	margin: 0;
+	padding-left: 18px;
+}
+
+.mnb-form-actions {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: auto;
+	padding: 10px 26px;
+	border-top: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+}
+
+.is-mobile .mnb-form-actions {
+	padding: 8px 12px;
+}
+
+.is-mobile .mnb-form-actions button {
+	flex: 1 1 0;
+}
+
+.mnb-form-actions kbd {
+	margin-left: 6px;
+	font-size: var(--font-smallest);
+	opacity: 0.8;
+}
+
+.is-mobile .mnb-form-actions kbd {
+	display: none;
+}
+
+.is-mobile .mnb-target {
+	min-height: 44px;
+}
+
+/* ── Callouts ─────────────────────────────────────────────────────────
+ * Callout types used by the bundled templates (SDD Design System).
+ */
+
+.callout[data-callout="vocab"] {
+	--callout-color: var(--color-blue-rgb);
+	--callout-icon: lucide-languages;
+}
+
+.callout[data-callout="kanji"] {
+	--callout-color: var(--color-red-rgb);
+	--callout-icon: lucide-pen-line;
+}
+
+.callout[data-callout="grammar"] {
+	--callout-color: var(--color-purple-rgb);
+	--callout-icon: lucide-book-open;
+}
+
+.callout[data-callout="flashcard"] {
+	--callout-color: var(--color-yellow-rgb);
+	--callout-icon: lucide-layers;
+}
+
+.callout[data-callout="bookref"] {
+	--callout-color: var(--color-cyan-rgb);
+	--callout-icon: lucide-library;
+}
+
+.callout[data-callout="description"] {
+	--callout-color: var(--color-green-rgb);
+	--callout-icon: lucide-align-left;
+}
+
+.callout[data-callout="ganbarou"] {
+	--callout-color: var(--color-orange-rgb);
+	--callout-icon: lucide-flame;
+}

@@ -136,6 +136,14 @@ export function installDomHelpers(): void {
 	for (const name of FRAGMENT_HELPERS) {
 		Object.defineProperty(DocumentFragment.prototype, name, { value: helpers[name], configurable: true, writable: true });
 	}
+	// Obsidian's cross-window `instanceof` (Node.prototype.instanceOf).
+	Object.defineProperty(Node.prototype, "instanceOf", {
+		value(this: Node, type: abstract new (...args: never[]) => unknown) {
+			return this instanceof type;
+		},
+		configurable: true,
+		writable: true,
+	});
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
 	g["activeWindow"] = window;
