@@ -119,6 +119,21 @@ describe("Workspace active file", () => {
 		expect(app.workspace.getActiveFile()).toBe(file);
 	});
 
+	it("getActiveFile is null while the active leaf's view is not a file view, and returns once a file leaf is active again", async () => {
+		const app = appWithViews();
+		app.vault.seed({ "a.md": "A" });
+		const file = app.vault.getFileByPath("a.md") as TFile;
+		const noteLeaf = app.workspace.getLeaf(false);
+		await noteLeaf.openFile(file);
+
+		const panel = await app.workspace.ensureSideLeaf("panel", "right", { active: true });
+		app.workspace.setActiveLeaf(panel);
+		expect(app.workspace.getActiveFile()).toBeNull();
+
+		app.workspace.setActiveLeaf(noteLeaf);
+		expect(app.workspace.getActiveFile()).toBe(file);
+	});
+
 	it("setActiveLeaf fires active-leaf-change and file-open", async () => {
 		const app = new App();
 		app.vault.seed({ "a.md": "A" });

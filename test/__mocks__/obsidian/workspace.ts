@@ -7,6 +7,8 @@
  *   them and awaits `onOpen`; replacing or detaching calls `onClose` and
  *   unloads the view. Deferred leaves (`_setDeferred`) hold a placeholder
  *   view until `loadIfDeferred()`.
+ * - `getActiveFile()` is the active leaf's file: null while a view without a
+ *   file (sidebar panel, form) is active.
  * - `requestSaveLayout` / `updateOptions` are recording spies.
  */
 
@@ -344,8 +346,9 @@ export class Workspace extends Events {
 		}
 	}
 
+	/** The active leaf's file, as Obsidian does: null while a view without a file (sidebar panel, form) is active. */
 	getActiveFile(): TFile | null {
-		const file = this.lastActiveFile;
+		const file = (this.activeLeaf?.view as { file?: TFile | null } | undefined)?.file;
 		return file && this.app.vault.getFileByPath(file.path) === file ? file : null;
 	}
 

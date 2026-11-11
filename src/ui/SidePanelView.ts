@@ -7,9 +7,10 @@
  *
  * The active note comes from `getActiveFile()` at open and `file-open`
  * afterwards; when another leaf becomes active (`active-leaf-change`) the
- * panel re-reads the active file and keeps the last note if there is none,
- * and it ignores its own leaf; `file-open` with no file drops the note only
- * once no tab shows it. `navigation = false`, so `getLeaf(false)`
+ * panel re-reads the active file and keeps the last note if there is none.
+ * That covers the panel's own leaf (Implementation Gotchas): while it is
+ * active, `getActiveFile()` is null. `file-open` with no file drops the note
+ * only once no tab shows it. `navigation = false`, so `getLeaf(false)`
  * never reuses the panel. T7.1 registers the view type; the
  * `open-side-panel` command (T5.3) calls `openSidePanel`.
  */
@@ -96,7 +97,7 @@ export class SidePanelView extends ItemView {
 		const { workspace, vault } = this.deps.app;
 		this.activePath = workspace.getActiveFile()?.path ?? null;
 		this.registerEvent(workspace.on("file-open", (file) => this.onFileOpen(file?.path ?? null)));
-		this.registerEvent(workspace.on("active-leaf-change", (leaf) => this.onLeafChange(leaf)));
+		this.registerEvent(workspace.on("active-leaf-change", () => this.onLeafChange()));
 		this.registerEvent(vault.on("rename", (file, oldPath) => this.onRename(file.path, oldPath)));
 		this.registerDomEvent(this.contentEl, "click", (evt) => this.onLinkClick(evt));
 		const { index } = this.deps;
@@ -132,9 +133,8 @@ export class SidePanelView extends ItemView {
 		return this.deps.app.workspace.getLeavesOfType("markdown").some((leaf) => leaf.view instanceof MarkdownView && leaf.view.file?.path === path);
 	}
 
-	/** Its own leaf or a view without a file (a form) keeps the last note. */
-	private onLeafChange(leaf: WorkspaceLeaf | null): void {
-		if (leaf === this.leaf) return;
+	/** A leaf without a file (this panel, a form) gives no active file, so the last note stays. */
+	private onLeafChange(): void {
 		const file = this.deps.app.workspace.getActiveFile();
 		if (file !== null && file.path !== this.activePath) this.show(file.path);
 	}

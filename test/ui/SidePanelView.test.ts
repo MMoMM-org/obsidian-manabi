@@ -212,6 +212,7 @@ describe("SidePanelView tracking the active note", () => {
 		const { el, leaf } = await env.openPanel();
 		env.app.workspace.setActiveLeaf(leaf);
 		await settle();
+		expect(env.app.workspace.getActiveFile()).toBeNull();
 		expect(headings(el)[0]).toBe("This note · vocab");
 		button(el, "✎ Edit vocab").click();
 		await settle();
