@@ -44,6 +44,7 @@ export class SettingsTab extends PluginSettingTab {
 			settings: () => this.plugin.settings,
 			save: () => this.plugin.saveSettings(),
 			refresh: () => this.update(),
+			invalidateTemplates: () => this.templates.invalidate(),
 			onValueChange: (key, listener) => this.listeners.set(key, [...(this.listeners.get(key) ?? []), listener]),
 		};
 		this.templates = new TemplateStatusCache(() => this.ctx);

@@ -5,9 +5,9 @@
  * free (PRD AC-20.1).
  */
 
-import { Modal, Setting, type App, type ToggleComponent } from "obsidian";
+import { Modal, Notice, Setting, type App, type ToggleComponent } from "obsidian";
 import type { FolderRole } from "../../core/settings";
-import { nfcEquals } from "../../core/text";
+import { errorText, nfcEquals } from "../../core/text";
 import { validateFolderSetting, type RenameOffer } from "../../services/FolderRoles";
 import { FolderSuggest } from "../suggest/FolderSuggest";
 
@@ -26,6 +26,7 @@ export class FolderChangeModal extends Modal {
 	private errorEl!: HTMLElement;
 	private renameSetting!: Setting;
 	private renameToggle!: ToggleComponent;
+	private suggest: FolderSuggest | null = null;
 	private offer: RenameOffer | null = null;
 	private busy = false;
 
@@ -45,6 +46,8 @@ export class FolderChangeModal extends Modal {
 	}
 
 	onClose(): void {
+		this.suggest?.close();
+		this.suggest = null;
 		this.contentEl.empty();
 	}
 
@@ -57,7 +60,7 @@ export class FolderChangeModal extends Modal {
 				this.input = text.inputEl;
 				text.setValue(this.options.current).onChange(() => this.updateOffer());
 				text.inputEl.setAttribute("aria-describedby", errorId);
-				new FolderSuggest(this.app, text.inputEl, () => this.updateOffer());
+				this.suggest = new FolderSuggest(this.app, text.inputEl, () => this.updateOffer());
 			});
 		this.errorEl = this.contentEl.createDiv({ cls: "mnb-folder-error", attr: { id: errorId, role: "alert" } });
 	}
@@ -94,6 +97,8 @@ export class FolderChangeModal extends Modal {
 		this.busy = true;
 		try {
 			await this.options.submit(check.value, this.renameToggle.getValue() ? this.offer : null);
+		} catch (e) {
+			new Notice(`The folder could not be changed: ${errorText(e)}`);
 		} finally {
 			this.busy = false;
 			this.close();

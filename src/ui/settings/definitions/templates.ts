@@ -35,6 +35,8 @@ const STATUS_TEXT: Record<TemplateStatusKind, string> = {
 export class TemplateStatusCache {
 	private rows: Map<TemplateId, TemplateStatus> | null = null;
 	private loading = false;
+	/** Bumped by invalidate(); a load started under an older generation is dropped. */
+	private generation = 0;
 	error = "";
 
 	constructor(private readonly ctx: () => SettingsContext) {}
@@ -55,21 +57,27 @@ export class TemplateStatusCache {
 	}
 
 	invalidate(): void {
+		this.generation++;
 		this.rows = null;
+		this.loading = false;
 		this.error = "";
 	}
 
 	private async load(): Promise<void> {
 		const ctx = this.ctx();
+		const generation = this.generation;
+		let rows: Map<TemplateId, TemplateStatus>;
+		let error = "";
 		try {
-			const rows = await ctx.deps.templates.status();
-			this.rows = new Map(rows.map((r) => [r.id, r]));
+			rows = new Map((await ctx.deps.templates.status()).map((r) => [r.id, r]));
 		} catch (e) {
-			this.rows = new Map();
-			this.error = errorText(e);
-		} finally {
-			this.loading = false;
+			rows = new Map();
+			error = errorText(e);
 		}
+		if (generation !== this.generation) return;
+		this.rows = rows;
+		this.error = error;
+		this.loading = false;
 		ctx.refresh();
 	}
 }

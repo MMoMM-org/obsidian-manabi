@@ -32,6 +32,8 @@ export interface SettingsContext {
 	save(): Promise<void>;
 	/** Re-evaluates the definitions (`tab.update()`). */
 	refresh(): void;
+	/** Drops the cached template status (template folder changed, template restored). */
+	invalidateTemplates(): void;
 	/** Runs `listener` with each saved value of `key` until the definitions are rebuilt (no re-render, focus stays). */
 	onValueChange(key: string, listener: (value: unknown) => void): void;
 }

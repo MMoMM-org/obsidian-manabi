@@ -1,6 +1,8 @@
 /** Settings tab harness: the real plugin, its real services and the definitions renderer. */
 
+import type { SettingDefinitionItem } from "obsidian";
 import { vi } from "vitest";
+import { DEFAULT_FOLDERS } from "../../../src/core/settings";
 import ManabiPlugin from "../../../src/main";
 import { SettingsTab, type SettingsTabDeps } from "../../../src/ui/settings/SettingsTab";
 import { openSettingTab, type App } from "../../__mocks__/obsidian";
@@ -21,6 +23,8 @@ export interface Harness {
 export interface HarnessOptions extends MakeAppOptions {
 	stored?: unknown;
 	deps?: Partial<SettingsTabDeps>;
+	/** false: build the tab without rendering it (definition-only tests). */
+	render?: boolean;
 }
 
 export async function openTab(options: HarnessOptions = {}): Promise<Harness> {
@@ -29,7 +33,7 @@ export async function openTab(options: HarnessOptions = {}): Promise<Harness> {
 	vi.mocked(plugin.loadData).mockResolvedValue(options.stored ?? null);
 	await plugin.loadSettings();
 	const tab = new SettingsTab(app as never, plugin, { ...plugin.createSettingsTabDeps(), ...options.deps });
-	openSettingTab(tab as never);
+	if (options.render !== false) openSettingTab(tab as never);
 	const harness: Harness = {
 		app,
 		plugin,
@@ -39,8 +43,11 @@ export async function openTab(options: HarnessOptions = {}): Promise<Harness> {
 			for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 		},
 	};
-	// The template status loads once after opening and re-renders the tab.
+	// The template status loads once after opening and re-renders the tab: wait for it.
+	const checking = (): boolean => tab.containerEl.querySelector('[data-setting-name="Templates"] .setting-page-value')?.textContent === "Checking…";
+	if (options.render === false) return harness;
 	await harness.flush();
+	for (let i = 0; i < 50 && checking(); i++) await harness.flush();
 	return harness;
 }
 
@@ -80,4 +87,36 @@ export function choose(row: HTMLElement, value: string): void {
 
 export function savedCount(plugin: ManabiPlugin): number {
 	return vi.mocked(plugin.saveData).mock.calls.length;
+}
+
+export const LANGUAGE_HINT = "Applies to new notes; existing notes are not changed.";
+export const RELOAD_HINT = "Takes effect after you reload Manabi or restart Obsidian.";
+export const TEMPLATES = DEFAULT_FOLDERS.templates;
+
+export function controlKeys(items: readonly SettingDefinitionItem[]): string[] {
+	return items.flatMap((item) => {
+		const nested = "items" in item && item.items ? controlKeys(item.items) : [];
+		const own = "control" in item && item.control ? [item.control.key] : [];
+		return [...own, ...nested];
+	});
+}
+
+export function itemNames(items: readonly SettingDefinitionItem[]): string[] {
+	return items.flatMap((item) => [
+		...("name" in item && typeof item.name === "string" ? [item.name] : []),
+		...("heading" in item && item.heading ? [item.heading] : []),
+		...("items" in item && item.items ? itemNames(item.items) : []),
+	]);
+}
+
+export function modal(): HTMLElement {
+	const el = document.querySelector<HTMLElement>(".modal-container .modal");
+	if (!el) throw new Error("no modal open");
+	return el;
+}
+
+export function button(root: ParentNode, text: string): HTMLButtonElement {
+	const found = Array.from(root.querySelectorAll("button")).find((b) => b.textContent === text);
+	if (!found) throw new Error(`no button ${text}`);
+	return found;
 }

@@ -40,7 +40,13 @@ async function applyFolder(ctx: SettingsContext, role: FolderRole, path: string,
 			return;
 		}
 	}
-	if (!writeSetting(ctx.settings(), `folders.${role}`, path)) return;
+	// A rename can move the template folder too, so the template status is re-read after any change.
+	ctx.invalidateTemplates();
+	if (!writeSetting(ctx.settings(), `folders.${role}`, path)) {
+		new Notice(`The ${role} folder setting could not be saved: “${path}” is not a valid folder.`);
+		ctx.refresh();
+		return;
+	}
 	await ctx.save();
 	ctx.refresh();
 }
