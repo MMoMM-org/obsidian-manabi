@@ -49,7 +49,7 @@ describe("chapterKind fields", () => {
 
 	it("is the chapter kind, requires a book context and copies its banner", () => {
 		expect([kind.id, kind.label, kind.icon]).toEqual(["chapter", "Chapter", "bookmark"]);
-		expect(kind.context).toEqual({ inherit: false, require: "book", copyBanner: true });
+		expect(kind.context).toEqual({ inherit: false, require: "book", copyBookProperties: true });
 		expect(kind.folder.role).toBe("books");
 	});
 

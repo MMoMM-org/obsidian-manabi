@@ -141,7 +141,7 @@ export function exerciseKind(settings: Settings): NoteKind {
 		kindTags,
 		folder: { role: "exercises", sub: (v) => textValue(v[BOOK_FOLDER_FIELD]) },
 		filename: fileName,
-		context: { inherit: false, copyBanner: true },
+		context: { inherit: false, copyBookProperties: true },
 		duplicate: duplicateKeys,
 	};
 }

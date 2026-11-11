@@ -94,7 +94,7 @@ describe("grammarKind", () => {
 		expect(kind.duplicate({ [TITLE_FIELD]: "〜ている" })).toEqual([{ space: "name", value: "〜ている", kinds: ["grammar"] }]);
 		expect(kind.duplicate({ [TITLE_FIELD]: "  " })).toEqual([]);
 		expect(kind.filename({})).toBe("");
-		expect(kind.context.copyBanner).toBeUndefined();
+		expect(kind.context.copyBookProperties).toBeUndefined();
 	});
 
 	it("keeps the same field ids for any settings", () => {

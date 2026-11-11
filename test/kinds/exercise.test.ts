@@ -47,7 +47,7 @@ describe("exerciseKind fields", () => {
 
 	it("is the exercise kind in the exercises folder, copying the context banner", () => {
 		expect([kind.id, kind.label, kind.icon]).toEqual(["exercise", "Exercise", "pencil"]);
-		expect(kind.context).toEqual({ inherit: false, copyBanner: true });
+		expect(kind.context).toEqual({ inherit: false, copyBookProperties: true });
 		expect(kind.folder.role).toBe("exercises");
 		expect(kind.hooks).toBeUndefined();
 	});

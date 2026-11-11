@@ -105,7 +105,7 @@ describe("bannerCopy", () => {
 
 describe("inheritedProps", () => {
 	const props = { banner: "![[cover.png]]", book_code: "GenSV1" };
-	const kind = (copyBanner?: boolean): Pick<NoteKind, "context"> => ({ context: { inherit: true, copyBanner } });
+	const kind = (copyBookProperties?: boolean): Pick<NoteKind, "context"> => ({ context: { inherit: true, copyBookProperties } });
 
 	it("AC-6.7 copies the context's banner properties when the kind copies banners", () => {
 		expect(inheritedProps(kind(true), bookContext({ props }), settings)).toEqual({ banner: "![[cover.png]]" });

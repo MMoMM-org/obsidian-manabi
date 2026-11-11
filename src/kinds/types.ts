@@ -35,7 +35,7 @@ export interface NoteKind extends FormSpec {
 	kindTags: (v: Values, root: string) => string[];
 	folder: { role: FolderRole; sub?: (v: Values, ctx: ContextNote | null, settings: Settings) => string };
 	filename: (v: Values) => string;
-	context: { inherit: boolean; require?: "book" | "chapter"; copyBanner?: boolean };
+	context: { inherit: boolean; require?: "book" | "chapter"; copyBookProperties?: boolean };
 	duplicate: (v: Values) => DupKey[];
 	flashcard?: (v: Values, settings: Settings) => { front: string; back: string } | null;
 	/** Typed or derived properties; a key here wins over a field's `out.property` (strokes, chapter_no as numbers). */

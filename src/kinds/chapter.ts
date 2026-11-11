@@ -163,7 +163,7 @@ export function chapterKind(settings: Settings): NoteKind {
 		kindTags,
 		folder: { role: "books", sub: (_v, ctx, s) => subFolder(ctx, s) },
 		filename: fileName,
-		context: { inherit: false, require: "book", copyBanner: true },
+		context: { inherit: false, require: "book", copyBookProperties: true },
 		duplicate: duplicateKeys,
 		computed,
 		hooks: { afterCreate: (created, ctx, ix) => nextChapterPatch(created.values, ctx, ix) },

@@ -53,6 +53,6 @@ export function inheritedProps(
 	ctx: ContextNote | null,
 	settings: Pick<Settings, "copyBookProperties">,
 ): Record<string, Value> {
-	if (ctx === null || kind.context.copyBanner !== true) return {};
+	if (ctx === null || kind.context.copyBookProperties !== true) return {};
 	return bannerCopy(ctx.props, settings.copyBookProperties);
 }
