@@ -17,18 +17,17 @@ import kanjiTemplate from "../assets/templates/kanji.md";
 import noteTemplate from "../assets/templates/note.md";
 import vocabTemplate from "../assets/templates/vocab.md";
 import { BOOK_CODE_PATTERN, CHAPTER_CODE_PATTERN, COLLECTION_CODE_PATTERN } from "../core/codes";
-import { isEmptyValue } from "../core/form/store";
 import { PROP } from "../core/schema";
 import type { Settings, TemplateManifest } from "../core/settings";
 import { lineDiff } from "../core/template/diff";
 import { BASE_PROPERTY_RULES, TemplateError, renderTemplate, type PropertyRules, type SystemKey } from "../core/template/engine";
-import { canonicalTemplate, hashTemplate, sha256Hex } from "../core/template/hash";
+import { hashTemplate, syncHash } from "../core/template/hash";
 import { buildHelpHeader } from "../core/template/header";
 import { decideTemplateStatus, type StatusDecision } from "../core/template/status";
-import type { DiffLine, FieldDef, ManabiError, PlaceholderDef, RenderResult, TemplateId, TemplateStatus, UpdateResult, ValidationReport, Value } from "../core/types";
+import type { DiffLine, ManabiError, PlaceholderDef, RenderResult, TemplateId, TemplateStatus, UpdateResult, ValidationReport, Value } from "../core/types";
 import { guardedYaml, type Yaml } from "../core/yaml";
 import type { KindRegistry } from "../kinds/registry";
-import { fieldAliases, splitVariants } from "../kinds/shared";
+import { kindSystemKeys } from "../kinds/systemKeys";
 import type { NoteKind } from "../kinds/types";
 import { AUTO_KEYS, PLACEHOLDERS, TEMPLATE_IDS, placeholdersFor, sampleValues } from "./TemplateCatalogue";
 import type { FolderRoles } from "./FolderRoles";
@@ -53,8 +52,6 @@ export const PROPERTY_RULES: PropertyRules = {
 	[PROP.chapterCode]: { type: "pattern", pattern: CHAPTER_CODE_PATTERN },
 };
 
-/** Forms with one value are written as a scalar, several as a list (SDD Data Storage Changes). */
-const SCALAR_WHEN_ONE = "forms_";
 const NEW_SUFFIX = ".new.md";
 
 export type TemplateSource = "vault" | "bundled";
@@ -117,29 +114,17 @@ function errorDetail(e: unknown): string {
 	return e instanceof Error ? e.message : String(e);
 }
 
-/** A field's property value: `multi` text becomes variants (forms: one variant as a scalar). */
-function propertyValue(field: FieldDef, property: string, v: Value | undefined): Value | undefined {
-	if (v === undefined || isEmptyValue(v)) return undefined;
-	if (field.type !== "multi") return v;
-	const variants = splitVariants(v);
-	if (variants.length === 0) return undefined;
-	return property.startsWith(SCALAR_WHEN_ONE) && variants.length === 1 ? variants[0] : variants;
-}
+/** A missing or invalid template folder setting, with the FolderRoles error. */
+export class TemplatePathError extends Error implements ManabiError {
+	readonly code: ManabiError["code"];
+	readonly detail?: string;
 
-/** What `render` derives from the kind alone: kind tags, field tags, field properties, contributed aliases. */
-export function kindSystemKeys(kind: NoteKind, values: Readonly<Record<string, Value>>, root: string): SystemKey[] {
-	const tags = [...kind.kindTags(values, root)];
-	const keys: SystemKey[] = [];
-	for (const field of kind.fields) {
-		const v = values[field.id];
-		if (field.out?.tag && v !== undefined) tags.push(...field.out.tag(v, root));
-		const property = field.out?.property;
-		const value = property === undefined ? undefined : propertyValue(field, property, v);
-		if (property !== undefined && value !== undefined) keys.push({ key: property, value });
+	constructor(error: ManabiError) {
+		super(error.detail === undefined || error.detail === "" ? error.message : `${error.message} (${error.detail})`);
+		this.name = "TemplatePathError";
+		this.code = error.code;
+		this.detail = error.detail;
 	}
-	const aliases = fieldAliases(kind.fields, values);
-	if (aliases.length > 0) keys.push({ key: PROP.aliases, value: aliases });
-	return [{ key: PROP.tags, value: tags.filter((t) => t !== "") }, ...keys];
 }
 
 export class TemplateStore {
@@ -326,10 +311,10 @@ export class TemplateStore {
 		return { ok: true, path: normalizePath(folder.value === "" ? `${id}.md` : `${folder.value}/${id}.md`) };
 	}
 
-	/** An invalid template folder setting is rejected by the settings tab; reaching here is a bug. */
+	/** The settings tab rejects an invalid template folder; a hand-edited data.json still reaches here. */
 	private requirePath(id: TemplateId): string {
 		const result = this.pathOf(id);
-		if (!result.ok) throw new Error(`${result.error.message} (${result.error.detail ?? ""})`);
+		if (!result.ok) throw new TemplatePathError(result.error);
 		return result.path;
 	}
 
@@ -367,9 +352,4 @@ export class TemplateStore {
 		});
 		new Notice(fragment);
 	}
-}
-
-/** Synchronous canonical hash for use inside the `vault.process` callback; equals `hashTemplate`. */
-export function syncHash(text: string): string {
-	return sha256Hex(new TextEncoder().encode(canonicalTemplate(text)));
 }

@@ -33,12 +33,23 @@ const YAML11_TYPED = new RegExp(
 const YAML12_TYPED =
 	/^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
 
-/** `indent`, then list dashes and/or a plain or quoted key, then the value. */
-const ENTRY = /^(\s*(?:-\s+)*(?:(?:[^\s"'#:-][^:]*?|"[^"]*"|'[^']*'):\s+)?)(\S.*)$/;
+/** Indent and list dashes, then an optional plain or quoted key, then the value. */
+const ENTRY = /^(\s*(?:-\s+)*)((?:(?:[^\s"'#:-][^:]*?|"[^"]*"|'[^']*'):\s+)?)(\S.*)$/;
 const BLOCK_SCALAR = /^[|>][-+0-9]*$/;
+const LAST_DASH = /-\s+$/;
 
 function indentOf(line: string): number {
 	return line.length - line.trimStart().length;
+}
+
+/**
+ * Column of the node that owns a block scalar: its key (after any `- `
+ * prefixes, `- a: |`), or the last dash of a bare list item (`- |`). The
+ * block's content is indented deeper than this column.
+ */
+function ownerColumn(lead: string, key: string): number {
+	if (key !== "") return lead.length;
+	return lead.length - (LAST_DASH.exec(lead)?.[0].length ?? 0);
 }
 
 /** A plain value whose meaning differs between YAML 1.2 (string) and 1.1 (typed). */
@@ -62,9 +73,9 @@ export function quoteAmbiguousScalars(text: string): string {
 			}
 			const m = ENTRY.exec(line);
 			if (m === null) return line;
-			const [, prefix = "", value = ""] = m;
-			if (BLOCK_SCALAR.test(value)) blockIndent = indentOf(line);
-			return isAmbiguous(value) ? `${prefix}"${value}"` : line;
+			const [, lead = "", key = "", value = ""] = m;
+			if (BLOCK_SCALAR.test(value)) blockIndent = ownerColumn(lead, key);
+			return isAmbiguous(value) ? `${lead}${key}"${value}"` : line;
 		})
 		.join("\n");
 }

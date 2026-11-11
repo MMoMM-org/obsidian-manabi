@@ -21,8 +21,8 @@ interface Entry extends PlaceholderDef {
 }
 
 const ALL_KINDS: TemplateId[] = [...KIND_IDS];
-const CARD_KINDS: TemplateId[] = ["vocab", "kanji"];
-const MEANING_KINDS: TemplateId[] = ["vocab", "kanji"];
+/** Kinds with meanings and a flashcard line. */
+const VOCAB_AND_KANJI: TemplateId[] = ["vocab", "kanji"];
 const CODE_KINDS: TemplateId[] = ["book", "chapter", "exercise"];
 const CHAPTER_CODE_KINDS: TemplateId[] = ["chapter", "exercise"];
 
@@ -57,13 +57,13 @@ const ENTRIES: readonly Entry[] = [
 	entry(PROP.reading, "Reading in kana", "たべる", ["vocab"]),
 	entry(PROP.kanjiForm, "Kanji spellings of the word", "食べる", ["vocab"], ["食べる"]),
 	entry(PROP.romaji, "Romaji", "taberu", ["vocab"]),
-	entry(PROP.meaningEn, "English meaning", "to eat", MEANING_KINDS),
-	entry(PROP.meaningNative, "Meaning in your native language", "essen", MEANING_KINDS),
+	entry(PROP.meaningEn, "English meaning", "to eat", VOCAB_AND_KANJI),
+	entry(PROP.meaningNative, "Meaning in your native language", "essen", VOCAB_AND_KANJI),
 	entry(PROP.verbClass, "Verb class: godan, ichidan or irregular", "ichidan", ["vocab"]),
 	entry(PROP.adjectiveClass, "Adjective class: i or na", "i", ["vocab"]),
 	...FORMS.map(([name, description, example]) => entry(name, description, example, ["vocab"])),
 	entry("add_flashcard", "Set when a flashcard line is added (use in {{#if add_flashcard}})", "true", ["vocab"], true),
-	entry(CARD_LINE_PLACEHOLDER, "The flashcard line: front, separator, back", "食べる (separator) to eat", CARD_KINDS, "食べる:=:to eat"),
+	entry(CARD_LINE_PLACEHOLDER, "The flashcard line: front, separator, back", "食べる (separator) to eat", VOCAB_AND_KANJI, "食べる:=:to eat"),
 	entry("reading_rows", "Table rows of the on'yomi and kun'yomi readings", "| ショク | 食事 | meal |", ["kanji"]),
 	entry(PROP.strokes, "Stroke count", "9", ["kanji"], 9),
 	entry(PROP.jlpt, "JLPT level, N5 to N1", "N5", ["kanji", "grammar"]),

@@ -9,13 +9,21 @@ export function canonicalTemplate(text: string): string {
 	return lf.endsWith("\n") ? lf.slice(0, -1) : lf;
 }
 
+function canonicalBytes(text: string): Uint8Array<ArrayBuffer> {
+	return new TextEncoder().encode(canonicalTemplate(text));
+}
+
+/** The canonical hash without `crypto.subtle`; synchronous, so usable inside a `vault.process` callback. */
+export function syncHash(text: string): string {
+	return sha256Hex(canonicalBytes(text));
+}
+
 export async function hashTemplate(
 	text: string,
 	subtle: SubtleCrypto | undefined = typeof crypto === "undefined" ? undefined : crypto.subtle,
 ): Promise<string> {
-	const bytes = new TextEncoder().encode(canonicalTemplate(text));
-	if (subtle === undefined) return sha256Hex(bytes);
-	return toHex(new Uint8Array(await subtle.digest("SHA-256", bytes)));
+	if (subtle === undefined) return syncHash(text);
+	return toHex(new Uint8Array(await subtle.digest("SHA-256", canonicalBytes(text))));
 }
 
 function toHex(bytes: Uint8Array): string {

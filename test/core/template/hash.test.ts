@@ -2,7 +2,7 @@
 
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { canonicalTemplate, hashTemplate, sha256Hex } from "../../../src/core/template/hash";
+import { canonicalTemplate, hashTemplate, sha256Hex, syncHash } from "../../../src/core/template/hash";
 
 const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
 
@@ -85,5 +85,12 @@ describe("canonicalTemplate (ADR-8)", () => {
 		expect(await h("\ufeffは\u309a\r\n")).toBe(await h("ぱ"));
 		expect(await h("a \n")).not.toBe(await h("a\n"));
 		expect(await h("a\n\n")).not.toBe(await h("a\n"));
+	});
+});
+
+describe("syncHash", () => {
+	it.each(["", "a\r\nb\n", "﻿食べる\n\n", "x".repeat(200)])("equals hashTemplate, for use inside vault.process (%#)", async (text) => {
+		expect(syncHash(text)).toBe(await hashTemplate(text));
+		expect(syncHash(text)).toBe(await hashTemplate(text, undefined));
 	});
 });

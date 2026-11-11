@@ -69,6 +69,18 @@ describe("quoteAmbiguousScalars", () => {
 		expect(quoteAmbiguousScalars(text)).toBe(text);
 	});
 
+	it("measures a block scalar's indent after the list dash", () => {
+		expect(quoteAmbiguousScalars("- a: |\n    x\n  b: no\n")).toBe('- a: |\n    x\n  b: "no"\n');
+	});
+
+	it("still skips the block content of a list item", () => {
+		expect(quoteAmbiguousScalars("- a: |\n    no\n  b: off\n")).toBe('- a: |\n    no\n  b: "off"\n');
+	});
+
+	it("skips the block content of a bare list item", () => {
+		expect(quoteAmbiguousScalars("- |\n  no\n- off\n")).toBe('- |\n  no\n- "off"\n');
+	});
+
 	it("skips block scalar content until the indentation returns", () => {
 		const text = "d: |-\n  no\n  - yes\ne: off\n";
 		expect(quoteAmbiguousScalars(text)).toBe('d: |-\n  no\n  - yes\ne: "off"\n');

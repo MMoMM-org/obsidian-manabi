@@ -25,7 +25,7 @@ import { createRegistry } from "../../src/kinds/registry";
 import { vocabKind } from "../../src/kinds/vocab";
 import { FolderRoles } from "../../src/services/FolderRoles";
 import { TEMPLATE_IDS } from "../../src/services/TemplateCatalogue";
-import { TemplateRenderError, TemplateStore, syncHash } from "../../src/services/TemplateStore";
+import { TemplatePathError, TemplateRenderError, TemplateStore } from "../../src/services/TemplateStore";
 
 const FOLDER = "Templates";
 const VERSION = "1.1.0";
@@ -330,10 +330,6 @@ describe("TemplateStore.update", () => {
 		expect(s.data.templates.entries.kanji?.writtenHash).toBe(await hashTemplate(s.old));
 	});
 
-	it.each(["", "a\r\nb\n", "﻿食べる\n\n", "x".repeat(200)])("hashes synchronously inside process exactly like hashTemplate (%#)", async (text) => {
-		expect(syncHash(text)).toBe(await hashTemplate(text));
-	});
-
 	it("reports a missing template", async () => {
 		const { store } = setup();
 		await expect(store.update("vocab")).resolves.toEqual({ ok: false, reason: "missing" });
@@ -442,6 +438,26 @@ describe("TemplateStore.notifyUpdatesOnce", () => {
 		const s = await withUpdate();
 		s.data.templates.lastNotifiedVersion = "1.0.0";
 		await expect(s.store.notifyUpdatesOnce()).resolves.toBe(true);
+	});
+});
+
+describe("TemplateStore with an invalid template folder", () => {
+	it.each([
+		["resolve", (s: TemplateStore) => s.resolve("vocab")],
+		["status", (s: TemplateStore) => s.status()],
+		["diff", (s: TemplateStore) => s.diff("vocab")],
+	] as const)("%s rejects with the path-invalid error of FolderRoles", async (_name, call) => {
+		const { app, store } = setup({}, { templateFolder: "../outside" });
+		const e = await catchError(call(store));
+		expect(e).toBeInstanceOf(TemplatePathError);
+		expect(e).toMatchObject({ code: "path-invalid", detail: "../outside" });
+		expect((e as Error).message).not.toContain("()");
+		expect(app.vault.writeLog).toEqual([]);
+	});
+
+	it("omits the empty detail from the message", () => {
+		const e = new TemplatePathError({ code: "path-invalid", message: "Bad folder." });
+		expect(e.message).toBe("Bad folder.");
 	});
 });
 
