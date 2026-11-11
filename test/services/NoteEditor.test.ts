@@ -442,14 +442,25 @@ describe("NoteEditor.save — title change", () => {
 		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
 	});
 
-	it("a rename failure maps to write-failed; properties are saved and the card line is still updated", async () => {
+	it("a rename failure maps to write-failed; properties are saved and the card line is left as it was", async () => {
 		const s = setup();
 		s.app.vault.failNext("rename");
 		const res = await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
-		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed. Flashcard line updated." } });
+		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed. Flashcard line not updated." } });
 		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
 		expect(fmOf(s.app)["description"]).toBe("eat");
-		expect(bodyOf(s.app)).toContain(`喰べる:=:eat ${REVIEW}`);
+		expect(bodyOf(s.app)).toBe(BODY);
+	});
+
+	it("after a failed rename, re-opening and saving with the card ticked renames and updates the card line", async () => {
+		const s = setup();
+		s.app.vault.failNext("rename");
+		await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
+		const again = opened(await s.editor.open(s.app.vault.getFileByPath(PATH) as never));
+		expect(again.cardFront).toBe("食べる");
+		const res = await s.editor.save(again, { ...again.values, title: "喰べる" }, { updateCard: true, overwrite: false });
+		expect(res).toEqual({ ok: true });
+		expect(bodyOf(s.app, "Vocab/喰べる.md")).toBe(BODY.replace("食べる:=:to eat", "喰べる:=:eat"));
 	});
 
 	it("a rename failure with a missing card line says both", async () => {

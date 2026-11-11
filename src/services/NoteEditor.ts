@@ -256,9 +256,12 @@ export class NoteEditor {
 	}
 
 	/**
-	 * Checks the cache first (`handsoff` incl. inline tags; for a save with nothing
-	 * but properties, conflict and no-change), then frontmatter (both re-checked
-	 * inside), then rename, then the card line when ticked.
+	 * Order: name check (path-invalid / path-blocked) → cache check (`handsoff`
+	 * incl. inline tags; for a properties-only save also conflict and no-change,
+	 * so nothing is written) → frontmatter (`handsoff` and conflict re-checked
+	 * inside) → rename on a title change → card line when ticked.
+	 * A failed rename skips the card update: the card front keeps matching the
+	 * file name, so re-opening and saving again still finds the line.
 	 */
 	async save(session: OpenedNote, values: FieldValues, opts: SaveOptions): Promise<SaveResult> {
 		const pass = this.pass(session.kind);
@@ -272,10 +275,8 @@ export class NoteEditor {
 		const frontmatter = await this.writeFrontmatter(file, edit);
 		if (!frontmatter.ok) return frontmatter;
 		const renameError = target.kind === "rename" ? await this.rename(file, target.path) : null;
-		const card = opts.updateCard ? await this.updateCard(file, session, values, pass) : OK;
-		if (renameError === null) return card;
-		const cardOutcome = !opts.updateCard ? "" : card.ok ? " Flashcard line updated." : " Flashcard line not updated.";
-		return failed("write-failed", RENAME_FAILED + cardOutcome, renameError.cause);
+		if (renameError !== null) return failed("write-failed", RENAME_FAILED + (opts.updateCard ? " Flashcard line not updated." : ""), renameError.cause);
+		return opts.updateCard ? this.updateCard(file, session, values, pass) : OK;
 	}
 
 	/** Replaces the selection (or inserts at the cursor) with `lines`, each on its own line (AC-12.2). */
