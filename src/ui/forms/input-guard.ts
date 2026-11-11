@@ -42,6 +42,13 @@ function keyInput(e: KeyboardEvent): KeyInput {
 	};
 }
 
+/** The event target as an element of any window (popout-safe; plain `instanceof` fails across windows). */
+function elementOf(target: EventTarget | null): HTMLElement | null {
+	if (typeof target !== "object" || target === null || !("instanceOf" in target)) return null;
+	const node = target as Node;
+	return node.instanceOf(HTMLElement) ? node : null;
+}
+
 /** Plain Enter means "next field" only where it has no meaning of its own. */
 function movesOn(target: HTMLElement): boolean {
 	if (target.instanceOf(HTMLSelectElement)) return true;
@@ -71,8 +78,8 @@ export function attachInputGuard(opts: InputGuardOptions): void {
 		}, 0);
 	});
 	owner.registerDomEvent(root, "keydown", (e) => {
-		if (e.defaultPrevented || !(e.target instanceof HTMLElement)) return;
-		const target = e.target;
+		const target = elementOf(e.target);
+		if (e.defaultPrevented || target === null) return;
 		const action = keyAction(keyInput(e), { ime, multiline: target.instanceOf(HTMLTextAreaElement), isMac: Platform.isMacOS });
 		if (action === "none" || (action === "next" && !movesOn(target))) return;
 		e.preventDefault();

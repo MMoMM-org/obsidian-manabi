@@ -5,6 +5,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { Component, Platform } from "../../__mocks__/obsidian";
+import { installInstanceOf } from "../../__mocks__/obsidian/dom";
 import { mountForm, type FormHarness } from "../../helpers/formHarness";
 import { IME_PLATFORMS } from "../../helpers/ime";
 import { manualClock } from "../../kinds/fixtures";
@@ -111,6 +112,26 @@ describe("input guard", () => {
 		h.press(input, "Enter");
 		h.press(input, "Escape");
 		expect(actions).toEqual([]);
+	});
+
+	it("works in a popout window, whose elements are not this window's HTMLElement", () => {
+		const frame = document.body.appendChild(document.createElement("iframe"));
+		installInstanceOf(frame.contentWindow!);
+		const popout = frame.contentDocument!;
+		const root = popout.body.appendChild(popout.createElement("div"));
+		const field = root.appendChild(popout.createElement("input"));
+		expect(field instanceof HTMLElement).toBe(false);
+		const owner = new Component();
+		owner.load();
+		const actions: GuardAction[] = [];
+		attachInputGuard({ root, owner: owner as never, schedule: manualClock().schedule, onComposing: () => undefined, onAction: (a) => actions.push(a) });
+		const PopoutKeyboardEvent = (frame.contentWindow as unknown as { KeyboardEvent: typeof KeyboardEvent }).KeyboardEvent;
+		for (const init of [{ key: "Enter" }, { key: "Enter", ctrlKey: true }, { key: "Escape" }]) {
+			field.dispatchEvent(new PopoutKeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+		}
+		expect(actions).toEqual(["next", "submit", "cancel"]);
+		owner.unload();
+		frame.remove();
 	});
 
 	it("stops listening when its owner unloads", () => {

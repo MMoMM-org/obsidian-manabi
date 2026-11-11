@@ -512,11 +512,23 @@ interface FieldBase {
 type FieldDef =
   | (FieldBase & { type: "text" | "textarea" })
   | (FieldBase & { type: "segmented"; options: Opt[]; remember?: keyof ManabiData["ui"] })
-  | (FieldBase & { type: "combobox"; suggest: (s: FormState, ix: IndexReader) => string[]; allowNew: boolean })
+  | (FieldBase & { type: "combobox"; suggest: (s: FormState, ix: IndexReader) => string[]; allowNew: boolean;
+      display?: (value: string, ix: IndexReader) => string;  // shown text for a stored value (verb class label, "Genki Vol 1 · GenSV1"); the value itself when absent
+      newLabel?: (value: string) => string })                // "create new" row label (note: "Create new tag “R/note/<slug>”"); generic "Create new “x”" when absent
+      // allowNew: false renders as a dropdown (vocab verb class, exercise book/chapter); true as an input with suggestions + "create new" row
   | (FieldBase & { type: "multi" })                   // comma-separated variants
   | (FieldBase & { type: "toggle" })
   | (FieldBase & { type: "readonly"; compute: (s: FormState, settings: Settings) => string });
 interface Problem { code: string; message: string; severity: "error" | "warning" }
+// core/form/store: per-field flags read by the view
+interface FieldFlags { source: Provenance; visible: boolean; required: boolean; error: Problem | null;
+  pending: boolean;   // an async derivation is in flight (never blocks submit)
+  failed: boolean }   // the current async derivation rejected or threw (stale requests ignored); cleared when the next
+                      // request starts, on a user edit of the field and on dispose. The form shows
+                      // "Translation unavailable, enter manually." for it (AC-8.3).
+// kinds/shared translationDerivation: resolves undefined while the language or its translation is off or the source is
+// blank; rejects with `TranslationUnavailable(reason)` when Translate is missing or answers { ok: false } (missing,
+// timeout, error), so the store sets `failed` and the field stays empty.
 interface FormSpec { id: string; fields: FieldDef[]; dynamicFields?: (s: FormState, ix: IndexReader) => FieldDef[] }
 interface NoteKind extends FormSpec {
   id: KindId; label: string; icon: string;

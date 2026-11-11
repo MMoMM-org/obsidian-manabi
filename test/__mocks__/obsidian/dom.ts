@@ -136,14 +136,7 @@ export function installDomHelpers(): void {
 	for (const name of FRAGMENT_HELPERS) {
 		Object.defineProperty(DocumentFragment.prototype, name, { value: helpers[name], configurable: true, writable: true });
 	}
-	// Obsidian's cross-window `instanceof` (Node.prototype.instanceOf).
-	Object.defineProperty(Node.prototype, "instanceOf", {
-		value(this: Node, type: abstract new (...args: never[]) => unknown) {
-			return this instanceof type;
-		},
-		configurable: true,
-		writable: true,
-	});
+	installInstanceOf(window);
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
 	g["activeWindow"] = window;
@@ -152,6 +145,25 @@ export function installDomHelpers(): void {
 		callback?.(fragment);
 		return fragment;
 	};
+}
+
+/**
+ * Obsidian's cross-window `instanceof` (`Node.prototype.instanceOf`), which
+ * Obsidian also installs in every popout window: a node of another window
+ * matches by that window's constructor of the same name.
+ */
+export function installInstanceOf(win: Window): void {
+	const proto = (win as unknown as { Node: typeof Node }).Node.prototype;
+	Object.defineProperty(proto, "instanceOf", {
+		value(this: Node, type: abstract new (...args: never[]) => unknown) {
+			if (this instanceof type) return true;
+			const own = (this.ownerDocument?.defaultView ?? null) as unknown as Record<string, unknown> | null;
+			const local = own?.[type.name];
+			return typeof local === "function" && this instanceof (local as abstract new (...args: never[]) => unknown);
+		},
+		configurable: true,
+		writable: true,
+	});
 }
 
 export function makeObsidianEl<K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] {
