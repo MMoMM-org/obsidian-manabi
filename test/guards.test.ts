@@ -67,6 +67,12 @@ const BOUNDARY_SAMPLES: ForbiddenSample[] = [
 	{ rule: "app-plugins", code: 'const p = app?.["plugins"];', path: "src/services/x.ts" },
 	{ rule: "app-plugins", code: "const p = (app as unknown as { plugins?: unknown }).plugins;", path: "src/services/x.ts" },
 	{ rule: "app-plugins", code: "const p = (this.app as Registry)?.plugins;", path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = app!.plugins;", path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = this.app!?.plugins;", path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = (app!).plugins;", path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: 'const p = app!["plugins"];', path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = (<Registry>app).plugins;", path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = (<Registry>this.app)?.plugins;", path: "src/services/x.ts" },
 ];
 
 const CLEAN_SAMPLES: Array<{ name: string; code: string; path: string }> = [
@@ -78,6 +84,12 @@ const CLEAN_SAMPLES: Array<{ name: string; code: string; path: string }> = [
 	{ name: "lookahead and named groups", code: "const re = /(?=a)(?<word>b)/;", path: "src/core/x.ts" },
 	{ name: "obsidian import outside core", code: 'import { TFile } from "obsidian";', path: "src/services/x.ts" },
 	{ name: "app.plugins in the PluginShim", code: "const p = this.app.plugins;", path: PLUGIN_SHIM_PATH },
+	{
+		name: "a cast of app on one line and .plugins of another value on the next",
+		code: "const a = (app as Foo)\nconst b = (other as Bar).plugins",
+		path: "src/services/x.ts",
+	},
+	{ name: "plugins of a name that only ends in app", code: "const p = (myapp as X).plugins;", path: "src/services/x.ts" },
 	{ name: "words that only contain a forbidden name", code: "const prefetched = fetchedAt;", path: "src/ui/x.ts" },
 	{ name: "relative imports", code: 'import { nk } from "../core/normalize";', path: "src/services/x.ts" },
 ];
@@ -356,6 +368,11 @@ describe("ESLint guard rules", () => {
 		{
 			title: "app.plugins through a cast outside the PluginShim",
 			code: "export const f = (app: object): unknown => (app as unknown as { plugins?: unknown }).plugins;",
+			ruleId: "no-restricted-syntax",
+		},
+		{
+			title: "app.plugins through a non-null assertion outside the PluginShim",
+			code: "export const f = (app: { plugins?: unknown } | null): unknown => app!.plugins;",
 			ruleId: "no-restricted-syntax",
 		},
 		{

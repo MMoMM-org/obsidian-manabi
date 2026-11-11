@@ -8,7 +8,7 @@
  * after a warm-up (container CPU quota, see docs/ai/memory/troubleshooting.md).
  */
 
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildTrie, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
 import { KIND_IDS } from "../../src/core/schema";
 import { defaultData } from "../../src/core/settings";
@@ -37,18 +37,23 @@ function termsOf(summary: NoteSummary): LinkTerm[] {
 }
 
 describe.sequential("incremental note update at 20k notes", () => {
-	const files = generateVaultFiles({ notes: NOTES, seed: 11 });
-	const app = makeApp({ files: Object.fromEntries(files.map((f) => [f.path, f.content])) });
-	const index = new VaultIndexService(app as never, { settings: defaultData().settings, propWhitelist: ["reading"] });
+	let app: ReturnType<typeof makeApp>;
+	let index: VaultIndexService;
+	let notes: NoteSummary[];
+	let trie: LinkTrie;
 
-	async function readyIndex(): Promise<{ notes: NoteSummary[]; trie: LinkTrie }> {
+	beforeAll(async () => {
+		const files = generateVaultFiles({ notes: NOTES, seed: 11 });
+		app = makeApp({ files: Object.fromEntries(files.map((f) => [f.path, f.content])) });
 		for (const file of app.vault.getMarkdownFiles()) app.metadataCache.getFileCache(file);
+		index = new VaultIndexService(app as never, { settings: defaultData().settings, propWhitelist: ["reading"] });
 		index.load();
 		await index.whenReady();
-		const notes = KIND_IDS.flatMap((kind) => index.byKind(kind));
-		const trie = buildTrie(notes.map((s): NoteTerms => ({ path: s.path, terms: termsOf(s) })));
-		return { notes, trie };
-	}
+		notes = KIND_IDS.flatMap((kind) => index.byKind(kind));
+		trie = buildTrie(notes.map((s): NoteTerms => ({ path: s.path, terms: termsOf(s) })));
+	}, 60_000);
+
+	afterAll(() => index.unload());
 
 	/** Rewrites the note silently and parses it, as Obsidian does before `changed` fires. */
 	function edit(path: string, n: number) {
@@ -61,8 +66,7 @@ describe.sequential("incremental note update at 20k notes", () => {
 		return { file, text, cache };
 	}
 
-	it("updates the index and patches the linker trie for one note in < 5 ms (median and p99)", async () => {
-		const { notes, trie } = await readyIndex();
+	it("updates the index and patches the linker trie for one note in < 5 ms (median and p99)", () => {
 		expect(notes.length).toBeGreaterThan(NOTES / 2);
 
 		const timings: number[] = [];
@@ -75,7 +79,6 @@ describe.sequential("incremental note update at 20k notes", () => {
 			timings.push(performance.now() - t0);
 			expect(summary?.aliases).toContain(`かわった${n}`);
 		}
-		index.unload();
 
 		const measured = timings.slice(WARM_UP);
 		const mid = median(measured);

@@ -82,13 +82,19 @@ const NETWORK_DESTRUCTURE = {
 	message: NO_NETWORK,
 };
 
+/**
+ * Wrapper depths around `app` / `this.app` before `.plugins`: 0 = direct,
+ * 1 = one cast or non-null (`(app as X)`, `app!`, `<X>app`), 2 = two nested
+ * (`(app as unknown as X)`). Covers at most two nested wrappers.
+ */
+const APP_CAST_DEPTHS = [0, 1, 2];
+const APP_OBJECT = APP_CAST_DEPTHS.flatMap((depth) => {
+	const object = `object${".expression".repeat(depth)}`;
+	return [`[${object}.name='app']`, `[${object}.property.name='app']`];
+});
+
 const APP_PLUGINS = {
-	selector:
-		"MemberExpression:matches([property.name='plugins'], [property.value='plugins']):matches(" +
-		"[object.name='app'], [object.property.name='app'], " +
-		// through a cast: `(app as X).plugins`, `(this.app as unknown as X).plugins`
-		"[object.expression.name='app'], [object.expression.property.name='app'], " +
-		"[object.expression.expression.name='app'], [object.expression.expression.property.name='app'])",
+	selector: `MemberExpression:matches([property.name='plugins'], [property.value='plugins']):matches(${APP_OBJECT.join(", ")})`,
 	message: `Only ${PLUGIN_SHIM} touches app.plugins (ADR-13).`,
 };
 

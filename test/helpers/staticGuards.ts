@@ -58,19 +58,31 @@ const NETWORK_GUARDS: PatternGuard[] = [
 	{ rule: "network-send-beacon", pattern: /\bsendBeacon\b/g },
 ];
 
+/** `.plugins` / `?.plugins`, optionally after a non-null `!`. */
+const PLUGINS_MEMBER = String.raw`\s*!?\s*(?:\?\.|\.)\s*plugins\b`;
+/**
+ * `app.plugins` and `this.app.plugins`: direct or non-null (`app!.plugins`),
+ * bracketed (`app?.["plugins"]`), or one parenthesised cast within a single
+ * expression: `(app as X)`, `(app satisfies X)`, `(app!)`, `(<X>app)`.
+ */
+const APP_PLUGINS = new RegExp(
+	[
+		String.raw`\bapp${PLUGINS_MEMBER}`,
+		String.raw`\bapp\s*!?\s*(?:\?\.)?\[\s*["'\x60]plugins["'\x60]\s*\]`,
+		String.raw`\(\s*(?:this\.)?app\s+(?:as|satisfies)\b[^()]*\)${PLUGINS_MEMBER}`,
+		String.raw`\(\s*(?:this\.)?app\s*!\s*\)${PLUGINS_MEMBER}`,
+		String.raw`\(\s*<[^<>()]*>\s*(?:this\.)?app\s*\)${PLUGINS_MEMBER}`,
+	].join("|"),
+	"g",
+);
+
 const SOURCE_GUARDS: PatternGuard[] = [
 	{ rule: "inner-html", pattern: /\binnerHTML\b/g },
 	{ rule: "outer-html", pattern: /\bouterHTML\b/g },
 	{ rule: "insert-adjacent-html", pattern: /\binsertAdjacentHTML\b/g },
 	...NETWORK_GUARDS,
 	{ rule: "regex-lookbehind", pattern: /\(\?<[=!]/g },
-	{
-		rule: "app-plugins",
-		// direct, bracketed, or through a cast: `(app as unknown as X).plugins`
-		pattern:
-			/\bapp\s*(?:\?\.|\.)\s*plugins\b|\bapp\s*(?:\?\.)?\[\s*["'`]plugins["'`]\s*\]|\bapp\s+(?:as|satisfies)\b[^;]*?\)\s*(?:\?\.|\.)\s*plugins\b/g,
-		appliesTo: (path) => path !== PLUGIN_SHIM_PATH,
-	},
+	{ rule: "app-plugins", pattern: APP_PLUGINS, appliesTo: (path) => path !== PLUGIN_SHIM_PATH },
 ];
 
 const MODULE_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["'`]([^"'`]+)["'`]/g;
