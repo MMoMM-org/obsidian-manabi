@@ -120,6 +120,7 @@
 | 2026-11-11 | Sentence icons accept text, emoji or a one-line image embed (`![[jp.svg|16]]`); a missing embedded file shows a warning; web image links work but are not promoted (loaded on every view) | User decision; replaces "text/emoji only in v1" |
 | 2026-11-11 | T5.1 form details: verb class drawn as dropdown → FieldDef `combobox allowNew:false`; kanji readings as rows widget writing the same text format; `FieldFlags.failed` for failed async derivations; optional combobox `newLabel`; card miss in edit closes the form with the Notice | Mockup is the visual contract (ADR-15); orchestrator answers to the T5.1 plan |
 | 2026-11-11 | Model escalation: T5.6 opus → opus@max | Trigger: second review FAIL (code quality: untested `writeSetting` failure branch in `applyFolder`) |
+| 2026-11-11 | Model escalation: T5.1 opus → opus@max | Trigger: second review FAIL (code quality: deferred edit-tab reuse test passes without its fix) |
 
 ## Context
 
