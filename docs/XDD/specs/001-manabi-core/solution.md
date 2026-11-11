@@ -836,8 +836,8 @@ OUTPUT: CreateResult
    - every target path: getAbstractFileByPath on NFC path; also compare NFC+casefold against siblings
    - collision → abort (stage "preflight"), no write
 4. EXECUTE in order: folders, companion files, primary file; record created[]
-5. PATCH: processFrontMatter per patch (skip handsoff targets)
-6. ON ERROR in 4/5: trash created files (fileManager.trashFile) in reverse, remove created folders if empty,
+5. PATCH: processFrontMatter per patch (skip handsoff or vanished targets; a failing patch keeps the created notes and adds a warning)
+6. ON ERROR in 4: trash created files (fileManager.trashFile) in reverse, remove created folders if empty,
    never touch pre-existing items; return { ok:false, stage:"write", leftovers }
 7. RETURN { ok:true, files, warnings }
 
