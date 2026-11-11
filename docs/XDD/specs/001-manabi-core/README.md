@@ -122,6 +122,10 @@
 | 2026-11-11 | Model escalation: T5.6 opus → opus@max | Trigger: second review FAIL (code quality: untested `writeSetting` failure branch in `applyFolder`) |
 | 2026-11-11 | Model escalation: T5.1 opus → opus@max | Trigger: second review FAIL (code quality: deferred edit-tab reuse test passes without its fix) |
 | 2026-11-11 | T5.1 complete (FormView, widgets, input guard; `submit.ts`, `banners.ts`, `duplicates.ts`, `prefetch.ts`); 2743 tests | Spec + code-quality review PASS after escalation to opus@max |
+| 2026-11-11 | SDD kana-assist example corrected: wanakana IME mode needs `nn` for ん before a vowel (`konnnichiha` → こんにちは); setting text "Type ん before a vowel as nn (kinnenn → きんえん)" | Found in T5.6; the old example produced こんいちは |
+| 2026-11-11 | Template status is read only when the Manabi settings tab or the Templates page renders, never at plugin load or search indexing; unload hides the tab and drops a late load | T5.6 review: plugin load read template files and could save data.json; an un-awaited load made `main.test.ts` flaky |
+| 2026-11-11 | Settings wording changed from mockup v4.2 where the sentence-case lint flags names in `createEl` text ("this plugin", "the virtual linker plugin", "Open virtual linker settings", "the example sentence command"); folder row "Template folder" (mockup updated) | No eslint config change: the community review uses the rule defaults |
+| 2026-11-11 | T5.6 complete (declarative settings, FolderChangeModal, FolderSuggest, `copyBookProperties`, icon embeds); merged with T5.1: 2922 tests | Spec + code-quality review PASS after escalation to opus@max |
 
 ## Context
 
