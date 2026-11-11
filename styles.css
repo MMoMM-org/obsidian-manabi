@@ -886,3 +886,42 @@
 .is-mobile .mnb-tpl-row {
 	min-height: 44px;
 }
+
+/* ===== Home and side panel (T5.5) ===== */
+
+.mnb-home-counts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+	margin-bottom: 8px;
+}
+
+.mnb-home-stat {
+	padding: 8px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+}
+
+.mnb-home-stat b {
+	display: block;
+	font-size: var(--font-ui-large);
+	font-variant-numeric: tabular-nums;
+}
+
+.mnb-home-stat span {
+	font-size: var(--font-smaller);
+	color: var(--text-muted);
+}
+
+.mnb-home-guide {
+	margin: 10px 0 0;
+}
+
+.mnb-home-welcome .mnb-view-actions {
+	margin-top: 0;
+}
+
+.is-mobile .mnb-banner button,
+.is-mobile .mnb-home-welcome button {
+	min-height: 44px;
+}

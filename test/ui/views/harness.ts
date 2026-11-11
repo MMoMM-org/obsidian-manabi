@@ -5,7 +5,8 @@
  * write notes so the fake metadata cache and the index fire real events.
  */
 
-import { Plugin, renderCodeBlock, type RenderedCodeBlock } from "../../__mocks__/obsidian";
+import { Events, Plugin, renderCodeBlock, type RenderedCodeBlock } from "../../__mocks__/obsidian";
+import type { ManabiData } from "../../../src/core/settings";
 import { formEnv, settle, type FormEnv, type FormEnvOptions } from "../../helpers/formView";
 import { createFormActions } from "../../../src/ui/views/formActions";
 import { registerCodeBlocks, type ViewDeps } from "../../../src/ui/views/registry";
@@ -14,6 +15,10 @@ export interface ViewEnv extends FormEnv {
 	deps: ViewDeps;
 	/** Paths passed to "Add example sentence". */
 	sentences: string[];
+	/** How often "Initialize vault" was used. */
+	initializeCalls: number;
+	/** Sets `initState` and fires the change, as T7.1's wiring does. */
+	setInitState(state: ManabiData["initState"]): void;
 	render(language: string, sourcePath: string, source?: string, frontmatter?: unknown): Promise<RenderedCodeBlock>;
 	/** Creates or replaces a note, then lets the index publish. */
 	write(path: string, text: string): Promise<void>;
@@ -29,22 +34,44 @@ export function note(tags: string[], props: Record<string, unknown> = {}, body =
 	return `---\n${lines.join("\n")}\n---\n${body}`;
 }
 
-export async function viewEnv(opts: FormEnvOptions = {}): Promise<ViewEnv> {
+export interface ViewEnvOptions extends FormEnvOptions {
+	/** Default "done". */
+	initState?: ManabiData["initState"];
+}
+
+export async function viewEnv(opts: ViewEnvOptions = {}): Promise<ViewEnv> {
 	const env = await formEnv({ indexDebounceMs: 0, ...opts });
 	const sentences: string[] = [];
+	const initEvents = new Events();
+	let initState: ManabiData["initState"] = opts.initState ?? "done";
 	const deps: ViewDeps = {
 		app: env.app as never,
 		index: env.index,
 		settings: () => env.settings,
 		actions: createFormActions(env.services, (path) => sentences.push(path)),
+		home: {
+			initState: () => initState,
+			initialize: () => {
+				result.initializeCalls += 1;
+			},
+			onInitStateChange(cb) {
+				const ref = initEvents.on("change", cb);
+				return () => initEvents.offref(ref);
+			},
+		},
 	};
 	const plugin = new Plugin(env.app);
 	registerCodeBlocks(plugin as never, deps);
 	const { vault } = env.app;
-	return {
+	const result: ViewEnv = {
 		...env,
 		deps,
 		sentences,
+		initializeCalls: 0,
+		setInitState(state) {
+			initState = state;
+			initEvents.trigger("change");
+		},
 		async render(language, sourcePath, source = "", frontmatter) {
 			const block = await renderCodeBlock(env.app, language, source, { sourcePath, frontmatter });
 			await settle();
@@ -69,6 +96,7 @@ export async function viewEnv(opts: FormEnvOptions = {}): Promise<ViewEnv> {
 			await settle();
 		},
 	};
+	return result;
 }
 
 /** Visible text of the block: its text nodes joined by spaces, whitespace collapsed. */

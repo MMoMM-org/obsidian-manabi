@@ -5,10 +5,11 @@
  *   registerCodeBlocks(this, {
  *     app: this.app, index, settings: () => this.settings,
  *     actions: createFormActions(formServices, addExampleSentence),
+ *     home: { initState, initialize, onInitStateChange },
  *   });
  *
  * `index` is the `VaultIndexService`; `addExampleSentence(path)` comes from
- * T5.3. T5.5 adds the home block to CODE_BLOCKS.
+ * T5.3; `home` are the HomeServices (see block.ts).
  */
 
 import type { Plugin } from "obsidian";
@@ -17,6 +18,7 @@ import { actionsBlock } from "./Actions";
 import { bookChaptersBlock } from "./BookChapters";
 import { chapterNotesBlock } from "./ChapterNotes";
 import { collectionNotesBlock } from "./CollectionNotes";
+import { homeBlock } from "./Home";
 import { verbListBlock } from "./VerbList";
 import { vocabCardBlock } from "./VocabCard";
 import { wordFormsBlock } from "./WordForms";
@@ -31,6 +33,7 @@ export const CODE_BLOCKS: readonly BlockDef[] = [
 	collectionNotesBlock,
 	verbListBlock,
 	actionsBlock,
+	homeBlock,
 ];
 
 /** One `MarkdownRenderChild` per rendered block, unloaded by Obsidian with its section. */

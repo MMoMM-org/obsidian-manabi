@@ -9,7 +9,7 @@
  */
 
 import { Component, MarkdownRenderChild, type App } from "obsidian";
-import type { Settings } from "../../core/settings";
+import type { ManabiData, Settings } from "../../core/settings";
 import { nfc } from "../../core/text";
 import type { IndexChange, IndexReader, KindId, NoteSummary, Value, VaultIndex } from "../../core/types";
 import { ViewDataError, renderBlockError, renderLoading } from "./shared";
@@ -23,6 +23,19 @@ export interface ViewActions {
 	addExampleSentence(path: string): void;
 }
 
+/**
+ * What the home view needs besides the index (PRD AC-14.3). T7.1 wires it:
+ * `initState` reads `data.initState`, `initialize` starts the set-up flow
+ * (`initializer.onInitialize`), and `onInitStateChange` must fire after the
+ * Initializer marks the vault done and after the first-run offer is dismissed.
+ */
+export interface HomeServices {
+	initState(): ManabiData["initState"];
+	initialize(): void;
+	/** Calls `cb` whenever `initState` changes; returns the unsubscribe. */
+	onInitStateChange(cb: () => void): () => void;
+}
+
 export type ViewIndex = IndexReader & Pick<VaultIndex, "subscribe"> & { whenReady(): Promise<void> };
 
 export interface ViewDeps {
@@ -30,6 +43,7 @@ export interface ViewDeps {
 	index: ViewIndex;
 	settings: () => Settings;
 	actions: ViewActions;
+	home: HomeServices;
 }
 
 /** One render of a block. */
