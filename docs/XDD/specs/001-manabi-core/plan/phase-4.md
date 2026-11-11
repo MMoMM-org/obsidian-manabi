@@ -72,7 +72,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: mock integration tests with FakeVault `failNext`
   5. Success: `[ref: PRD/AC-2.6]` `[ref: PRD/AC-2.8]` `[ref: PRD/AC-2.9]` `[ref: PRD/AC-4.4]` `[ref: PRD/AC-6.4]` `[ref: PRD/AC-7.8]` `[ref: PRD/AC-9.1]` `[ref: PRD/AC-10.7]` `[ref: PRD/AC-15.3]` `[ref: PRD/AC-15.5]`
 
-- [ ] **T4.6 NoteEditor** `[activity: integration]`
+- [x] **T4.6 NoteEditor** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-7]`; `[ref: PRD/Feature 11, 12]`
   2. Test: open returns current values from the cache (romaji kept although disabled) or read-only for `handsoff`; save changes only managed frontmatter, body untouched unless card update ticked; card update preserves `<!--SR:…-->`, ambiguity → "not updated"; updated card line uses `cardFormat(settings, shim)` from T4.1; `replaceCardLine`'s `{ok:false, reason}` maps to ErrorCode `card-not-found` / `card-ambiguous`; managed-field change since open → conflict, Overwrite/Reload paths; `handsoff` added after open respected inside callback; aliases updated by contributed diff; sentence lines inserted at the cursor
