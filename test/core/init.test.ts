@@ -98,6 +98,13 @@ describe("planInit", () => {
 		expect(p.items.at(-1)).toMatchObject({ action: "conflict", reason: "“manabi.md” already exists with a different case." });
 	});
 
+	it("reports a folder whose name differs only in case as a conflict, and everything below it too", () => {
+		const p = plan({ pillars: "folder" });
+		const conflicts = p.items.filter((i) => i.action === "conflict");
+		expect(conflicts.map((i) => i.target.path)).toEqual(["Pillars", "Pillars/Vocab", "Pillars/Kanji", "Pillars/Grammar", "Pillars/Collections"]);
+		expect(new Set(conflicts.map((i) => i.reason))).toEqual(new Set(["“pillars” already exists with a different case."]));
+	});
+
 	it("lists a folder shared by two roles once", () => {
 		const p = plan({}, { ...FOLDERS, kanji: "Pillars/Vocab" });
 		expect(paths(p.items, "create").filter((x) => x === "Pillars/Vocab")).toHaveLength(1);

@@ -39,6 +39,8 @@ interface Setup {
 	store: TemplateStore;
 	data: ManabiData;
 	saves: () => number;
+	/** Makes every later `save()` reject. */
+	failSaves: () => void;
 }
 
 function setup(files: Record<string, string> = {}, edit: (d: ManabiData) => void = () => undefined): Setup {
@@ -48,7 +50,9 @@ function setup(files: Record<string, string> = {}, edit: (d: ManabiData) => void
 	data.settings.templateFolder = TEMPLATES;
 	edit(data);
 	let saveCount = 0;
+	let saveFails = false;
 	const save = async () => {
+		if (saveFails) throw new Error("data.json is read-only");
 		saveCount++;
 	};
 	const folders = new FolderRoles(app as never, () => data.settings);
@@ -63,7 +67,7 @@ function setup(files: Record<string, string> = {}, edit: (d: ManabiData) => void
 		yaml: yamlPort,
 	});
 	const init = new Initializer({ app: app as never, folders, templates: store, data: () => data, save });
-	return { app, init, store, data, saves: () => saveCount };
+	return { app, init, store, data, saves: () => saveCount, failSaves: () => (saveFails = true) };
 }
 
 const writes = (app: App) => app.vault.writeLog.length;
@@ -181,6 +185,12 @@ describe("Initializer.plan", () => {
 		expect(items.find((i) => i.target.path === "テンプレート")?.action).toBe("keep");
 	});
 
+	it("treats a folder whose name differs only in case as a conflict", () => {
+		const { init } = setup({ "pillars/x.md": "x" });
+		const items = planned(init).items.filter((i) => i.target.path.startsWith("Pillars"));
+		expect(items.map((i) => i.action)).toEqual(["conflict", "conflict", "conflict", "conflict", "conflict"]);
+	});
+
 	it("treats a file whose name differs only in case as a conflict", () => {
 		const { init } = setup({ "manabi.md": "x" });
 		expect(planned(init).items.at(-1)).toMatchObject({ action: "conflict", target: { path: HOME_NOTE_NAME } });
@@ -237,9 +247,58 @@ describe("Initializer.apply", () => {
 	it("reports a broken home template as a failure and writes no home note", async () => {
 		const { app, init, data } = setup({ [tpl("home")]: "---\ntags: [unclosed\n---\nBody\n" });
 		const report = await init.apply(planned(init));
-		expect(report.failed.map((f) => [f.item.target.path, f.error.code])).toEqual([[HOME_NOTE_NAME, "template-yaml"]]);
+		expect(report.failed.map((f) => [f.item?.target.path, f.error.code])).toEqual([[HOME_NOTE_NAME, "template-yaml"]]);
 		expect(app.vault.contentOf(HOME_NOTE_NAME)).toBeUndefined();
 		expect(data.initState).toBe("never");
+	});
+
+	it("renders the home note from a customised home template in a non-default NFD template folder", async () => {
+		const folder = "サポート/テンプレート";
+		const { app, init } = setup({ [`${folder}/home.md`.normalize("NFD")]: "---\ncssclasses: [mine]\n---\nMy NFD home\n" }, (d) => {
+			d.settings.folders.templates = folder;
+			d.settings.templateFolder = `${folder}/`.normalize("NFD");
+		});
+		const report = await init.apply(planned(init));
+		expect(report.failed).toEqual([]);
+		expect(app.vault.contentOf(HOME_NOTE_NAME)).toContain("My NFD home");
+		expect(notices()).toEqual([]);
+	});
+
+	it("writes the home note into a home folder stored in NFD", async () => {
+		const { app, init } = setup({ ["ガイド/x.md".normalize("NFD")]: "x" }, (d) => (d.settings.folders.home = "ガイド"));
+		const report = await init.apply(planned(init));
+		expect(report.failed).toEqual([]);
+		expect(app.vault.contentOf(`${"ガイド".normalize("NFD")}/${HOME_NOTE_NAME}`)).toContain("manabi-home");
+	});
+
+	it("turns a folder that appeared with a different case after the preview into a conflict, children included", async () => {
+		const { app, init } = setup();
+		const plan = planned(init);
+		app.vault.seed({ "pillars/x.md": "x" });
+		const report = await init.apply(plan);
+		const pillars = report.conflicts.filter((c) => c.target.path.startsWith("Pillars"));
+		expect(pillars.map((c) => c.target.path)).toEqual(["Pillars", "Pillars/Vocab", "Pillars/Kanji", "Pillars/Grammar", "Pillars/Collections"]);
+		expect(pillars[0]?.reason).toBe("“pillars” already exists with a different case.");
+		expect(app.vault.writeLog.some((w) => w.path.startsWith("Pillars"))).toBe(false);
+	});
+
+	it("uses the preview's wording for conflicts found at apply time", async () => {
+		const { app, init } = setup();
+		const plan = planned(init);
+		app.vault.seed({ "Support/Templates/vocab.md/x.md": "x" });
+		const report = await init.apply(plan);
+		const preview = planned(init).items.find((i) => i.target.path === tpl("vocab"));
+		expect(report.conflicts.find((c) => c.target.path === tpl("vocab"))?.reason).toBe(preview?.reason);
+	});
+
+	it("reports a failed save at the end and leaves initState unchanged", async () => {
+		const { init, data, failSaves } = setup({}, (d) => (d.initState = "dismissed"));
+		await init.apply(planned(init));
+		data.initState = "dismissed";
+		failSaves();
+		const report = await init.apply(planned(init));
+		expect(report.failed).toEqual([{ item: null, error: expect.objectContaining({ code: "write-failed" }) }]);
+		expect(data.initState).toBe("dismissed");
 	});
 
 	it("puts the home note into the home folder", async () => {
@@ -267,13 +326,14 @@ describe("Initializer.apply", () => {
 
 	it("reports a failed write, keeps what it created and leaves initState so a re-run completes", async () => {
 		const { app, init, data } = setup();
+		const plan = planned(init);
 		app.vault.failNext("create", new Error("disk full"), { skip: 2 });
-		const report = await init.apply(planned(init));
+		const report = await init.apply(plan);
 		expect(report.failed).toHaveLength(1);
 		expect(report.failed[0]?.error).toMatchObject({ code: "write-failed" });
-		expect(report.created).toBe(planned(setup().init).counts.create - 1);
+		expect(report.created).toBe(plan.counts.create - 1);
 		expect(data.initState).toBe("never");
-		const missing = report.failed[0]?.item.target.path ?? "";
+		const missing = report.failed[0]?.item?.target.path ?? "";
 		expect(app.vault.contentOf(missing)).toBeUndefined();
 		const rerun = await init.apply(planned(init));
 		expect(rerun).toMatchObject({ created: 1, failed: [] });

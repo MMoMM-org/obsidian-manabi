@@ -7,8 +7,8 @@
  */
 
 import { Notice, normalizePath, TFile, TFolder, type Vault } from "obsidian";
-import { planInit, type InitItem, type InitPlan, type Occupant } from "../core/init";
-import { joinPath, splitPath } from "../core/plan";
+import { InitPlanner, planInit, type InitItem, type InitPlan, type Occupant } from "../core/init";
+import { splitPath } from "../core/plan";
 import { DEFAULT_FOLDERS, type FolderRole, type ManabiData } from "../core/settings";
 import { TemplateError } from "../core/template/engine";
 import { errorText, nfc, nfcEquals } from "../core/text";
@@ -27,7 +27,8 @@ export interface InitReport {
 	created: number;
 	kept: number;
 	conflicts: InitItem[];
-	failed: Array<{ item: InitItem; error: ManabiError }>;
+	/** `item: null` = saving `data.json` at the end failed. */
+	failed: Array<{ item: InitItem | null; error: ManabiError }>;
 	/** The plan had nothing to create (AC-1.6); conflicts are still listed. */
 	nothingToDo: boolean;
 }
@@ -105,16 +106,17 @@ export class Initializer {
 	/** Creates the plan's missing items, re-checked against the live vault (AC-1.5, AC-1.6). */
 	async apply(plan: InitPlan): Promise<InitReport> {
 		const report: InitReport = { created: 0, kept: 0, conflicts: [], failed: [], nothingToDo: plan.empty };
+		// Same rules as the preview, against the vault as it is now: never overwrite.
+		const live = new InitPlanner(this.probe);
 		for (const item of plan.items) {
-			if (item.action === "keep") report.kept++;
+			const now = live.check(item.target);
+			if (item.action === "keep" || now.action === "keep") report.kept++;
 			else if (item.action === "conflict") report.conflicts.push(item);
+			else if (now.action === "conflict") report.conflicts.push(now);
 			else await this.createItem(item, report);
 		}
 		// Conflicts and a plan with nothing to create still count as set up; a failure leaves the state for a re-run.
-		if (report.failed.length === 0 && this.deps.data().initState !== "done") {
-			this.deps.data().initState = "done";
-			await this.deps.save();
-		}
+		if (report.failed.length === 0) await this.markDone(report);
 		return report;
 	}
 
@@ -135,25 +137,23 @@ export class Initializer {
 	};
 
 	private async createItem(item: InitItem, report: InitReport): Promise<void> {
-		const live = this.liveCheck(item);
-		if (live === "keep") report.kept++;
-		else if (live !== null) report.conflicts.push(live);
-		else {
-			const error = await this.write(item);
-			if (error === null) report.created++;
-			else report.failed.push({ item, error });
-		}
+		const error = await this.write(item);
+		if (error === null) report.created++;
+		else report.failed.push({ item, error });
 	}
 
-	/** The vault may have changed since the preview: never overwrite. */
-	private liveCheck(item: InitItem): "keep" | InitItem | null {
-		const { target } = item;
-		const occupant = this.probe.entryAt(target.path);
-		const wanted = target.type === "folder" ? "folder" : "file";
-		if (occupant === wanted) return "keep";
-		if (occupant !== null) return { target, action: "conflict", reason: `“${target.path}” is a ${occupant}, a ${wanted} is needed.` };
-		const twin = wanted === "file" ? this.probe.caseTwin(target.path) : null;
-		return twin === null ? null : { target, action: "conflict", reason: `“${twin}” already exists with a different case.` };
+	/** A failed save keeps the previous state in memory, matching `data.json`, and is reported. */
+	private async markDone(report: InitReport): Promise<void> {
+		const data = this.deps.data();
+		const previous = data.initState;
+		if (previous === "done") return;
+		data.initState = "done";
+		try {
+			await this.deps.save();
+		} catch (e) {
+			data.initState = previous;
+			report.failed.push({ item: null, error: { code: "write-failed", message: "Manabi could not save its settings.", detail: errorText(e) } });
+		}
 	}
 
 	private async write(item: InitItem): Promise<ManabiError | null> {
@@ -170,14 +170,13 @@ export class Initializer {
 		}
 	}
 
-	/** Rendered from the vault home template when there is one, so customisations apply. */
+	/** Rendered from the vault home template when there is one, so customisations apply; else the default, silently. */
 	private async writeHomeNote(path: string): Promise<void> {
-		const settings = this.deps.data().settings;
-		const template = this.deps.folders.findEntry(joinPath(settings.templateFolder, "home.md"));
-		const { text } = await this.deps.templates.render("home", null, {}, settings.tagRoot, { useDefault: !(template instanceof TFile) });
-		const { folder } = splitPath(path);
-		if (folder !== "") await this.deps.folders.ensureFolder(folder);
-		await this.deps.app.vault.create(normalizePath(path), text);
+		const { text } = await this.deps.templates.render("home", null, {}, this.deps.data().settings.tagRoot, { notify: false });
+		const { folder, name } = splitPath(path);
+		// Into the folder's on-disk spelling, which may be NFD (AC-18.5); normalizePath would fold it to NFC.
+		const target = folder === "" ? normalizePath(name) : `${(await this.deps.folders.ensureFolder(folder)).path}/${name}`;
+		await this.deps.app.vault.create(target, text);
 	}
 
 	private showNotice(): void {

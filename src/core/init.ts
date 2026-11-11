@@ -46,55 +46,50 @@ export interface InitPlanInput {
 	probe: InitProbe;
 }
 
-const fileNeeded = (path: string): string => `“${path}” is a folder, a file is needed.`;
-const folderNeeded = (path: string): string => `“${path}” is a file, a folder is needed.`;
-const caseClash = (path: string): string => `“${path}” already exists with a different case.`;
+export const fileNeeded = (path: string): string => `“${path}” is a folder, a file is needed.`;
+export const folderNeeded = (path: string): string => `“${path}” is a file, a folder is needed.`;
+export const caseClash = (path: string): string => `“${path}” already exists with a different case.`;
 
 export function planInit(input: InitPlanInput): InitPlan {
-	const planner = new Planner(input.probe);
-	for (const role of Object.keys(input.folders) as FolderRole[]) planner.folder(input.folders[role], role);
+	const planner = new InitPlanner(input.probe);
+	for (const role of Object.keys(input.folders) as FolderRole[]) planner.folderWithAncestors(input.folders[role], role);
 	for (const id of input.templateIds) {
-		planner.file({ type: "template", path: joinPath(input.folders.templates, `${id}.md`), id });
+		planner.check({ type: "template", path: joinPath(input.folders.templates, `${id}.md`), id });
 	}
-	planner.file({ type: "home-note", path: joinPath(input.folders.home, HOME_NOTE_NAME) });
+	planner.check({ type: "home-note", path: joinPath(input.folders.home, HOME_NOTE_NAME) });
 	return planner.result();
 }
 
-class Planner {
+/**
+ * Classifies targets one at a time, parents before children; a conflicting
+ * folder makes everything below it a conflict with the same reason. Used for
+ * the preview and, with a fresh instance, for the live re-check at apply time.
+ */
+export class InitPlanner {
 	private readonly items: InitItem[] = [];
 	private readonly seen = new Map<string, InitItem>();
-	/** Conflicting folder path → the file that blocks it. */
+	/** Conflicting folder path → the reason its children inherit. */
 	private readonly blocked = new Map<string, string>();
 
 	constructor(private readonly probe: InitProbe) {}
 
-	/** Adds every segment of `path` once; a file on the way blocks the rest. */
-	folder(path: string, role: FolderRole): void {
+	/** Every segment of `path` once; only the last one carries the role. */
+	folderWithAncestors(path: string, role: FolderRole): void {
 		const segments = path === "" ? [] : path.split("/");
 		for (let depth = 1; depth <= segments.length; depth++) {
-			const prefix = segments.slice(0, depth).join("/");
-			if (this.seen.has(prefix)) continue;
-			const target: InitTarget = { type: "folder", path: prefix, role: depth === segments.length ? role : null };
-			const occupant = this.probe.entryAt(prefix);
-			const blocker = this.blockerOf(prefix) ?? (occupant === "file" ? prefix : null);
-			if (blocker === null) {
-				this.add({ target, action: occupant === "folder" ? "keep" : "create" });
-				continue;
-			}
-			this.blocked.set(prefix, blocker);
-			this.add({ target, action: "conflict", reason: folderNeeded(blocker) });
+			this.check({ type: "folder", path: segments.slice(0, depth).join("/"), role: depth === segments.length ? role : null });
 		}
 	}
 
-	file(target: Extract<InitTarget, { type: "template" | "home-note" }>): void {
-		if (this.seen.has(target.path)) return;
-		const blocker = this.blockerOf(target.path);
-		if (blocker !== null) return this.add({ target, action: "conflict", reason: folderNeeded(blocker) });
-		const occupant = this.probe.entryAt(target.path);
-		if (occupant === "file") return this.add({ target, action: "keep" });
-		if (occupant === "folder") return this.add({ target, action: "conflict", reason: fileNeeded(target.path) });
-		const twin = this.probe.caseTwin(target.path);
-		this.add(twin === null ? { target, action: "create" } : { target, action: "conflict", reason: caseClash(twin) });
+	/** The item for `target`; a path already checked returns its first item. */
+	check(target: InitTarget): InitItem {
+		const known = this.seen.get(target.path);
+		if (known !== undefined) return known;
+		const item: InitItem = { target, ...this.assess(target.path, target.type === "folder" ? "folder" : "file") };
+		this.items.push(item);
+		this.seen.set(target.path, item);
+		if (target.type === "folder" && item.reason !== undefined) this.blocked.set(target.path, item.reason);
+		return item;
 	}
 
 	result(): InitPlan {
@@ -103,20 +98,25 @@ class Planner {
 		return { items: this.items, counts, empty: counts.create === 0 };
 	}
 
-	/** The file blocking an ancestor of `path`, else null. */
-	private blockerOf(path: string): string | null {
+	private assess(path: string, wanted: "folder" | "file"): Pick<InitItem, "action" | "reason"> {
+		const inherited = this.inheritedReason(path);
+		if (inherited !== null) return { action: "conflict", reason: inherited };
+		const occupant = this.probe.entryAt(path);
+		if (occupant === wanted) return { action: "keep" };
+		if (occupant !== null) return { action: "conflict", reason: wanted === "folder" ? folderNeeded(path) : fileNeeded(path) };
+		const twin = this.probe.caseTwin(path);
+		return twin === null ? { action: "create" } : { action: "conflict", reason: caseClash(twin) };
+	}
+
+	/** The reason a conflicting ancestor passes down, else null. */
+	private inheritedReason(path: string): string | null {
 		const segments = path.split("/");
 		for (let depth = 1; depth < segments.length; depth++) {
 			const prefix = segments.slice(0, depth).join("/");
-			const blocker = this.seen.has(prefix) ? this.blocked.get(prefix) : this.probe.entryAt(prefix) === "file" ? prefix : undefined;
-			if (blocker !== undefined) return blocker;
+			// A checked ancestor answers from its item (no re-probe); an unchecked one is probed for a blocking file.
+			const reason = this.seen.has(prefix) ? this.blocked.get(prefix) : this.probe.entryAt(prefix) === "file" ? folderNeeded(prefix) : undefined;
+			if (reason !== undefined) return reason;
 		}
 		return null;
 	}
-
-	private add(item: InitItem): void {
-		this.items.push(item);
-		this.seen.set(item.target.path, item);
-	}
 }
-
