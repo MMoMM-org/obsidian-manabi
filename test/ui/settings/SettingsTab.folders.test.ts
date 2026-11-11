@@ -7,6 +7,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { DEFAULT_FOLDERS } from "../../../src/core/settings";
 import { FolderRoles } from "../../../src/services/FolderRoles";
+import { FolderSuggest } from "../../../src/ui/suggest/FolderSuggest";
 import { Notice, openSettingPage, openSettingTab } from "../../__mocks__/obsidian";
 import { button, clickToggle, descOf, modal, openTab, RELOAD_HINT, rowIn, TEMPLATES } from "./harness";
 
@@ -54,6 +55,27 @@ describe("SettingsTab folders", () => {
 		expect(input.getAttribute("aria-invalid")).toBe("true");
 		expect(h.plugin.settings.folders.kanji).toBe(DEFAULT_FOLDERS.kanji);
 		button(modal(), "Cancel").click();
+	});
+
+	it("closes the open folder suggestions when the dialog is cancelled", async () => {
+		const h = await openTab({ files: { "Words/a.md": "x" } });
+		const close = vi.spyOn(FolderSuggest.prototype, "close");
+		onTestFinished(() => close.mockRestore());
+		h.row("Vocab").click();
+		const input = modal().querySelector<HTMLInputElement>("input");
+		if (!input) throw new Error("no input");
+		input.value = "Wor";
+		input.dispatchEvent(new Event("input"));
+		await h.flush();
+		expect(document.querySelector(".suggestion-container .suggestion-item")?.textContent).toBe("Words");
+		expect(close).not.toHaveBeenCalled();
+
+		button(modal(), "Cancel").click();
+
+		expect(close).toHaveBeenCalledTimes(1);
+		expect(document.querySelector(".suggestion-container")).toBeNull();
+		expect(document.querySelector(".modal-container")).toBeNull();
+		expect(h.plugin.settings.folders.vocab).toBe(DEFAULT_FOLDERS.vocab);
 	});
 
 	it("AC-20.1 offers to rename the existing folder too and moves it with fileManager.renameFile", async () => {

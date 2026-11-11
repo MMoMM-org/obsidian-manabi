@@ -48,6 +48,7 @@ export async function openTab(options: HarnessOptions = {}): Promise<Harness> {
 	if (options.render === false) return harness;
 	await harness.flush();
 	for (let i = 0; i < 50 && checking(); i++) await harness.flush();
+	if (checking()) throw new Error("template status did not load");
 	return harness;
 }
 

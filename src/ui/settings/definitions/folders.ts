@@ -42,11 +42,9 @@ async function applyFolder(ctx: SettingsContext, role: FolderRole, path: string,
 	}
 	// A rename can move the template folder too, so the template status is re-read after any change.
 	ctx.invalidateTemplates();
-	if (!writeSetting(ctx.settings(), `folders.${role}`, path)) {
-		new Notice(`The ${role} folder setting could not be saved: “${path}” is not a valid folder.`);
-		ctx.refresh();
-		return;
-	}
+	// Cannot be rejected: the dialog submits the string validateFolderSetting returned, and the stored-data
+	// rules writeSetting applies only require a folder to be a string. A rejection is a bug; the dialog reports the throw.
+	if (!writeSetting(ctx.settings(), `folders.${role}`, path)) throw new Error(`“${path}” was not stored as the ${role} folder.`);
 	await ctx.save();
 	ctx.refresh();
 }

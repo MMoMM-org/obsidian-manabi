@@ -1,7 +1,8 @@
 /** Dotted setting keys (SDD ADR-10): `romaji.style` reads and writes one leaf of `Settings`. */
 
 import { describe, expect, it } from "vitest";
-import { defaultData } from "../../../src/core/settings";
+import { DEFAULT_FOLDERS, defaultData, type FolderRole } from "../../../src/core/settings";
+import { validateFolderSetting } from "../../../src/services/FolderRoles";
 import { readSetting, writeSetting } from "../../../src/ui/settings/settingPath";
 
 describe("readSetting", () => {
@@ -73,6 +74,25 @@ describe("writeSetting", () => {
 		const s = defaultData().settings;
 		expect(writeSetting(s, "folders.vocab", "語彙".normalize("NFD"))).toBe(true);
 		expect(s.folders.vocab).toBe("語彙");
+	});
+
+	it.each(Object.keys(DEFAULT_FOLDERS) as FolderRole[])("stores the folder validateFolderSetting returns for folders.%s (the change dialog relies on it)", (role) => {
+		const check = validateFolderSetting(role, "New/語彙/".normalize("NFD"));
+		if (!check.ok) throw new Error(check.error.message);
+		const s = defaultData().settings;
+
+		expect(writeSetting(s, `folders.${role}`, check.value)).toBe(true);
+		expect(s.folders[role]).toBe("New/語彙");
+	});
+
+	it("stores the vault root validateFolderSetting returns for folders.home", () => {
+		const check = validateFolderSetting("home", " ");
+		if (!check.ok) throw new Error(check.error.message);
+		const s = defaultData().settings;
+		s.folders.home = "Home";
+
+		expect(writeSetting(s, "folders.home", check.value)).toBe(true);
+		expect(s.folders.home).toBe("");
 	});
 
 	it("does not share a written list with the caller", () => {
