@@ -1,0 +1,87 @@
+/**
+ * Incremental update budget on a synthetic 20k-note vault (SDD Quality
+ * Requirements / Performance: one note's index + trie patch < 5 ms). Timed
+ * from the metadata cache's `changed` event through the VaultIndexService
+ * upsert to the linker trie patch of that note. Parsing the note (Obsidian's
+ * work) happens before the clock starts; publishing to subscribers is
+ * debounced and budgeted in test/perf/indexStore.test.ts. Median and p99
+ * after a warm-up (container CPU quota, see docs/ai/memory/troubleshooting.md).
+ */
+
+import { describe, expect, it } from "vitest";
+import { buildTrie, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
+import { KIND_IDS } from "../../src/core/schema";
+import { defaultData } from "../../src/core/settings";
+import type { NoteSummary } from "../../src/core/types";
+import { VaultIndexService } from "../../src/services/VaultIndexService";
+import { makeApp } from "../helpers/makeApp";
+import { generateVaultFiles } from "../helpers/makeVault";
+
+const NOTES = 20_000;
+const WARM_UP = 50;
+const UPDATES = 500;
+const MAX_UPDATE_MS = 5;
+
+function median(values: number[]): number {
+	const sorted = [...values].sort((a, b) => a - b);
+	return sorted[Math.floor(sorted.length / 2)] ?? Infinity;
+}
+
+function percentile(values: number[], p: number): number {
+	const sorted = [...values].sort((a, b) => a - b);
+	return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? Infinity;
+}
+
+function termsOf(summary: NoteSummary): LinkTerm[] {
+	return [{ key: summary.title, source: "title" }, ...summary.aliases.map((key): LinkTerm => ({ key, source: "alias" }))];
+}
+
+describe.sequential("incremental note update at 20k notes", () => {
+	const files = generateVaultFiles({ notes: NOTES, seed: 11 });
+	const app = makeApp({ files: Object.fromEntries(files.map((f) => [f.path, f.content])) });
+	const index = new VaultIndexService(app as never, { settings: defaultData().settings, propWhitelist: ["reading"] });
+
+	async function readyIndex(): Promise<{ notes: NoteSummary[]; trie: LinkTrie }> {
+		for (const file of app.vault.getMarkdownFiles()) app.metadataCache.getFileCache(file);
+		index.load();
+		await index.whenReady();
+		const notes = KIND_IDS.flatMap((kind) => index.byKind(kind));
+		const trie = buildTrie(notes.map((s): NoteTerms => ({ path: s.path, terms: termsOf(s) })));
+		return { notes, trie };
+	}
+
+	/** Rewrites the note silently and parses it, as Obsidian does before `changed` fires. */
+	function edit(path: string, n: number) {
+		const file = app.vault.getFileByPath(path);
+		const text = app.vault.contentOf(path);
+		if (file === null || text === undefined) throw new Error(`missing ${path}`);
+		app.vault.seed({ [path]: text.replace(/^aliases:\n/m, `aliases:\n  - かわった${n}\n`) });
+		const cache = app.metadataCache.getFileCache(file);
+		if (cache === null) throw new Error(`no cache for ${path}`);
+		return { file, text, cache };
+	}
+
+	it("updates the index and patches the linker trie for one note in < 5 ms (median and p99)", async () => {
+		const { notes, trie } = await readyIndex();
+		expect(notes.length).toBeGreaterThan(NOTES / 2);
+
+		const timings: number[] = [];
+		for (let n = 0; n < WARM_UP + UPDATES; n++) {
+			const { file, text, cache } = edit(notes[(n * 37) % notes.length]!.path, n);
+			const t0 = performance.now();
+			app.metadataCache.trigger("changed", file, text, cache);
+			const summary = index.get(file.path);
+			if (summary !== undefined) trie.setNote(summary.path, termsOf(summary));
+			timings.push(performance.now() - t0);
+			expect(summary?.aliases).toContain(`かわった${n}`);
+		}
+		index.unload();
+
+		const measured = timings.slice(WARM_UP);
+		const mid = median(measured);
+		const p99 = percentile(measured, 0.99);
+		console.debug(`incremental update: ${notes.length} indexed notes, median ${mid.toFixed(3)} ms, p99 ${p99.toFixed(3)} ms`);
+		expect(mid).toBeLessThan(MAX_UPDATE_MS);
+		expect(p99).toBeLessThan(MAX_UPDATE_MS);
+	}, 60_000);
+});
