@@ -106,6 +106,7 @@
 | 2026-11-11 | Follow-up: `test/helpers/makeVault.ts` tags vocab with a bare `manabi/vocab`, which classify rejects, so only ~13k of 20k generated notes get a kind | Found in T4.8 review; fix with a real vocab type tag before T7.4 |
 | 2026-11-11 | `NoteEditor.open` contract: the caller checks `index.state === "ready"` first; `open` on an unindexed or non-Manabi note throws (caller bug); edit commands are offered only for indexed vocab notes (T5.3 checkCallback) | Drift check (D-3); SDD NoteEditor comment and T5.3 updated |
 | 2026-11-11 | Spec sync after the Phase 4 drift check: SDD (NoteCreator steps, TemplateStore.render, CreateResult, EditSession, first run, Directory Map), AC-4.4/11.4/12.2, T4.1/T4.6/T4.8/T5.1/T5.3/T5.6/T7.1/T7.4 aligned with the 2026-11-11 decisions | Consistency check F1–F15 |
+| 2026-11-11 | Phase 4 mutation results: core 92.87 % (break 85), modules 98.47 % (break 90); weakest core files `yaml.ts` 72.95 % (T4.4 quoting guard: 30 survivors), `trie.ts` 82.19 %, `diff.ts` 82.74 % | Recorded for later hardening; no gate failed |
 
 ## Context
 
