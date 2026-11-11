@@ -38,6 +38,8 @@ export function titleField(opts: { label?: string; help?: string } = {}): FieldD
 
 /** Display name of the native-language setting: a language code becomes its English name, other text stays. */
 export function nativeLanguageName(native: string): string {
+	// ICU names the empty code "root" (Node 20).
+	if (native === "") return "";
 	try {
 		const name = new Intl.DisplayNames(["en"], { type: "language" }).of(native) ?? native;
 		return name.toLowerCase() === native.toLowerCase() ? native : name;
