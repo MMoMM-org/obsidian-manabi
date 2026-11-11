@@ -8,7 +8,7 @@
 | **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-11-08 |
+| **Last Updated** | 2026-11-11 |
 
 ## Documents
 
@@ -89,6 +89,8 @@
 | 2026-11-08 | Phase 2 drift check: SDD, plan and memory synced with the Phase 2 code (15 ADRs, ADR-14/15 order, romaji NFKC scope, `kanaAssist`, template status table, injected ports, supporting types); downstream tasks T3.2, T3.6, T4.1, T4.4–T4.6, T5.1, T5.6, T6.2, T6.4 updated | Drift check before Phase 3 |
 | 2026-11-08 | `kun_readings` holds plain hiragana: the okurigana dot and affix dashes (た.べる, -まみれ) are stripped from the property and kept in the `{{reading_rows}}` table | User decision: the SDD says hiragana, and search, Dataview and linking need plain readings; the dot stays visible where it teaches |
 | 2026-11-08 | Translation suggestions (AC-8.1) are wired in the kinds via the shared `translationDerivation` (vocab from the title, kanji from the character, sentence from the Japanese line); T4.1 only supplies the adapter | User decision: plan gap — the SDD runtime flow requires them, but no task wired them |
+| 2026-11-11 | `flashcards.followSr` default changed from `false` to `true` (T4.1) | User decision: AC-9.2 reads as automatic; the author's SR already uses `:::` / `:=:` / `#ankikaado`, so output is unchanged; a fresh SR install's `::` / `:::` / `#flashcards` is followed |
+| 2026-11-11 | Card format wiring: `cardFormat()` (T4.1, `src/adapters/SrSettings.ts`) reaches card lines through T4.5 NoteCreator and T4.6 NoteEditor; plan text of T4.5/T4.6 updated | User decision: plan gap — the kinds used hard-coded separators and `settings.flashcards.tag`, no task wired the SR format |
 
 ## Context
 
