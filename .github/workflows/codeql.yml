@@ -1,14 +1,15 @@
 # GitHub CodeQL static analysis. Stock template, no per-repo edits required.
-# CodeQL runs on push/PR to master plus a weekly cron — failed checks surface
-# as Security alerts in the GitHub repo.
+# CodeQL runs on push/PR to main plus a weekly cron — failed checks surface
+# as Security alerts in the GitHub repo. Code scanning is unavailable for
+# private user-owned repositories, so the job is skipped until the repo is public.
 
 name: "CodeQL Advanced"
 
 on:
   push:
-    branches: ["master"]
+    branches: ["main"]
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
   schedule:
     - cron: "25 7 * * 4"
 
@@ -19,6 +20,7 @@ permissions:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    if: github.event.repository.private == false
     runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}
     permissions:
       security-events: write
