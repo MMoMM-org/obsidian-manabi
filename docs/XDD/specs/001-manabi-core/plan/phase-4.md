@@ -48,7 +48,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: mock integration tests with fake timers; benchmark
   5. Success: views update after related changes `[ref: PRD/AC-13.1]`; performance budgets `[ref: SDD/Quality Requirements]`
 
-- [ ] **T4.3 FolderRoles** `[activity: integration]` `[parallel: true]`
+- [x] **T4.3 FolderRoles** `[activity: integration]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Data Storage Changes]` (`FolderRole`, defaults); `[ref: PRD/Feature 20]`
   2. Test: role → folder path with book pattern; folder settings and pattern segments with `..`, empty or absolute parts rejected; NFC/NFD folder on disk matches NFC setting (all 9 encoding cases); segment-by-segment folder creation tolerating "exists"; rename offer only when old exists and new path free, executes `fileManager.renameFile`; role of a folder for the context-menu pre-selection
