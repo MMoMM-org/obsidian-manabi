@@ -555,7 +555,7 @@ interface NoteKind extends FormSpec {
   kindTags: (v: Record<string, Value | undefined>, root: string) => string[];
   folder: { role: FolderRole; sub?: (v: Record<string, Value | undefined>, ctx: ContextNote | null, settings: Settings) => string };
   filename: (v: Record<string, Value | undefined>) => string;
-  context: { inherit: boolean; require?: "book" | "chapter"; copyBanner?: boolean };   // copyBanner: copy the book properties matching the `copyBookProperties` prefixes
+  context: { inherit: boolean; require?: "book" | "chapter"; copyBookProperties?: boolean };   // copy the book properties matching the `copyBookProperties` setting prefixes
   duplicate: (v: Record<string, Value | undefined>) => DupKey[];
   flashcard?: (v: Record<string, Value | undefined>, settings: Settings) => { front: string; back: string } | null;
   computed?: (v: Record<string, Value | undefined>, ctx: ContextNote | null) => Record<string, Value>; // wins over a field's out.property (strokes, chapter_no as numbers)
