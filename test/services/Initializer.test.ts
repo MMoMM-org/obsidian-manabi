@@ -128,6 +128,18 @@ describe("Initializer.checkFirstRun", () => {
 		}
 	});
 
+	it("restores initState and shows nothing when saving the dismissal fails, like markDone", async () => {
+		for (const files of [{}, { "a.md": "x" }] as Array<Record<string, string>>) {
+			const { init, data, failSaves } = setup(files);
+			let opened = 0;
+			init.onSetup = () => opened++;
+			failSaves();
+			await expect(init.checkFirstRun()).rejects.toThrow("data.json is read-only");
+			expect(data.initState).toBe("never");
+			expect(opened + notices().length).toBe(0);
+		}
+	});
+
 	it("AC-1.7 performs no vault write on the first-run check", async () => {
 		for (const files of [{}, { "a.md": "x" }] as Array<Record<string, string>>) {
 			const { app, init } = setup(files);

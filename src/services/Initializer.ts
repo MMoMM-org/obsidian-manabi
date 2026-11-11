@@ -64,12 +64,22 @@ export class Initializer {
 		return this.deps.app.vault.getMarkdownFiles().length === 0 ? "setup-modal" : "notice";
 	}
 
-	/** Shows the first-run offer once; `dismissed` is saved before it shows (AC-1.3). No vault write (AC-1.7). */
+	/**
+	 * Shows the first-run offer once; `dismissed` is saved before it shows (AC-1.3). No vault write (AC-1.7).
+	 * A failed save restores the previous state, matching `data.json`, shows nothing and rethrows (offered again next start).
+	 */
 	async checkFirstRun(): Promise<FirstRunDecision> {
 		const decision = this.decideFirstRun();
 		if (decision === "none") return decision;
-		this.deps.data().initState = "dismissed";
-		await this.deps.save();
+		const data = this.deps.data();
+		const previous = data.initState;
+		data.initState = "dismissed";
+		try {
+			await this.deps.save();
+		} catch (e) {
+			data.initState = previous;
+			throw e;
+		}
 		if (decision === "setup-modal") this.onSetup?.();
 		else this.showNotice();
 		return decision;
