@@ -59,7 +59,7 @@ export class TemplateUpdateModal extends Modal {
 	private rows: TemplateStatus[] = [];
 	private selected: TemplateId | null = null;
 	private closed = false;
-	/** An action runs: its buttons are disabled (`setBusy`) and the rows ignore selection. */
+	/** An action runs or the list reloads after it: the buttons are disabled (`setBusy`) and the rows ignore selection. */
 	private busy = false;
 
 	constructor(
@@ -160,22 +160,29 @@ export class TemplateUpdateModal extends Modal {
 		return result.ok ? undefined : updateFailure(result);
 	}
 
-	/** A failure is a Notice; the list reloads either way. */
+	/** Runs an action, then reloads the list. The old rows stay unselectable until the reload has rendered the new ones. */
 	private run(action: () => Promise<string | undefined>): void {
 		this.busy = true;
 		const index = Math.max(0, this.rows.findIndex((r) => r.id === this.selected));
 		setBusy(this.contentEl, true);
 		void (async () => {
 			try {
-				const failure = await action();
-				if (failure !== undefined) new Notice(failure);
-			} catch (e) {
-				new Notice(`The template could not be changed: ${errorText(e)}`);
+				await this.attempt(action);
+				if (!this.closed) await this.load(index);
 			} finally {
 				this.busy = false;
 			}
-			if (!this.closed) await this.load(index);
 		})();
+	}
+
+	/** A failure, returned or thrown, is a Notice. */
+	private async attempt(action: () => Promise<string | undefined>): Promise<void> {
+		try {
+			const failure = await action();
+			if (failure !== undefined) new Notice(failure);
+		} catch (e) {
+			new Notice(`The template could not be changed: ${errorText(e)}`);
+		}
 	}
 
 	/** A late result after a re-render or close lands in the detached old element only. */

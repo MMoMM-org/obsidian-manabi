@@ -4,6 +4,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+import { Notice } from "../../__mocks__/obsidian";
 import type { FolderRole } from "../../../src/core/settings";
 import { SetupModal } from "../../../src/ui/modals/SetupModal";
 import { FOLDERS, button, buttons, click, gate, modal, modalEnv, settle, texts, title, typeInto, type ModalEnv } from "./harness";
@@ -116,21 +117,27 @@ describe("SetupModal folder names", () => {
 		expect(env.data.settings.folders.home).toBe("Start");
 	});
 
-	function heldSave(env: ModalEnv) {
-		const held = gate();
-		let saves = 0;
+	/** Opens the folder names step with `saveFolderNames` replaced by a wrapper around the real one. */
+	function foldersWith(env: ModalEnv, saveFolderNames: ModalEnv["init"]["saveFolderNames"]): SetupModal {
 		const initializer = {
 			plan: () => env.init.plan(),
 			apply: (plan: Parameters<typeof env.init.apply>[0]) => env.init.apply(plan),
-			saveFolderNames: async (names: Parameters<typeof env.init.saveFolderNames>[0]) => {
-				saves++;
-				await held.wait;
-				return env.init.saveFolderNames(names);
-			},
+			saveFolderNames,
 		};
 		const setup = new SetupModal(env.app as never, { initializer, folders: () => env.data.settings.folders, openPath: () => undefined, createFirstVocab: () => undefined }, { start: "intro" });
 		setup.open();
 		click(button("Choose folder names first"));
+		return setup;
+	}
+
+	function heldSave(env: ModalEnv) {
+		const held = gate();
+		let saves = 0;
+		const setup = foldersWith(env, async (names) => {
+			saves++;
+			await held.wait;
+			return env.init.saveFolderNames(names);
+		});
 		return { setup, held, saves: () => saves };
 	}
 
@@ -156,6 +163,28 @@ describe("SetupModal folder names", () => {
 		await settle(20);
 		expect(setup.contentEl.childElementCount).toBe(0);
 		expect(document.querySelector(".suggestion-container")).toBeNull();
+	});
+
+	it("a failed save shows a notice and enables the buttons again, so Continue can retry", async () => {
+		const env = modalEnv();
+		let saves = 0;
+		foldersWith(env, async (names) => {
+			if (++saves === 1) throw new Error("data.json is read-only");
+			return env.init.saveFolderNames(names);
+		});
+		typeInto(field("vocab"), "Mine/Vocab");
+		click(button("Continue to preview"));
+		await settle();
+		expect(Notice._instances.map((n) => n.message)).toContain("Saving the folder names failed: data.json is read-only");
+		expect(title()).toBe("Folder names");
+		expect(button("Back").disabled).toBe(false);
+		expect(button("Continue to preview").disabled).toBe(false);
+		expect(field("vocab").value).toBe("Mine/Vocab");
+		click(button("Continue to preview"));
+		await settle();
+		expect(saves).toBe(2);
+		expect(env.data.settings.folders.vocab).toBe("Mine/Vocab");
+		expect(title()).toBe("Initialize vault: preview");
 	});
 
 	it("Back returns to the intro", () => {

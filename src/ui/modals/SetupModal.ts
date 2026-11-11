@@ -12,7 +12,7 @@ import { DEFAULT_FOLDERS, type FolderRole } from "../../core/settings";
 import { errorText } from "../../core/text";
 import type { InitPlan } from "../../core/init";
 import { validateFolderSetting } from "../../services/FolderRoles";
-import type { InitReport, Initializer } from "../../services/Initializer";
+import type { FolderNamesResult, InitReport, Initializer } from "../../services/Initializer";
 import { ROLE_LABELS } from "../settings/definitions/folders";
 import { FolderSuggest } from "../suggest/FolderSuggest";
 import { PREVIEW_TITLE, renderInitPreview } from "./InitPreview";
@@ -131,15 +131,26 @@ export class SetupModal extends Modal {
 		for (const [role, input] of this.inputs) this.names[role] = input.value;
 		this.errors = {};
 		this.generalError = "";
-		// Disabled buttons ignore clicks: one save at a time.
-		setBusy(this.contentEl, true);
-		const result = await this.deps.initializer.saveFolderNames(this.names);
-		if (this.closed) return;
+		const result = await this.saveNames();
+		if (result === null || this.closed) return;
 		if (!result.ok) {
 			for (const [role, error] of Object.entries(result.errors) as Array<[FolderRole, { message: string }]>) this.setError(role, error.message);
 			return this.showFolders();
 		}
 		this.showPreview();
+	}
+
+	/** Saves the names; disabled buttons ignore clicks, so one save runs at a time. Null when the save threw: a Notice says so and the step stays for a retry. */
+	private async saveNames(): Promise<FolderNamesResult | null> {
+		setBusy(this.contentEl, true);
+		try {
+			return await this.deps.initializer.saveFolderNames(this.names);
+		} catch (e) {
+			new Notice(`Saving the folder names failed: ${errorText(e)}`);
+			return null;
+		} finally {
+			if (!this.closed) setBusy(this.contentEl, false);
+		}
 	}
 
 	private async apply(plan: InitPlan): Promise<void> {
