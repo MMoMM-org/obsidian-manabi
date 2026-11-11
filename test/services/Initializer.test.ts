@@ -304,3 +304,38 @@ describe("Initializer.apply", () => {
 		expect(writes(app)).toBe(0);
 	});
 });
+
+describe("Initializer.apply initState", () => {
+	it("is done after a run without failures on a vault where everything already exists", async () => {
+		const { init, data } = setup();
+		await init.apply(planned(init));
+		data.initState = "dismissed";
+		const report = await init.apply(planned(init));
+		expect(report).toMatchObject({ created: 0, failed: [] });
+		expect(data.initState).toBe("done");
+	});
+
+	it("is done when every planned create turned out to exist at apply time", async () => {
+		const { init, data } = setup();
+		const stale = planned(init);
+		await init.apply(planned(init));
+		data.initState = "dismissed";
+		const report = await init.apply(stale);
+		expect(report).toMatchObject({ created: 0, kept: stale.counts.create, nothingToDo: false, failed: [] });
+		expect(data.initState).toBe("done");
+	});
+
+	it("is done when only conflicts remain", async () => {
+		const files: Record<string, string> = { [HOME_NOTE_NAME]: "home", Blocked: "a file" };
+		for (const id of TEMPLATE_IDS) files[tpl(id)] = "mine";
+		const { init, data, saves } = setup(files, (d) => {
+			for (const role of Object.keys(FOLDERS) as FolderRole[]) if (role !== "home") d.settings.folders[role] = TEMPLATES;
+			d.settings.folders.vocab = "Blocked";
+			d.initState = "dismissed";
+		});
+		const report = await init.apply(planned(init));
+		expect(report.conflicts).toHaveLength(1);
+		expect(data.initState).toBe("done");
+		expect(saves()).toBe(1);
+	});
+});

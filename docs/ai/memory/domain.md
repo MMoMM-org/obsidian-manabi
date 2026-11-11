@@ -31,4 +31,4 @@
 - Pure preview `planInit` in `core/init.ts`; `services/Initializer.ts` probes the vault (FolderRoles NFC lookup) and applies. Ancestor folders are their own items; home note `Manabi.md` in the home folder.
 - Conflicts: a file where a folder is needed (and everything below it), a folder where a file is needed, a file name differing only in case (NFC + lowercase). Folders match NFC only.
 - Apply re-checks each item live, never overwrites, no rollback (re-run completes); templates via `TemplateStore.restore` (manifest W = hash of what was written); home note rendered from the vault home template (bundled if absent).
-- `initState`: `dismissed` saved before the first-run modal/notice shows; `done` only when ≥ 1 create succeeded and nothing failed. `nothingToDo` = plan had 0 creates (conflicts still reported).
+- `initState`: `dismissed` saved before the first-run modal/notice shows; `done` whenever apply finishes with no failure (also 0 creates, all kept, conflicts only); a failure leaves it unchanged. `nothingToDo` = plan had 0 creates (conflicts still reported).

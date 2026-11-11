@@ -110,7 +110,8 @@ export class Initializer {
 			else if (item.action === "conflict") report.conflicts.push(item);
 			else await this.createItem(item, report);
 		}
-		if (report.created > 0 && report.failed.length === 0) {
+		// Conflicts and a plan with nothing to create still count as set up; a failure leaves the state for a re-run.
+		if (report.failed.length === 0 && this.deps.data().initState !== "done") {
 			this.deps.data().initState = "done";
 			await this.deps.save();
 		}
