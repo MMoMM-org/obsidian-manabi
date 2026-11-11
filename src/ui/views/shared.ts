@@ -7,9 +7,9 @@
  */
 
 import { MarkdownRenderer, type App, type Component } from "obsidian";
-import { PROP, VOCAB_TYPES, vocabTag } from "../../core/schema";
+import { KIND_IDS, PROP, VOCAB_TYPES, vocabTag } from "../../core/schema";
 import { errorText, nk, tagKey } from "../../core/text";
-import type { NoteSummary, VocabType } from "../../core/types";
+import type { IndexReader, NoteSummary, VocabType } from "../../core/types";
 
 export const LIST_CAP = 100;
 export const LOADING_TEXT = "Loading index…";
@@ -170,6 +170,11 @@ export function joinDetails(...parts: string[]): string {
 /** Code-point order of titles, so lists are stable across locales. */
 export function byTitle(a: NoteSummary, b: NoteSummary): number {
 	return a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
+}
+
+/** Every Manabi note of the index, by kind. */
+export function manabiNotes(index: Pick<IndexReader, "byKind">): NoteSummary[] {
+	return KIND_IDS.flatMap((k) => index.byKind(k));
 }
 
 // ── Note details ────────────────────────────────────────────────────────

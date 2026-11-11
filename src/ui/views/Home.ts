@@ -9,10 +9,10 @@
 import type { Component } from "obsidian";
 import { KIND_IDS } from "../../core/schema";
 import { buildOverview, changedLabel, type Overview } from "../../core/overview";
-import type { IndexChange, KindId, NoteSummary } from "../../core/types";
+import type { IndexChange, KindId } from "../../core/types";
 import { externalLink } from "../settings/context";
 import { changedNotes, type BlockDef, type BlockView } from "./block";
-import { actionButton, noteLink, noteRow, renderMissing } from "./shared";
+import { actionButton, manabiNotes, noteLink, noteRow, renderMissing } from "./shared";
 
 /** The guide is the README on GitHub (SDD AC-14.2). */
 export const GUIDE_URL = "https://github.com/MMoMM-org/obsidian-manabi";
@@ -27,10 +27,6 @@ const COUNT_LABELS: Record<KindId, string> = {
 	chapter: "chapters",
 	exercise: "exercises",
 };
-
-function allNotes(view: BlockView): NoteSummary[] {
-	return KIND_IDS.flatMap((k) => view.deps.index.byKind(k));
-}
 
 function renderGuide(parent: HTMLElement): void {
 	const line = parent.createEl("p", { cls: "mnb-view-help mnb-home-guide" });
@@ -85,7 +81,7 @@ function renderRecent(view: BlockView, overview: Overview, now: number): void {
 }
 
 function render(view: BlockView): void {
-	const overview = buildOverview(allNotes(view), view.deps.settings().tagRoot);
+	const overview = buildOverview(manabiNotes(view.deps.index), view.deps.settings().tagRoot);
 	const notSetUp = view.deps.home.initState() !== "done";
 	if (notSetUp) renderInitBanner(view);
 	if (overview.empty) {

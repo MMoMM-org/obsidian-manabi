@@ -925,3 +925,60 @@
 .is-mobile .mnb-home-welcome button {
 	min-height: 44px;
 }
+
+.mnb-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 12px;
+	font-size: var(--font-ui-small);
+}
+
+.mnb-panel h4 {
+	margin: 0;
+	font-size: var(--font-smallest);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--text-faint);
+}
+
+.mnb-panel-note {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.mnb-panel-acts {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.mnb-panel-acts button {
+	justify-content: flex-start;
+	text-align: left;
+}
+
+.mnb-panel-crumbs {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.mnb-panel-depth-1 {
+	padding-left: 14px;
+}
+
+.mnb-panel-depth-2 {
+	padding-left: 28px;
+}
+
+.mnb-panel-recent summary {
+	cursor: pointer;
+	color: var(--text-muted);
+}
+
+.is-mobile .mnb-panel button,
+.is-mobile .mnb-panel-recent summary {
+	min-height: 44px;
+}
