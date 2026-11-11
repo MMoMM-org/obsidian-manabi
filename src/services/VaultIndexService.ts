@@ -5,6 +5,8 @@
  * vault `rename` and `create`, and publishes the merged diff of each 250 ms
  * window to subscribers. Never reads note text (SDD Quality Requirements).
  * Add it with `plugin.addChild(...)` so unload stops the build and the events.
+ * Single-use: after `unload()` a second `load()` does not rebuild; create a
+ * new service instead.
  */
 
 import { Component, TFile, debounce, getAllTags, type App, type CachedMetadata, type TAbstractFile } from "obsidian";
@@ -78,7 +80,10 @@ export class VaultIndexService extends Component implements VaultIndex {
 		return this.stats;
 	}
 
-	/** Resolves once the build is complete (at once when it already is). */
+	/**
+	 * Resolves once the build is complete (at once when it already is). Never
+	 * resolves when the service is unloaded before the build finishes.
+	 */
 	whenReady(): Promise<void> {
 		return this.ready;
 	}

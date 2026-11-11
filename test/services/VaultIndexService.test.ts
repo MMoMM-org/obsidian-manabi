@@ -244,6 +244,29 @@ describe("VaultIndexService time-sliced build", () => {
 		expect(index.get("Kanji/k019.md")).toBeUndefined();
 		expect(count(index)).toBe(19);
 	});
+
+	it("reports each note once as added when events interleave with the build", async () => {
+		const app = makeApp({ files: kanjiNotes(20) });
+		const index = service(app, { now: steppingClock() });
+		const changes: IndexChange[] = [];
+		index.subscribe({}, (c) => changes.push(c));
+		await vi.advanceTimersToNextTimerAsync();
+		expect(index.get("Kanji/k015.md")).toBeUndefined();
+		expect(index.get("Kanji/k016.md")).toBeUndefined();
+
+		await app.vault.rename(file(app, "Kanji/k015.md"), "Kanji/renamed.md");
+		await app.vault.modify(file(app, "Kanji/k016.md"), noteText([kindTag(R, "kanji")], "reading: x\n"));
+		await app.vault.create("Kanji/new.md", noteText([kindTag(R, "kanji")]));
+		await built(index);
+
+		const expected = [...Object.keys(kanjiNotes(20)).filter((p) => p !== "Kanji/k015.md"), "Kanji/renamed.md", "Kanji/new.md"].sort();
+		expect(index.byKind("kanji").map((s) => s.path).sort()).toEqual(expected);
+		expect(count(index)).toBe(21);
+		expect(index.get("Kanji/k016.md")?.props).toEqual({ reading: "x" });
+		expect(changes.flatMap((c) => c.added.map((s) => s.path)).sort()).toEqual(expected);
+		expect(changes.flatMap((c) => c.changed)).toEqual([]);
+		expect(changes.flatMap((c) => c.removed)).toEqual([]);
+	});
 });
 
 describe("VaultIndexService incremental updates", () => {

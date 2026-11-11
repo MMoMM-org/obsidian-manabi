@@ -2,8 +2,9 @@
  * Merges the store's `IndexChange`s of one debounce window into a single net
  * diff per note (SDD ADR-3: diffed, debounced change events). A note keeps its
  * state from the start of the window (`base`) and its latest summary (`cur`);
- * `take` diffs the two, so a change that is undone within the window reports
- * nothing.
+ * `take` diffs the two, so an edit that is undone within the window reports
+ * nothing. A note deleted and re-created at the same path is two notes:
+ * reported as removed plus added.
  */
 
 import { nfc } from "../text";
