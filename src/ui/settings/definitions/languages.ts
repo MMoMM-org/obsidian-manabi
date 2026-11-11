@@ -13,8 +13,6 @@ function nativeOptions(current: string): Record<string, string> {
 	return options;
 }
 
-const SUGGESTIONS_HINT = "Applies to new notes.";
-
 function translateMissing(ctx: SettingsContext): boolean {
 	return !ctx.deps.translate.isAvailable();
 }
@@ -22,7 +20,7 @@ function translateMissing(ctx: SettingsContext): boolean {
 function suggestionItem(ctx: SettingsContext, name: string, key: "translate.english" | "translate.native", what: string): Row {
 	const desc = translateMissing(ctx)
 		? "Available when Translate is installed and configured."
-		: `Suggest ${what} through the Translate plugin. ${SUGGESTIONS_HINT}`;
+		: `Suggest ${what} through the Translate plugin. ${NEW_NOTES_HINT}`;
 	return { name, desc, control: { type: "toggle", key, disabled: () => translateMissing(ctx) } };
 }
 
@@ -46,7 +44,7 @@ export function languageItems(ctx: SettingsContext): Item[] {
 					desc: NEW_NOTES_HINT,
 					control: { type: "dropdown", key: "languages.native", options: nativeOptions(ctx.settings().languages.native) },
 				},
-				{ name: "English", desc: "Show English meaning fields.", control: { type: "toggle", key: "languages.english" } },
+				{ name: "English", desc: `Show English meaning fields. ${NEW_NOTES_HINT}`, control: { type: "toggle", key: "languages.english" } },
 				{
 					name: "Native description first",
 					desc: `Use the native-language meaning as the note description when both exist. ${NEW_NOTES_HINT}`,

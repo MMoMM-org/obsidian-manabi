@@ -10,14 +10,17 @@ import { BUNDLE_URL_ALLOWLIST } from "../../helpers/staticGuards";
 import { descOf, isDisabled, LANGUAGE_HINT, openTab, RELOAD_HINT, typeInto } from "./harness";
 
 describe("SettingsTab languages and translation", () => {
-	it.each(["Native language", "Native description first"])("AC-17.2 %s states that it applies to new notes only", async (name) => {
-		const h = await openTab({ plugins: { translate: true } });
-		expect(descOf(h.row(name))).toContain(LANGUAGE_HINT);
-	});
+	it.each(["Native language", "English", "Native description first", "English suggestions", "Native-language suggestions"])(
+		"AC-17.2 %s states that it applies to new notes only",
+		async (name) => {
+			const h = await openTab({ plugins: { translate: true } });
+			expect(descOf(h.row(name))).toContain(LANGUAGE_HINT);
+		},
+	);
 
-	it.each(["English suggestions", "Native-language suggestions"])("AC-17.2 %s states that it applies to new notes", async (name) => {
-		const h = await openTab({ plugins: { translate: true } });
-		expect(descOf(h.row(name))).toContain("Applies to new notes.");
+	it("AC-17.2 the English toggle shows English meaning fields for new notes", async () => {
+		const h = await openTab();
+		expect(descOf(h.row("English"))).toBe(`Show English meaning fields. ${LANGUAGE_HINT}`);
 	});
 
 	it("AC-17.3 disables translation suggestions without Translate and links to its plugin page", async () => {
