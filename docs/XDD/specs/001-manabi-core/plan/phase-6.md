@@ -22,7 +22,7 @@ phase: 6
 - ADR-3: NFC + Latin lowercase per character, offsets exact.
 
 **Dependencies**:
-- Phase 4 (VaultIndexService, PluginShim). Uses `core/linker/*` from T2.9. May run in parallel with Phase 5.
+- Phase 4 (VaultIndexService, PluginShim). Uses `core/linker/*` from T2.9. Phases 5 and 6 run sequentially (5, then 6) by decision 2026-11-11.
 
 ---
 

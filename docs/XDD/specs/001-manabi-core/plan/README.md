@@ -149,7 +149,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
-Dependencies: 1 → 2 → 3 → 4 → {5, 6} → 7. Phases 5 and 6 may run in parallel.
+Dependencies: 1 → 2 → 3 → 4 → 5 → 6 → 7. Phases 5 and 6 run sequentially (5, then 6) by decision 2026-11-11.
 
 - [x] [Phase 1: Foundation and tooling](phase-1.md)
 - [x] [Phase 2: Pure core](phase-2.md)

@@ -198,7 +198,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a chapter is created from a book whose next chapter number is N, Then the number defaults to N, the title previews as `<book code>C<NN> - <title>`, and afterwards the book's next chapter number is the highest existing number plus one.
   - [ ] Given the user enters a chapter number that already exists in that book, Then a duplicate warning with "Create anyway" is shown.
   - [ ] Given an exercise, Then the chapter list only contains chapters of the chosen book, and the exercise is tagged with its book and chapter.
-  - [ ] Given the book has banner settings, When a chapter or exercise is created, Then every banner setting is copied to it.
+  - [ ] Given the book has properties whose names start with one of the configured prefixes (setting “Copy book properties”, default `banner`, `icon`), When a chapter or exercise is created, Then those properties are copied to it.
 
 #### Feature 7: Romaji
 - **User Story:** As a learner, I want romaji generated correctly so that I do not have to type or correct it.
@@ -249,7 +249,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a verb, Then the forms section shows masu, te, ta, nai, ba and volitional; given an adjective, it shows the 9 adjective forms (plain/polite × present/past × affirmative/negative, plus adverb form); every form is labelled with its English expression and its Japanese form name or pattern (e.g. "Polite present · ます形 masu-form", "Present negative, plain · 〜くない"); otherwise no forms section is shown.
   - [ ] Given a form field, Then several variants can be entered, separated by commas.
   - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line when the user ticked "Also update flashcard line".
-  - [ ] Given the user changes the vocab type, Then the type tag changes and the user is asked whether to keep forms that no longer apply.
+  - [ ] Given the user changes the vocab type, Then the type tag changes and a banner inside the form (not a dialog) asks whether to keep forms that no longer apply.
   - [ ] Given the note changed after the form was opened, When the user saves, Then they choose between Overwrite and Reload.
 
 #### Feature 12: Example sentences
@@ -262,7 +262,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 #### Feature 13: Views inside notes
 - **User Story:** As a learner, I want my notes to show related information automatically so that books, chapters and words stay up to date without manual lists.
 - **Acceptance Criteria:**
-  - [ ] Given the views vocab card, word forms, chapters of a book, notes of a chapter, notes of a collection and verbs by type, Then each shows current data and updates after related notes change without reopening the note.
+  - [ ] Given the views vocab card, word forms, chapters of a book, notes of a chapter, notes of a collection (in a collection note: its notes; in a book note: the book's collections with their note counts) and verbs by type, Then each shows current data and updates after related notes change without reopening the note.
   - [ ] Given a view has nothing to show, Then it shows an empty-state message with the matching action button (e.g. "No chapters yet — Add chapter").
   - [ ] Given a view refers to a note that no longer exists, Then it states which note is missing and still shows the rest.
   - [ ] Given a view cannot be rendered because of invalid data, Then an error message appears inside that view only and the rest of the note works.
@@ -272,7 +272,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 #### Feature 14: Home dashboard and side panel
 - **User Story:** As a learner, I want a home note and a side panel that show where I am so that I can pick up studying quickly.
 - **Acceptance Criteria:**
-  - [ ] Given Manabi notes exist, Then the home view shows counts per note type, recently changed study notes (newest first) and the chapter worked on last.
+  - [ ] Given Manabi notes exist, Then the home view shows counts for each of the 8 note types (vocab, kanji, grammar, collections, books, chapters, exercises, notes), recently changed study notes (newest first) and the chapter worked on last.
   - [ ] Given no Manabi notes exist, Then the home view shows a welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the Manabi guide (opens a webpage), and this welcome disappears once a Manabi note exists.
   - [ ] Given the vault is not initialised, Then the home view offers "Initialize vault".
   - [ ] Given the user opens the Manabi side panel (command), Then it shows, when the active note is a Manabi note, actions for it first, then where it belongs (book › chapter › note), its direct neighbours (previous/next chapter or note in the same chapter, related kanji and collections) (actions e.g. add vocab to this chapter, edit this vocab); below that "Continue with" (last chapter) and the recent notes, collapsed by default; counts per note type appear only on the home view.
@@ -294,14 +294,14 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a plugin update ships newer default templates, Then exactly one notice per plugin version suggests checking for template updates, and this notice can be switched off.
   - [ ] Given a template is provably unchanged since Manabi wrote it and a newer default exists, When the user chooses Update, Then it is replaced in place.
   - [ ] Given a template was edited by the user and a newer default exists, Then it is never overwritten; the user can save the new default next to it, view the differences, or skip; the update dialog lists every template with a pending update to choose from, and the differences can be scrolled.
-  - [ ] Given the user skipped an update, Then the same update is not offered again.
+  - [ ] Given the user skipped an update or saved the new default next to the template, Then the same bundled version is not offered again; a newer version is.
   - [ ] Given a template is missing, Then the update check offers to restore it.
 
 #### Feature 17: Settings
 - **User Story:** As a learner or customiser, I want to configure languages, flashcards, folders and display in one place so that the plugin fits my study setup.
 - **Acceptance Criteria:**
-  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, romaji-to-kana typing help on/off, flashcards on/off and direction and tag (or follow Spaced Repetition's settings), automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons (text, emoji or a one-line image embed), example-sentence line order, book properties copied to new chapters and exercises (by name prefix), ribbon icon, template update notices.
-  - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed.
+  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, romaji-to-kana typing help on/off, flashcards on/off and direction and tag (or follow Spaced Repetition's settings), automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder (a role in the folder list), open-after-create behaviour, language icons (text, emoji or a one-line image embed), example-sentence line order, book properties copied to new chapters and exercises (by name prefix), ribbon icon, template update notices; a change of tag root or template folder takes effect after reloading Manabi or restarting Obsidian, and the settings say so.
+  - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed; the English toggle and both translation-suggestion toggles each say “Applies to new notes; existing notes are not changed.”
   - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation and a link to the Translate plugin's community page.
   - [ ] Given default folder names, Then they are the Japanese names of the source vault (e.g. `語彙 - ごい (Vocabulary)`), each renamable.
   - [ ] Given settings are searched in Obsidian's settings search, Then Manabi's settings are found.

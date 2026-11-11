@@ -35,7 +35,7 @@ Delivers the eight note kinds and the sentence form as declarative definitions, 
 - [x] **T3.1 Kind types, registry and context** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Internal API Changes]`; `[ref: SDD/Data Storage Changes]` (classification rules)
-  2. Test: `classify` picks the kind from kind tags under the configured root only; context tags (`R/book/<code>`) never classify; template-folder paths and `*.new.md` return null; context inheritance adds `R/book/<code>` and `R/chapter/<code>`; banner copy takes every key matching `bannerPrefixes`; shared title/description/translation fields honour language settings
+  2. Test: `classify` picks the kind from kind tags under the configured root only; context tags (`R/book/<code>`) never classify; template-folder paths and `*.new.md` return null; context inheritance adds `R/book/<code>` and `R/chapter/<code>`; banner copy takes every key matching `copyBookProperties`; shared title/description/translation fields honour language settings
   3. Implement: `src/kinds/types.ts` (`NoteKind`, `FormSpec` only; field types from `core/types.ts`), `registry.ts`, `shared.ts`, `context.ts`
   4. Validate: unit tests
   5. Success: context pre-fill and tags `[ref: PRD/AC-2.7]`; banner copy `[ref: PRD/AC-6.7]`; hidden disabled translation fields `[ref: PRD/AC-8.5]`; romaji fields hidden when disabled `[ref: PRD/AC-7.6]`

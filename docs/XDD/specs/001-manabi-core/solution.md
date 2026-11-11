@@ -319,9 +319,10 @@ graph LR
 │   │   ├── flashcard.ts               # buildCardLine / replaceCardLine only (no parser), keep <!--SR:…-->; CardReplaceResult
 │   │   ├── sentence.ts                # example-sentence lines (order, icons; reading line uses the fixed icon あ, READING_ICON)
 │   │   ├── overview.ts                # counts, recent notes, last chapter = newest study note with a chapter tag (home + side panel)
+│   │   ├── place.ts                   # where a note belongs (book › chapter › note), chapter members, neighbours, related kanji/collections (side panel)
 │   │   ├── settings.ts                # ManabiData/Settings types, defaults, migrate()
 │   │   ├── init.ts                    # planInit / InitPlanner: pure first-run preview (create / keep / conflict)
-│   │   ├── schema.ts                  # tag root, tag/property names, tag builders, slug + tag-root validation (single source of truth)
+│   │   ├── schema.ts                  # tag root, tag/property names, tag builders, `tagCode` (the single tag-code parser), slug + tag-root validation (single source of truth)
 │   │   ├── yaml.ts                    # Yaml port interface (impl injected: parseYaml/stringifyYaml)
 │   │   ├── form/store.ts              # createFormStore: values, provenance, facts, errors, derivations; timers via injected `schedule` (popout-safe)
 │   │   ├── form/draft.ts              # parseDraft: a restored FormDraft only if v1, same spec/mode/target, well-typed values and provenance; else null
@@ -341,16 +342,17 @@ graph LR
 │   │   ├── types.ts                   # NoteKind, FormSpec (field types come from core/types.ts)
 │   │   ├── registry.ts                # all kinds + classify(tags, props, root)
 │   │   ├── shared.ts                  # title/description/translation field factories
-│   │   ├── context.ts                 # context inheritance (book/chapter tags, banner copy)
+│   │   ├── context.ts                 # context inheritance (book/chapter tags; copies book properties matching the `copyBookProperties` prefixes)
 │   │   ├── systemKeys.ts              # system-key and card-line helpers shared by NoteCreator and NoteEditor
 │   │   ├── vocab.ts kanji.ts grammar.ts collection.ts note.ts book.ts chapter.ts exercise.ts
 │   │   └── sentence-form.ts           # FormSpec (not a NoteKind) for "Add example sentence"
 │   ├── services/                      # NEW: Obsidian-side orchestration
 │   │   ├── NoteCreator.ts             # validate → plan → preflight → ordered write → rollback
 │   │   ├── NoteEditor.ts              # frontmatter edits, handsoff guard, conflict guard, card line, sentence insert
-│   │   ├── TemplateStore.ts           # resolve/render/validate, status/update/restore, placeholder catalogue
+│   │   ├── TemplateStore.ts           # resolve/render/validate, status/update/restore
+│   │   ├── TemplateCatalogue.ts       # TEMPLATE_IDS, static placeholder catalogue (description, example, sample value) and auto-added properties
 │   │   ├── Initializer.ts             # first run, preview, apply, report
-│   │   ├── Linker.ts                  # trie from index, CM6 extension, reading post-processor
+│   │   ├── Linker.ts                  # trie from index, CM6 extension, reading post-processor (Phase 6)
 │   │   ├── VaultIndexService.ts       # time-sliced build, events, debounce, subscriptions
 │   │   └── FolderRoles.ts             # role → folder, NFC compare, folder rename (F20)
 │   ├── adapters/                      # NEW: the only files that touch app.plugins
@@ -358,17 +360,36 @@ graph LR
 │   │   ├── TranslateAdapter.ts        # translate with timeout → {ok, value} | {ok:false, reason}
 │   │   └── SrSettings.ts              # separators + flashcard tag with fallbacks
 │   ├── ui/                            # NEW
-│   │   ├── forms/FormView.ts          # ItemView in main-area tab; draft in view state
+│   │   ├── forms/FormView.ts          # ItemView in main-area tab; draft in view state; FORM_VIEW_TYPE, FormTarget, FormViewState, openForm
+│   │   ├── forms/session.ts           # FormSession: one open form (store, view flags, kanji toggles, banners, submit); FormServices, FormFlags
+│   │   ├── forms/submit.ts            # submit flow: create via NoteCreator, save via NoteEditor, insert an example sentence
+│   │   ├── forms/banners.ts           # in-form banners (duplicate, template error, write failed, index loading, conflict Overwrite/Reload, handsoff, type change keep-forms)
+│   │   ├── forms/duplicates.ts        # advisory duplicate check and planned save path (the binding check is NoteCreator's preflight)
+│   │   ├── forms/prefetch.ts          # kanji companion meanings prefetched for ticked toggles, once per character per form
 │   │   ├── forms/render.ts            # FieldDef → DOM widgets (text, textarea, segmented, combobox, multi, toggle, readonly)
 │   │   ├── forms/input-guard.ts       # composition tracking wired to submit-guard
-│   │   ├── SidePanelView.ts           # overview + active-note actions
-│   │   ├── views/                     # code-block renderers (MarkdownRenderChild)
-│   │   │   ├── VocabCard.ts WordForms.ts BookChapters.ts ChapterNotes.ts CollectionNotes.ts VerbList.ts Actions.ts Home.ts
+│   │   ├── SidePanelView.ts           # SIDE_PANEL_VIEW_TYPE: actions, place, neighbours, related, "New Manabi note…", Continue with, Recent (no counts)
+│   │   ├── views/                     # code-block renderers: each view is a `BlockDef`, run by one shared `ManabiBlockChild` (MarkdownRenderChild)
+│   │   │   ├── block.ts               # ManabiBlockChild, BlockDef, BlockView, ViewDeps, ViewActions, HomeServices, ViewIndex
+│   │   │   ├── registry.ts            # CODE_BLOCKS + registerCodeBlocks (wired in T7.1)
+│   │   │   ├── formActions.ts         # createFormActions: Edit / Add buttons on top of openForm (host book or chapter as locked context)
+│   │   │   ├── VocabCard.ts WordForms.ts BookChapters.ts ChapterNotes.ts CollectionNotes.ts VerbList.ts Actions.ts
+│   │   │   ├── Home.ts                # `manabi-home`: 8 counts, Continue with, recent, welcome, Initialize banner
 │   │   │   └── shared.ts              # internal-link element, empty/missing/error states, row cap
-│   │   ├── modals/ TypePicker.ts SetupModal.ts (incl. folder-names step) InitPreview.ts InitReport.ts TemplateDiff.ts RollbackReport.ts Confirm.ts
+│   │   ├── modals/ TypePicker.ts SetupModal.ts (incl. folder-names step) InitPreview.ts InitReport.ts RollbackReport.ts
+│   │   ├── modals/TemplateDiff.ts     # TemplateUpdateModal + renderDiff
+│   │   ├── modals/PlaceholderPicker.ts # "Insert placeholder" picker (AC-21.1)
+│   │   ├── modals/shared.ts           # button row helpers shared by the modals
 │   │   ├── settings/SettingsTab.ts    # MOVE from src/settings/ + extend (minimal declarative tab since T1.1)
 │   │   ├── settings/HeaderSection.ts  # MOVE from src/settings/ (render item)
-│   │   └── commands.ts                # commands, ribbon, file/editor menus
+│   │   ├── settings/context.ts        # SettingsTabDeps, SettingsContext, hint texts and DOM helpers shared by the definitions
+│   │   ├── settings/definitions/*.ts  # declarative groups: languages, romaji, flashcards, linking, folders, notes, display; templates page
+│   │   ├── settings/settingPath.ts    # dotted setting keys; reads and checked writes (same rules as `migrate`)
+│   │   ├── settings/links.ts          # community plugin page URLs (bundle URL allowlist)
+│   │   ├── settings/FolderChangeModal.ts # "Change folder" dialog with the "Rename existing folder too" offer
+│   │   ├── suggest/FolderSuggest.ts   # folder suggester for text inputs (setup: role default + "New folder" rows)
+│   │   ├── suggest/FolderPickModal.ts # fuzzy picker over the vault's existing folders
+│   │   └── commands.ts                # registerCommands, registerMenus, registerRibbon (RibbonHandle.sync), openTypePicker, createAddExampleSentence
 │   ├── assets/templates/*.md          # NEW: bundled default templates (one per kind + home)
 │   ├── types/assets.d.ts              # MODIFY: declare module "*.md"
 │   └── types/index.ts                 # DELETE: replaced by core/settings.ts
@@ -432,8 +453,8 @@ No database. Two stores: **notes in the vault** (schema below) and **`data.json`
 | collection | `R/collection` | `R/collection/<code>` (own), inherited | `collection_code`, `description`, `created` |
 | note (own) | `R/note` or `R/note/<sub>` | inherited | `description`, `aliases`, `created` |
 | book | `R/book` | `R/book/<code>` (own) | `book_code`, `book_name`, `book_family`, `book_type` (`study\|work\|utility`), `book_level`, `next_chapter` (number), `description`, `banner*`, `created` |
-| chapter | `R/chapter` | `R/book/<code>`, `R/chapter/<code>` (own) | `book` (`"[[…]]"`), `book_code`, `chapter_no` (number), `chapter_code`, `description`, `aliases`, copied `banner*`, `created` |
-| exercise | `R/exercise` | `R/book/<code>`, `R/chapter/<code>` | `chapter` (`"[[…]]"`), `book_code`, `chapter_code`, `description`, `aliases`, copied `banner*`, `created` |
+| chapter | `R/chapter` | `R/book/<code>`, `R/chapter/<code>` (own) | `book` (`"[[…]]"`), `book_code`, `chapter_no` (number), `chapter_code`, `description`, `aliases`, copied book properties (default `banner*`, `icon*`), `created` |
+| exercise | `R/exercise` | `R/book/<code>`, `R/chapter/<code>` | `chapter` (`"[[…]]"`), `book_code`, `chapter_code`, `description`, `aliases`, copied book properties (default `banner*`, `icon*`), `created` |
 
 Other tags written: `linker-include` on vocab, kanji, grammar (Virtual Linker compatibility, AC-10.7); the flashcard tag (`ankikaado` or SR's) on vocab/kanji when flashcards are on. Other tags read: `handsoff` (`HANDSOFF_TAG`, set by the user, never written by Manabi) marks a note Manabi never writes to (AC-10.9); it sets `NoteSummary.handsoff`. Display labels: `verb_class` shows "Godan (u-verb)", "Ichidan (ru-verb)", "Irregular (suru/kuru)", "Unknown". Forms with one value are written as a scalar, several as a list; readers accept both. `reading` (when it differs from the title), `kanji_form` values and all `forms_*` values are contributed to `aliases`.
 
@@ -509,7 +530,7 @@ interface FieldBase {
   derive?: Derivation; out?: Output;
 }
 type FieldDef =
-  | (FieldBase & { type: "text" | "textarea" })
+  | (FieldBase & { type: "text" | "textarea"; widget?: "reading-rows" })   // reading-rows: kanji readings as rows writing the same text format (T5.8)
   | (FieldBase & { type: "segmented"; options: Opt[]; remember?: keyof ManabiData["ui"] })
   | (FieldBase & { type: "combobox"; suggest: (s: FormState, ix: IndexReader) => string[]; allowNew: boolean;
       display?: (value: string, ix: IndexReader) => string;  // shown text for a stored value (verb class label, "Genki Vol 1 · GenSV1"); the value itself when absent
@@ -534,7 +555,7 @@ interface NoteKind extends FormSpec {
   kindTags: (v: Record<string, Value | undefined>, root: string) => string[];
   folder: { role: FolderRole; sub?: (v: Record<string, Value | undefined>, ctx: ContextNote | null, settings: Settings) => string };
   filename: (v: Record<string, Value | undefined>) => string;
-  context: { inherit: boolean; require?: "book" | "chapter"; copyBanner?: boolean };
+  context: { inherit: boolean; require?: "book" | "chapter"; copyBanner?: boolean };   // copyBanner: copy the book properties matching the `copyBookProperties` prefixes
   duplicate: (v: Record<string, Value | undefined>) => DupKey[];
   flashcard?: (v: Record<string, Value | undefined>, settings: Settings) => { front: string; back: string } | null;
   computed?: (v: Record<string, Value | undefined>, ctx: ContextNote | null) => Record<string, Value>; // wins over a field's out.property (strokes, chapter_no as numbers)
@@ -563,7 +584,7 @@ interface NoteEditor {
   insertSentence(editor: Editor, lines: string[]): void;
 }
 interface TemplateStore {
-  resolve(id: TemplateId): Promise<{ text: string; source: "vault" | "bundled" }>;
+  resolve(id: TemplateId, opts?: { useDefault?: boolean; notify?: boolean }): Promise<ResolvedTemplate>;   // ResolvedTemplate = { text; source: "vault" | "bundled"; path }
   render(id: TemplateId, kind: NoteKind | null, values: Record<string, Value>, root: string, opts?: RenderOptions): Promise<RenderResult>;
   // RenderOptions = { useDefault?, notify?, systemKeys? }: render injects kind-derived keys only (kind tags, out.tag, out.property, contributed aliases);
   // context tags, computed values, banners and the card tag come from the caller via `systemKeys`; `{{card_line}}`, `{{created}}` are caller values.
@@ -590,6 +611,37 @@ interface VaultIndex {
   chaptersOf(bookCode: string): NoteSummary[];                // sorted by chapter_no
   subscribe(filter: { kinds?: KindId[]; tags?: string[]; paths?: string[] }, cb: (c: IndexChange) => void): () => void;
 }
+interface VaultIndexService extends VaultIndex {
+  whenReady(): Promise<void>;              // resolves once the build is complete; never after unload
+  readonly lastBuild: BuildStats | null;   // { notes, slices, longestSliceMs, durationMs }; null while building
+}
+type ViewIndex = IndexReader & Pick<VaultIndex, "subscribe"> & { whenReady(): Promise<void> };   // ui/views/block.ts
+interface Initializer {
+  onSetup: (() => void) | null; onInitialize: (() => void) | null;   // set by the UI layer
+  decideFirstRun(): FirstRunDecision;                    // "setup-modal" | "notice" | "none"; reads only
+  checkFirstRun(): Promise<FirstRunDecision>;            // saves initState "dismissed" before the offer shows
+  saveFolderNames(names: Readonly<Record<FolderRole, string>>): Promise<{ ok: true } | { ok: false; errors: Partial<Record<FolderRole, ManabiError>> }>;
+                                                         // all names validated first; a failed save restores the previous names and rethrows
+  plan(): { ok: true; plan: InitPlan } | { ok: false; role: FolderRole; error: ManabiError };
+  apply(plan: InitPlan): Promise<InitReport>;            // InitReport = { created, kept, conflicts, failed, nothingToDo }
+}
+
+// ui/forms (FormView.ts, session.ts)
+const FORM_VIEW_TYPE = "manabi-form";
+type FormTarget =
+  | { mode: "create"; kind: KindId; context: ContextNote | null; prefill?: Record<string, Value> }
+  | { mode: "edit"; path: string }
+  | ({ mode: "sentence"; path: string; text: string } & EditorRange);   // EditorRange = { from, to: { line, ch } }
+interface FormViewState { target: FormTarget; draft?: unknown }
+interface FormServices {
+  app: App; settings: () => Settings; data: () => ManabiData; saveData: () => Promise<void>;
+  kinds: Pick<KindRegistry, "get">; index: IndexReader & { whenReady: () => Promise<void> };
+  creator: Pick<NoteCreator, "create">; editor: Pick<NoteEditor, "open" | "save" | "insertSentence">;
+  folders: Pick<FolderRoles, "resolve" | "findEntry">; translate: TranslateAdapter;
+  schedule?: Schedule;   // form-store timers; default: the active window's timers (popout-safe)
+}
+function openForm(services: FormServices, target: FormTarget): Promise<FormView | null>;   // new main-area tab; an edit form reuses the tab editing the same note; null when nothing opened
+interface FormFlags { locked: string[]; touched: string[]; needsDupAck: boolean; plannedPath: string | null }   // view-only flags, not in the core store
 interface NoteSummary {
   path: string; kind: KindId | null; title: string; mtime: number; handsoff: boolean;
   tags: string[]; aliases: string[]; props: Readonly<Record<string, unknown>>; // whitelist from kinds' out.property
@@ -633,11 +685,11 @@ Property validation after rendering (`template-property`): `tags` and `aliases` 
 
 | Block | Host | Shows |
 |---|---|---|
-| `manabi-vocab` | vocab | vocab card (reading, romaji, meanings, class) + Edit button |
+| `manabi-vocab` | vocab | vocab card (reading, romaji, meanings, class) + Edit and "Add example sentence" buttons |
 | `manabi-forms` | vocab | verb or adjective forms |
 | `manabi-chapters` | book | chapters of the book (ordered by `chapter_no`) |
-| `manabi-chapter-notes` | chapter | notes tagged `R/chapter/<code>` grouped by kind |
-| `manabi-collection` | collection | notes tagged `R/collection/<code>` |
+| `manabi-chapter-notes` | chapter | notes tagged `R/chapter/<code>` grouped by kind; names a missing book and missing linked notes |
+| `manabi-collection` | collection or book | collection note: notes tagged `R/collection/<code>`; book note: the book's collections with their note counts |
 | `manabi-verbs` | any; source `godan`/`ichidan`/`irregular` | verbs of that class |
 | `manabi-actions` | book or chapter | add buttons per PRD AC-13.6 |
 | `manabi-home` | home note | counts, recent notes, last chapter, welcome / initialise |
@@ -911,7 +963,7 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 
 **Information Architecture:**
 - Navigation: entry points = commands, one ribbon icon (type picker), folder context menu "New Manabi note here", editor selection menu, `manabi-actions` blocks, side panel actions, home view buttons.
-- Content Organization: form tab = title row, main group, collapsible "More" (advanced) group, sticky action bar (Cancel / Create). Side panel = overview (counts, recent, last chapter) + "This note" actions.
+- Content Organization: form tab = title row, main group, collapsible "More" (advanced) group, sticky action bar (Cancel / Create). Side panel = for the active Manabi note its actions, place (book › chapter › note), neighbours and related notes; then "New Manabi note…", "Continue with" (last chapter) and Recent (collapsed). No counts; counts are only on Home.
 - User Flows: see Runtime View; first run and template updates below.
 
 **Mockups (ADR-15):** `mockups/index.html` in the spec directory is the approved look for every surface and state below; the wireframe in this section is a summary of it.
@@ -1186,8 +1238,8 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-11.2 THE SYSTEM SHALL show 6 verb forms for verbs, 9 adjective forms for adjectives, each labelled with English expression + Japanese form name or pattern (labels as in the mockup), and no forms group otherwise.
 - [ ] AC-11.3 THE SYSTEM SHALL accept comma-separated variants in each form field.
 - [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only the note's frontmatter and, when the title changed, its file name (links updated; a name collision writes nothing), plus the card line only if "Also update flashcard line" is ticked.
-- [ ] AC-11.5 WHEN the vocab type changes, THE SYSTEM SHALL swap the kind tag and ask whether to keep forms that no longer apply.
-- [ ] AC-11.6 IF a managed field changed since the form opened, THEN THE SYSTEM SHALL not write and offer Overwrite / Reload.
+- [ ] AC-11.5 WHEN the vocab type changes, THE SYSTEM SHALL swap the kind tag and ask in a banner inside the form (not a dialog) whether to keep forms that no longer apply.
+- [ ] AC-11.6 IF a managed field changed since the form opened, THEN THE SYSTEM SHALL not write and offer Overwrite / Reload in a banner inside the form.
 
 **F12 Example sentences [kinds/sentence-form, NoteEditor]**
 - [ ] AC-12.1 WHEN "Add example sentence" runs, THE SYSTEM SHALL open the sentence form pre-filled with the selection, with native/English (suggested) and romaji, all editable.
@@ -1195,7 +1247,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-12.3 IF the sentence contains kanji, THEN THE SYSTEM SHALL not romanise it and ask for an optional kana reading.
 
 **F13 Views [ui/views, VaultIndex]**
-- [ ] AC-13.1 THE SYSTEM SHALL render the eight `manabi-*` blocks from the index and re-render them after affected changes without reopening the note.
+- [ ] AC-13.1 THE SYSTEM SHALL render the eight `manabi-*` blocks from the index and re-render them after affected changes without reopening the note; `manabi-collection` lists the collection's notes in a collection note and the book's collections with their note counts in a book note.
 - [ ] AC-13.2 IF a view has no data, THEN THE SYSTEM SHALL show an empty state with the matching action button.
 - [ ] AC-13.3 IF a referenced note is missing, THEN THE SYSTEM SHALL name it and render the rest.
 - [ ] AC-13.4 IF a view fails to render, THEN THE SYSTEM SHALL show the error inside that block only.
@@ -1203,7 +1255,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-13.6 THE SYSTEM SHALL render `manabi-actions` with book actions (chapter, collection, note, vocab) or chapter actions (vocab, grammar, exercise, collection, note).
 
 **F14 Home and side panel [core/overview, ui/views/Home, SidePanelView]**
-- [ ] AC-14.1 THE SYSTEM SHALL show counts per kind, recently modified study notes (newest first, ≤ 10) and the last chapter (chapter tag of the most recently modified study note that has a chapter tag; a newer untagged note does not blank it).
+- [ ] AC-14.1 THE SYSTEM SHALL show counts for each of the 8 kinds (vocab, kanji, grammar, collections, books, chapters, exercises, notes), recently modified study notes (newest first, ≤ 10) and the last chapter (chapter tag of the most recently modified study note that has a chapter tag; a newer untagged note does not blank it).
 - [ ] AC-14.2 IF no Manabi note exists, THEN THE SYSTEM SHALL show the welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the guide (README on GitHub, opened in the browser), hidden once one exists.
 - [ ] AC-14.3 IF `initState` is not `done`, THEN THE SYSTEM SHALL offer "Initialize vault" in the home view.
 - [ ] AC-14.4 WHEN the side panel opens, THE SYSTEM SHALL show, for an active Manabi note, its actions first, then its place (book › chapter › note) and direct neighbours (previous/next by `chapter_no` or by order inside the chapter, related kanji/collections); then "Continue with" and a recent-notes list collapsed by default; no counts (those stay on the home view).
@@ -1221,13 +1273,13 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-16.1 WHERE template notices are on, THE SYSTEM SHALL show at most one notice per plugin version when an update is available.
 - [ ] AC-16.2 IF a template's canonical hash equals its written hash AND a newer default exists, THEN THE SYSTEM SHALL replace it in place on Update.
 - [ ] AC-16.3 IF a template was modified, THEN THE SYSTEM SHALL never overwrite it and offer Save next to it (`.new.md`) / View differences / Skip, in a dialog listing every pending template (selectable) with a scrollable diff.
-- [ ] AC-16.4 WHEN an update is skipped, THE SYSTEM SHALL not offer the same bundled hash again.
+- [ ] AC-16.4 WHEN an update is skipped or the new default is saved next to the template, THE SYSTEM SHALL not offer the same bundled hash again; a newer bundled hash is offered.
 - [ ] AC-16.5 IF a template is missing, THEN THE SYSTEM SHALL offer Restore in the update check.
 
 **F17 Settings [ui/settings]**
 - [ ] AC-17.1 THE SYSTEM SHALL provide the settings listed in `Settings` (including tag root, languages, romaji, translation, flashcards, linker, folders, book pattern, template folder (`folders.templates`), open behaviour, icons (text, emoji or a one-line image embed), sentence order, book properties copied to new chapters and exercises (by name prefix), notices, ribbon); tag root and template folder take effect after a reload.
-- [ ] AC-17.2 THE SYSTEM SHALL state on language and translation settings that they apply to new notes only.
-- [ ] AC-17.3 IF Translate is unavailable, THEN THE SYSTEM SHALL disable the translation settings with an explanation and a link to the Translate plugin's community page.
+- [ ] AC-17.2 THE SYSTEM SHALL state on language and translation settings that they apply to new notes only; the English toggle and both translation-suggestion toggles say "Applies to new notes; existing notes are not changed."
+- [ ] AC-17.3 IF Translate is unavailable (not installed, or installed but not configured), THEN THE SYSTEM SHALL disable the translation settings with an explanation and a link to the Translate plugin's community page.
 - [ ] AC-17.4 THE SYSTEM SHALL default folder names to the Japanese source-vault names, each renamable.
 - [ ] AC-17.5 THE SYSTEM SHALL expose all settings through `getSettingDefinitions()` so Obsidian's settings search finds them.
 - [ ] AC-17.6 THE SYSTEM SHALL use sentence case for all labels (lint).
