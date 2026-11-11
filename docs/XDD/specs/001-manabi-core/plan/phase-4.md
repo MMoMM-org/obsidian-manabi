@@ -56,7 +56,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: mock integration tests with generated NFD paths
   5. Success: encoding-independent names `[ref: PRD/AC-18.5]`; rename existing folder `[ref: PRD/AC-20.1]`; note placed in role folder `[ref: PRD/AC-2.9]`
 
-- [ ] **T4.4 TemplateStore and bundled templates** `[activity: integration]`
+- [x] **T4.4 TemplateStore and bundled templates** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-5]`, `[ref: SDD/ADR-8]`; `[ref: SDD/Complex Logic]` (status); `[ref: PRD/Feature 15, 16, 21]`; source vault templates (read-only) for layouts
   2. Test: vault template used when present, bundled default + restore notice otherwise; render produces valid frontmatter via `parseYaml`/`stringifyYaml`; property type violations abort with `template-property` (pin quoting of `no`, `null`, `~`, `1e3`, numeric titles; add quoting guard if needed); "Open template" / "Use default once" error path; Validate report per template; status list default / modified / update / missing; Update in place re-verifies inside `vault.process`; `.new.md`, diff, skip, restore; one notice per plugin version when updates exist and notices are on; placeholder catalogue per template; kanji template places readings before the first heading; SR card-pattern scan over every bundled template finds only the intended card line; render passes `BASE_PROPERTY_RULES` plus `pattern` rules built from core/codes (`BOOK_CODE_PATTERN` for `book_code`, `COLLECTION_CODE_PATTERN` for `collection_code`, a chapter-code pattern for `chapter_code`, added to core/codes); a rendered note with a bad `book_code` aborts with `template-property` and writes nothing
