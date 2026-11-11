@@ -21,6 +21,7 @@ import {
 	kindTag,
 	noteTag,
 	slug,
+	tagCode,
 	validateTagRoot,
 	vocabTag,
 } from "../../src/core/schema";
@@ -136,6 +137,18 @@ describe("tag builders", () => {
 		["japanese sub-tag", "文法 メモ", "jp/note/文法-メモ"],
 	])("noteTag: %s", (_name, sub, expected) => {
 		expect(noteTag("jp", sub)).toBe(expected);
+	});
+});
+
+describe("tagCode", () => {
+	it.each([
+		["the code of the first matching tag", ["jp/vocab/noun", "jp/chapter/gensv1c03", "jp/chapter/gensv1c04"], "gensv1c03"],
+		["matched and returned as a tag key (case, leading #)", ["#JP/Chapter/GenSV1C03"], "gensv1c03"],
+		["a bare prefix has no code and is skipped", ["jp/chapter/", "jp/chapter/gensv1c04"], "gensv1c04"],
+		["another root or segment", ["other/chapter/x", "jp/book/x", "jp/chapters/x"], null],
+		["no tags", [], null],
+	])("%s", (_name, tags, expected) => {
+		expect(tagCode(tags, "jp", "chapter")).toBe(expected);
 	});
 });
 

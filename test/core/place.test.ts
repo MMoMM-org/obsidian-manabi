@@ -76,6 +76,12 @@ describe("placeOf", () => {
 		expect([titleOf(place.book), titleOf(place.chapter)]).toEqual(["Gen", null]);
 	});
 
+	it("a bare chapter tag (no code) is no chapter, so the note falls back to its book tag", () => {
+		const index = indexOf([book("Gen"), chapter("Gen", 1), vocab("食べる", [`${R}/chapter/`, `${R}/book/gen`])]);
+		const place = placeOf(index, at(index, "Vocab/食べる.md"), R);
+		expect([titleOf(place.book), titleOf(place.chapter)]).toEqual(["Gen", null]);
+	});
+
 	it("stops at what exists: a missing chapter or book is null", () => {
 		const index = indexOf([chapter("Gen", 1), vocab("a", [ch("GenC09")]), vocab("b", [ch("GenC01")])]);
 		expect(placeOf(index, at(index, "Vocab/a.md"), R)).toEqual({ book: null, chapter: null });

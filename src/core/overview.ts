@@ -5,7 +5,7 @@
  * except the structural book and chapter notes.
  */
 
-import { KIND_IDS } from "./schema";
+import { KIND_IDS, tagCode } from "./schema";
 import type { KindId, NoteSummary } from "./types";
 
 export const RECENT_LIMIT = 10;
@@ -16,7 +16,7 @@ export interface Overview {
 	counts: Record<KindId, number>;
 	/** Study notes, newest first, at most RECENT_LIMIT. */
 	recent: NoteSummary[];
-	/** Code from the `R/chapter/<code>` tag, or null. */
+	/** Code from the `R/chapter/<code>` tag as a tag key (`tagCode`, as the side panel's place), or null. */
 	lastChapterCode: string | null;
 	/** The study note the last chapter comes from, or null. */
 	lastChapterNote: NoteSummary | null;
@@ -33,21 +33,15 @@ function newestFirst(a: NoteSummary, b: NoteSummary): number {
 	return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 }
 
-function chapterCodeOf(n: NoteSummary, prefix: string): string | null {
-	const tag = n.tags.find((t) => t.startsWith(prefix) && t.length > prefix.length);
-	return tag === undefined ? null : tag.slice(prefix.length);
-}
-
 export function buildOverview(notes: readonly NoteSummary[], tagRoot: string): Overview {
 	const counts = Object.fromEntries(KIND_IDS.map((k) => [k, 0])) as Record<KindId, number>;
 	for (const n of notes) if (n.kind !== null) counts[n.kind] += 1;
 
 	const study = notes.filter(isStudyNote).sort(newestFirst);
-	const prefix = `${tagRoot}/chapter/`;
 	let lastChapterCode: string | null = null;
 	let lastChapterNote: NoteSummary | null = null;
 	for (const n of study) {
-		lastChapterCode = chapterCodeOf(n, prefix);
+		lastChapterCode = tagCode(n.tags, tagRoot, "chapter");
 		if (lastChapterCode === null) continue;
 		lastChapterNote = n;
 		break;

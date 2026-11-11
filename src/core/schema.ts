@@ -110,6 +110,13 @@ export function noteTag(root: string, sub?: string): string {
 	return segment === "" ? kindTag(root, "note") : `${kindTag(root, "note")}/${segment}`;
 }
 
+/** The code of the first `<root>/<segment>/<code>` tag as a tag key (`tagKey`); null when none has a code. */
+export function tagCode(tags: readonly string[], root: string, segment: string): string | null {
+	const prefix = tagKey(`${root}/${segment}/`);
+	const tag = tags.map(tagKey).find((t) => t.startsWith(prefix) && t.length > prefix.length);
+	return tag === undefined ? null : tag.slice(prefix.length);
+}
+
 const SLUG_FORBIDDEN = /[#/\\:*?"<>|^[\]]/g;
 const WHITESPACE_RUN = /\s+/g;
 

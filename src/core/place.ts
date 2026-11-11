@@ -8,7 +8,7 @@
  */
 
 import { uniqueKanji } from "./kana";
-import { PROP, chapterTag } from "./schema";
+import { PROP, chapterTag, tagCode } from "./schema";
 import { tagKey } from "./text";
 import type { IndexReader, KindId, NoteSummary } from "./types";
 
@@ -33,13 +33,6 @@ function codeText(value: unknown): string | null {
 	return value.trim();
 }
 
-/** The code of the first `<root>/<segment>/<code>` tag, or null. */
-function tagCode(note: NoteSummary, root: string, segment: string): string | null {
-	const prefix = tagKey(`${root}/${segment}/`);
-	const tag = note.tags.map(tagKey).find((t) => t.startsWith(prefix) && t.length > prefix.length);
-	return tag === undefined ? null : tag.slice(prefix.length);
-}
-
 function bookOf(index: IndexReader, code: string | null): NoteSummary | null {
 	return code === null ? null : (index.bookByCode(code) ?? null);
 }
@@ -47,12 +40,12 @@ function bookOf(index: IndexReader, code: string | null): NoteSummary | null {
 export function placeOf(index: IndexReader, note: NoteSummary, root: string): Place {
 	if (note.kind === "book") return NO_PLACE;
 	if (note.kind === "chapter") return { book: bookOf(index, codeText(note.props[PROP.bookCode])), chapter: null };
-	const chapterCode = tagCode(note, root, "chapter");
+	const chapterCode = tagCode(note.tags, root, "chapter");
 	if (chapterCode !== null) {
 		const chapter = index.chapterByCode(chapterCode) ?? null;
 		return { book: chapter === null ? null : bookOf(index, codeText(chapter.props[PROP.bookCode])), chapter };
 	}
-	return { book: bookOf(index, tagCode(note, root, "book")), chapter: null };
+	return { book: bookOf(index, tagCode(note.tags, root, "book")), chapter: null };
 }
 
 function around(list: readonly NoteSummary[], note: NoteSummary): Neighbours {

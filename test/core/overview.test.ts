@@ -80,9 +80,15 @@ describe("buildOverview", () => {
 		expect(o.lastChapterCode).toBe("g1-l1");
 	});
 
+	it("last chapter matches the chapter tag as a tag key, as the side panel's place does", () => {
+		const o = buildOverview([note("vocab", 1, ["#Manabi/Chapter/G1-L1"])], ROOT);
+		expect(o.lastChapterCode).toBe("g1-l1");
+	});
+
 	it.each([
 		["no study note has a chapter tag", [note("vocab", 1, [`${ROOT}/vocab/noun`])]],
 		["chapter tag under another root", [note("vocab", 1, ["other/chapter/x"])]],
+		["the chapter tag has no code", [note("vocab", 1, [`${ROOT}/chapter/`])]],
 		["no notes", []],
 	])("last chapter is null when %s", (_name, notes) => {
 		expect(buildOverview(notes, ROOT).lastChapterCode).toBeNull();
