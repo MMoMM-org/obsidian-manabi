@@ -670,7 +670,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
   function home(s) {
     let inner;
     const guide = `<p class="help" style="margin:10px 0 0">Need more information? <a class="il">Read the Manabi guide ↗</a> (opens webpage)</p>`;
-    if (s === "welcome") inner = `<div class="callout"><div class="ct">ganbarou · がんばろう</div><p style="margin:0 0 10px">Welcome to Manabi. Start with one word or register your textbook.</p><div class="actbar"><span class="btn cta">Create your first vocab</span><span class="btn">Add a book</span></div>${guide}</div>`;
+    if (s === "welcome") inner = `<div class="callout"><div class="ct">ganbarou · がんばろう</div><p style="margin:0 0 10px">Welcome. Start with one word or register your textbook.</p><div class="actbar"><span class="btn cta">Create your first vocab</span><span class="btn">Add a book</span></div>${guide}</div>`;
     else if (s === "uninit") inner = `<div class="banner info"><p>Manabi has not set up its folders and templates in this vault yet.</p><span class="btn cta">Initialize vault</span></div>${guide}`;
     else inner = `<div class="cols"><div class="stat"><b>111</b><span>vocab</span></div><div class="stat"><b>12</b><span>kanji</span></div><div class="stat"><b>8</b><span>grammar</span></div><div class="stat"><b>7</b><span>collections</span></div><div class="stat"><b>3</b><span>books</span></div><div class="stat"><b>5</b><span>chapters</span></div><div class="stat"><b>4</b><span>exercises</span></div><div class="stat"><b>9</b><span>notes</span></div></div>
       <h2>Continue with</h2><p style="margin:0"><a class="il">GenSV1C01 - あいさつ</a> <span class="help">· last changed note: 食べる, today 09:12</span></p>
@@ -691,7 +691,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
       : "";
     const thisNote = ctx === "chapter" ? `<h4>This note · chapter</h4><div class="acts"><span class="btn">＋ Add vocab to GenSV1C01</span><span class="btn">＋ Add grammar</span><span class="btn">＋ Add exercise</span></div>${where}`
       : ctx === "vocab" ? `<h4>This note · vocab</h4><div class="acts"><span class="btn">✎ Edit vocab</span><span class="btn">＋ Add example sentence</span></div>${where}`
-      : ctx === "other" ? `<h4>This note</h4><p class="help" style="margin:0">Not a Manabi note.</p>` : "";
+      : ctx === "other" ? `<h4>This note</h4><p class="help" style="margin:0">This plugin does not manage this note.</p>` : "";
     const general = loading ? '<p class="help" style="margin:0">Loading index…</p>'
       : `<h4>Continue with</h4><a class="il">GenSV1C01 - あいさつ</a><div class="fold">▸ Recent (10)</div>`;
     return `<div class="sp">${loading ? "" : thisNote}<div class="acts"><span class="btn">＋ New Manabi note…</span></div>${general}</div>`;
