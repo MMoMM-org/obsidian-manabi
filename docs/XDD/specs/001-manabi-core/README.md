@@ -130,6 +130,7 @@
 | 2026-11-11 | `manabi-collection` has two host modes: in a collection note it lists the collection's notes; in a book note it lists the book's collections with their note counts (Book note mockup) | User decision; resolves the mockup/SDD mismatch |
 | 2026-11-11 | "Save new default next to it" also records the bundled version as skipped: the `.new.md` handles that version; the template is offered again only for a newer bundled version | T5.2 review: otherwise the next dialog offered it again and a second save hit `path-blocked` |
 | 2026-11-11 | T5.4 complete (in-note `manabi-*` blocks, `registerCodeBlocks` for T7.1; missing links from the host's unresolved links; re-render only on changed missing-link sets); follow-up: add a `manabi-collection` block to the bundled `book.md` template | Spec + code-quality review PASS |
+| 2026-11-11 | Home counts show all 8 note kinds (AC-14.1 "per note type"); mockup Home tiles extended with exercises and notes. Uninitialised vault: the Initialize banner comes first, then the normal content (welcome or overview). Guide link = repository URL (already allowlisted; unverifiable while the repo is private) | Orchestrator answers to the T5.5 plan |
 
 ## Context
 
