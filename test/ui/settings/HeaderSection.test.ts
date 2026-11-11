@@ -7,8 +7,8 @@
 
 import {describe, it, expect} from "vitest";
 import type {PluginManifest} from "obsidian";
-import {augmentEl} from "../__mocks__/obsidian";
-import {HeaderSection} from "../../src/settings/HeaderSection";
+import {augmentEl} from "../../__mocks__/obsidian";
+import {HeaderSection} from "../../../src/ui/settings/HeaderSection";
 
 function makeManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
 	return {
@@ -45,6 +45,6 @@ describe("HeaderSection", () => {
 
 		section.render(container);
 
-		expect(container.querySelector("img.mp-header-hanko")).toBeNull();
+		expect(container.querySelector("img.mnb-header-hanko")).toBeNull();
 	});
 });

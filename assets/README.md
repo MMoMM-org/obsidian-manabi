@@ -20,16 +20,16 @@ bundle.
 ## Plugin hanko (印, the seal)
 
 MiYo plugins ship a 144×144 PNG hanko at `manabi_hanko_144.png`,
-imported from `src/settings/HeaderSection.ts`. 144×144 is 2× HiDPI of the
+imported from `src/ui/settings/HeaderSection.ts`. 144×144 is 2× HiDPI of the
 72×72 rendered size and adds ~36 KB to `main.js`. Avoid the README-grade
 1024×1024 original — it bloats the bundle by ~1.4 MB.
 
 To wire up your hanko:
 
 1. Drop the PNG at `assets/manabi_hanko_144.png`.
-2. In `src/settings/HeaderSection.ts`, uncomment the `import hankoImageUrl …`
+2. In `src/ui/settings/HeaderSection.ts`, uncomment the `import hankoImageUrl …`
    line and remove the `const hankoImageUrl: string | null = null` fallback.
-3. Update the `HeaderSection` test in `test/settings/HeaderSection.test.ts`
+3. Update the `HeaderSection` test in `test/ui/settings/HeaderSection.test.ts`
    to assert the image element is rendered (mirror Kado's
    `renders the hanko image without a runtime asset resolver` test).
 

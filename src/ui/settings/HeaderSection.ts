@@ -31,7 +31,7 @@
  */
 
 import type {PluginManifest} from "obsidian";
-// import hankoImageUrl from "../../assets/manabi_hanko_144.png";
+// import hankoImageUrl from "../../../assets/manabi_hanko_144.png";
 const hankoImageUrl: string | null = null;
 
 interface HeaderSectionDeps {

@@ -2,7 +2,7 @@
 // processors that replace the old Templater/Dataview/Meta Bind scripts.
 import { Notice, Plugin } from "obsidian";
 import { type ManabiData, type Settings, defaultData, migrate } from "./core/settings";
-import { SettingsTab } from "./settings/SettingsTab";
+import { SettingsTab } from "./ui/settings/SettingsTab";
 
 export default class ManabiPlugin extends Plugin {
 	data: ManabiData = defaultData();

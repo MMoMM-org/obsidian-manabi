@@ -6,9 +6,9 @@
 
 import type { SettingDefinitionItem, SettingGroup } from "obsidian";
 import { describe, expect, it } from "vitest";
-import ManabiPlugin from "../../src/main";
-import { App, Setting, augmentEl } from "../__mocks__/obsidian";
-import { SettingsTab } from "../../src/settings/SettingsTab";
+import ManabiPlugin from "../../../src/main";
+import { App, Setting, augmentEl } from "../../__mocks__/obsidian";
+import { SettingsTab } from "../../../src/ui/settings/SettingsTab";
 
 function makeTab(): { tab: SettingsTab; plugin: ManabiPlugin } {
 	const plugin = new ManabiPlugin(new App() as never, {} as never);
