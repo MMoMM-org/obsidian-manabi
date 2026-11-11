@@ -538,8 +538,11 @@ type CreateResult =
   | { ok: true; files: TFile[]; warnings: string[] }
   | { ok: false; stage: "template" | "preflight" | "write"; error: ManabiError; leftovers: string[] };
 interface NoteEditor {
-  open(file: TFile): Promise<EditSession | { readOnly: "handsoff" }>;
-  save(session: EditSession, values: Record<string, Value | undefined>, opts: { updateCard: boolean; overwrite: boolean }):
+  open(file: TFile): Promise<OpenedNote | { readOnly: "handsoff"; values: Record<string, Value | undefined> }>;
+  // OpenedNote = EditSession & { kind: KindId; values } (form prefill keyed by field id). A changed title renames the file
+  // (collision → path-blocked); order frontmatter → rename → card line. A cache pre-check (inline #handsoff, no-op, conflict)
+  // runs before any write and is advisory; the processFrontMatter callback check stays authoritative.
+  save(session: OpenedNote, values: Record<string, Value | undefined>, opts: { updateCard: boolean; overwrite: boolean }):
     Promise<{ ok: true } | { ok: false; conflict: string[] } | { ok: false; error: ManabiError }>;
   insertSentence(editor: Editor, lines: string[]): void;
 }
