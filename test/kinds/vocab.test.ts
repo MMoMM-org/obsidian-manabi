@@ -229,15 +229,18 @@ describe("vocab romaji (Rule 1)", () => {
 describe("vocab classes", () => {
 	const verbClass = (kind: NoteKind) => fieldOf(kind, PROP.verbClass);
 
-	it("AC-3.4 offers the verb classes with display labels, Unknown last, only for verbs", () => {
+	it("AC-3.4 offers the verb classes as a dropdown (combobox without new text), Unknown last, only for verbs", () => {
 		const field = verbClass(vocabKind(english));
-		expect(field.type === "segmented" ? field.options : []).toEqual([
-			{ value: "godan", label: "Godan (u-verb)" },
-			{ value: "ichidan", label: "Ichidan (ru-verb)" },
-			{ value: "irregular", label: "Irregular (suru/kuru)" },
-			{ value: UNKNOWN_VERB_CLASS, label: "Unknown" },
-		]);
+		expect(field).toMatchObject({ type: "combobox", allowNew: false });
+		if (field.type !== "combobox") throw new Error("not a combobox");
 		const { store } = form();
+		const options = field.suggest(store.state(), emptyIndex);
+		expect(options.map((v) => [v, field.display?.(v, emptyIndex)])).toEqual([
+			["godan", "Godan (u-verb)"],
+			["ichidan", "Ichidan (ru-verb)"],
+			["irregular", "Irregular (suru/kuru)"],
+			[UNKNOWN_VERB_CLASS, "Unknown"],
+		]);
 		expect(store.flags(PROP.verbClass).visible).toBe(false);
 		store.set(VOCAB_TYPE_FIELD, "verb");
 		expect(store.flags(PROP.verbClass)).toMatchObject({ visible: true, required: false });

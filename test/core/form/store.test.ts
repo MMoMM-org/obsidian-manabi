@@ -303,6 +303,70 @@ describe("form store async derivations", () => {
 		expect(store.state().source.meaning).toBe("empty");
 	});
 
+	it("AC-8.3 flags a rejected request as failed and notifies listeners", async () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		expect(store.flags("meaning").failed).toBe(false);
+		store.set("title", "一");
+		let notified = 0;
+		store.subscribe(() => notified++);
+		calls.at(-1)!.reject(new Error("timeout"));
+		await flush();
+		expect(store.flags("meaning")).toMatchObject({ failed: true, pending: false, source: "empty" });
+		expect(notified).toBe(1);
+	});
+
+	it("clears failed when the next request starts and keeps it clear on success", async () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		store.set("title", "一");
+		calls.at(-1)!.reject(new Error("timeout"));
+		await flush();
+		store.set("title", "二");
+		expect(store.flags("meaning")).toMatchObject({ failed: false, pending: true });
+		calls.at(-1)!.resolve("two");
+		await flush();
+		expect(store.flags("meaning").failed).toBe(false);
+	});
+
+	it("clears failed on a user edit of the field", async () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		store.set("title", "一");
+		calls.at(-1)!.reject(new Error("timeout"));
+		await flush();
+		store.set("meaning", "one");
+		expect(store.flags("meaning").failed).toBe(false);
+	});
+
+	it("ignores the failure of a stale request", async () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		store.set("title", "一");
+		store.set("title", "二");
+		calls.at(-2)!.reject(new Error("timeout"));
+		await flush();
+		expect(store.flags("meaning")).toMatchObject({ failed: false, pending: true });
+	});
+
+	it("flags a synchronous throw from an async derive as failed", async () => {
+		const field = text("meaning", { derive: { deps: ["title"], async: () => { throw new Error("boom"); } } });
+		const store = makeStore([text("title"), field]);
+		store.set("title", "一");
+		await flush();
+		expect(store.flags("meaning").failed).toBe(true);
+	});
+
+	it("dispose clears the failed flag", async () => {
+		const { calls, field } = asyncTranslator();
+		const store = makeStore([text("title"), field]);
+		store.set("title", "一");
+		calls.at(-1)!.reject(new Error("timeout"));
+		await flush();
+		store.dispose();
+		expect(store.flags("meaning").failed).toBe(false);
+	});
+
 	it("debounces with the injected scheduler and ignores results after dispose", async () => {
 		const timers: Array<{ fn: () => void; ms: number; cancelled: boolean }> = [];
 		const manual = (fn: () => void, ms: number) => {

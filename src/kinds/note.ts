@@ -103,6 +103,7 @@ function subtagField(root: string): FieldDef {
 		modes: ["create"],
 		group: "main",
 		suggest: (s, ix) => existingSubtags(ix, root, rawText(s.values[NOTE_SUBTAG_FIELD])),
+		newLabel: (value) => `Create new tag “${noteTag(root, slug(value))}”`,
 		validate: validateSubtag,
 	};
 }

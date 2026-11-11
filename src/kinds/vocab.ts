@@ -143,17 +143,31 @@ function kanjiFormField(): FieldDef {
 	};
 }
 
-function classField(id: string, label: string, options: Opt[], type: VocabType): FieldDef {
+function classVisibility(id: string, type: VocabType): Pick<FieldBase, "id" | "modes" | "group" | "visible" | "out"> {
 	return {
 		id,
-		label,
-		type: "segmented",
-		options,
 		modes: BOTH_MODES,
 		group: "main",
 		visible: (s) => isType(s, type),
 		out: { property: id, placeholder: id, omitWhenEmpty: true },
 	};
+}
+
+/** Verb class: a dropdown in the mockup, so a combobox without new text over the fixed options. */
+function verbClassField(): FieldDef {
+	const labels = new Map(VERB_CLASS_OPTIONS.map((o) => [o.value, o.label]));
+	return {
+		...classVisibility(PROP.verbClass, "verb"),
+		label: "Verb class",
+		type: "combobox",
+		allowNew: false,
+		suggest: () => VERB_CLASS_OPTIONS.map((o) => o.value),
+		display: (value) => labels.get(value) ?? value,
+	};
+}
+
+function classField(id: string, label: string, options: Opt[], type: VocabType): FieldDef {
+	return { ...classVisibility(id, type), label, type: "segmented", options };
 }
 
 function formFields(forms: ReadonlyArray<readonly [string, string, string]>, type: VocabType): FieldDef[] {
@@ -212,7 +226,7 @@ function vocabFields(settings: Settings): FieldDef[] {
 		romajiField(settings, { derive: romajiDerivation({ from: [PROP.reading, TITLE_FIELD] }) }),
 		meaningEnField(settings, { derive: translationDerivation({ from: TITLE_FIELD, to: "english" }) }),
 		meaningNativeField(settings, { derive: translationDerivation({ from: TITLE_FIELD, to: "native" }) }),
-		classField(PROP.verbClass, "Verb class", VERB_CLASS_OPTIONS, "verb"),
+		verbClassField(),
 		classField(PROP.adjectiveClass, "Adjective class", [{ value: "i", label: "i" }, { value: "na", label: "na" }], "adjective"),
 		...formFields(VERB_FORMS, "verb"),
 		...formFields(ADJECTIVE_FORMS, "adjective"),

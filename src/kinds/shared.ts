@@ -191,8 +191,19 @@ export function nameDuplicate(v: Values, kind: KindId): DupKey[] {
 /** SDD runtime flow: translation suggestions wait for typing to pause. */
 export const TRANSLATION_DEBOUNCE_MS = 400;
 
+/**
+ * Thrown by a translation derivation when Translate is missing or answers
+ * with a failure, so the form store flags the field `failed` and the form
+ * shows "Translation unavailable, enter manually." (AC-8.3).
+ */
+export class TranslationUnavailable extends Error {
+	constructor(readonly reason: "missing" | "timeout" | "error") {
+		super(`Translation unavailable (${reason})`);
+	}
+}
+
 /** Target language code, "" while that language or its translation is off. */
-function translationTarget(to: "english" | "native", settings: Settings): string {
+export function translationTarget(to: "english" | "native", settings: Settings): string {
 	const { languages, translate } = settings;
 	if (to === "english") return languages.english && translate.english ? "en" : "";
 	return translate.native ? languages.native : "";
@@ -201,7 +212,8 @@ function translationTarget(to: "english" | "native", settings: Settings): string
 /**
  * Translate suggestion for the English or native field from `from` (AC-8.1).
  * Asks only while that language and its translation setting are on; any
- * failure (missing, timeout, error) leaves the field empty (AC-8.3).
+ * failure (missing, timeout, error) rejects with `TranslationUnavailable`,
+ * which leaves the field empty and flags it failed (AC-8.3).
  */
 export function translationDerivation(opts: { from: string; to: "english" | "native" }): Derivation {
 	return {
@@ -211,9 +223,11 @@ export function translationDerivation(opts: { from: string; to: "english" | "nat
 			const source = s.values[opts.from];
 			if (typeof source !== "string" || source.trim() === "") return undefined;
 			const target = translationTarget(opts.to, ports.settings);
-			if (target === "" || !ports.translate.isAvailable()) return undefined;
+			if (target === "") return undefined;
+			if (!ports.translate.isAvailable()) throw new TranslationUnavailable("missing");
 			const result = await ports.translate.translate(source.trim(), target);
-			return result.ok ? result.value : undefined;
+			if (!result.ok) throw new TranslationUnavailable(result.reason);
+			return result.value;
 		},
 	};
 }

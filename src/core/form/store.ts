@@ -47,6 +47,8 @@ export interface FieldFlags {
 	error: Problem | null;
 	/** An async derivation is in flight (never blocks submit). */
 	pending: boolean;
+	/** The last async derivation rejected (e.g. Translate missing or timed out); cleared by the next attempt or a user edit. */
+	failed: boolean;
 }
 
 export interface DraftMeta {
@@ -96,6 +98,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 	let facts: Record<string, boolean | string> = {};
 	const tokens = new Map<string, number>();
 	const pending = new Set<string>();
+	const failed = new Set<string>();
 	const cancelTimers = new Map<string, () => void>();
 	const listeners = new Set<() => void>();
 	let composing = false;
@@ -142,6 +145,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 		cancelTimers.get(id)?.();
 		cancelTimers.delete(id);
 		pending.delete(id);
+		failed.delete(id);
 		return token;
 	}
 
@@ -170,6 +174,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 				() => {
 					if (!current()) return;
 					pending.delete(f.id);
+					failed.add(f.id);
 					notify();
 				},
 			);
@@ -213,7 +218,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 		const v = values[f.id];
 		let error: Problem | null = null;
 		if (isVisible) error = required && isEmptyValue(v) ? requiredProblem(f) : (f.validate?.(v, s, index) ?? null);
-		return { source: source[f.id] ?? "empty", visible: isVisible, required, error, pending: pending.has(f.id) };
+		return { source: source[f.id] ?? "empty", visible: isVisible, required, error, pending: pending.has(f.id), failed: failed.has(f.id) };
 	}
 
 	function errors(): Record<string, Problem> {
@@ -279,6 +284,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 			for (const cancel of cancelTimers.values()) cancel();
 			cancelTimers.clear();
 			pending.clear();
+			failed.clear();
 			listeners.clear();
 		},
 	};

@@ -86,7 +86,15 @@ export interface FieldBase {
 export type FieldDef =
 	| (FieldBase & { type: "text" | "textarea" })
 	| (FieldBase & { type: "segmented"; options: Opt[]; remember?: keyof ManabiData["ui"] })
-	| (FieldBase & { type: "combobox"; suggest: (s: FormState, ix: IndexReader) => string[]; allowNew: boolean })
+	| (FieldBase & {
+			type: "combobox";
+			suggest: (s: FormState, ix: IndexReader) => string[];
+			allowNew: boolean;
+			/** Text shown for a stored value (e.g. a label or a note title); the value itself when absent. */
+			display?: (value: string, ix: IndexReader) => string;
+			/** Label of the "create new" row for typed text; generic "Create new “x”" when absent. */
+			newLabel?: (value: string) => string;
+	  })
 	/** Comma-separated variants. */
 	| (FieldBase & { type: "multi" })
 	| (FieldBase & { type: "toggle" })

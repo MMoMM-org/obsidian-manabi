@@ -23,6 +23,7 @@ import {
 	textValue,
 	titleOf,
 	translationDerivation,
+	TranslationUnavailable,
 } from "../../src/kinds/shared";
 import { emptyIndex, manualClock, portsFor, settingsWith, translatingPorts } from "./fixtures";
 
@@ -391,10 +392,10 @@ describe("translationDerivation", () => {
 		expect(d.debounceMs).toBe(400);
 	});
 
-	it("AC-8.3 leaves the field empty when Translate fails or is missing", async () => {
+	it("AC-8.3 rejects when Translate fails or is missing, so the store flags the field failed and leaves it empty", async () => {
 		const en = translationDerivation({ from: "ja", to: "english" });
-		await expect(en.async?.(state({ ja: "未知" }), translatingPorts(german, table))).resolves.toBeUndefined();
-		await expect(en.async?.(state({ ja: "食べる" }), portsFor(german))).resolves.toBeUndefined();
+		await expect(en.async?.(state({ ja: "未知" }), translatingPorts(german, table))).rejects.toThrow(TranslationUnavailable);
+		await expect(en.async?.(state({ ja: "食べる" }), portsFor(german))).rejects.toThrow(TranslationUnavailable);
 	});
 
 	it("asks nothing for a blank source, a disabled translation or no native language", async () => {

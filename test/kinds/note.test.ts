@@ -71,6 +71,12 @@ describe("noteKind fields", () => {
 		]);
 	});
 
+	it("AC-5.3 the new-tag row names the full tag that will be written", () => {
+		const f = fieldOf(NOTE_SUBTAG_FIELD);
+		if (f.type !== "combobox") throw new Error("not a combobox");
+		expect(f.newLabel?.("Counting Rules")).toBe("Create new tag “manabi/note/counting-rules”");
+	});
+
 	it("AC-5.3 the personal tag is an optional create-only combobox that accepts new text", () => {
 		const f = fieldOf(NOTE_SUBTAG_FIELD);
 		expect(f).toMatchObject({ type: "combobox", allowNew: true, modes: ["create"] });

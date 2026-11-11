@@ -34,6 +34,10 @@ function bookField(): FieldDef {
 		type: "combobox",
 		allowNew: false,
 		suggest: (_s, ix) => codesOf(ix.byKind("book"), PROP.bookCode).sort((a, b) => a.localeCompare(b)),
+		display: (code, ix) => {
+			const book = ix.bookByCode(code);
+			return book === undefined ? code : `${book.title} · ${code}`;
+		},
 		modes: ["create", "edit"],
 		group: "main",
 		required: () => true,
@@ -55,6 +59,7 @@ function chapterField(): FieldDef {
 		type: "combobox",
 		allowNew: false,
 		suggest: (s, ix) => codesOf(ix.chaptersOf(textValue(s.values[PROP.bookCode])), PROP.chapterCode),
+		display: (code, ix) => ix.chapterByCode(code)?.title ?? code,
 		modes: ["create", "edit"],
 		group: "main",
 		required: () => true,

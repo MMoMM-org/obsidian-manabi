@@ -81,6 +81,17 @@ describe("exerciseKind book and chapter choice (AC-6.6)", () => {
 		expect(suggest(field, {})).toEqual([]);
 	});
 
+	it("AC-6.6 shows books as title · code and chapters by their note title", () => {
+		const ix = tracedIndex();
+		const book = fieldOf(kind, PROP.bookCode);
+		const chapter = fieldOf(kind, PROP.chapterCode);
+		if (book.type !== "combobox" || chapter.type !== "combobox") throw new Error("not comboboxes");
+		expect(book.display?.("GenSV1", ix)).toBe("Genki Vol 1 · GenSV1");
+		expect(book.display?.("NOPE", ix)).toBe("NOPE");
+		expect(chapter.display?.("GenSV1C00", ix)).toBe(ix.chapterByCode("GenSV1C00")?.title);
+		expect(chapter.display?.("NOPE", ix)).toBe("NOPE");
+	});
+
 	it("AC-6.6 a chapter of another book is an error at the field", () => {
 		const store = chosen("MSA1", "MWA1C01");
 		expect(store.errors()[PROP.chapterCode]).toEqual({ code: "chapter", message: "Choose a chapter of MSA1.", severity: "error" });
