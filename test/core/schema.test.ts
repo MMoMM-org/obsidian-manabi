@@ -7,6 +7,7 @@ import {
 	DEFAULT_TAG_ROOT,
 	HANDSOFF_TAG,
 	isHandsoffTag,
+	hasHandsoffTag,
 	JLPT_LEVELS,
 	KIND_IDS,
 	LINKER_INCLUDE_TAG,
@@ -198,5 +199,17 @@ describe("isHandsoffTag", () => {
 		["hands", false],
 	])("%s → %s", (tag, hit) => {
 		expect(isHandsoffTag(tag)).toBe(hit);
+	});
+});
+
+describe("hasHandsoffTag", () => {
+	it.each([
+		[["manabi/vocab/verb", "HandsOff"], true],
+		["#handsoff", true],
+		[["handsoff/x", 3, null], false],
+		[undefined, false],
+		[{ handsoff: true }, false],
+	])("frontmatter tags %j → %s", (tags, hit) => {
+		expect(hasHandsoffTag(tags)).toBe(hit);
 	});
 });

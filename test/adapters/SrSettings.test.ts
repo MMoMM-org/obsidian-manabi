@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createPluginShim, type PluginShim } from "../../src/adapters/PluginShim";
-import { cardFormat, readSrSettings } from "../../src/adapters/SrSettings";
+import { cardFormat, readSrSettings, withCardTag } from "../../src/adapters/SrSettings";
 import { defaultData, type Settings } from "../../src/core/settings";
 import { makeApp, type FakeSpacedRepetitionOptions } from "../helpers/makeApp";
 
@@ -102,5 +102,15 @@ describe("readSrSettings", () => {
 
 		expect(readSrSettings(createPluginShim(app as never))).toEqual({});
 		expect(cardFormat(settings(), createPluginShim(app as never))).toEqual({ ...MANABI_FORMAT, source: "sr" });
+	});
+});
+
+describe("withCardTag", () => {
+	it("returns settings whose flashcard tag is the format's, leaving the input unchanged", () => {
+		const base = settings();
+		const format = cardFormat(base, shimWith(CUSTOM_SR));
+		const out = withCardTag(base, format);
+		expect(out.flashcards).toEqual({ ...base.flashcards, tag: "karte" });
+		expect(base.flashcards.tag).toBe("ankikaado");
 	});
 });

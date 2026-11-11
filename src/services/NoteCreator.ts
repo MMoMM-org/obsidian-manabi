@@ -11,10 +11,10 @@
 
 import { TFile, TFolder, type FileManager, type Vault } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
-import { cardFormat, type CardFormat } from "../adapters/SrSettings";
+import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { isEmptyValue } from "../core/form/store";
 import { buildCreatePlan, joinPath, splitPath, type CreatePlan, type CreatePlanFile } from "../core/plan";
-import { PROP, isHandsoffTag } from "../core/schema";
+import { PROP, hasHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { TemplateError } from "../core/template/engine";
 import { errorText, firstFreeName, isoDate, nfc, sanitizeFileName } from "../core/text";
@@ -111,17 +111,6 @@ const PREPARE_MESSAGE = "The note could not be prepared from its template. Nothi
 /** Encoding- and case-independent key for collisions (SDD Complex Logic step 3). */
 function foldKey(s: string): string {
 	return nfc(s).toLowerCase();
-}
-
-function isHandsoff(fm: Record<string, unknown>): boolean {
-	const raw = fm[PROP.tags];
-	const tags: unknown[] = Array.isArray(raw) ? raw : [raw];
-	return tags.some((t) => typeof t === "string" && isHandsoffTag(t));
-}
-
-/** Settings whose card tag is the one to write, so the kinds' tags carry it (AC-9.2). */
-function withCardTag(settings: Settings, format: CardFormat): Settings {
-	return { ...settings, flashcards: { ...settings.flashcards, tag: format.tag } };
 }
 
 /**
@@ -315,7 +304,7 @@ export class NoteCreator {
 			if (!(file instanceof TFile)) continue;
 			try {
 				await this.deps.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-					if (isHandsoff(fm)) throw new HandsoffSkip();
+					if (hasHandsoffTag(fm[PROP.tags])) throw new HandsoffSkip();
 					Object.assign(fm, patch.set);
 				});
 			} catch (e) {

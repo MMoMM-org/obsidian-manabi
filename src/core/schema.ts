@@ -134,3 +134,9 @@ export function validateTagRoot(input: string): TagRootResult {
 export function isHandsoffTag(tag: string): boolean {
 	return tagKey(tag) === nk(HANDSOFF_TAG);
 }
+
+/** Whether a frontmatter `tags` value (list or single string) carries the `handsoff` tag. */
+export function hasHandsoffTag(tags: unknown): boolean {
+	const list: unknown[] = Array.isArray(tags) ? tags : [tags];
+	return list.some((t) => typeof t === "string" && isHandsoffTag(t));
+}

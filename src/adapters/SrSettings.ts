@@ -49,6 +49,11 @@ export function cardFormat(settings: Settings, shim: PluginShim): CardFormat {
 	return { separators: distinct(sr), tag: sr.tag ?? manabiTag, source: "sr" };
 }
 
+/** Settings whose card tag is the format's, so the kinds' tags carry it (AC-9.2). */
+export function withCardTag(settings: Settings, format: CardFormat): Settings {
+	return { ...settings, flashcards: { ...settings.flashcards, tag: format.tag } };
+}
+
 /** Identical separators would make one-way and both-ways cards indistinguishable. */
 function distinct(sr: SrCardSettings): CardSeparators {
 	const oneWay = sr.oneWay ?? DEFAULT_SEPARATORS.oneWay;
