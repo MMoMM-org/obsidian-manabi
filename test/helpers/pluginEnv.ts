@@ -60,6 +60,15 @@ export async function loadPlugin(opts: PluginEnvOptions = {}): Promise<PluginEnv
 	return env;
 }
 
+/** Waits (microtasks only, so no timer runs) until onload has built the services. */
+export async function untilServices(env: PluginEnv, maxTurns = 50): Promise<ManabiServices> {
+	for (let i = 0; i < maxTurns; i++) {
+		if (env.plugin.services !== null) return env.plugin.services;
+		await Promise.resolve();
+	}
+	throw new Error("onload did not build the services");
+}
+
 /** What a plugin can leave registered on the App. */
 export function footprint(app: App): Record<string, number> {
 	const ws = app.workspace as unknown as { _listenerCount(name: string): number };

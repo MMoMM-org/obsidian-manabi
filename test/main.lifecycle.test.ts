@@ -6,8 +6,8 @@
  */
 
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
-import { createPlugin, footprint, loadPlugin, settle, trackTimers } from "./helpers/pluginEnv";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { createPlugin, footprint, loadPlugin, settle, trackTimers, untilServices } from "./helpers/pluginEnv";
 import { makeApp } from "./helpers/makeApp";
 import { Linker } from "../src/services/Linker";
 
@@ -38,18 +38,26 @@ describe("ManabiPlugin unload", () => {
 	});
 
 	it("stops an index build that is still running at unload", async () => {
+		// Every clock read advances 10 ms, past the 8 ms slice budget: one note per slice.
+		let clock = 0;
+		const now = vi.spyOn(performance, "now").mockImplementation(() => (clock += 10));
+		onTestFinished(() => now.mockRestore());
 		const env = createPlugin({ files: FILES });
 		const timers = trackTimers();
 		env.host.load();
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
-		const services = env.plugin.services;
-		if (services === null) throw new Error("not built yet");
-		expect(services.index.state).toBe("building");
+		const { index } = await untilServices(env);
+		await settle(3);
+		const indexed = (): number => index.byKind("vocab").length;
+		const before = indexed();
+		expect(before).toBeGreaterThan(0);
+		expect(before).toBeLessThan(Object.keys(FILES).length);
+		expect(timers.live()).toBeGreaterThan(0);
+
 		env.host.unload();
-		await settle(5);
-		expect(services.index.state).toBe("building");
+		await settle(10);
+
+		expect(indexed()).toBe(before);
+		expect(index.state).toBe("building");
 		expect(timers.live()).toBe(0);
 	});
 
@@ -74,10 +82,13 @@ describe("ManabiPlugin unload", () => {
 });
 
 describe("ManabiPlugin module state", () => {
+	// Best effort (a text scan catches the usual forms only); "keeps two plugin instances independent" is the behavioural proof.
 	it("keeps no module-level mutable state in the entry point and the composition (hot reload)", () => {
 		for (const file of ["src/main.ts", "src/composition.ts"]) {
 			const text = readFileSync(file, "utf8");
-			expect(text.match(/^(let|var) /gm), file).toBeNull();
+			expect(text.match(/^(export )?(let|var) /gm), file).toBeNull();
+			expect(text.match(/^(export )?const \w+(: [^=]+)? = new (Map|Set|WeakMap|WeakSet)\b/gm), file).toBeNull();
+			expect(text.match(/^(export )?const \w+(: [^=]+)? = \[/gm), file).toBeNull();
 		}
 	});
 });

@@ -158,7 +158,7 @@ export function createServices(host: CompositionHost, base: BaseServices): Manab
 			const key = linkerKey();
 			if (!external && key === appliedLinkerKey) return;
 			appliedLinkerKey = key;
-			void linker.reconfigure();
+			linker.reconfigure().catch((e: unknown) => console.error("manabi: could not rebuild the automatic links", e));
 		},
 	};
 }
