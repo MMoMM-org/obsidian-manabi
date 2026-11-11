@@ -41,7 +41,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
   4. Validate: jsdom integration tests; stylelint
   5. Success: `[ref: PRD/AC-2.1]` `[ref: PRD/AC-2.2]` `[ref: PRD/AC-2.3]` `[ref: PRD/AC-2.4]` `[ref: PRD/AC-2.5]` `[ref: PRD/AC-2.7]` `[ref: PRD/AC-2.9]` `[ref: PRD/AC-3.2]` `[ref: PRD/AC-3.1]` `[ref: PRD/AC-4.3]` `[ref: PRD/AC-4.4]` `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.2]` `[ref: PRD/AC-18.3]`
 
-- [ ] **T5.2 Modals** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.2 Modals** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: mockups/index.html: Dialogs, Notices]`; `[ref: SDD/User Interface & UX]` (first run); `[ref: PRD/Feature 1, 16]`
   2. Test: type picker lists kinds with pre-selection; folder fields use an `AbstractInputSuggest` folder suggester (existing folders + new path); init preview offers Back / Cancel / Create; template-update dialog lists every pending template (selectable) with a scrollable diff; setup modal offers Initialize / Choose folder names first / Not now, the folder-names step validates segments and continues to the preview; init preview groups create / keep / conflict; report shows counts and next steps; template diff modal renders unified diff (text nodes only); rollback report lists leftover files with Open links; confirm modal for keep-forms and Overwrite/Reload

@@ -32,3 +32,4 @@
 ## Never
 - Copy `manabi-privat/vault/.obsidian/plugins/translate/data.json` anywhere: it holds a live DeepL key.
 - Ship book cover banners or the textbook PDFs from the mirror.
+- T7.1 follow-up: `Initializer.checkFirstRun` sets `initState = "dismissed"` before `await save()`; when wiring it, catch a rejected save and decide whether to restore the state (as `markDone` does).
