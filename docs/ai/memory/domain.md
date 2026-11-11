@@ -32,3 +32,9 @@
 - Conflicts: a file where a folder is needed, a folder where a file is needed, a file or folder name differing only in case (NFC + lowercase); a conflicting folder passes its reason to everything below it.
 - Apply re-checks each item live with a fresh `InitPlanner` (same rules and wording as the preview), never overwrites, no rollback (re-run completes); templates via `TemplateStore.restore` (manifest W = hash of what was written); home note via `render("home", …, { notify: false })`. Files go into the folder's on-disk (maybe NFD) spelling: never pass that joined path through `normalizePath` (it folds to NFC).
 - `initState`: `dismissed` saved before the first-run modal/notice shows; `done` whenever apply finishes with no failure (also 0 creates, all kept, conflicts only); a failure leaves it unchanged. `nothingToDo` = plan had 0 creates (conflicts still reported).
+
+## Note editing (2026-11-11, T4.6)
+- `NoteEditor.open` → `OpenedNote` (EditSession + `kind`, `values` by field id); handsoff → `{readOnly, values}`; throws for no cache / non-Manabi / unregistered kind. `save` takes the `OpenedNote` (needs `kind`).
+- Baseline = managed properties (edit-mode fields with `out.property`) + kind-derived `tags`; contributed `aliases` stored too but merged, never conflict-checked. Vocab `type` is read back from its kind tag (option-specific tags, shared ones ignored).
+- Save order: collision check (NFC + case, same folder) → `processFrontMatter` (handsoff, conflict, write) → `renameFile` on a title change → card line via `vault.process` (current SR + default separators to find, current format to write). Card miss after saved properties → `card-not-found`/`card-ambiguous` "Properties saved; flashcard line not updated."
+- `insertSentence` replaces the selection; lines always land on their own lines.

@@ -1,0 +1,322 @@
+/**
+ * NoteEditor (PRD Feature 11, AC-7.7, AC-9.4, AC-10.8, AC-10.9, AC-12.2;
+ * SDD ADR-7, Error Handling). `open` reads the note from the metadata cache
+ * and records a baseline of the kind's managed properties; `save` writes the
+ * frontmatter in one `processFrontMatter` callback that re-checks `handsoff`
+ * and diffs the managed fields against the baseline (conflict → Overwrite /
+ * Reload), then renames on a title change and, only when asked, rewrites the
+ * flashcard line via `vault.process`, keeping its review data. Unmanaged
+ * properties and the body are never touched otherwise.
+ */
+
+import { getAllTags, normalizePath, type Editor, type FileManager, type MetadataCache, type TFile, type Vault } from "obsidian";
+import type { PluginShim } from "../adapters/PluginShim";
+import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
+import { mergeAliases } from "../core/aliases";
+import { DEFAULT_SEPARATORS, replaceCardLine } from "../core/flashcard";
+import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
+import type { Settings } from "../core/settings";
+import { errorText, nfc, sanitizeFileName, tagKey } from "../core/text";
+import type { EditSession, FieldDef, KindId, ManabiError, Value } from "../core/types";
+import { classify, type KindRegistry } from "../kinds/registry";
+import { TITLE_FIELD } from "../kinds/shared";
+import { cardLine, definedValues, kindSystemKeys, propertyValue, typedValue } from "../kinds/systemKeys";
+import type { NoteKind } from "../kinds/types";
+
+/** Form values keyed by field id. */
+export type FieldValues = Record<string, Value | undefined>;
+
+/** The slice of `App` NoteEditor uses. */
+export interface EditorApp {
+	vault: Pick<Vault, "process" | "getFileByPath">;
+	metadataCache: Pick<MetadataCache, "getFileCache">;
+	fileManager: Pick<FileManager, "processFrontMatter" | "renameFile">;
+}
+
+export interface NoteEditorDeps {
+	app: EditorApp;
+	kinds: Pick<KindRegistry, "get">;
+	/** Spaced Repetition lookup for the card format. */
+	shim: PluginShim;
+	settings: () => Settings;
+}
+
+/**
+ * An `EditSession` plus what the form prefills. `baseline` holds the managed
+ * properties, the kind-derived `tags` and the contributed `aliases` at open.
+ */
+export interface OpenedNote extends EditSession {
+	kind: KindId;
+	values: FieldValues;
+}
+
+export type OpenResult = OpenedNote | { readOnly: "handsoff"; values: FieldValues };
+
+export interface SaveOptions {
+	/** "Also update flashcard line" (AC-11.4). */
+	updateCard: boolean;
+	/** "Overwrite" after a conflict (AC-11.6). */
+	overwrite: boolean;
+}
+
+export type SaveResult = { ok: true } | { ok: false; conflict: string[] } | { ok: false; error: ManabiError };
+
+type Frontmatter = Record<string, unknown>;
+type Snapshot = Record<string, Value | undefined>;
+
+/** Settings, card format and kind of one call. */
+interface Pass {
+	settings: Settings;
+	format: CardFormat;
+	kind: NoteKind;
+}
+
+/** Thrown inside `processFrontMatter` to leave the note unwritten. */
+class Conflict extends Error {
+	constructor(readonly keys: string[]) {
+		super("conflict");
+	}
+}
+
+class HandsoffStop extends Error {}
+
+/** Thrown inside `vault.process` when the card line cannot be replaced. */
+class CardMiss extends Error {
+	constructor(readonly reason: "card-not-found" | "card-ambiguous") {
+		super(reason);
+	}
+}
+
+const MD = ".md";
+const OK: SaveResult = { ok: true };
+const CARD_NOT_UPDATED = "Properties saved; flashcard line not updated.";
+const HANDSOFF_MESSAGE = "This note is tagged handsoff. Manabi never changes it.";
+const TAG_SEPARATOR = /[,\s]+/;
+
+function failed(code: ManabiError["code"], message: string, cause?: unknown): SaveResult {
+	return { ok: false, error: cause === undefined ? { code, message } : { code, message, detail: errorText(cause) } };
+}
+
+function same(a: unknown, b: unknown): boolean {
+	return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Encoding- and case-independent key for name collisions. */
+function foldKey(s: string): string {
+	return nfc(s).toLowerCase();
+}
+
+// ── Reading values ─────────────────────────────────────────────────────
+
+/** A frontmatter value as a form Value; anything else (objects, null) is undefined. */
+function toValue(raw: unknown): Value | undefined {
+	if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") return raw;
+	if (!Array.isArray(raw)) return undefined;
+	return raw.flatMap((item: unknown) => (typeof item === "string" || typeof item === "number" ? [String(item)] : []));
+}
+
+/** `multi` lists become comma text, as the form edits them. */
+function formValue(field: FieldDef, raw: unknown): Value | undefined {
+	const v = toValue(raw);
+	return field.type === "multi" && Array.isArray(v) ? v.join(", ") : v;
+}
+
+function stringList(raw: unknown): string[] {
+	if (typeof raw === "string") return raw.split(TAG_SEPARATOR).filter((t) => t !== "");
+	return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string") : [];
+}
+
+/** Fields the edit form shows that write a property; create-only properties are never touched. */
+function managedFields(kind: NoteKind): Array<{ field: FieldDef; property: string }> {
+	const editable = kind.fields.filter((field) => field.modes.includes("edit"));
+	return editable.flatMap((field) => (field.out?.property === undefined ? [] : [{ field, property: field.out.property }]));
+}
+
+/**
+ * The option of a property-less segmented field (vocab type) whose own kind
+ * tags are all on the note; tags every option shares (linker-include) do not count.
+ */
+function tagOption(kind: NoteKind, field: FieldDef & { type: "segmented" }, values: FieldValues, tags: readonly string[], root: string): string | undefined {
+	const present = new Set(tags.map(tagKey));
+	const tagsOf = field.options.map((o) => ({ value: o.value, keys: kind.kindTags({ ...values, [field.id]: o.value }, root).map(tagKey) }));
+	const shared = tagsOf.reduce((acc, o) => acc.filter((k) => o.keys.includes(k)), tagsOf[0]?.keys ?? []);
+	const match = tagsOf.find((o) => {
+		const own = o.keys.filter((k) => !shared.includes(k));
+		return own.length > 0 && own.every((k) => present.has(k));
+	});
+	return match?.value;
+}
+
+function readValues(kind: NoteKind, fm: Frontmatter, tags: readonly string[], title: string, root: string): FieldValues {
+	const values: FieldValues = { [TITLE_FIELD]: title };
+	for (const { field, property } of managedFields(kind)) values[field.id] = formValue(field, fm[property]);
+	for (const field of kind.fields) {
+		if (field.type === "segmented" && field.out?.property === undefined) values[field.id] = tagOption(kind, field, values, tags, root);
+	}
+	return values;
+}
+
+/** Managed properties as written, the kind-derived tags and the contributed aliases. */
+function snapshot(kind: NoteKind, values: FieldValues, root: string): Snapshot {
+	const out: Snapshot = {};
+	for (const { field, property } of managedFields(kind)) out[property] = written(field, property, values[field.id]);
+	const keys = kindSystemKeys(kind, definedValues(values), root);
+	out[PROP.tags] = keys.find((k) => k.key === PROP.tags)?.value ?? [];
+	out[PROP.aliases] = keys.find((k) => k.key === PROP.aliases)?.value ?? [];
+	return out;
+}
+
+function written(field: FieldDef, property: string, v: Value | undefined): Value | undefined {
+	return v === undefined ? undefined : propertyValue(field, property, typedValue(property, v));
+}
+
+// ── Writing frontmatter ────────────────────────────────────────────────
+
+/** Baseline keys whose value changed in the note since open; contributed aliases are merged, never compared. */
+function conflicts(baseline: Snapshot, current: Snapshot): string[] {
+	return Object.keys(baseline).filter((k) => k !== PROP.aliases && !same(baseline[k], current[k]));
+}
+
+/** `(current − stale) ∪ fresh` by tag key; kept tags stay in place. */
+function mergeTags(current: readonly string[], stale: readonly string[], fresh: readonly string[]): string[] {
+	const freshKeys = new Set(fresh.map(tagKey));
+	const staleKeys = new Set(stale.map(tagKey).filter((k) => !freshKeys.has(k)));
+	const kept = current.filter((t) => !staleKeys.has(tagKey(t)));
+	const keptKeys = new Set(kept.map(tagKey));
+	return [...kept, ...fresh.filter((t) => !keptKeys.has(tagKey(t)))];
+}
+
+function setIfChanged(fm: Frontmatter, key: string, next: string[], current: string[]): void {
+	if (!same(next, current)) fm[key] = next;
+}
+
+/** Writes each managed property whose value differs from the note's; empty → removed or "" (template shape). */
+function writeProperties(fm: Frontmatter, kind: NoteKind, next: Snapshot): void {
+	for (const { field, property } of managedFields(kind)) {
+		const v = next[property];
+		if (same(v, written(field, property, formValue(field, fm[property])))) continue;
+		if (v !== undefined) fm[property] = v;
+		else if (field.out?.omitWhenEmpty === true) delete fm[property];
+		else fm[property] = "";
+	}
+}
+
+function listOf(v: Value | undefined): string[] {
+	return Array.isArray(v) ? v : [];
+}
+
+// ── Service ────────────────────────────────────────────────────────────
+
+export class NoteEditor {
+	constructor(private readonly deps: NoteEditorDeps) {}
+
+	/** Current values from the cache (AC-11.1, AC-7.7); read-only for `handsoff` (AC-10.9). Throws for notes it cannot edit. */
+	async open(file: TFile): Promise<OpenResult> {
+		const cache = this.deps.app.metadataCache.getFileCache(file);
+		if (cache === null) throw new Error(`“${file.path}” is not indexed yet`);
+		const tags = getAllTags(cache) ?? [];
+		const id = classify({ path: file.path, tags }, this.deps.settings());
+		if (id === null) throw new Error(`“${file.path}” is not a Manabi note`);
+		const pass = this.pass(id);
+		const root = pass.settings.tagRoot;
+		const values = readValues(pass.kind, cache.frontmatter ?? {}, tags, file.basename, root);
+		if (tags.some(isHandsoffTag)) return { readOnly: "handsoff", values };
+		const cardFront = pass.kind.flashcard?.(values, pass.settings)?.front.trim() ?? null;
+		return { path: file.path, kind: id, values, baseline: snapshot(pass.kind, values, root), cardFront };
+	}
+
+	/** Frontmatter (conflict and `handsoff` checked inside), then rename, then the card line when ticked. */
+	async save(session: OpenedNote, values: FieldValues, opts: SaveOptions): Promise<SaveResult> {
+		const pass = this.pass(session.kind);
+		const file = this.deps.app.vault.getFileByPath(session.path);
+		if (file === null) return failed("write-failed", `“${session.path}” no longer exists.`);
+		const target = this.renameTarget(file, pass.kind, values);
+		if (typeof target !== "string" && target !== null) return target;
+		const frontmatter = await this.writeFrontmatter(file, session, values, pass, opts.overwrite);
+		if (!frontmatter.ok) return frontmatter;
+		if (target !== null) {
+			try {
+				await this.deps.app.fileManager.renameFile(file, target);
+			} catch (e) {
+				return failed("write-failed", "Properties saved; the note could not be renamed.", e);
+			}
+		}
+		return opts.updateCard ? this.updateCard(file, session, values, pass) : OK;
+	}
+
+	/** Replaces the selection (or inserts at the cursor) with `lines`, each on its own line (AC-12.2). */
+	insertSentence(editor: Editor, lines: string[]): void {
+		if (lines.length === 0) return;
+		const from = editor.getCursor("from");
+		const to = editor.getCursor("to");
+		const before = editor.getLine(from.line).slice(0, from.ch).trim() === "" ? "" : "\n";
+		const after = editor.getLine(to.line).slice(to.ch).trim() === "" ? "" : "\n";
+		editor.replaceSelection(`${before}${lines.join("\n")}${after}`);
+	}
+
+	private pass(id: KindId): Pass {
+		const base = this.deps.settings();
+		const format = cardFormat(base, this.deps.shim);
+		const settings = withCardTag(base, format);
+		const kind = this.deps.kinds.get(id, settings);
+		if (kind === null) throw new Error(`No kind registered for ${id}`);
+		return { settings, format, kind };
+	}
+
+	/** The new path for a changed title, null when unchanged, or the error when it is invalid or taken. */
+	private renameTarget(file: TFile, kind: NoteKind, values: FieldValues): string | null | SaveResult {
+		const name = sanitizeFileName(kind.filename(values));
+		if (!name.ok) return failed("path-invalid", "Nothing is left of the title after removing characters not allowed in file names.");
+		if (nfc(name.value) === nfc(file.basename)) return null;
+		const fileName = name.value + MD;
+		const parent = file.parent;
+		const taken = parent?.children.some((c) => c !== file && foldKey(c.name) === foldKey(fileName)) ?? false;
+		const path = parent === null || parent.isRoot() ? fileName : `${parent.path}/${fileName}`;
+		if (taken) return failed("path-blocked", `“${path}” already exists.`);
+		return normalizePath(path);
+	}
+
+	private async writeFrontmatter(file: TFile, session: OpenedNote, values: FieldValues, pass: Pass, overwrite: boolean): Promise<SaveResult> {
+		const root = pass.settings.tagRoot;
+		const next = snapshot(pass.kind, values, root);
+		const oldTitle = session.values[TITLE_FIELD];
+		try {
+			await this.deps.app.fileManager.processFrontMatter(file, (fm: Frontmatter) => {
+				if (hasHandsoffTag(fm[PROP.tags])) throw new HandsoffStop();
+				const tags = stringList(fm[PROP.tags]);
+				const current = snapshot(pass.kind, readValues(pass.kind, fm, tags, typeof oldTitle === "string" ? oldTitle : "", root), root);
+				const changed = conflicts(session.baseline, current);
+				if (changed.length > 0 && !overwrite) throw new Conflict(changed);
+				writeProperties(fm, pass.kind, next);
+				const staleTags = [...listOf(session.baseline[PROP.tags]), ...listOf(current[PROP.tags])];
+				setIfChanged(fm, PROP.tags, mergeTags(tags, staleTags, listOf(next[PROP.tags])), tags);
+				const aliases = stringList(fm[PROP.aliases]);
+				setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(session.baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
+			});
+			return OK;
+		} catch (e) {
+			if (e instanceof Conflict) return { ok: false, conflict: e.keys };
+			if (e instanceof HandsoffStop) return failed("handsoff", HANDSOFF_MESSAGE);
+			return failed("write-failed", "The note could not be saved. Nothing was changed.", e);
+		}
+	}
+
+	/** Rewrites the line found by the card front at open, keeping review data (AC-9.4); a miss is never a second card. */
+	private async updateCard(file: TFile, session: OpenedNote, values: FieldValues, pass: Pass): Promise<SaveResult> {
+		const line = cardLine(pass.kind, values, pass.settings, pass.format.separators);
+		if (line === "") return OK;
+		const { separators } = pass.format;
+		const known = [...new Set([separators.oneWay, separators.bothWays, DEFAULT_SEPARATORS.oneWay, DEFAULT_SEPARATORS.bothWays])];
+		try {
+			await this.deps.app.vault.process(file, (text) => {
+				const result = replaceCardLine(text, session.cardFront, line, known);
+				if (!result.ok) throw new CardMiss(result.reason);
+				return result.value;
+			});
+			return OK;
+		} catch (e) {
+			if (e instanceof CardMiss) return failed(e.reason, CARD_NOT_UPDATED);
+			return failed("write-failed", CARD_NOT_UPDATED, e);
+		}
+	}
+}
