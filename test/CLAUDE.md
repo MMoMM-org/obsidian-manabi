@@ -20,6 +20,8 @@
 - `helpers/makeApp.ts` — `makeApp({ files, layoutReady, plugins })`: one App whose
   FakeVault, MetadataCache, FileManager and Workspace share state; fake translate /
   Spaced Repetition / Virtual Linker. `app._simulateStartup()` replays startup.
+- `metadataCache._withhold(path)` / `_release(path)` — a not-yet-indexed note:
+  `getFileCache` returns null until release, which fires `changed`.
 - `helpers/fakeVault.ts` — create/createFolder throw on existing paths, atomic
   `process`, `failNext(op, err)`, `writeLog`, `seed()` (silent), exact path lookup.
 - `setNormalizePathNfc(false)` emulates the NFD regression; `helpers/makeVault.ts`

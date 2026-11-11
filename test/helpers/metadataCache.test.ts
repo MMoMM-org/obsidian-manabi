@@ -138,6 +138,20 @@ describe("MetadataCache events", () => {
 
 		expect(resolved).toBe(1);
 	});
+
+	it("_withhold serves a null cache until _release, which fires changed", () => {
+		const { app, file } = seeded({ "a.md": "---\nn: 1\n---\n" });
+		const changed: string[] = [];
+		app.metadataCache.on("changed", (f: unknown) => changed.push((f as TFile).path));
+
+		app.metadataCache._withhold("a.md");
+		const withheld = app.metadataCache.getFileCache(file("a.md"));
+		app.metadataCache._release("a.md");
+
+		expect(withheld).toBeNull();
+		expect(app.metadataCache.getFileCache(file("a.md"))?.frontmatter).toEqual({ n: 1 });
+		expect(changed).toEqual(["a.md"]);
+	});
 });
 
 describe("MetadataCache link resolution", () => {

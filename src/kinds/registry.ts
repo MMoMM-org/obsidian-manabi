@@ -76,10 +76,14 @@ function tagRules(root: string): TagRule[] {
 	];
 }
 
-function isExcludedPath(path: string, templateFolder: string): boolean {
+/**
+ * Notes the index and linker never see: the template folder and saved
+ * `*.new.md` template versions (they contain `{{…}}`; SDD Implementation Gotchas).
+ */
+export function isIndexExcluded(path: string, settings: Pick<Settings, "templateFolder">): boolean {
 	if (NEW_TEMPLATE_FILE.test(path)) return true;
 	// An empty folder never matches: vault paths have no leading "/".
-	const folder = nfc(templateFolder).replace(TRAILING_SLASHES, "");
+	const folder = nfc(settings.templateFolder).replace(TRAILING_SLASHES, "");
 	return nfc(path).startsWith(`${folder}/`);
 }
 
@@ -87,7 +91,7 @@ function isExcludedPath(path: string, templateFolder: string): boolean {
 export function classifier(settings: ClassifySettings): ClassifyNote {
 	const rules = tagRules(settings.tagRoot);
 	return (note) => {
-		if (isExcludedPath(note.path, settings.templateFolder)) return null;
+		if (isIndexExcluded(note.path, settings)) return null;
 		const keys = note.tags.map(tagKey);
 		return rules.find((r) => keys.some(r.matches))?.kind ?? null;
 	};

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { KIND_IDS, bookTag, chapterTag, collectionTag, kindTag, noteTag, vocabTag } from "../../src/core/schema";
 import type { KindId } from "../../src/core/types";
-import { KIND_FACTORIES, classifier, classify, createRegistry } from "../../src/kinds/registry";
+import { KIND_FACTORIES, classifier, classify, createRegistry, isIndexExcluded } from "../../src/kinds/registry";
 import type { NoteKind } from "../../src/kinds/types";
 import { settingsWith } from "./fixtures";
 
@@ -151,6 +151,18 @@ describe("createRegistry", () => {
 	it("rejects a factory that builds a kind under another id", () => {
 		const registry = createRegistry({ grammar: () => fakeKind("kanji") });
 		expect(() => registry.get("grammar", settings)).toThrow("Kind factory for grammar built kind kanji");
+	});
+});
+
+describe("isIndexExcluded", () => {
+	it.each([
+		[`${settings.templateFolder}/vocab.md`, true],
+		[`${settings.templateFolder.normalize("NFD")}/old/vocab.md`, true],
+		["Notes/vocab.new.md", true],
+		[`${settings.templateFolder} old/vocab.md`, false],
+		["Notes/new.md", false],
+	])("returns %j -> %s", (path, excluded) => {
+		expect(isIndexExcluded(path, settings)).toBe(excluded);
 	});
 });
 

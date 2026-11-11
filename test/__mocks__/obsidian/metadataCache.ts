@@ -7,6 +7,8 @@
  * - Events follow Obsidian: `changed` → `resolve` → `resolved` after every
  *   create/modify; `deleted` with the previous cache; nothing on rename (the
  *   cache simply moves — SDD Implementation Gotchas).
+ * - `_withhold(path)` / `_release(path)` emulate a file not yet indexed:
+ *   `getFileCache` returns null until release, which fires `changed`.
  * - `resolvedLinks` / `unresolvedLinks` are not computed.
  * - Divergence: the fake updates the cache synchronously on create/modify;
  *   real Obsidian indexes asynchronously, so services must not rely on a
@@ -56,6 +58,7 @@ export class MetadataCache extends Events {
 	unresolvedLinks: Record<string, Record<string, number>> = {};
 	private readonly memo = new Map<string, { mtime: number; cache: CachedMetadata }>();
 	private quiet = false;
+	private readonly withheld = new Set<string>();
 
 	constructor(private readonly vault: FakeVault) {
 		super();
@@ -72,7 +75,7 @@ export class MetadataCache extends Events {
 	getCache(path: string): CachedMetadata | null {
 		const file = this.vault.getFileByPath(path);
 		const text = this.vault.contentOf(path);
-		if (!file || file.extension !== "md" || text === undefined) return null;
+		if (!file || file.extension !== "md" || text === undefined || this.withheld.has(path)) return null;
 		const hit = this.memo.get(path);
 		if (hit && hit.mtime === file.stat.mtime) return hit.cache;
 		const cache = buildCache(text);
@@ -106,6 +109,19 @@ export class MetadataCache extends Events {
 	/** Test hook: fire `resolved` on demand. */
 	_triggerResolved(): void {
 		this.trigger("resolved");
+	}
+
+	/** Test hook: `getFileCache(path)` returns null until `_release(path)`. */
+	_withhold(path: string): void {
+		this.withheld.add(path);
+	}
+
+	/** Test hook: end `_withhold` and fire `changed`, as when indexing finishes. */
+	_release(path: string): void {
+		this.withheld.delete(path);
+		const file = this.vault.getFileByPath(path);
+		const cache = file ? this.getFileCache(file) : null;
+		if (file && cache) this.trigger("changed", file, this.vault.contentOf(path) ?? "", cache);
 	}
 
 	/** Test hook: run `fn` without reacting to vault events (startup replay). */
