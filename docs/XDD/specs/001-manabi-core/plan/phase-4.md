@@ -80,7 +80,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: mock integration tests
   5. Success: `[ref: PRD/AC-11.1]` `[ref: PRD/AC-11.4]` `[ref: PRD/AC-11.6]` `[ref: PRD/AC-10.8]` `[ref: PRD/AC-10.9]` `[ref: PRD/AC-9.4]` `[ref: PRD/AC-12.2]` `[ref: PRD/AC-7.7]`
 
-- [ ] **T4.7 Initializer** `[activity: integration]`
+- [x] **T4.7 Initializer** `[activity: integration]`
 
   1. Prime: `[ref: SDD/User Interface & UX]` (first run); `[ref: PRD/Feature 1]`
   2. Test: empty vault → setup-modal decision, non-empty → notice decision; folder names chosen in the setup step are saved before the preview; `dismissed` persisted when shown; `planInit` lists create / keep / conflict; apply creates only missing items, writes manifest hashes of exactly what it wrote, reports counts; re-run → nothing to do; 0 writes without user action
