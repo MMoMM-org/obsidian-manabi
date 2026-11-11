@@ -89,6 +89,21 @@ describe("TemplateUpdateModal", () => {
 		expect(env.app.vault.contentOf(templatePath("grammar").replace(/\.md$/, ".new.md"))).toBe(env.store.bundledText("grammar"));
 	});
 
+	it("a saved new default confirms with a notice and the next template is selected; no second save in the session", async () => {
+		const env = modalEnv();
+		await seedTemplates(env, { grammar: "modified", collection: "modified" });
+		await open(env);
+		click(button("Save new default next to it"));
+		await settle(20);
+		expect(Notice._instances.map((n) => n.message)).toContain(`Saved ${templatePath("grammar").replace(/\.md$/, ".new.md")} next to your template.`);
+		expect(rows().map(([name]) => name)).toEqual(["Collection"]);
+		expect(row("Collection").getAttribute("aria-checked")).toBe("true");
+		click(button("Save new default next to it"));
+		await settle(20);
+		expect(modal().textContent).toContain("All templates are up to date.");
+		expect(Notice._instances.map((n) => n.message).join(" ")).not.toContain("already exists");
+	});
+
 	it("AC-16.4 skipped update is not offered again after reopening", async () => {
 		const env = modalEnv();
 		await seedTemplates(env, { kanji: "update", grammar: "modified" });

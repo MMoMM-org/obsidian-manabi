@@ -45,6 +45,7 @@ export class SetupModal extends Modal {
 	private generalError = "";
 	private suggests: FolderSuggest[] = [];
 	private inputs = new Map<FolderRole, HTMLInputElement>();
+	private closed = false;
 
 	constructor(
 		app: App,
@@ -56,11 +57,13 @@ export class SetupModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.closed = false;
 		if (this.options.start === "preview") this.showPreview();
 		else this.showIntro();
 	}
 
 	onClose(): void {
+		this.closed = true;
 		this.closeSuggests();
 		this.contentEl.empty();
 	}
@@ -138,7 +141,8 @@ export class SetupModal extends Modal {
 	private async apply(plan: InitPlan): Promise<void> {
 		try {
 			const report = await this.deps.initializer.apply(plan);
-			this.showReport(plan, report);
+			// Closed while applying: the run still completes, but there is no dialog to report into.
+			if (!this.closed) this.showReport(plan, report);
 		} catch (e) {
 			new Notice(`Initialization failed: ${errorText(e)}`);
 		}

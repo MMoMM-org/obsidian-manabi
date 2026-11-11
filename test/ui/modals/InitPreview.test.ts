@@ -98,6 +98,17 @@ describe("InitPreview", () => {
 		expect(env.data.initState).toBe("done");
 	});
 
+	it("closing while Create runs shows no report afterwards", async () => {
+		const env = modalEnv();
+		const setup = new SetupModal(env.app as never, { initializer: env.init, folders: () => env.data.settings.folders, openPath: () => undefined, createFirstVocab: () => undefined }, { start: "preview" });
+		setup.open();
+		click(button(buttons().at(-1) ?? ""));
+		setup.close();
+		await settle(20);
+		expect(setup.contentEl.childElementCount).toBe(0);
+		expect(env.data.initState).toBe("done");
+	});
+
 	it("AC-1.6 empty plan reports Nothing to do and writes nothing", async () => {
 		const env = modalEnv();
 		openPreview(env);
