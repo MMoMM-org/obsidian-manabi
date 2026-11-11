@@ -343,6 +343,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **Offline dictionary lookup (v1.x):** the user imports a JMdict file they downloaded; translation fields for single words are suggested from it without network.
 - **Suggest conjugated forms (v1.x):** fill empty verb/adjective form fields from dictionary form and verb/adjective type, marked as automatic.
 - **Export vocabulary to the Various Complements dictionary** for autocomplete while typing.
+- **Card format profiles (post-MVP):** choose the flashcard line format for another review plugin (Spaced Repetition, `Q::A` for Retain/Better Flashcards, `Q :: A` for Anki Exporter); a command rewrites existing card lines to the chosen format.
 
 ### Won't Have (This Phase)
 - Migration of existing Templater/Dataview/Meta Bind vaults (the author's vault is migrated by a separate one-off script).

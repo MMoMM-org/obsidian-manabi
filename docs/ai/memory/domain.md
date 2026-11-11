@@ -39,3 +39,6 @@
 - Baseline = managed properties (edit-mode fields with `out.property`) + kind-derived `tags`; contributed `aliases` stored too but merged, never conflict-checked. Vocab `type` is read back from its kind tag (option-specific tags, shared ones ignored).
 - Save order: collision check (NFC + case, same folder) → cache precheck (handsoff incl. inline; properties-only save: conflict or no change → no write) → `processFrontMatter` (handsoff, conflict, write) → `renameFile` on a title change → card line via `vault.process` (current SR + default separators to find, current format to write). Card miss after saved properties → `card-not-found`/`card-ambiguous` "Properties saved; flashcard line not updated."
 - `insertSentence` replaces the selection; lines always land on their own lines.
+
+## Flashcard format (2026-11-11)
+- Default separators stay `:::` / `:=:`: `::` collides with Dataview inline fields. Spaced Repetition is the only review plugin in the MVP; format profiles + rewrite command are post-MVP (requirements "Could Have").

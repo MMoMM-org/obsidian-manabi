@@ -107,6 +107,9 @@
 | 2026-11-11 | `NoteEditor.open` contract: the caller checks `index.state === "ready"` first; `open` on an unindexed or non-Manabi note throws (caller bug); edit commands are offered only for indexed vocab notes (T5.3 checkCallback) | Drift check (D-3); SDD NoteEditor comment and T5.3 updated |
 | 2026-11-11 | Spec sync after the Phase 4 drift check: SDD (NoteCreator steps, TemplateStore.render, CreateResult, EditSession, first run, Directory Map), AC-4.4/11.4/12.2, T4.1/T4.6/T4.8/T5.1/T5.3/T5.6/T7.1/T7.4 aligned with the 2026-11-11 decisions | Consistency check F1–F15 |
 | 2026-11-11 | Phase 4 mutation results: core 92.87 % (break 85), modules 98.47 % (break 90); weakest core files `yaml.ts` 72.95 % (T4.4 quoting guard: 30 survivors), `trie.ts` 82.19 %, `diff.ts` 82.74 % | Recorded for later hardening; no gate failed |
+| 2026-11-11 | Mockup v4/v4.1 approved: Flashcards settings group (line on/off, direction, follow SR, "Lines are written as …", tag), Edit vocab Word field with rename states, sentence from selection; without Spaced Repetition the settings say Manabi only writes the lines, there is no review, and link to the SR plugin page | User approval after review of v4.1 |
+| 2026-11-11 | Default card separators stay `:::` / `:=:` | `::` collides with Dataview inline fields (`key:: value`; Dataview is widespread and in the author's vault); no shared format across flashcard plugins (Retain/Better Flashcards `::`, Anki Exporter ` :: `, Obsidian_to_Anki configurable); the format already flows through `cardFormat()`; 131 existing lines need no migration |
+| 2026-11-11 | Post-MVP: card format profiles (Spaced Repetition, `Q::A` for Retain/Better Flashcards, `Q :: A` for Anki Exporter) plus a command that rewrites existing card lines to the chosen format | User decision; Spaced Repetition remains the only supported review plugin in the MVP |
 
 ## Context
 
