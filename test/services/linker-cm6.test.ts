@@ -4,9 +4,10 @@
  * widget's `eq()`. Hover, click and registration: linker-cm6.events.test.ts.
  */
 
+import { EditorState } from "@codemirror/state";
 import { afterEach, describe, expect, it } from "vitest";
 import { cursorLineRanges, frontmatterRange, includedRanges, linkMatches, syntaxNodeRanges } from "../../src/core/linker/exclude";
-import { AutoLinkWidget, autoLinkRanges, type AutoLinkInput } from "../../src/services/linker-cm6";
+import { AutoLinkWidget, autoLinkRanges, documentFrontmatter, type AutoLinkInput } from "../../src/services/linker-cm6";
 import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
 
 const NOTES = {
@@ -44,6 +45,13 @@ describe("autoLinkRanges", () => {
 
 	it("AC-10.3 never links inside frontmatter", () => {
 		expect(linked("---\naliases: [友達]\n---\n友達")).toEqual(["友達→Vocab/友達.md"]);
+	});
+
+	it("AC-10.3 takes the document's frontmatter when given, even if the text ends inside it", () => {
+		const text = "---\n友達\n友達";
+		expect(linked(text)).toHaveLength(2);
+		expect(linked(text, { frontmatter: { from: 0, to: 40 } })).toEqual([]);
+		expect(linked("友達", { frontmatter: null })).toEqual(["友達→Vocab/友達.md"]);
 	});
 
 	it("AC-10.3 skips inline code and existing links, but links inside other syntax nodes", () => {
@@ -88,6 +96,23 @@ describe("autoLinkRanges", () => {
 		});
 		expect(expected.length).toBeGreaterThan(0);
 		expect(autoLinkRanges({ text, visibleRanges, selections, nodes, ownPath: null, trie })).toEqual(expected);
+	});
+});
+
+describe("documentFrontmatter", () => {
+	const of = (doc: string) => documentFrontmatter(EditorState.create({ doc }));
+
+	it("agrees with frontmatterRange over the whole document", () => {
+		for (const doc of ["友達\n---\na\n---\n", "---\na: 1\n---\n友達", `---\n${"a: 友達\n".repeat(3000)}---\n友達`, "---\nno fence\n友達", ""]) {
+			expect(of(doc)).toEqual(frontmatterRange(doc));
+		}
+	});
+
+	it("never takes a longer fence line cut at the prefix end for the closing fence", () => {
+		const head = `---\n${"x".repeat(4092)}\n`;
+		const doc = `${head.slice(0, 4092)}\n----\n${"a\n".repeat(10)}---\n`;
+		expect(of(doc)).toEqual(frontmatterRange(doc));
+		expect(of(doc)?.to).toBe(doc.length - 1);
 	});
 });
 
@@ -183,7 +208,15 @@ describe("Live Preview linker view plugin", () => {
 		expect(e.linker.asked).toContainEqual(["Archive/Old.md", 600 * 1024]);
 	});
 
-	it("draws nothing in an editor without a file", () => {
+	it("AC-10.3 never links frontmatter whose closing fence lies beyond the viewport", () => {
+		const doc = `---\n${"a: 友達\n".repeat(3000)}---\n友達\n`;
+		const e = mount({ doc, notes: NOTES, cursor: 0 });
+		const last = e.view.visibleRanges[e.view.visibleRanges.length - 1]!;
+		expect(last.to).toBeLessThan(doc.indexOf("\n---\n"));
+		expect(e.links()).toEqual([]);
+	});
+
+		it("draws nothing in an editor without a file", () => {
 		const e = mount({ doc: "友達\n", notes: NOTES, path: null });
 		expect(e.links()).toEqual([]);
 	});

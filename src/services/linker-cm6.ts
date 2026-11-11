@@ -40,12 +40,17 @@ export interface AutoLinkInput {
 	nodes: Iterable<SyntaxNodeSpan>;
 	ownPath: string | null;
 	trie: LinkTrie;
+	/**
+	 * The document's frontmatter when `text` is a prefix that may end inside
+	 * it (see `documentFrontmatter`); omitted, it is read from `text`.
+	 */
+	frontmatter?: Range | null;
 }
 
 /** Ranges to draw as automatic links, in document order. */
 export function autoLinkRanges(input: AutoLinkInput): Match[] {
 	const { text } = input;
-	const frontmatter = frontmatterRange(text);
+	const frontmatter = input.frontmatter === undefined ? frontmatterRange(text) : input.frontmatter;
 	const selections = input.selections.filter((s) => Math.min(s.from, s.to) <= text.length);
 	const excluded = [
 		...includedRanges({ from: 0, to: text.length }, input.visibleRanges),
@@ -146,6 +151,24 @@ function syntaxNodes(state: EditorState, ranges: readonly Range[]): SyntaxNodeSp
 	return nodes;
 }
 
+/** First prefix length tried for the frontmatter; grows fourfold up to the whole document. */
+const FRONTMATTER_PREFIX = 4096;
+
+/**
+ * `frontmatterRange` of the whole document, reading only as much of it as
+ * the closing fence needs: a prefix cut at a line end, grown until the fence
+ * is found or the document ends.
+ */
+export function documentFrontmatter(state: EditorState): Range | null {
+	const { doc } = state;
+	if (doc.line(1).text !== "---") return null;
+	for (let end = FRONTMATTER_PREFIX; ; end *= 4) {
+		const to = end >= doc.length ? doc.length : doc.lineAt(end).to;
+		const range = frontmatterRange(state.sliceDoc(0, to));
+		if (range !== null || to === doc.length) return range;
+	}
+}
+
 function buildDecorations(view: EditorView): DecorationSet {
 	const { state } = view;
 	const source = state.facet(livePreviewLinkerFacet);
@@ -163,6 +186,7 @@ function buildDecorations(view: EditorView): DecorationSet {
 		nodes: syntaxNodes(state, visibleRanges),
 		ownPath: file.path,
 		trie: source.config.trie,
+		frontmatter: documentFrontmatter(state),
 	});
 	return Decoration.set(
 		matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.target) }).range(m.from, m.to)),
@@ -245,6 +269,8 @@ export const livePreviewLinkerPlugin = ViewPlugin.fromClass(LivePreviewLinker, {
 			const hit = event.button === 0 ? linkEvent(event, view) : null;
 			if (hit === null) return false;
 			event.preventDefault();
+			// Obsidian's own internal-link delegation would open the note a second time.
+			event.stopPropagation();
 			hit.events.open(hit.link);
 			return true;
 		},
@@ -287,7 +313,8 @@ export function registerLivePreviewLinker(plugin: Plugin, linker: LinkerFeed, op
 	const events = options.fallbackEvents === false ? null : workspaceEvents(workspace, hoverSource);
 	const sourceOf = (config: Linker["config"]): Extension =>
 		livePreviewLinkerFacet.of({ config, shouldLink: (path, size) => linker.shouldLink(path, size), events });
-	// Obsidian re-reads this array on updateOptions(), so it is changed in place.
+	// Changed in place: per obsidian.d.ts `registerEditorExtension`, updateOptions()
+	// applies changes to the registered array (verified live in T7.3).
 	const extensions: Extension[] = [livePreviewLinkerPlugin, sourceOf(linker.config)];
 	plugin.registerEditorExtension(extensions);
 	plugin.register(

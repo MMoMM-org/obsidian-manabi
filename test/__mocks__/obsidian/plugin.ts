@@ -1,7 +1,8 @@
 /**
  * Plugin: a Component whose registrations (commands, views, code-block and
- * post processors, editor extensions, hover link sources, setting tabs, ribbon icons) land in the
- * App's registries and are removed again on unload / `_runCleanup()`.
+ * post processors, editor extensions, hover link sources, setting tabs,
+ * ribbon icons) land in the App's registries and are removed again on
+ * unload / `_runCleanup()`.
  * `loadData` / `saveData` and the `add*` methods stay `vi.fn` spies.
  */
 

@@ -73,12 +73,17 @@ describe("fallback link events", () => {
 		const down = mouse("mousedown");
 		link.dispatchEvent(down);
 		expect(down.defaultPrevented).toBe(true);
+		const reachedObsidian: Event[] = [];
+		const delegate = (event: Event): void => void reachedObsidian.push(event);
+		document.addEventListener("click", delegate);
 		link.dispatchEvent(mouse("click"));
 		link.dispatchEvent(mouse("click", { ctrlKey: true }));
 		expect(open.mock.calls).toEqual([
 			["Vocab/友達", "Diary/Today.md", false],
 			["Vocab/友達", "Diary/Today.md", "tab"],
 		]);
+		document.removeEventListener("click", delegate);
+		expect(reachedObsidian).toEqual([]);
 		expect(e.view.state.selection.main.head).toBe(e.view.state.doc.length);
 	});
 
