@@ -2,8 +2,9 @@
 
 import { describe, expect, it } from "vitest";
 import { KIND_IDS, bookTag, chapterTag, collectionTag, kindTag, noteTag, vocabTag } from "../../src/core/schema";
+import { defaultData } from "../../src/core/settings";
 import type { KindId } from "../../src/core/types";
-import { KIND_FACTORIES, classifier, classify, createRegistry, isIndexExcluded } from "../../src/kinds/registry";
+import { KIND_FACTORIES, classifier, classify, createRegistry, isIndexExcluded, registry } from "../../src/kinds/registry";
 import type { NoteKind } from "../../src/kinds/types";
 import { settingsWith } from "./fixtures";
 
@@ -167,10 +168,21 @@ describe("isIndexExcluded", () => {
 });
 
 describe("KIND_FACTORIES", () => {
+	const defaults = defaultData().settings;
+
 	it("registers only known kind ids, each building its own kind", () => {
 		for (const [id, factory] of Object.entries(KIND_FACTORIES)) {
 			expect(KIND_IDS).toContain(id);
 			expect(factory?.(settings).id).toBe(id);
 		}
+	});
+
+	it.each(KIND_IDS)("registers %s and builds it for the default settings", (id) => {
+		expect(KIND_FACTORIES[id]?.(defaults).id).toBe(id);
+	});
+
+	it("exposes every schema kind through the plugin registry in schema order", () => {
+		expect(registry.ids()).toEqual([...KIND_IDS]);
+		expect(registry.all(defaults).map((k) => k.id)).toEqual([...KIND_IDS]);
 	});
 });

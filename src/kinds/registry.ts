@@ -11,14 +11,31 @@ import { KIND_IDS, kindTag, noteTag, vocabTag, VOCAB_TYPES } from "../core/schem
 import type { Settings } from "../core/settings";
 import { nfc, nk, tagKey } from "../core/text";
 import type { KindId } from "../core/types";
+import { bookKind } from "./book";
+import { chapterKind } from "./chapter";
+import { collectionKind } from "./collection";
+import { exerciseKind } from "./exercise";
+import { grammarKind } from "./grammar";
+import { kanjiKind } from "./kanji";
+import { noteKind } from "./note";
 import type { NoteKind } from "./types";
+import { vocabKind } from "./vocab";
 
 /** Builds a kind for the current settings; must keep the same field ids for any settings (hide, never omit). */
 export type KindFactory = (settings: Settings) => NoteKind;
 export type KindFactories = Readonly<Partial<Record<KindId, KindFactory>>>;
 
-/** Add one line per kind: `vocab: vocabKind,` (plus its import). */
-export const KIND_FACTORIES: KindFactories = {};
+/** Every note kind of the schema; the example-sentence form is a FormSpec, not a kind. */
+export const KIND_FACTORIES: KindFactories = {
+	vocab: vocabKind,
+	kanji: kanjiKind,
+	grammar: grammarKind,
+	collection: collectionKind,
+	note: noteKind,
+	book: bookKind,
+	chapter: chapterKind,
+	exercise: exerciseKind,
+};
 
 export interface KindRegistry {
 	/** Registered ids in schema order. */
