@@ -32,7 +32,7 @@ phase: 4
 
 Delivers the Obsidian-side services that read, create and edit notes and templates, and the adapters to optional plugins, all tested against the fake vault.
 
-- [ ] **T4.1 Plugin shim and adapters** `[activity: integration]` `[parallel: true]`
+- [x] **T4.1 Plugin shim and adapters** `[activity: integration]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-13]`; `[ref: SDD/Integration Points]`; research.md §3
   2. Test: shim returns null when `app.plugins` is absent or malformed and when a plugin is disabled; Translate: `canTranslate` as property or function, timeout → `{ok:false, reason:"timeout"}`, status ≥ 400 / throw / empty → error, `detect` never called; SR settings read with fallbacks `:::` / `:=:` / `ankikaado` (`#` stripped); confirm the `flashcards.followSr` default (T2.2 set `false`) and record the decision; Virtual Linker detection by `enabledPlugins`
