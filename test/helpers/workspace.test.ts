@@ -80,6 +80,15 @@ describe("Workspace.getLeaf", () => {
 		expect(app.workspace.getLeaf("tab")).not.toBe(first);
 		expect(app.workspace.getLeaf(true).getRoot()).toBe(app.workspace.rootSplit);
 	});
+
+	it("records the pane type a new leaf was created as; a reused leaf has none", () => {
+		const app = new App();
+		expect(app.workspace.getLeaf(true)._paneType).toBe("tab");
+		expect(app.workspace.getLeaf("tab")._paneType).toBe("tab");
+		expect(app.workspace.getLeaf("split")._paneType).toBe("split");
+		expect(app.workspace.getLeaf("window")._paneType).toBe("window");
+		expect(new App().workspace.getLeaf(false)._paneType).toBeNull();
+	});
 });
 
 describe("Workspace.ensureSideLeaf", () => {

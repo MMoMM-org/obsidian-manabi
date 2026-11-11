@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import YAML from "yaml";
-import { Notice, Platform } from "../../__mocks__/obsidian";
+import { MarkdownView, Notice, Platform } from "../../__mocks__/obsidian";
 import { IME_PLATFORMS } from "../../helpers/ime";
 import { formEnv, settle, type FormEnv } from "../../helpers/formView";
 import { chapterContext } from "../../kinds/fixtures";
@@ -412,6 +412,8 @@ describe("FormView submit", () => {
 		await settle(8);
 		expect(files(env)).toContain("Vocab/ねこ.md");
 		expect(env.openNotes()).toEqual(opened ? ["Vocab/ねこ.md"] : []);
+		const noteLeaves = env.app.workspace.getLeavesOfType("markdown").filter((l) => l.view instanceof MarkdownView && l.view.file?.path === "Vocab/ねこ.md");
+		expect(noteLeaves.map((l) => l._paneType)).toEqual(opened ? [mode] : []);
 		expect(env.forms()).toEqual([]);
 	});
 

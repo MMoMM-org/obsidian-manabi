@@ -165,6 +165,8 @@ export class MarkdownView extends ItemView {
 export class WorkspaceLeaf {
 	view: View;
 	pinned = false;
+	/** How `getLeaf` created this leaf: "tab" for `true`/"tab", else the pane type; null when reused or a sidebar leaf. */
+	_paneType: "tab" | "split" | "window" | null = null;
 	private deferred = false;
 	private pending: ViewState | null = null;
 
@@ -290,7 +292,11 @@ export class Workspace extends Events {
 	}
 
 	getLeaf(newLeaf?: boolean | "tab" | "split" | "window"): WorkspaceLeaf {
-		if (newLeaf) return this.createLeaf(this.rootSplit);
+		if (newLeaf) {
+			const leaf = this.createLeaf(this.rootSplit);
+			leaf._paneType = newLeaf === true ? "tab" : newLeaf;
+			return leaf;
+		}
 		const reusable = (leaf: WorkspaceLeaf | null): leaf is WorkspaceLeaf =>
 			!!leaf && leaf.getRoot() === this.rootSplit && !leaf.pinned && leaf.view.navigation;
 		if (reusable(this.activeLeaf)) return this.activeLeaf;
