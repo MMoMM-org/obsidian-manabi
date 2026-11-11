@@ -205,6 +205,36 @@ function listOf(v: Value | undefined): string[] {
 	return Array.isArray(v) ? v : [];
 }
 
+/** One save's frontmatter change: the baseline at open and the snapshot of the form values. */
+interface Edit {
+	kind: NoteKind;
+	root: string;
+	baseline: Snapshot;
+	next: Snapshot;
+	/** Title at open: the contributed aliases of the note's current values are computed against it. */
+	oldTitle: string;
+	overwrite: boolean;
+}
+
+/** Applies `edit` to `fm`; throws Conflict when managed fields changed since open and `overwrite` is off (ADR-7). */
+function applyEdit(fm: Frontmatter, edit: Edit): void {
+	const { kind, root, baseline, next } = edit;
+	const tags = stringList(fm[PROP.tags]);
+	const current = snapshot(kind, readValues(kind, fm, tags, edit.oldTitle, root), root);
+	const changed = conflicts(baseline, current);
+	if (changed.length > 0 && !edit.overwrite) throw new Conflict(changed);
+	writeProperties(fm, kind, next);
+	const staleTags = [...listOf(baseline[PROP.tags]), ...listOf(current[PROP.tags])];
+	setIfChanged(fm, PROP.tags, mergeTags(tags, staleTags, listOf(next[PROP.tags])), tags);
+	const aliases = stringList(fm[PROP.aliases]);
+	setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
+}
+
+/** A detached copy for a dry run; values are compared as JSON only. */
+function copyOf(fm: Frontmatter): Frontmatter {
+	return JSON.parse(JSON.stringify(fm)) as Frontmatter;
+}
+
 // ── Service ────────────────────────────────────────────────────────────
 
 export class NoteEditor {
@@ -225,14 +255,21 @@ export class NoteEditor {
 		return { path: file.path, kind: id, values, baseline: snapshot(pass.kind, values, root), cardFront };
 	}
 
-	/** Frontmatter (conflict and `handsoff` checked inside), then rename, then the card line when ticked. */
+	/**
+	 * Checks the cache first (`handsoff` incl. inline tags; for a save with nothing
+	 * but properties, conflict and no-change), then frontmatter (both re-checked
+	 * inside), then rename, then the card line when ticked.
+	 */
 	async save(session: OpenedNote, values: FieldValues, opts: SaveOptions): Promise<SaveResult> {
 		const pass = this.pass(session.kind);
 		const file = this.deps.app.vault.getFileByPath(session.path);
 		if (file === null) return failed("write-failed", `“${session.path}” no longer exists.`);
 		const target = this.renameTarget(file, pass.kind, values);
 		if (typeof target !== "string" && target !== null) return target;
-		const frontmatter = await this.writeFrontmatter(file, session, values, pass, opts.overwrite);
+		const edit = this.edit(session, values, pass, opts.overwrite);
+		const precheck = this.precheck(file, edit, target === null && !opts.updateCard);
+		if (precheck !== null) return precheck;
+		const frontmatter = await this.writeFrontmatter(file, edit);
 		if (!frontmatter.ok) return frontmatter;
 		if (target !== null) {
 			try {
@@ -276,22 +313,40 @@ export class NoteEditor {
 		return normalizePath(path);
 	}
 
-	private async writeFrontmatter(file: TFile, session: OpenedNote, values: FieldValues, pass: Pass, overwrite: boolean): Promise<SaveResult> {
+	private edit(session: OpenedNote, values: FieldValues, pass: Pass, overwrite: boolean): Edit {
 		const root = pass.settings.tagRoot;
-		const next = snapshot(pass.kind, values, root);
 		const oldTitle = session.values[TITLE_FIELD];
+		const title = typeof oldTitle === "string" ? oldTitle : "";
+		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root), oldTitle: title, overwrite };
+	}
+
+	/**
+	 * Before any write: `handsoff` from all cached tags, inline ones included
+	 * (AC-10.9). When only properties would change (`propertiesOnly`), a dry run
+	 * on the cached frontmatter reports a conflict or returns OK for no change,
+	 * so an unchanged save writes nothing (AC-11.4). Null: go on and write.
+	 */
+	private precheck(file: TFile, edit: Edit, propertiesOnly: boolean): SaveResult | null {
+		const cache = this.deps.app.metadataCache.getFileCache(file);
+		if (cache === null) return null;
+		if ((getAllTags(cache) ?? []).some(isHandsoffTag)) return failed("handsoff", HANDSOFF_MESSAGE);
+		if (!propertiesOnly) return null;
+		const cached = cache.frontmatter ?? {};
+		const dry = copyOf(cached);
+		try {
+			applyEdit(dry, edit);
+		} catch (e) {
+			if (e instanceof Conflict) return { ok: false, conflict: e.keys };
+			throw e;
+		}
+		return same(dry, copyOf(cached)) ? OK : null;
+	}
+
+	private async writeFrontmatter(file: TFile, edit: Edit): Promise<SaveResult> {
 		try {
 			await this.deps.app.fileManager.processFrontMatter(file, (fm: Frontmatter) => {
 				if (hasHandsoffTag(fm[PROP.tags])) throw new HandsoffStop();
-				const tags = stringList(fm[PROP.tags]);
-				const current = snapshot(pass.kind, readValues(pass.kind, fm, tags, typeof oldTitle === "string" ? oldTitle : "", root), root);
-				const changed = conflicts(session.baseline, current);
-				if (changed.length > 0 && !overwrite) throw new Conflict(changed);
-				writeProperties(fm, pass.kind, next);
-				const staleTags = [...listOf(session.baseline[PROP.tags]), ...listOf(current[PROP.tags])];
-				setIfChanged(fm, PROP.tags, mergeTags(tags, staleTags, listOf(next[PROP.tags])), tags);
-				const aliases = stringList(fm[PROP.aliases]);
-				setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(session.baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
+				applyEdit(fm, edit);
 			});
 			return OK;
 		} catch (e) {

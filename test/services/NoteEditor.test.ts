@@ -300,6 +300,25 @@ describe("NoteEditor.save — conflict", () => {
 		expect(await s.editor.save(again, { ...again.values, description: "eat" }, { updateCard: false, overwrite: false })).toEqual({ ok: true });
 	});
 
+	it("an unchanged save writes nothing (AC-11.4)", async () => {
+		const s = setup();
+		const res = await openAndSave(s, {});
+		expect(res).toEqual({ ok: true });
+		expect(s.app.vault.writeLog).toEqual([]);
+	});
+
+	it("an unchanged save still reports a conflict and writes nothing (AC-11.6)", async () => {
+		const s = setup();
+		const note = opened(await s.editor.open(s.file as never));
+		await touch(s.app, (fm) => {
+			fm["meaning_en"] = "to devour";
+		});
+		const writes = s.app.vault.writeLog.length;
+		const res = await s.editor.save(note, { ...note.values }, { updateCard: false, overwrite: false });
+		expect(res).toEqual({ ok: false, conflict: ["meaning_en"] });
+		expect(s.app.vault.writeLog.slice(writes)).toEqual([]);
+	});
+
 	it("an unmanaged property or body change since open is not a conflict", async () => {
 		const s = setup();
 		const note = opened(await s.editor.open(s.file as never));
@@ -317,6 +336,17 @@ describe("NoteEditor.save — conflict", () => {
 });
 
 describe("NoteEditor.save — handsoff", () => {
+	it("save refuses a note given an inline #handsoff after open, before any write (AC-10.9)", async () => {
+		const s = setup();
+		const note = opened(await s.editor.open(s.file as never));
+		await s.app.vault.process(s.file, (t) => `${t}\n#handsoff\n`);
+		const writes = s.app.vault.writeLog.length;
+		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { updateCard: true, overwrite: true });
+		expect(res).toMatchObject({ ok: false, error: { code: "handsoff" } });
+		expect(s.app.vault.writeLog.slice(writes)).toEqual([]);
+		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
+	});
+
 	it("save refuses a note tagged handsoff after open and writes nothing (AC-10.9)", async () => {
 		const s = setup();
 		const note = opened(await s.editor.open(s.file as never));
