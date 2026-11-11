@@ -38,7 +38,7 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
   4. Validate: mock integration tests
   5. Success: linking off / excluded folders `[ref: PRD/AC-10.5]`; Virtual Linker coexistence `[ref: PRD/AC-10.6]`
 
-- [ ] **T6.2 Live Preview extension** `[activity: frontend-ui]`
+- [x] **T6.2 Live Preview extension** `[activity: frontend-ui]`
 
   1. Prime: `[ref: mockups/index.html: Automatic links]`; `[ref: SDD/ADR-4]`; obsidian.d.ts `editorLivePreviewField` (3943), `editorInfoField` (3937), `registerEditorExtension` (7299), `updateOptions` (11006), `registerHoverLinkSource` (7234)
   2. Test: decoration builder wraps the existing pure helpers from `core/linker/exclude.ts` (`linkMatches`, `includedRanges`, `cursorLineRanges`, `frontmatterRange`, `syntaxNodeRanges`) into widgets — no re-implementation — and produces widget ranges for `(text, visibleRanges, selections, syntax nodes, ownPath)`; no decorations while composing or in source mode; widget `eq()`; hover source registered; fallback event handlers trigger `hover-link` and `openLinkText` when enabled
