@@ -142,6 +142,7 @@
 | 2026-11-11 | AC-17.2: the "English" toggle and both suggestion toggles say "Applies to new notes; existing notes are not changed." | User decision (drift D-F5); mockup text updated |
 | 2026-11-11 | CI runs on Node 22 only, on PRs and pushes to `main`; CodeQL on `main`, skipped while the repo is private; release attestation skipped while private | Node 20 EOL (April 2026), Stryker needs 22+; feature-branch pushes produced failed runs; attestations and code scanning are unavailable for private user-owned repos |
 | 2026-11-11 | Phase 5 drift check: no AC without code; spec text lagged the 2026-11-11 decisions (PRD ACs 6.7/11.5/13/14.1/16.4/17.1/17.2, SDD map + API contracts + code-block table, plan T5.2/T5.6/T7.1/T7.3, mockup) → synced; code fixes as T5.8 (folder prefill for folder-menu notes, `book.md` collection block, AC-10.5 test titles, split test, reading-rows FieldDef property, English hint) | Drift, Alignment and Consistency validators; user chose "update spec + code fixes" |
+| 2026-11-11 | T5.8 complete (drift fixes D-F1/F2/F3/F5/F9, A-W8, `copyBookProperties` kinds flag); Phase 5 complete: 3194 tests, typecheck/lint/build green | Spec + code-quality review PASS first round |
 
 ## Context
 

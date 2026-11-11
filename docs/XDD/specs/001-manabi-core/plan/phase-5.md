@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: User interface"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -81,7 +81,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
   4. Validate: mock tests with the definitions renderer; lint (`prefer-setting-definitions`, `ui/sentence-case`)
   5. Success: `[ref: PRD/AC-17.1]` `[ref: PRD/AC-17.2]` `[ref: PRD/AC-17.3]` `[ref: PRD/AC-17.4]` `[ref: PRD/AC-17.6]` `[ref: PRD/AC-15.7]` `[ref: PRD/AC-10.5]` `[ref: PRD/AC-20.1]`
 
-- [ ] **T5.8 Drift fixes** `[activity: frontend-ui]` (added 2026-11-11 after the Phase 5 drift check)
+- [x] **T5.8 Drift fixes** `[activity: frontend-ui]` (added 2026-11-11 after the Phase 5 drift check)
 
   1. Prime: README Decisions Log row "Phase 5 drift check"; `[ref: PRD/AC-5.4]` `[ref: PRD/AC-10.5]` `[ref: PRD/AC-17.2]` `[ref: PRD/AC-2.9]`
   2. Test: folder menu passes the clicked folder as prefill to kinds with a folder field (note in a notes sub-folder gets the sub-folder and tag); bundled `book.md` has a `manabi-collection` block and existing vaults are offered the update; AC-10.5 settings tests carry the id; `openAfterCreate` split vs tab distinguished; kanji reading rows chosen by FieldDef `widget: "reading-rows"`; English and suggestion toggles show the full new-notes hint; kinds flag `copyBanner` renamed `copyBookProperties`
