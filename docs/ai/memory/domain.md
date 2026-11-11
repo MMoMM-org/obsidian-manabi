@@ -40,5 +40,13 @@
 - Save order: collision check (NFC + case, same folder) → cache precheck (handsoff incl. inline; properties-only save: conflict or no change → no write) → `processFrontMatter` (handsoff, conflict, write) → `renameFile` on a title change → card line via `vault.process` (current SR + default separators to find, current format to write). Card miss after saved properties → `card-not-found`/`card-ambiguous` "Properties saved; flashcard line not updated."
 - `insertSentence` replaces the selection; lines always land on their own lines.
 
+## Forms (2026-11-11, T5.1)
+- `src/ui/forms/`: `FormView` (view + `openForm`), `session.ts` (one open form), `render.ts`, `input-guard.ts`, `duplicates.ts`, `prefetch.ts`, `banners.ts` (`rollbackBanner` is the swap point for T5.2's RollbackReport).
+- View-only flags (`locked`, `touched`, `needsDupAck`, `plannedPath`) and the dynamic kanji toggles live in the session, never in the store; toggles go into the draft values.
+- Create stays disabled while a duplicate is unacknowledged; "Create anyway" acks + `allowDuplicate`; a kanji `char` duplicate offers Open existing only. Card miss on save = success: close + Notice.
+- Kanji meanings prefetched only for ticked toggles, once per char per form. `translationDerivation` rejects (`TranslationUnavailable`) on missing/failed Translate → store `failed` flag → "Translation unavailable, enter manually."
+- Verb class is a `combobox allowNew:false` (dropdown); combobox FieldDef has optional `display` and `newLabel`.
+- Method names must not be `request`/`fetch` etc.: the network lint rule matches member names (`prefetch.request` failed; renamed `track`).
+
 ## Flashcard format (2026-11-11)
 - Default separators stay `:::` / `:=:`: `::` collides with Dataview inline fields. Spaced Repetition is the only review plugin in the MVP; format profiles + rewrite command are post-MVP (requirements "Could Have").
