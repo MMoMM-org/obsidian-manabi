@@ -16,18 +16,24 @@ import type { Linker } from "./Linker";
 /** The read side of `Linker` the post-processor needs. */
 export type ReadingLinkerFeed = Pick<Linker, "config" | "shouldLink" | "onChange">;
 
-/** Rendered elements whose text is never linked (ADR-4 exclusions in the Reading view). */
-const EXCLUDED_SELECTOR = "a, code, pre, .internal-link, .external-link, .math, mjx-container, .tag, .frontmatter, .metadata-container";
+/**
+ * Trailing-edge delay before open Reading views re-render after linker
+ * changes, so a burst (initial indexing, bulk edits, renames) re-renders once.
+ */
+export const READING_RERENDER_DELAY_MS = 400;
 
-/** Manabi code-block views: Obsidian wraps them in `block-language-manabi-*`. */
-const MANABI_CLASS_PREFIXES = ["manabi-", "block-language-manabi-"];
+/**
+ * Rendered elements whose text is never linked (ADR-4 exclusions in the
+ * Reading view), including Manabi code-block views: a `manabi-*` class or
+ * Obsidian's `block-language-manabi-*` wrapper.
+ */
+const EXCLUDED_SELECTOR = [
+	"a, code, pre, .internal-link, .external-link, .math, mjx-container, .tag, .frontmatter, .metadata-container",
+	'[class^="manabi-"], [class*=" manabi-"], [class*="block-language-manabi-"]',
+].join(", ");
 
 function isExcludedElement(el: Element): boolean {
-	if (el.matches(EXCLUDED_SELECTOR)) return true;
-	for (const cls of Array.from(el.classList)) {
-		if (MANABI_CLASS_PREFIXES.some((prefix) => cls.startsWith(prefix))) return true;
-	}
-	return false;
+	return el.matches(EXCLUDED_SELECTOR);
 }
 
 /** Text nodes under `root` outside excluded elements, in document order. */
@@ -74,9 +80,10 @@ function rerenderReadingViews(plugin: Plugin): void {
 }
 
 /**
- * Adds the Reading-view linker to `plugin`: the post-processor and the
- * re-render of open Reading views on every linker change. Both are removed
- * on unload.
+ * Adds the Reading-view linker to `plugin`: the post-processor and one
+ * re-render of open Reading views `READING_RERENDER_DELAY_MS` after the last
+ * of a burst of linker changes. All of it, a pending re-render included, is
+ * removed on unload.
  */
 export function registerReadingLinker(plugin: Plugin, linker: ReadingLinkerFeed): void {
 	const { vault } = plugin.app;
@@ -85,5 +92,19 @@ export function registerReadingLinker(plugin: Plugin, linker: ReadingLinkerFeed)
 		if (file === null || !linker.shouldLink(file.path, file.stat.size).link) return;
 		linkReadingSection(el, linker.config.trie, file.path);
 	});
-	plugin.register(linker.onChange(() => rerenderReadingViews(plugin)));
+	let timer: number | null = null;
+	const flush = (): void => {
+		timer = null;
+		rerenderReadingViews(plugin);
+	};
+	plugin.register(
+		linker.onChange(() => {
+			if (timer !== null) window.clearTimeout(timer);
+			timer = window.setTimeout(flush, READING_RERENDER_DELAY_MS);
+		}),
+	);
+	plugin.register(() => {
+		if (timer !== null) window.clearTimeout(timer);
+		timer = null;
+	});
 }

@@ -4,10 +4,10 @@
  * re-render of open Reading views on every linker change.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownView, Plugin, type App, type MarkdownPostProcessorContext } from "../__mocks__/obsidian";
 import { makeApp } from "../helpers/makeApp";
-import { linkReadingSection, registerReadingLinker } from "../../src/services/linker-reading";
+import { READING_RERENDER_DELAY_MS, linkReadingSection, registerReadingLinker } from "../../src/services/linker-reading";
 import { FeedLinker } from "./linker-cm6.harness";
 
 const NOTES = {
@@ -56,6 +56,7 @@ function mount(notes: Record<string, string[]> = NOTES, files: Record<string, st
 }
 
 afterEach(() => {
+	vi.useRealTimers();
 	for (const plugin of mounted.splice(0)) plugin._runCleanup();
 	document.body.replaceChildren();
 });
@@ -192,13 +193,45 @@ describe("registerReadingLinker", () => {
 		return views;
 	}
 
-	it("AC-10.1: re-renders every open Reading view on a linker change, not editing views", async () => {
+	it("AC-10.1: re-renders every open Reading view after a linker change, not editing views", async () => {
 		const { app, linker } = mount();
 		const [reading, editing, reading2] = await openViews(app, ["preview", "source", "preview"]);
+		vi.useFakeTimers();
 		linker.publish({ "Vocab/猫.md": ["猫"] });
+		expect(reading!.previewMode.rerender).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS);
 		expect(reading!.previewMode.rerender).toHaveBeenCalledWith(true);
 		expect(reading2!.previewMode.rerender).toHaveBeenCalledTimes(1);
 		expect(editing!.previewMode.rerender).not.toHaveBeenCalled();
+	});
+
+	it("coalesces a burst of linker changes into one re-render per Reading view", async () => {
+		const { app, linker } = mount();
+		const [reading, reading2] = await openViews(app, ["preview", "preview"]);
+		vi.useFakeTimers();
+		linker.publish({ "Vocab/猫.md": ["猫"] });
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS - 1);
+		linker.publish({ "Vocab/犬.md": ["犬"] });
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS - 1);
+		linker.publish(NOTES);
+		expect(reading!.previewMode.rerender).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS);
+		expect(reading!.previewMode.rerender).toHaveBeenCalledTimes(1);
+		expect(reading2!.previewMode.rerender).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS * 10);
+		expect(reading!.previewMode.rerender).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops a pending re-render on unload", async () => {
+		const { app, plugin, linker } = mount();
+		const [reading] = await openViews(app, ["preview"]);
+		vi.useFakeTimers();
+		linker.publish({ "Vocab/猫.md": ["猫"] });
+		plugin._runCleanup();
+		mounted.splice(mounted.indexOf(plugin), 1);
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS * 10);
+		expect(reading!.previewMode.rerender).not.toHaveBeenCalled();
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it("uses the latest trie after a change", async () => {
@@ -217,7 +250,9 @@ describe("registerReadingLinker", () => {
 		mounted.splice(mounted.indexOf(plugin), 1);
 		expect(app.postProcessors.size).toBe(0);
 		expect(linker.listeners.size).toBe(0);
+		vi.useFakeTimers();
 		linker.publish(NOTES);
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS * 10);
 		expect(reading!.previewMode.rerender).not.toHaveBeenCalled();
 	});
 });
