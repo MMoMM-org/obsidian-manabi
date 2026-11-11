@@ -8,7 +8,7 @@
 import { createIndexStore, type IndexStore, type NoteInput } from "../../src/core/index/store";
 import { HANDSOFF_TAG, PROP, bookTag, chapterTag, kindTag } from "../../src/core/schema";
 import { createFormStore, type FormStore } from "../../src/core/form/store";
-import type { Settings } from "../../src/core/settings";
+import { defaultData, type Settings } from "../../src/core/settings";
 import type { ContextNote, FieldDef, FormMode, IndexReader, NoteSummary, Value } from "../../src/core/types";
 import { contextPrefill } from "../../src/kinds/context";
 import { classifier } from "../../src/kinds/registry";
@@ -52,7 +52,7 @@ export const MWA1: BookSeed = { path: "Books/Marugoto/A1/Marugoto A1 Rikai.md", 
 
 /** The three traced books and their chapters, index ready. */
 export function tracedIndex(extra: NoteInput[] = []): IndexStore {
-	const store = createIndexStore({ classify: classifier({ tagRoot: R, templateFolder: "Templates" }), propWhitelist: WHITELIST });
+	const store = createIndexStore({ classify: classifier({ tagRoot: R, folders: { ...defaultData().settings.folders, templates: "Templates" } }), propWhitelist: WHITELIST });
 	const notes = [
 		bookNote(GENKI),
 		chapterNote("GenSV1", 0, "GenSV1C00", "Introduction"),

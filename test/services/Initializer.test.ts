@@ -47,7 +47,6 @@ function setup(files: Record<string, string> = {}, edit: (d: ManabiData) => void
 	const app = makeApp({ files });
 	const data = defaultData();
 	data.settings.folders = { ...FOLDERS };
-	data.settings.templateFolder = TEMPLATES;
 	edit(data);
 	let saveCount = 0;
 	let saveFails = false;
@@ -146,7 +145,7 @@ describe("Initializer.saveFolderNames", () => {
 		expect(saves()).toBe(1);
 		expect(data.settings.folders.vocab).toBe("Words");
 		expect(data.settings.folders.templates).toBe("Tpl");
-		expect(data.settings.templateFolder).toBe("Tpl");
+		expect(data.settings).not.toHaveProperty("templateFolder");
 		const paths = planned(init).items.map((i) => i.target.path);
 		expect(paths).toEqual(expect.arrayContaining(["Words", "Tpl", "Tpl/vocab.md"]));
 	});
@@ -178,7 +177,6 @@ describe("Initializer.plan", () => {
 	it("finds existing folders and templates stored in NFD", () => {
 		const { init } = setup({ [`テンプレート/vocab.md`.normalize("NFD")]: "mine" }, (d) => {
 			d.settings.folders.templates = "テンプレート";
-			d.settings.templateFolder = "テンプレート";
 		});
 		const items = planned(init).items;
 		expect(items.find((i) => i.target.path === "テンプレート/vocab.md")?.action).toBe("keep");
@@ -255,8 +253,7 @@ describe("Initializer.apply", () => {
 	it("renders the home note from a customised home template in a non-default NFD template folder", async () => {
 		const folder = "サポート/テンプレート";
 		const { app, init } = setup({ [`${folder}/home.md`.normalize("NFD")]: "---\ncssclasses: [mine]\n---\nMy NFD home\n" }, (d) => {
-			d.settings.folders.templates = folder;
-			d.settings.templateFolder = `${folder}/`.normalize("NFD");
+			d.settings.folders.templates = `${folder}/`.normalize("NFD");
 		});
 		const report = await init.apply(planned(init));
 		expect(report.failed).toEqual([]);

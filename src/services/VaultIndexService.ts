@@ -17,7 +17,8 @@ import type { IndexChange, IndexFilter, KindId, NoteSummary, VaultIndex } from "
 import { classifier, isIndexExcluded } from "../kinds/registry";
 
 export interface VaultIndexServiceOptions {
-	settings: Pick<Settings, "tagRoot" | "templateFolder">;
+	/** Read once at construction: a later change takes effect after a reload. */
+	settings: Pick<Settings, "tagRoot" | "folders">;
 	/** Frontmatter keys kept in `NoteSummary.props` (the kinds' `out.property`). */
 	propWhitelist: readonly string[];
 	/** Work per build slice before yielding; default 8 ms. */
@@ -41,6 +42,8 @@ const DEFAULT_DEBOUNCE_MS = 250;
 
 export class VaultIndexService extends Component implements VaultIndex {
 	private readonly store: IndexStore;
+	/** Snapshot of the settings the index classifies with (reload needed after a change). */
+	private readonly classifySettings: Pick<Settings, "tagRoot" | "folders">;
 	private readonly pending = createChangeAccumulator();
 	private readonly flush: () => void;
 	private readonly cancelFlush: () => void;
@@ -60,7 +63,8 @@ export class VaultIndexService extends Component implements VaultIndex {
 		private readonly options: VaultIndexServiceOptions,
 	) {
 		super();
-		this.store = createIndexStore({ classify: classifier(options.settings), propWhitelist: options.propWhitelist });
+		this.classifySettings = { tagRoot: options.settings.tagRoot, folders: { ...options.settings.folders } };
+		this.store = createIndexStore({ classify: classifier(this.classifySettings), propWhitelist: options.propWhitelist });
 		this.now = options.now ?? (() => performance.now());
 		this.sliceBudgetMs = options.sliceBudgetMs ?? DEFAULT_SLICE_BUDGET_MS;
 		const flush = debounce(() => this.store.publish(this.pending.take()), options.debounceMs ?? DEFAULT_DEBOUNCE_MS);
@@ -210,7 +214,7 @@ export class VaultIndexService extends Component implements VaultIndex {
 	}
 
 	private indexable(file: TFile): boolean {
-		return file.extension === "md" && !isIndexExcluded(file.path, this.options.settings);
+		return file.extension === "md" && !isIndexExcluded(file.path, this.classifySettings);
 	}
 
 	private record(change: IndexChange): void {

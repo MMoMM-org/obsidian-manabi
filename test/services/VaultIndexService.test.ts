@@ -14,7 +14,7 @@ import { makeApp } from "../helpers/makeApp";
 
 const settings = defaultData().settings;
 const R = settings.tagRoot;
-const TEMPLATES = settings.templateFolder;
+const TEMPLATES = settings.folders.templates;
 
 function noteText(tags: string[], extra = ""): string {
 	return `---\ntags: [${tags.map((t) => JSON.stringify(t)).join(", ")}]\n${extra}---\nBody\n`;
@@ -219,6 +219,20 @@ describe("VaultIndexService time-sliced build", () => {
 		expect(index.get(`${TEMPLATES}/vocab.md`)).toBeUndefined();
 		expect(index.get("Notes/kanji.new.md")).toBeUndefined();
 		expect(index.findByName("vocab")).toEqual([]);
+	});
+
+	it("keeps the tag root and template folder it was built with until a reload", async () => {
+		const live = structuredClone(settings);
+		const app = makeApp({
+			files: { "K/a.md": noteText([kindTag(R, "kanji")]), "Tpl/b.md": noteText([kindTag(R, "kanji")]) },
+		});
+		const index = service(app, { settings: live });
+		live.tagRoot = "other";
+		live.folders.templates = "K";
+		await built(index);
+
+		expect(index.get("K/a.md")?.kind).toBe("kanji");
+		expect(index.get("Tpl/b.md")?.kind).toBe("kanji");
 	});
 
 	it("indexes a note whose cache was missing during the build once changed fires", async () => {

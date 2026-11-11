@@ -76,8 +76,8 @@ describe("classify", () => {
 	});
 
 	it.each([
-		["a note in the template folder", `${settings.templateFolder}/vocab.md`],
-		["a note in a template sub-folder", `${settings.templateFolder}/old/vocab.md`],
+		["a note in the template folder", `${settings.folders.templates}/vocab.md`],
+		["a note in a template sub-folder", `${settings.folders.templates}/old/vocab.md`],
 		["a saved new template version", "Notes/vocab.new.md"],
 		["a saved new template version in any case", "Notes/vocab.NEW.MD"],
 	])("returns null for %s", (_label, path) => {
@@ -85,31 +85,31 @@ describe("classify", () => {
 	});
 
 	it("compares the template folder in NFC", () => {
-		const nfd = settings.templateFolder.normalize("NFD");
-		expect(nfd).not.toBe(settings.templateFolder);
+		const nfd = settings.folders.templates.normalize("NFD");
+		expect(nfd).not.toBe(settings.folders.templates);
 		expect(classify(note([kindTag(R, "kanji")], `${nfd}/vocab.md`), settings)).toBeNull();
 	});
 
 	it("classifies notes next to the template folder", () => {
-		const sibling = `${settings.templateFolder} old/vocab.md`;
+		const sibling = `${settings.folders.templates} old/vocab.md`;
 		expect(classify(note([kindTag(R, "kanji")], sibling), settings)).toBe("kanji");
 		expect(classify(note([kindTag(R, "kanji")], "Notes/new.md"), settings)).toBe("kanji");
 		expect(classify(note([kindTag(R, "kanji")], "Notes/a.new.md notes.md"), settings)).toBe("kanji");
 	});
 
-	it.each(["Templates/", "Templates//"])("ignores trailing slashes in the template folder %j", (templateFolder) => {
-		const s = settingsWith({ templateFolder });
+	it.each(["Templates/", "Templates//"])("ignores trailing slashes in the template folder %j", (templates) => {
+		const s = settingsWith({ folders: { templates } });
 		expect(classify(note([kindTag(R, "kanji")], "Templates/vocab.md"), s)).toBeNull();
 		expect(classify(note([kindTag(R, "kanji")], "Templates/old/vocab.md"), s)).toBeNull();
 		expect(classify(note([kindTag(R, "kanji")], "Templates old/x.md"), s)).toBe("kanji");
 	});
 
 	it("excludes no folder when the template folder is only a slash", () => {
-		expect(classify(note([kindTag(R, "kanji")], "x.md"), settingsWith({ templateFolder: "/" }))).toBe("kanji");
+		expect(classify(note([kindTag(R, "kanji")], "x.md"), settingsWith({ folders: { templates: "/" } }))).toBe("kanji");
 	});
 
 	it("excludes no folder when the template folder is empty", () => {
-		expect(classify(note([kindTag(R, "kanji")], "x.md"), settingsWith({ templateFolder: "" }))).toBe("kanji");
+		expect(classify(note([kindTag(R, "kanji")], "x.md"), settingsWith({ folders: { templates: "" } }))).toBe("kanji");
 	});
 
 	it("classifier binds the settings for the index store", () => {
@@ -157,10 +157,10 @@ describe("createRegistry", () => {
 
 describe("isIndexExcluded", () => {
 	it.each([
-		[`${settings.templateFolder}/vocab.md`, true],
-		[`${settings.templateFolder.normalize("NFD")}/old/vocab.md`, true],
+		[`${settings.folders.templates}/vocab.md`, true],
+		[`${settings.folders.templates.normalize("NFD")}/old/vocab.md`, true],
 		["Notes/vocab.new.md", true],
-		[`${settings.templateFolder} old/vocab.md`, false],
+		[`${settings.folders.templates} old/vocab.md`, false],
 		["Notes/new.md", false],
 	])("returns %j -> %s", (path, excluded) => {
 		expect(isIndexExcluded(path, settings)).toBe(excluded);

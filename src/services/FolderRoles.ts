@@ -101,10 +101,9 @@ export class FolderRoles {
 		private readonly settings: () => Settings,
 	) {}
 
-	/** Configured folder of a role, NFC. `templates` reads `templateFolder`. */
+	/** Configured folder of a role, NFC. */
 	folderOf(role: FolderRole): FolderCheck {
-		const s = this.settings();
-		return validateFolderSetting(role, role === "templates" ? s.templateFolder : s.folders[role]);
+		return validateFolderSetting(role, this.settings().folders[role]);
 	}
 
 	/** Target folder of a new note: role folder plus the kind's sub-folder (AC-2.9). */

@@ -66,7 +66,7 @@ export function createRegistry(factories: KindFactories): KindRegistry {
 
 export const registry: KindRegistry = createRegistry(KIND_FACTORIES);
 
-type ClassifySettings = Pick<Settings, "tagRoot" | "templateFolder">;
+type ClassifySettings = Pick<Settings, "tagRoot" | "folders">;
 type TagRule = { kind: KindId; matches: (tag: string) => boolean };
 
 const NEW_TEMPLATE_FILE = /\.new\.md$/i;
@@ -97,10 +97,10 @@ function tagRules(root: string): TagRule[] {
  * Notes the index and linker never see: the template folder and saved
  * `*.new.md` template versions (they contain `{{…}}`; SDD Implementation Gotchas).
  */
-export function isIndexExcluded(path: string, settings: Pick<Settings, "templateFolder">): boolean {
+export function isIndexExcluded(path: string, settings: Pick<Settings, "folders">): boolean {
 	if (NEW_TEMPLATE_FILE.test(path)) return true;
 	// An empty folder never matches: vault paths have no leading "/".
-	const folder = nfc(settings.templateFolder).replace(TRAILING_SLASHES, "");
+	const folder = nfc(settings.folders.templates).replace(TRAILING_SLASHES, "");
 	return nfc(path).startsWith(`${folder}/`);
 }
 

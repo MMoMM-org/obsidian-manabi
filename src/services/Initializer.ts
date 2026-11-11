@@ -87,7 +87,6 @@ export class Initializer {
 		if (Object.keys(errors).length > 0) return { ok: false, errors };
 		const settings = this.deps.data().settings;
 		Object.assign(settings.folders, valid);
-		settings.templateFolder = settings.folders.templates;
 		await this.deps.save();
 		return { ok: true };
 	}

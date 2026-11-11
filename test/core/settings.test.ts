@@ -29,7 +29,6 @@ describe("defaultData", () => {
 				linker: { enabled: null, excludedFolders: [] },
 				folders: DEFAULT_FOLDERS,
 				bookFolderPattern: "{family}/{level}",
-				templateFolder: DEFAULT_FOLDERS.templates,
 				openAfterCreate: "tab",
 				icons: { enabled: true, ja: "🇯🇵", romaji: "🎌", english: "🇬🇧", native: "" },
 				sentenceOrder: ["ja", "reading", "native", "en", "romaji"],
@@ -108,7 +107,6 @@ describe("migrate", () => {
 				linker: { enabled: false, excludedFolders: ["Inbox"] },
 				folders: { ...DEFAULT_FOLDERS, home: "Home" },
 				bookFolderPattern: "{family}",
-				templateFolder: "T",
 				openAfterCreate: "split",
 				icons: { enabled: false, ja: "J", romaji: "R", english: "E", native: "N" },
 				sentenceOrder: ["en", "ja"],
@@ -211,6 +209,35 @@ describe("migrate", () => {
 		const data = migrated({ settings: { folders: { vocab: 5 }, icons: { ja: 1 } } });
 		expect(data.settings.folders.vocab).toBe(DEFAULT_FOLDERS.vocab);
 		expect(data.settings.icons.ja).toBe("🇯🇵");
+	});
+
+	it("keeps one template folder setting: folders.templates", () => {
+		expect(defaultData().settings).not.toHaveProperty("templateFolder");
+		expect(defaultData().settings.folders.templates).toBe(DEFAULT_FOLDERS.templates);
+	});
+
+	it("folds a legacy templateFolder into folders.templates, where it wins", () => {
+		const data = migrated({ settings: { templateFolder: "Legacy", folders: { templates: "Other", vocab: "V" } } });
+		expect(data.settings.folders.templates).toBe("Legacy");
+		expect(data.settings.folders.vocab).toBe("V");
+		expect(data.settings).not.toHaveProperty("templateFolder");
+	});
+
+	it("folds a legacy templateFolder when no folders were stored", () => {
+		const data = migrated({ settings: { templateFolder: "サポート/テンプレート".normalize("NFD") } });
+		expect(data.settings.folders.templates).toBe("サポート/テンプレート");
+		expect(data.settings.folders.vocab).toBe(DEFAULT_FOLDERS.vocab);
+	});
+
+	it.each([5, null, ["x"]])("ignores a legacy templateFolder of the wrong type %j", (templateFolder) => {
+		const data = migrated({ settings: { templateFolder, folders: { templates: "Kept" } } });
+		expect(data.settings.folders.templates).toBe("Kept");
+	});
+
+	it("does not mutate the raw data while folding the legacy templateFolder", () => {
+		const raw = { settings: { templateFolder: "Legacy", folders: { templates: "Other" } } };
+		migrated(raw);
+		expect(raw).toEqual({ settings: { templateFolder: "Legacy", folders: { templates: "Other" } } });
 	});
 
 	it("normalises stored folder names to NFC", () => {

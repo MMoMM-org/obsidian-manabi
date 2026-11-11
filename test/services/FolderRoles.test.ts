@@ -108,8 +108,8 @@ describe("FolderRoles.resolve", () => {
 		expect(result).toMatchObject({ ok: false, error: { code: "path-invalid" } });
 	});
 
-	it("reads the templates role from the template folder setting", () => {
-		const { roles } = setup({}, { templateFolder: "Tpl" });
+	it("reads the templates role from folders.templates", () => {
+		const { roles } = setup({}, { folders: { ...defaultData().settings.folders, templates: "Tpl" } });
 		expect(okValue(roles.folderOf("templates"))).toBe("Tpl");
 	});
 });

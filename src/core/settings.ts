@@ -32,7 +32,6 @@ export interface Settings {
 	/** NFC. */
 	folders: Record<FolderRole, string>;
 	bookFolderPattern: string;
-	templateFolder: string;
 	openAfterCreate: "tab" | "split" | "none";
 	/** Text/emoji only in v1. */
 	icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string };
@@ -97,7 +96,6 @@ export function defaultData(): ManabiData {
 			linker: { enabled: null, excludedFolders: [] },
 			folders: { ...DEFAULT_FOLDERS },
 			bookFolderPattern: "{family}/{level}",
-			templateFolder: DEFAULT_FOLDERS.templates,
 			openAfterCreate: "tab",
 			icons: { enabled: true, ja: "🇯🇵", romaji: "🎌", english: "🇬🇧", native: "" },
 			sentenceOrder: [...SENTENCE_PARTS],
@@ -134,11 +132,22 @@ type Readers<T> = { [K in keyof T]?: Read<T[K]> };
 function readData(raw: unknown): ManabiData {
 	return readSection(raw, defaultData(), {
 		schemaVersion: () => SCHEMA_VERSION,
-		settings: readSettings,
+		settings: (value, fallback) => readSettings(withLegacyTemplateFolder(value), fallback),
 		initState: oneOf(INIT_STATES),
 		templates: section({ entries: readEntries }),
 		ui: section({ lastVocabType: oneOf(VOCAB_TYPES) }),
 	});
+}
+
+/**
+ * Pre-release data kept the template folder twice (`templateFolder` and
+ * `folders.templates`); `templateFolder` was the one read, so it wins.
+ * Returns a copy, the raw data is never changed.
+ */
+function withLegacyTemplateFolder(raw: unknown): unknown {
+	if (!isRecord(raw) || !isString(raw["templateFolder"])) return raw;
+	const folders = isRecord(raw["folders"]) ? raw["folders"] : {};
+	return { ...raw, folders: { ...folders, templates: raw["templateFolder"] } };
 }
 
 function readSettings(raw: unknown, defaults: Settings): Settings {

@@ -52,7 +52,7 @@ interface Setup {
 function setup(files: Record<string, string> = {}, patch: Partial<Settings> = {}, version = VERSION): Setup {
 	const app = makeApp({ files });
 	const data = defaultData();
-	data.settings = { ...data.settings, templateFolder: FOLDER, ...patch };
+	data.settings = { ...data.settings, folders: { ...data.settings.folders, templates: FOLDER }, ...patch };
 	let saveCount = 0;
 	const store = new TemplateStore({
 		app: app as never,
@@ -67,6 +67,10 @@ function setup(files: Record<string, string> = {}, patch: Partial<Settings> = {}
 		yaml: yamlPort,
 	});
 	return { app, store, data, settings: data.settings, saves: () => saveCount };
+}
+
+function templateFolderPatch(templates: string): Partial<Settings> {
+	return { folders: { ...defaultData().settings.folders, templates } };
 }
 
 const path = (id: TemplateId, folder = FOLDER): string => `${folder}/${id}.md`;
@@ -102,7 +106,7 @@ describe("TemplateStore.resolve", () => {
 
 	it("AC-15.1 finds a template whose file name is stored in NFD", async () => {
 		const folder = "テンプレート";
-		const { store } = setup({ [`${folder}/vocab.md`.normalize("NFD")]: "NFD body" }, { templateFolder: folder });
+		const { store } = setup({ [`${folder}/vocab.md`.normalize("NFD")]: "NFD body" }, templateFolderPatch(folder));
 		await expect(store.resolve("vocab")).resolves.toMatchObject({ text: "NFD body", source: "vault" });
 	});
 
@@ -391,7 +395,7 @@ describe("TemplateStore.saveNewNext, diff, skip and restore", () => {
 	});
 
 	it("AC-16.5 restores a missing template, creating its folder", async () => {
-		const s = setup({}, { templateFolder: "Support/Templates" });
+		const s = setup({}, templateFolderPatch("Support/Templates"));
 		await expect(s.store.restore("book")).resolves.toEqual({ ok: true });
 		expect(s.app.vault.contentOf("Support/Templates/book.md")).toBe(s.store.bundledText("book"));
 		expect(s.data.templates.entries.book).toEqual({ writtenHash: await hashTemplate(s.store.bundledText("book")), skippedHashes: [] });
@@ -400,7 +404,7 @@ describe("TemplateStore.saveNewNext, diff, skip and restore", () => {
 
 	it("AC-16.5 restores into a template folder stored in NFD", async () => {
 		const folder = "テンプレート";
-		const s = setup({ [`${folder}/home.md`.normalize("NFD")]: "mine" }, { templateFolder: folder });
+		const s = setup({ [`${folder}/home.md`.normalize("NFD")]: "mine" }, templateFolderPatch(folder));
 		await expect(s.store.restore("book")).resolves.toEqual({ ok: true });
 		expect(s.app.vault.contentOf(`${folder.normalize("NFD")}/book.md`)).toBe(s.store.bundledText("book"));
 	});
@@ -461,7 +465,7 @@ describe("TemplateStore with an invalid template folder", () => {
 		["status", (s: TemplateStore) => s.status()],
 		["diff", (s: TemplateStore) => s.diff("vocab")],
 	] as const)("%s rejects with the path-invalid error of FolderRoles", async (_name, call) => {
-		const { app, store } = setup({}, { templateFolder: "../outside" });
+		const { app, store } = setup({}, templateFolderPatch("../outside"));
 		const e = await catchError(call(store));
 		expect(e).toBeInstanceOf(TemplatePathError);
 		expect(e).toMatchObject({ code: "path-invalid", detail: "../outside" });

@@ -63,7 +63,7 @@ interface SetupOptions {
 
 function setup(opts: SetupOptions = {}): Setup {
 	const app = makeApp({ files: opts.files, plugins: opts.plugins });
-	const settings = settingsWith({ templateFolder: "Templates", ...opts.settings, folders: { ...defaultData().settings.folders, ...FOLDERS, ...opts.settings?.folders } });
+	const settings = settingsWith({ ...opts.settings, folders: { ...defaultData().settings.folders, templates: "Templates", ...FOLDERS, ...opts.settings?.folders } });
 	const folders = new FolderRoles(app as never, () => settings);
 	const data = defaultData();
 	const templates = new TemplateStore({
