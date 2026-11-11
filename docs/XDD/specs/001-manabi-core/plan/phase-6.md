@@ -1,6 +1,6 @@
 ---
 title: "Phase 6: Automatic linker"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 6
 ---
@@ -30,7 +30,7 @@ phase: 6
 
 Delivers render-only automatic links in Live Preview and Reading view that replace Virtual Linker, with hover preview and click-through.
 
-- [ ] **T6.1 Linker service and trie maintenance** `[activity: integration]`
+- [x] **T6.1 Linker service and trie maintenance** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-4]`; `[ref: SDD/Integration Points]` (linker ↔ index)
   2. Test: subscribes to vocab/kanji/grammar title/alias changes and patches the trie (no rebuild); full time-sliced rebuild only on settings change with atomic swap; `enabled = null` → off while Virtual Linker is enabled; excluded folders and template folder skipped; note size cap 500 KB
