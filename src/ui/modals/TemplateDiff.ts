@@ -59,8 +59,6 @@ export class TemplateUpdateModal extends Modal {
 	private rows: TemplateStatus[] = [];
 	private selected: TemplateId | null = null;
 	private closed = false;
-	/** Templates whose new default was saved next to them; not offered again in this dialog. */
-	private readonly handled = new Set<TemplateId>();
 	private busy = false;
 	private diffToken = 0;
 
@@ -92,7 +90,7 @@ export class TemplateUpdateModal extends Modal {
 	private async load(index: number): Promise<void> {
 		let rows: TemplateStatus[];
 		try {
-			rows = (await this.deps.templates.status()).filter((r) => isPending(r) && !this.handled.has(r.id));
+			rows = (await this.deps.templates.status()).filter(isPending);
 		} catch (e) {
 			if (this.closed) return;
 			this.contentEl.empty();
@@ -143,14 +141,13 @@ export class TemplateUpdateModal extends Modal {
 		const { id } = row;
 		if (row.status === "missing") return [{ label: "Restore template", cta: true, run: () => this.run(async () => this.writeMessage(await templates.restore(id))) }];
 		const skip: ModalButton = { label: "Skip this update", run: () => this.run(async () => void (await templates.skip(id))) };
-		if (row.status === "modified") return [skip, { label: "Save new default next to it", cta: true, run: () => this.run(async () => this.savedNext(id, await templates.saveNewNext(id))) }];
+		if (row.status === "modified") return [skip, { label: "Save new default next to it", cta: true, run: () => this.run(async () => this.savedNext(await templates.saveNewNext(id))) }];
 		return [skip, { label: `Update ${idLabel(id)}`, cta: true, run: () => this.run(async () => this.updateMessage(await templates.update(id))) }];
 	}
 
-	/** Confirms the saved file and drops the row for the rest of this dialog. */
-	private savedNext(id: TemplateId, result: { ok: true; path: string } | { ok: false; error: ManabiError }): string | undefined {
+	/** Confirms the saved file; the store records that version as handled, so the reload drops the row. */
+	private savedNext(result: { ok: true; path: string } | { ok: false; error: ManabiError }): string | undefined {
 		if (!result.ok) return messageOf(result.error);
-		this.handled.add(id);
 		new Notice(`Saved ${result.path} next to your template.`);
 		return undefined;
 	}

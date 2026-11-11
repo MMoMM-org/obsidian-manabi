@@ -363,6 +363,37 @@ describe("TemplateStore.saveNewNext, diff, skip and restore", () => {
 		expect(s.app.vault.contentOf(path("grammar"))).toBe("my grammar");
 	});
 
+	it("AC-16.4 a saved new default counts as handling that version: not pending, no update notice", async () => {
+		const s = setup({ [path("grammar")]: "my grammar" });
+		expect((await s.store.status()).find((r) => r.id === "grammar")).toMatchObject({ status: "modified", newerAvailable: true });
+		await s.store.saveNewNext("grammar");
+		expect(s.data.templates.entries.grammar?.skippedHashes).toEqual([await hashTemplate(s.store.bundledText("grammar"))]);
+		expect((await s.store.status()).find((r) => r.id === "grammar")).toMatchObject({ status: "modified", newerAvailable: false });
+		await expect(s.store.notifyUpdatesOnce()).resolves.toBe(false);
+		expect(notices()).toEqual([]);
+	});
+
+	it("a newer bundled version after a saved new default is offered again", async () => {
+		const s = setup({ [path("grammar")]: "my grammar" });
+		await s.store.saveNewNext("grammar");
+		// The next release ships another default: the recorded hash is then an older one.
+		const entry = s.data.templates.entries.grammar;
+		if (entry === undefined) throw new Error("no manifest entry");
+		entry.skippedHashes = ["hash of the previous default"];
+		expect((await s.store.status()).find((r) => r.id === "grammar")).toMatchObject({ status: "modified", newerAvailable: true });
+	});
+
+	it.each([
+		["a blocked path", { [`${FOLDER}/grammar.new.md`]: "kept" }, "path-blocked"],
+		["a failing write", {}, "write-failed"],
+	] as const)("a failed save of the new default (%s) records nothing", async (_, extra, code) => {
+		const s = setup({ [path("grammar")]: "mine", ...extra });
+		if (code === "write-failed") s.app.vault.failNext("create", new Error("disk full"));
+		await expect(s.store.saveNewNext("grammar")).resolves.toMatchObject({ ok: false, error: { code } });
+		expect(s.data.templates.entries.grammar).toBeUndefined();
+		expect(s.saves()).toBe(0);
+	});
+
 	it("AC-16.3 never overwrites an existing .new.md", async () => {
 		const s = setup({ [path("grammar")]: "mine", [`${FOLDER}/grammar.new.md`]: "kept" });
 		const r = await s.store.saveNewNext("grammar");

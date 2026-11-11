@@ -102,6 +102,9 @@ describe("TemplateUpdateModal", () => {
 		await settle(20);
 		expect(modal().textContent).toContain("All templates are up to date.");
 		expect(Notice._instances.map((n) => n.message).join(" ")).not.toContain("already exists");
+		document.body.empty();
+		await open(env);
+		expect(modal().textContent).toContain("All templates are up to date.");
 	});
 
 	it("AC-16.4 skipped update is not offered again after reopening", async () => {

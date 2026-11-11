@@ -206,11 +206,16 @@ export class TemplateStore {
 		return { ok: true };
 	}
 
-	/** Saves the new default as `<id>.new.md` next to the template; never overwrites (AC-16.3). */
+	/**
+	 * Saves the new default as `<id>.new.md` next to the template; never overwrites (AC-16.3).
+	 * The saved file handles this bundled version: it is recorded as skipped, like `skip` (decision 2026-11-11).
+	 */
 	async saveNewNext(id: TemplateId): Promise<PathResult> {
 		const path = this.requirePath(id).replace(/\.md$/, NEW_SUFFIX);
 		const written = await this.createFile(path, this.bundledText(id));
-		return written.ok ? { ok: true, path } : written;
+		if (!written.ok) return written;
+		await this.skip(id);
+		return { ok: true, path };
 	}
 
 	/** Restores a missing template from the bundled default (AC-16.5). */
