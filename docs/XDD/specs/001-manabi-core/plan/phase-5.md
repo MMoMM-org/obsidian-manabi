@@ -57,7 +57,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
   4. Validate: mock integration tests (`executeCommandById`, `checkCallback`)
   5. Success: `[ref: PRD/AC-2.10]` `[ref: PRD/AC-2.11]` `[ref: PRD/AC-12.1]` `[ref: PRD/AC-19.1]` `[ref: PRD/AC-19.2]` `[ref: PRD/AC-21.1]` `[ref: PRD/AC-22.1]`
 
-- [ ] **T5.4 In-note views** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.4 In-note views** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: mockups/index.html: Vocab note, Chapter note, Book note]`; `[ref: SDD/Internal API Changes]` (code blocks table); `[ref: SDD/Implementation Gotchas]`; `[ref: PRD/Feature 13]`
   2. Test: each `manabi-*` block renders from the index; re-renders only on affected index changes, unsubscribes on unload; empty states with action buttons; missing reference named, rest shown; render error contained in the block; exact code matching; actions block per host kind; vocab card shows existing romaji even when romaji is disabled and has an Edit button; links are `a.internal-link[data-href]` built with `createEl`; lists capped at 100 + "Show more"; hostile titles render as text; "Loading index…" until the index is ready
