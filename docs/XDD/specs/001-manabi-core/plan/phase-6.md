@@ -62,6 +62,6 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
   4. Validate: run in `test/Manabi` on a note with frontmatter, code, links, math, comments, tags, embeds
   5. Success: exclusion list verified against Obsidian 1.13.1 and latest `[ref: PRD/AC-10.3]`
 
-- [ ] **T6.5 Phase Validation** `[activity: validate]`
+- [x] **T6.5 Phase Validation** `[activity: validate]`
 
   - Run all Phase 6 tests; viewport benchmark within budget; manual smoke of hover/click in `test/Manabi`. Commit.
