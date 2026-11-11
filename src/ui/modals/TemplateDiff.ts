@@ -59,8 +59,8 @@ export class TemplateUpdateModal extends Modal {
 	private rows: TemplateStatus[] = [];
 	private selected: TemplateId | null = null;
 	private closed = false;
+	/** An action runs: its buttons are disabled (`setBusy`) and the rows ignore selection. */
 	private busy = false;
-	private diffToken = 0;
 
 	constructor(
 		app: App,
@@ -160,9 +160,8 @@ export class TemplateUpdateModal extends Modal {
 		return result.ok ? undefined : updateFailure(result);
 	}
 
-	/** Runs one action at a time; a failure is a Notice; the list reloads either way. */
+	/** A failure is a Notice; the list reloads either way. */
 	private run(action: () => Promise<string | undefined>): void {
-		if (this.busy) return;
 		this.busy = true;
 		const index = Math.max(0, this.rows.findIndex((r) => r.id === this.selected));
 		setBusy(this.contentEl, true);
@@ -179,14 +178,11 @@ export class TemplateUpdateModal extends Modal {
 		})();
 	}
 
+	/** A late result after a re-render or close lands in the detached old element only. */
 	private async loadDiff(el: HTMLElement, id: TemplateId): Promise<void> {
-		const token = ++this.diffToken;
 		try {
-			const lines = await this.deps.templates.diff(id);
-			if (this.closed || token !== this.diffToken) return;
-			renderDiff(el, lines);
+			renderDiff(el, await this.deps.templates.diff(id));
 		} catch (e) {
-			if (this.closed || token !== this.diffToken) return;
 			el.createDiv({ cls: "mnb-modal-error", text: `The differences could not be shown: ${errorText(e)}` });
 		}
 	}

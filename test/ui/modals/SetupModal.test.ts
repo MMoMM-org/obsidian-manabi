@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { FolderRole } from "../../../src/core/settings";
 import { SetupModal } from "../../../src/ui/modals/SetupModal";
-import { FOLDERS, button, buttons, click, modal, modalEnv, settle, texts, title, typeInto, type ModalEnv } from "./harness";
+import { FOLDERS, button, buttons, click, gate, modal, modalEnv, settle, texts, title, typeInto, type ModalEnv } from "./harness";
 
 afterEach(() => {
 	document.body.empty();
@@ -114,6 +114,48 @@ describe("SetupModal folder names", () => {
 		click(button("Continue to preview"));
 		await settle();
 		expect(env.data.settings.folders.home).toBe("Start");
+	});
+
+	function heldSave(env: ModalEnv) {
+		const held = gate();
+		let saves = 0;
+		const initializer = {
+			plan: () => env.init.plan(),
+			apply: (plan: Parameters<typeof env.init.apply>[0]) => env.init.apply(plan),
+			saveFolderNames: async (names: Parameters<typeof env.init.saveFolderNames>[0]) => {
+				saves++;
+				await held.wait;
+				return env.init.saveFolderNames(names);
+			},
+		};
+		const setup = new SetupModal(env.app as never, { initializer, folders: () => env.data.settings.folders, openPath: () => undefined, createFirstVocab: () => undefined }, { start: "intro" });
+		setup.open();
+		click(button("Choose folder names first"));
+		return { setup, held, saves: () => saves };
+	}
+
+	it("ignores a second Continue while saving and shows one preview", async () => {
+		const env = modalEnv();
+		const { held, saves } = heldSave(env);
+		click(button("Continue to preview"));
+		click(button("Continue to preview"));
+		expect(button("Continue to preview").disabled).toBe(true);
+		held.release();
+		await settle(20);
+		expect(saves()).toBe(1);
+		expect(title()).toBe("Initialize vault: preview");
+		expect(modal().querySelectorAll(".mnb-init-list")).toHaveLength(1);
+	});
+
+	it("closing while Continue saves leaves no content", async () => {
+		const env = modalEnv();
+		const { setup, held } = heldSave(env);
+		click(button("Continue to preview"));
+		setup.close();
+		held.release();
+		await settle(20);
+		expect(setup.contentEl.childElementCount).toBe(0);
+		expect(document.querySelector(".suggestion-container")).toBeNull();
 	});
 
 	it("Back returns to the intro", () => {

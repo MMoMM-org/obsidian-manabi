@@ -67,15 +67,12 @@ export function renderInitPreview(el: HTMLElement, plan: InitPlan, actions: Init
 	}
 	if (plan.empty) el.createEl("p", { cls: "mnb-modal-help", text: "Everything already exists. Finish completes the setup; nothing is written to the vault." });
 	if (plan.counts.conflict > 0) el.createEl("p", { cls: "mnb-modal-help mnb-init-help", text: conflictHelp(plan.counts.conflict) });
-	let busy = false;
+	// Disabled buttons ignore clicks, so a second Create while applying does nothing.
 	const create = async (): Promise<void> => {
-		if (busy) return;
-		busy = true;
 		setBusy(el, true);
 		try {
 			await actions.create();
 		} finally {
-			busy = false;
 			setBusy(el, false);
 		}
 	};

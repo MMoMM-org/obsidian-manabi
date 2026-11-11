@@ -17,7 +17,7 @@ import { ROLE_LABELS } from "../settings/definitions/folders";
 import { FolderSuggest } from "../suggest/FolderSuggest";
 import { PREVIEW_TITLE, renderInitPreview } from "./InitPreview";
 import { homeAfter, renderInitReport, reportTitle } from "./InitReport";
-import { buttonRow } from "./shared";
+import { buttonRow, setBusy } from "./shared";
 
 export interface SetupDeps {
 	initializer: Pick<Initializer, "plan" | "apply" | "saveFolderNames">;
@@ -85,6 +85,7 @@ export class SetupModal extends Modal {
 		el.createEl("p", { cls: "mnb-modal-help", text: FOLDERS_HELP });
 		el.createDiv({ cls: "mnb-setup-general-error", text: this.generalError, attr: { role: "alert" } });
 		for (const [role, label] of FIELD_ROLES) this.folderField(el, role, label);
+		// Back always leads to the intro, also when the modal opened at the preview: it is the step before the folder names.
 		buttonRow(el, [
 			{ label: "Back", run: () => this.showIntro() },
 			{ label: "Continue to preview", run: () => void this.continueToPreview(), cta: true },
@@ -130,7 +131,10 @@ export class SetupModal extends Modal {
 		for (const [role, input] of this.inputs) this.names[role] = input.value;
 		this.errors = {};
 		this.generalError = "";
+		// Disabled buttons ignore clicks: one save at a time.
+		setBusy(this.contentEl, true);
 		const result = await this.deps.initializer.saveFolderNames(this.names);
+		if (this.closed) return;
 		if (!result.ok) {
 			for (const [role, error] of Object.entries(result.errors) as Array<[FolderRole, { message: string }]>) this.setError(role, error.message);
 			return this.showFolders();

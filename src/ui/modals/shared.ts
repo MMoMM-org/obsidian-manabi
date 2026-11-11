@@ -9,12 +9,14 @@ export interface ModalButton {
 	cta?: boolean;
 }
 
-/** A right-aligned button row; returns the buttons in order. */
+/** A right-aligned button row; returns the buttons in order. A disabled button (see `setBusy`) never runs its action. */
 export function buttonRow(parent: HTMLElement, buttons: readonly ModalButton[]): HTMLButtonElement[] {
 	const row = parent.createDiv({ cls: "modal-button-container mnb-modal-buttons" });
 	return buttons.map((b) => {
 		const el = row.createEl("button", { text: b.label, cls: b.cta === true ? "mod-cta" : undefined, attr: { type: "button" } });
-		el.addEventListener("click", () => b.run());
+		el.addEventListener("click", () => {
+			if (!el.disabled) b.run();
+		});
 		return el;
 	});
 }

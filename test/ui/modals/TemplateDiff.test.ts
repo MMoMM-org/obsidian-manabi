@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Notice } from "../../__mocks__/obsidian";
 import type { DiffLine } from "../../../src/core/types";
 import { TemplateUpdateModal, renderDiff } from "../../../src/ui/modals/TemplateDiff";
-import { button, buttons, click, modal, modalEnv, seedTemplates, settle, templatePath, texts, title, type ModalEnv } from "./harness";
+import { button, buttons, click, gate, modal, modalEnv, seedTemplates, settle, templatePath, texts, title, type ModalEnv } from "./harness";
 
 afterEach(() => {
 	document.body.empty();
@@ -150,6 +150,39 @@ describe("TemplateUpdateModal", () => {
 		await settle(20);
 		expect(Notice._instances.map((n) => n.message).join(" ")).toContain("disk full");
 		expect(rows().map(([name]) => name)).toEqual(["Grammar"]);
+	});
+
+	it("while an action runs, rows ignore clicks and Enter and the action runs once", async () => {
+		const env = modalEnv();
+		await seedTemplates(env, { kanji: "update", grammar: "modified" });
+		const held = gate();
+		let updates = 0;
+		const templates = {
+			status: () => env.store.status(),
+			diff: (id: Parameters<typeof env.store.diff>[0]) => env.store.diff(id),
+			saveNewNext: (id: Parameters<typeof env.store.saveNewNext>[0]) => env.store.saveNewNext(id),
+			skip: (id: Parameters<typeof env.store.skip>[0]) => env.store.skip(id),
+			restore: (id: Parameters<typeof env.store.restore>[0]) => env.store.restore(id),
+			update: async (id: Parameters<typeof env.store.update>[0]) => {
+				updates++;
+				await held.wait;
+				return env.store.update(id);
+			},
+		};
+		new TemplateUpdateModal(env.app as never, { templates }).open();
+		await settle(20);
+		click(button("Update Kanji"));
+		click(button("Update Kanji"));
+		click(row("Grammar"));
+		row("Grammar").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		await settle();
+		expect(row("Kanji").getAttribute("aria-checked")).toBe("true");
+		expect(diffText()).toContain("- old kanji");
+		expect(updates).toBe(1);
+		held.release();
+		await settle(20);
+		expect(rows().map(([name]) => name)).toEqual(["Grammar"]);
+		expect(updates).toBe(1);
 	});
 
 	it("a status that arrives after close renders nothing", async () => {

@@ -112,6 +112,13 @@ export async function settle(times = 6): Promise<void> {
 	for (let i = 0; i < times; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
+/** A promise released from outside: holds an async call pending. */
+export function gate(): { wait: Promise<void>; release: () => void } {
+	let release = (): void => undefined;
+	const wait = new Promise<void>((resolve) => (release = resolve));
+	return { wait, release };
+}
+
 export function typeInto(input: HTMLInputElement, value: string): void {
 	input.value = value;
 	input.dispatchEvent(new Event("input", { bubbles: true }));
