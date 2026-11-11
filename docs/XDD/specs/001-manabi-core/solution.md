@@ -320,11 +320,13 @@ graph LR
 │   │   ├── sentence.ts                # example-sentence lines (order, icons; reading line uses the fixed icon あ, READING_ICON)
 │   │   ├── overview.ts                # counts, recent notes, last chapter = newest study note with a chapter tag (home + side panel)
 │   │   ├── settings.ts                # ManabiData/Settings types, defaults, migrate()
+│   │   ├── init.ts                    # planInit / InitPlanner: pure first-run preview (create / keep / conflict)
 │   │   ├── schema.ts                  # tag root, tag/property names, tag builders, slug + tag-root validation (single source of truth)
 │   │   ├── yaml.ts                    # Yaml port interface (impl injected: parseYaml/stringifyYaml)
 │   │   ├── form/store.ts              # createFormStore: values, provenance, facts, errors, derivations; timers via injected `schedule` (popout-safe)
 │   │   ├── form/draft.ts              # parseDraft: a restored FormDraft only if v1, same spec/mode/target, well-typed values and provenance; else null
 │   │   ├── form/submit-guard.ts       # keyAction(event, ctx) → submit | next | cancel | none; shouldSubmit; IME state reducer
+│   │   ├── index/changes.ts           # merges one debounce window's IndexChanges into a single net diff per note
 │   │   ├── index/store.ts             # createIndexStore (injected `classify`), upsert/remove/rename/publish/markReady, diffSummaries, filterChange
 │   │   ├── linker/trie.ts             # trie build/patch, longest-match scan
 │   │   ├── linker/exclude.ts          # EXCLUDED_NODE_PATTERNS, syntaxNodeRanges, cursorLineRanges, frontmatterRange, includedRanges, linkMatches
@@ -340,6 +342,7 @@ graph LR
 │   │   ├── registry.ts                # all kinds + classify(tags, props, root)
 │   │   ├── shared.ts                  # title/description/translation field factories
 │   │   ├── context.ts                 # context inheritance (book/chapter tags, banner copy)
+│   │   ├── systemKeys.ts              # system-key and card-line helpers shared by NoteCreator and NoteEditor
 │   │   ├── vocab.ts kanji.ts grammar.ts collection.ts note.ts book.ts chapter.ts exercise.ts
 │   │   └── sentence-form.ts           # FormSpec (not a NoteKind) for "Add example sentence"
 │   ├── services/                      # NEW: Obsidian-side orchestration
@@ -458,7 +461,7 @@ interface Settings {
   linker: { enabled: boolean | null /* null = auto */; excludedFolders: string[] };
   folders: Record<FolderRole, string>;               // NFC; Japanese defaults
   bookFolderPattern: string;                         // "{family}/{level}"
-  templateFolder: string;
+  templateFolder: string;                            // duplicates folders.templates; settled in T5.6 (single source, then removed)
   openAfterCreate: "tab" | "split" | "none";
   icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string }; // text/emoji only in v1
   sentenceOrder: Array<"ja" | "reading" | "native" | "en" | "romaji">;
@@ -535,11 +538,13 @@ interface DupKey { space: "name" | "char" | "bookCode" | "chapterCode" | "collec
 // services
 interface NoteCreator { create(req: KindRequest, opts: { allowDuplicate: boolean; useDefaultTemplateOnce: boolean }): Promise<CreateResult> }
 type CreateResult =
-  | { ok: true; files: TFile[]; warnings: string[] }
+  | { ok: true; files: TFile[]; warnings: string[] }   // files: primary first, then companions in write order
   | { ok: false; stage: "template" | "preflight" | "write"; error: ManabiError; leftovers: string[] };
 interface NoteEditor {
   open(file: TFile): Promise<OpenedNote | { readOnly: "handsoff"; values: Record<string, Value | undefined> }>;
-  // OpenedNote = EditSession & { kind: KindId; values } (form prefill keyed by field id). A changed title renames the file
+  // OpenedNote = EditSession & { kind: KindId; values } (form prefill keyed by field id). The caller checks `index.state === "ready"`
+  // before `open`; `open` throws for no cache, a non-Manabi note or an unregistered kind (caller bug: edit commands are offered only
+  // for indexed vocab notes); `save` takes the `OpenedNote`. A changed title renames the file
   // (collision → path-blocked); order frontmatter → rename → card line. A cache pre-check (inline #handsoff, no-op, conflict)
   // runs before any write and is advisory; the processFrontMatter callback check stays authoritative.
   save(session: OpenedNote, values: Record<string, Value | undefined>, opts: { updateCard: boolean; overwrite: boolean }):
@@ -548,7 +553,9 @@ interface NoteEditor {
 }
 interface TemplateStore {
   resolve(id: TemplateId): Promise<{ text: string; source: "vault" | "bundled" }>;
-  render(id: TemplateId, kind: NoteKind, values: Record<string, Value>, root: string): Promise<RenderResult>;
+  render(id: TemplateId, kind: NoteKind | null, values: Record<string, Value>, root: string, opts?: RenderOptions): Promise<RenderResult>;
+  // RenderOptions = { useDefault?, notify?, systemKeys? }: render injects kind-derived keys only (kind tags, out.tag, out.property, contributed aliases);
+  // context tags, computed values, banners and the card tag come from the caller via `systemKeys`; `{{card_line}}`, `{{created}}` are caller values.
   status(): Promise<TemplateStatus[]>;   // default | modified | update | missing (+ newerAvailable)
   update(id: TemplateId): Promise<UpdateResult>;
   saveNewNext(id: TemplateId): Promise<{ ok: true; path: string } | { ok: false; error: ManabiError }>;
@@ -557,6 +564,9 @@ interface TemplateStore {
   diff(id: TemplateId): Promise<DiffLine[]>;
   validateAll(): Promise<ValidationReport>;
   placeholders(id: TemplateId): PlaceholderDef[];
+  bundledText(id: TemplateId): string;
+  notifyUpdatesOnce(): Promise<boolean>;   // one notice per plugin version when updates exist
+  onCheckUpdates: (() => void) | null;     // set by the UI layer
 }
 interface VaultIndex {
   readonly state: "building" | "ready";
@@ -632,7 +642,7 @@ ENTITY: CreatePlan (NEW, core/plan.ts)
           patches: FrontmatterPatch[]                                      // e.g. book.next_chapter
           warnings: string[]                                               // unknown placeholders
 ENTITY: EditSession (NEW)
-  FIELDS: path, baseline: Record<managedKey, Value|undefined>, cardFront: string|null   // handsoff notes never get a session (open returns { readOnly: "handsoff" })
+  FIELDS: path, baseline: Record<managedKey, Value|undefined>, cardFront: string|null   // handsoff notes never get a session (open returns { readOnly: "handsoff" }); managed = edit-mode fields with out.property (computed keys excluded; revisit before another kind becomes editable) + kind-derived tags; contributed aliases are written but never conflict-checked
 ENTITY: FormDraft (NEW, view state)
   FIELDS: v: 1, specId, mode, context: { bookPath?, chapterPath? }, targetPath?, values, source
 ENTITY: IndexChange (NEW)
@@ -698,7 +708,8 @@ const { frontmatterText, body, help } = splitTemplate(templateText);   // help c
 const fm = yaml.parse(frontmatterText) ?? {};                           // throws → TemplateError, nothing written
 const fmOut = substituteLeaves(fm, values);    // a string leaf exactly "{{x}}" takes x's typed value (arrays stay arrays);
                                                // "{{a}} – {{b}}" substitutes inside the one string node
-injectSystemKeys(fmOut, kind, values, root);   // kind tag, codes, linker-include, card tag, aliases merged + deduped (AC-15.5)
+injectSystemKeys(fmOut, kind, values, root);   // kind-derived keys only: kind tags, out.tag, out.property, aliases merged + deduped (AC-15.5);
+                                               // caller-supplied opts.systemKeys (context tags, computed, banners, card tag) win
 const bodyOut = substituteText(body, values);  // markdown body: plain text substitution, unknown {{x}} left as written
 return { text: `---\n${yaml.stringify(fmOut)}---\n${bodyOut}`, warnings: unknownPlaceholders };
 ```
@@ -810,7 +821,7 @@ sequenceDiagram
 | Invalid input (empty title, missing reading, not one kanji, bad code) | form store validators | Create disabled, message at the field (`role=alert`, `aria-describedby`); nothing written |
 | Duplicate (title/alias/code/chapter number) | advisory in form, binding in preflight | "Open existing" / "Create anyway" (suffix ` 2`, ` 3` …); chapter number = warning |
 | Translation unavailable/slow/failed | TranslateAdapter (8 s timeout) | Field stays empty with hint "Translation unavailable, enter manually"; Create stays enabled |
-| Template YAML invalid / would produce invalid properties (type rules under Supporting types) | TemplateStore.render before any write | No note; form shows template + error with "Open template" / "Use default once" |
+| Template YAML invalid / would produce invalid properties (type rules under Supporting types); also any other pre-write failure (unreadable template, throwing kind callback: code `template-yaml`, cause in `detail`) | TemplateStore.render before any write | No note; form shows template + error with "Open template" / "Use default once" |
 | Unknown placeholder | TemplateStore.render | Note created, placeholder left as written, one Notice naming template + placeholder |
 | Missing template | TemplateStore.resolve | Bundled default used, Notice offers "Restore template" |
 | Path blocked by a file / write throws | NoteCreator execute | Rollback (trash what this plan created, remove empty folders it created); form stays open with input + error; if rollback is partial, `RollbackReport` modal lists leftovers with Open links |
@@ -831,8 +842,9 @@ INPUT: KindRequest (kind, values, context, companions), opts
 OUTPUT: CreateResult
 1. VALIDATE: store errors must be empty (UI guarantees; re-checked here)
 2. PLAN (pure, no I/O except template reads):
-   - for each companion then primary: path = FolderRoles.resolve(kind, values, ctx) / sanitise(filename) (+ suffix if allowDuplicate)
-   - text = TemplateStore.render(...)  → any TemplateError aborts (stage "template")
+   - for each companion then primary: path = FolderRoles.resolve(kind, values, ctx) / sanitise(filename) (allowDuplicate suffixes the primary only, and only on a real path collision; a companion collision aborts in preflight)
+   - text = TemplateStore.render(...)  → any TemplateError aborts (stage "template"); an unreadable template or a throwing kind callback also aborts with stage "template", code `template-yaml`, cause in `detail`; an unknown kind id throws (caller bug)
+   - companion values come from the request (kanji meanings prefetched by the form, T5.1); NoteCreator never calls Translate
    - folders = missing ancestors of all paths (parent → child)
    - patches = kind.hooks.afterCreate (e.g. book next_chapter)
 3. PREFLIGHT (live vault, immediately before writing):
@@ -947,7 +959,7 @@ stateDiagram-v2
 ```
 Cancel is disabled during `Submitting`. Translation runs as a parallel region per language: Idle → Pending (seq++) → Arrived (applied if seq current and source ≠ user) | Stale (dropped) | Failed (hint). Edit mode adds `Conflict` (Overwrite / Reload / Back) on save.
 
-**First run** (`initState`): on `onLayoutReady` (and `onUserEnable`), if `never`: vault without markdown files → "Set up Manabi" modal (Initialize / Choose folder names first / Not now); else one Notice. "Choose folder names first" switches the modal to a folder-names step (one field per role, pre-filled with the defaults, validated per segment); Continue saves the settings and goes on to the preview. `dismissed` is persisted the moment either is shown. Initialize → `InitPreview` (Create / Already exists / Conflict, from pure `planInit`) → Apply → `InitReport` (created / kept / conflict counts) → `done`. Re-run is idempotent ("Nothing to do").
+**First run** (`initState`): on `onLayoutReady` (and `onUserEnable`), if `never`: vault without markdown files → "Set up Manabi" modal (Initialize / Choose folder names first / Not now); else one Notice. "Choose folder names first" switches the modal to a folder-names step (one field per role, pre-filled with the defaults, validated per segment); Continue saves the settings and goes on to the preview. `dismissed` is persisted the moment either is shown. Initialize → `InitPreview` (Create / Already exists / Conflict, from pure `planInit`) → Apply → `InitReport` (created / kept / conflict counts) → `done`: `initState` becomes `done` whenever apply finishes with no failure (also 0 creates, all kept, conflicts only); a failure leaves it unchanged so a re-run can complete; no rollback. Re-run is idempotent ("Nothing to do").
 
 ### System-Wide Patterns
 - **Security:** no innerHTML/outerHTML/insertAdjacentHTML (lint + repo test); DOM built with `createEl`/`setText`; links as `a.internal-link[data-href]`; YAML only via parse → substitute leaves → stringify; template engine has no eval and uses own-property lookups; filenames sanitised (`\ / : * ? " < > | # ^ [ ]`, control chars, leading `.`, trailing dot/space, reserved names, ≤ 200 UTF-16 units without splitting surrogates); user-derived path segments (family, level, sub-folder, folder settings) sanitised per segment, `..`/empty/absolute segments rejected; slug = NFC, lowercase, whitespace → `-`, characters `# / \ : * ? " < > | ^ [ ]` removed; tag root = one tag segment without spaces, `#` or `/`.
@@ -1039,7 +1051,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
 
 ## Quality Requirements
 
-- **Performance**
+- **Performance** (indicators: `npm run test:perf` warns on a miss; only `npm run test:perf:strict` (`PERF_STRICT=1`, quiet machine, on request) fails; README 2026-11-11)
   - Index build for 20k notes: no slice > 16 ms (budget 8 ms); total < 1.5 s desktop, < 5 s mid-range phone; zero `vault.read` during build.
   - Incremental update of one note (index + trie patch) < 5 ms; a burst of 500 changes yields one change event and at most one render per affected view.
   - Memory: note summaries ≤ 400 B average (≤ 8 MB at 20k); linker structure < 20 MB at 100k keys.
@@ -1107,7 +1119,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-4.1 IF the kanji field is not exactly one kanji character, THEN THE SYSTEM SHALL show "Enter exactly one kanji" and disable Create.
 - [ ] AC-4.2 THE SYSTEM SHALL accept meaning, `on_readings` (katakana) and `kun_readings` (hiragana) as rows with optional example word and meaning, optional `strokes` and `jlpt`, show the on'yomi/kun'yomi explanation, and the default template SHALL place the readings before the first heading and render the rows as a readings table (`{{reading_rows}}`).
 - [ ] AC-4.3 IF a kanji note for the character exists, THEN THE SYSTEM SHALL offer "Open existing".
-- [ ] AC-4.4 WHEN kanji companions are created from the vocab form, THE SYSTEM SHALL create them without dialogs, with `meaning_en`/`meaning_native` pre-filled from a Translate suggestion for the single character when available (else empty), and list them in one Notice.
+- [ ] AC-4.4 WHEN kanji companions are created from the vocab form, THE SYSTEM SHALL create them without dialogs, with `meaning_en`/`meaning_native` pre-filled from a Translate suggestion for the single character when available (else empty; the form prefetches them while the user types and Create never waits), and list them in one Notice.
 
 **F5 Grammar, collection, own notes [kinds/grammar, collection, note]**
 - [ ] AC-5.1 THE SYSTEM SHALL accept title, description, optional `pattern` and `jlpt` and tag grammar notes `R/grammar`.
@@ -1162,13 +1174,13 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-11.1 WHEN "Edit vocab" runs or Edit is clicked in `manabi-vocab`, THE SYSTEM SHALL open the vocab spec in edit mode with current values.
 - [ ] AC-11.2 THE SYSTEM SHALL show 6 verb forms for verbs, 9 adjective forms for adjectives, each labelled with English expression + Japanese form name or pattern (labels as in the mockup), and no forms group otherwise.
 - [ ] AC-11.3 THE SYSTEM SHALL accept comma-separated variants in each form field.
-- [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only frontmatter, plus the card line only if "Also update flashcard line" is ticked.
+- [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only the note's frontmatter and, when the title changed, its file name (links updated; a name collision writes nothing), plus the card line only if "Also update flashcard line" is ticked.
 - [ ] AC-11.5 WHEN the vocab type changes, THE SYSTEM SHALL swap the kind tag and ask whether to keep forms that no longer apply.
 - [ ] AC-11.6 IF a managed field changed since the form opened, THEN THE SYSTEM SHALL not write and offer Overwrite / Reload.
 
 **F12 Example sentences [kinds/sentence-form, NoteEditor]**
 - [ ] AC-12.1 WHEN "Add example sentence" runs, THE SYSTEM SHALL open the sentence form pre-filled with the selection, with native/English (suggested) and romaji, all editable.
-- [ ] AC-12.2 WHEN confirmed, THE SYSTEM SHALL insert the lines at the cursor in `sentenceOrder` with configured icons, including the reading line when a reading was entered and "Insert reading line" is ticked; the reading line uses the fixed icon あ (`Settings.icons` has no reading entry).
+- [ ] AC-12.2 WHEN confirmed, THE SYSTEM SHALL replace the selection with the lines (the Japanese line is the selected text verbatim) or, with no selection, insert them on their own lines at the cursor, in `sentenceOrder` with configured icons, including the reading line when a reading was entered and "Insert reading line" is ticked; the reading line uses the fixed icon あ (`Settings.icons` has no reading entry).
 - [ ] AC-12.3 IF the sentence contains kanji, THEN THE SYSTEM SHALL not romanise it and ask for an optional kana reading.
 
 **F13 Views [ui/views, VaultIndex]**

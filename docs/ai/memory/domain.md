@@ -21,6 +21,7 @@
 
 ## Note creation (2026-11-11, T4.5)
 - NoteCreator never derives primary values (no romaji, no Translate); kanji companion meanings come from the request (form prefetch, T5.1). Companions get only the kind's sync derivations for empty fields (description, card toggle).
+- `flashcards.followSr` defaults to true; `cardFormat(settings, shim)` returns SR's format only while followSr is on and SR is readable.
 - Card tag: kinds are built with `flashcards.tag = cardFormat().tag`, because system-key lists merge and could not remove a hard-coded tag.
 - "Create anyway" numbers the primary only and only on a real path collision (NFC + case-insensitive); a companion collision aborts in preflight.
 - Frontmatter patches never roll back notes: vanished or `handsoff` target → skipped; failure → warning. Rollback only for folder/file write errors.

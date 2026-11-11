@@ -256,7 +256,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **User Story:** As a learner, I want to add an example sentence with its translations and romaji so that words are learned in context.
 - **Acceptance Criteria:**
   - [ ] Given selected text or a typed sentence, When the user runs "Add example sentence", Then a form shows the Japanese sentence, native and English translation (suggested if available) and romaji, all editable.
-  - [ ] Given the user confirms, Then the lines are inserted at the cursor in the configured order and with the configured language icons, including the kana reading line when a reading was entered and the user kept "Insert reading line" ticked.
+  - [ ] Given the user confirms, Then the lines replace the selection (the Japanese line is the selected text verbatim) or, with no selection, are inserted on their own lines at the cursor, in the configured order and with the configured language icons, including the kana reading line when a reading was entered and the user kept "Insert reading line" ticked.
   - [ ] Given the sentence contains kanji, Then romaji is not generated from the kanji; the user is asked for a kana reading or the romaji field stays empty.
 
 #### Feature 13: Views inside notes

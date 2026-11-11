@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Services and adapters"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -35,7 +35,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [x] **T4.1 Plugin shim and adapters** `[activity: integration]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-13]`; `[ref: SDD/Integration Points]`; research.md §3
-  2. Test: shim returns null when `app.plugins` is absent or malformed and when a plugin is disabled; Translate: `canTranslate` as property or function, timeout → `{ok:false, reason:"timeout"}`, status ≥ 400 / throw / empty → error, `detect` never called; SR settings read with fallbacks `:::` / `:=:` / `ankikaado` (`#` stripped); confirm the `flashcards.followSr` default (T2.2 set `false`) and record the decision; Virtual Linker detection by `enabledPlugins`
+  2. Test: shim returns null when `app.plugins` is absent or malformed and when a plugin is disabled; Translate: `canTranslate` as property or function, timeout → `{ok:false, reason:"timeout"}`, status ≥ 400 / throw / empty → error, `detect` never called; SR settings read with fallbacks `:::` / `:=:` / `ankikaado` (`#` stripped); `flashcards.followSr` default is `true` (README 2026-11-11); Virtual Linker detection by `enabledPlugins`
   3. Implement: `src/adapters/PluginShim.ts`, `TranslateAdapter.ts`, `SrSettings.ts`
   4. Validate: unit tests with fake plugin registry
   5. Success: suggestions when available `[ref: PRD/AC-8.1]`; missing/failing/slow never blocks `[ref: PRD/AC-8.3]`; SR separators and tag `[ref: PRD/AC-9.2]`; Virtual Linker detection `[ref: PRD/AC-10.6]`
@@ -75,7 +75,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 - [x] **T4.6 NoteEditor** `[activity: integration]`
 
   1. Prime: `[ref: SDD/ADR-7]`; `[ref: PRD/Feature 11, 12]`
-  2. Test: open returns current values from the cache (romaji kept although disabled) or read-only for `handsoff`; save changes only managed frontmatter, body untouched unless card update ticked; card update preserves `<!--SR:…-->`, ambiguity → "not updated"; updated card line uses `cardFormat(settings, shim)` from T4.1; `replaceCardLine`'s `{ok:false, reason}` maps to ErrorCode `card-not-found` / `card-ambiguous`; managed-field change since open → conflict, Overwrite/Reload paths; `handsoff` added after open respected inside callback; aliases updated by contributed diff; sentence lines inserted at the cursor
+  2. Test: open returns current values from the cache (romaji kept although disabled) or read-only for `handsoff`; save changes only managed frontmatter, body untouched unless card update ticked; card update preserves `<!--SR:…-->`, ambiguity → "not updated"; updated card line uses `cardFormat(settings, shim)` from T4.1; `replaceCardLine`'s `{ok:false, reason}` maps to ErrorCode `card-not-found` / `card-ambiguous`; managed-field change since open → conflict, Overwrite/Reload paths; `handsoff` added after open respected inside callback; aliases updated by contributed diff; a title change renames via `fileManager.renameFile` (collision → `path-blocked`, nothing written; failed rename → `write-failed`, card line not updated); order frontmatter → rename → card line; a cache pre-check runs before any write; sentence lines replace the selection or land on their own lines (the caller passes the selected text as the Japanese line)
   3. Implement: `src/services/NoteEditor.ts`
   4. Validate: mock integration tests
   5. Success: `[ref: PRD/AC-11.1]` `[ref: PRD/AC-11.4]` `[ref: PRD/AC-11.6]` `[ref: PRD/AC-10.8]` `[ref: PRD/AC-10.9]` `[ref: PRD/AC-9.4]` `[ref: PRD/AC-12.2]` `[ref: PRD/AC-7.7]`
@@ -90,4 +90,4 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
 
 - [x] **T4.8 Phase Validation** `[activity: validate]`
 
-  - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; perf test: one incremental note update (index upsert + linker trie patch combined) < 5 ms `[ref: SDD/Quality Requirements/Performance]`; guard test confirms `app.plugins` only in PluginShim; register all eight kinds in `KIND_FACTORIES` (`src/kinds/registry.ts`) with a test that every schema kind id is registered and builds for default settings. Commit.
+  - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; perf test (indicator, warns only): one incremental note update (index upsert + linker trie patch combined) < 5 ms `[ref: SDD/Quality Requirements/Performance]`; guard test confirms `app.plugins` only in PluginShim; register all eight kinds in `KIND_FACTORIES` (`src/kinds/registry.ts`) with a test that every schema kind id is registered and builds for default settings. Commit.

@@ -34,7 +34,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 - [ ] **T7.1 Plugin wiring and lifecycle** `[activity: integration]`
 
   1. Prime: `[ref: SDD/System-Wide Patterns]` (lifecycle); `[ref: SDD/Implementation Gotchas]` (`onUserEnable`, create-on-load)
-  2. Test: `onload` constructs services, registers views, commands, code blocks, post-processor, editor extension, settings tab; first-run check on `onLayoutReady` and `onUserEnable`; 0 vault writes on load/enable/layout-ready; unload → load → unload leaves 0 listeners, intervals, extensions; unload during index build stops it; no module-level mutable state; `onExternalSettingsChange` re-migrates
+  2. Test: `onload` constructs services, registers views, commands, code blocks, post-processor, editor extension, settings tab; first-run check on `onLayoutReady` and `onUserEnable`: `Initializer.checkFirstRun()` is called from both and `onSetup`/`onInitialize` are bound to SetupModal/InitPreview; `VaultIndexService` is constructed with `propWhitelist` (union of the kinds' `out.property` names) and the registry built from `KIND_FACTORIES`, started after layout-ready (`whenReady()` awaited by views) and `unload()`ed in `onunload`; `NoteCreator`/`NoteEditor` receive the registry and `PluginShim`; 0 vault writes on load/enable/layout-ready; unload → load → unload leaves 0 listeners, intervals, extensions; unload during index build stops it; no module-level mutable state; `onExternalSettingsChange` re-migrates
   3. Implement: `src/main.ts` (thin wiring)
   4. Validate: mock integration tests (`_runCleanup`, listener counts)
   5. Success: no writes without user action `[ref: PRD/AC-1.7]`; first-run behaviour wired `[ref: PRD/AC-1.1]` `[ref: PRD/AC-1.2]`
@@ -58,10 +58,10 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
 - [ ] **T7.4 Performance benchmark** `[activity: optimize-performance]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Quality Requirements/Performance]`
-  2. Test: generated 20k-note vault (`test/helpers/makeVault.ts`): index slices ≤ 16 ms, total < 1.5 s desktop; burst of 500 changes → one event, one render per affected view; side panel < 100 ms; linker viewport ≤ 4 ms; live smoke on 5k notes with no main-thread frame > 50 ms
+  2. Test: generated 20k-note vault (`test/helpers/makeVault.ts`, first fixed to tag vocab as `manabi/vocab/<type>` via `vocabTag`, with a test that every generated note classifies): index slices ≤ 16 ms, total < 1.5 s desktop; burst of 500 changes → one event, one render per affected view; side panel < 100 ms; linker viewport ≤ 4 ms; live smoke on 5k notes with no main-thread frame > 50 ms
   3. Implement: `test/perf/*.test.ts` (run by `npm run test:perf`) and a live perf smoke
   4. Validate: benchmarks run as indicators (`npm run test:perf`, misses are warnings; `test:perf:strict` only on a quiet machine on request); results recorded in `docs/ai/memory/tools.md`; a repeated miss on a quiet machine is raised with the user, never a blocking gate
-  5. Success: all performance quality requirements met `[ref: SDD/Quality Requirements]`
+  5. Success: budgets measured and recorded; misses are warnings `[ref: SDD/Quality Requirements]`
 
 - [ ] **T7.5 Manual device checklist** `[activity: test-strategy]` `[parallel: true]`
 

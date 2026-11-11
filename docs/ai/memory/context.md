@@ -2,7 +2,7 @@
 
 ## Current focus (2026-11-08)
 - Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 15 ADRs confirmed.
-  Implementation on branch `feat/001-manabi-core` (pushed, no PR yet): **Phase 1 complete** (2026-11-07), **Phase 2 (Pure core) complete** (2026-11-08). **Phase 3 (Note kinds) complete** (2026-11-08; T3.2–T3.5 recovered after a session crash). Follow-ups done: AC-8.1 translation suggestions wired in vocab/kanji/sentence, `kun_readings` plain hiragana, kinds helpers deduplicated (`textValue`, `nameKey`, `Values`, `PREVIEW_FIELD`, core `tagKey`). Next: Phase 4 via `/implement 001`. Mode used: Agent Team, model tier hard (Opus implementers). UI mockups v3 approved (ADR-15).
+  Implementation on branch `feat/001-manabi-core` (pushed, no PR yet): **Phase 1 complete** (2026-11-07), **Phase 2 (Pure core) complete** (2026-11-08). **Phase 3 (Note kinds) complete** (2026-11-08; T3.2–T3.5 recovered after a session crash). Follow-ups done: AC-8.1 translation suggestions wired in vocab/kanji/sentence, `kun_readings` plain hiragana, kinds helpers deduplicated (`textValue`, `nameKey`, `Values`, `PREVIEW_FIELD`, core `tagKey`). **Phase 4 (services/adapters) complete** (2026-11-11). Next: Phases 5/6 via `/implement 001`. Mode used: Agent Team, model tier hard (Opus implementers). UI mockups v3 approved (ADR-15).
 - Decisions so far: README.md Decisions Log in the spec directory. Read it before proposing anything that might contradict it.
 
 ## Roadmap (approved plan, phases)
@@ -14,6 +14,10 @@
 6. Publish — ask the user before each outward step (making the repo public, the release, the obsidian-releases PR). Re-check that plugin id `manabi` is still free.
 
 ## Open items
+- T5.6: `templateFolder` duplicates `folders.templates`; VaultIndexService has no rebuild on `tagRoot`/`templateFolder` change.
+- Before T7.4: `test/helpers/makeVault.ts` tags vocab `manabi/vocab`, which classify rejects (only ~13k of 20k notes get a kind); fix in T7.4.
+- T7.1 wiring: `Initializer.checkFirstRun`, `onSetup`/`onInitialize`, `VaultIndexService` `propWhitelist` + registry from `KIND_FACTORIES`.
+- Flashcards settings section missing from the mockup (follow-SR toggle); orchestrator extends it first.
 - tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
 - GitHub repo `MMoMM-org/obsidian-manabi` is **private** until phase 6.
 - Branches: `chore/scaffold-from-blueprint` → PR to main first; `docs/spec-001-manabi-core` is stacked on it.
