@@ -81,6 +81,6 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
   4. Validate: mock tests with the definitions renderer; lint (`prefer-setting-definitions`, `ui/sentence-case`)
   5. Success: `[ref: PRD/AC-17.1]` `[ref: PRD/AC-17.2]` `[ref: PRD/AC-17.3]` `[ref: PRD/AC-17.4]` `[ref: PRD/AC-17.6]` `[ref: PRD/AC-15.7]` `[ref: PRD/AC-10.5]` `[ref: PRD/AC-20.1]`
 
-- [ ] **T5.7 Phase Validation** `[activity: validate]`
+- [x] **T5.7 Phase Validation** `[activity: validate]` (2026-11-11: 3184 tests, UI coverage 96–100 % lines, guard test green, build green; the manual smoke is deferred to Phase 7 by user decision, because `main.ts` wiring is T7.1 — T7.x live screenshots cover every mockup screen and state)
 
   - Run all Phase 5 tests; UI coverage ≥ 60 % lines; guard test (no innerHTML) green; manual smoke in `test/Manabi` via `npm run dev`, walking every mockup screen and state on desktop and with `emulateMobile`, light and dark; differences are fixed or the mockup is updated and re-approved. Commit.
