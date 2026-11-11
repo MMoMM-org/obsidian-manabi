@@ -21,6 +21,8 @@ import { vocabKind } from "../../src/kinds/vocab";
 import { FolderRoles, validateFolderPattern, validateFolderSetting } from "../../src/services/FolderRoles";
 
 const NFD = (s: string): string => s.normalize("NFD");
+/** The service's own folder type (the mock's TFolder is a different type to tsc). */
+type CreatedFolders = Parameters<FolderRoles["removeEmptyFolders"]>[0] extends readonly (infer F)[] ? F[] : never;
 /** Parent NFC, last segment NFD. */
 const MIXED = (s: string): string => {
 	const cut = s.lastIndexOf("/");
@@ -233,14 +235,14 @@ describe("FolderRoles.ensureFolder", () => {
 
 	it("records only the folders it created, parent to child", async () => {
 		const { roles } = setup({ "a/x.md": "" });
-		const created: TFolder[] = [];
+		const created: CreatedFolders = [];
 		await roles.ensureFolder("a/b/c", created);
 		expect(created.map((f) => f.path)).toEqual(["a/b", "a/b/c"]);
 	});
 
 	it("keeps the folders created before a later segment failed", async () => {
 		const { app, roles } = setup();
-		const created: TFolder[] = [];
+		const created: CreatedFolders = [];
 		app.vault.failNext("createFolder", new Error("disk full"), { skip: 1 });
 		await expect(roles.ensureFolder("a/b", created)).rejects.toThrow("disk full");
 		expect(created.map((f) => f.path)).toEqual(["a"]);
@@ -250,7 +252,7 @@ describe("FolderRoles.ensureFolder", () => {
 describe("FolderRoles.removeEmptyFolders", () => {
 	it("deletes the given folders deepest first while they are empty", async () => {
 		const { app, roles } = setup();
-		const created: TFolder[] = [];
+		const created: CreatedFolders = [];
 		await roles.ensureFolder("a/b", created);
 		const left = await roles.removeEmptyFolders(created);
 		expect(left).toEqual([]);
@@ -260,14 +262,14 @@ describe("FolderRoles.removeEmptyFolders", () => {
 
 	it("keeps and returns a folder that is not empty or cannot be deleted, never throwing", async () => {
 		const { app, roles } = setup();
-		const created: TFolder[] = [];
+		const created: CreatedFolders = [];
 		await roles.ensureFolder("a/b", created);
 		await app.vault.create("a/b/keep.md", "");
 		const left = await roles.removeEmptyFolders(created);
 		expect(left.map((f) => f.path)).toEqual(["a/b", "a"]);
 
 		const other = setup();
-		const made: TFolder[] = [];
+		const made: CreatedFolders = [];
 		await other.roles.ensureFolder("c", made);
 		other.app.vault.failNext("delete");
 		expect((await other.roles.removeEmptyFolders(made)).map((f) => f.path)).toEqual(["c"]);

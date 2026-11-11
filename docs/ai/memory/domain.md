@@ -18,3 +18,9 @@
 - Placeholder catalogue (`src/services/TemplateCatalogue.ts`) is static and settings-independent, so the generated help header and the bundled hash never change with settings. A new kind placeholder must be added there (test enforces it).
 - `render` injects only kind-derived keys (kind tags, `out.tag`, `out.property`, contributed aliases); context tags, `computed`, banners and the card tag come from the caller via `opts.systemKeys`. `{{card_line}}` and `{{created}}` are caller-supplied values.
 - YAML guard (`core/yaml.ts` `guardedYaml`) quotes YAML-1.1 words/numbers (`no`, `off`, `1_000`, `1:20`) but leaves ISO dates plain, as Obsidian writes date properties.
+
+## Note creation (2026-11-11, T4.5)
+- NoteCreator never derives primary values (no romaji, no Translate); kanji companion meanings come from the request (form prefetch, T5.1). Companions get only the kind's sync derivations for empty fields (description, card toggle).
+- Card tag: kinds are built with `flashcards.tag = cardFormat().tag`, because system-key lists merge and could not remove a hard-coded tag.
+- "Create anyway" numbers the primary only and only on a real path collision (NFC + case-insensitive); a companion collision aborts in preflight.
+- Frontmatter patches never roll back notes: vanished or `handsoff` target → skipped; failure → warning. Rollback only for folder/file write errors.
