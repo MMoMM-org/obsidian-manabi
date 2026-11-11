@@ -129,7 +129,8 @@ function renderRow(ctx: SettingsContext, cache: TemplateStatusCache, id: Templat
 	);
 }
 
-function validationText(report: ValidationReport): string {
+/** One-line summary of a template validation run (settings button and the validate-templates command). */
+export function validationText(report: ValidationReport): string {
 	const failed = report.entries.filter((e) => !e.ok);
 	if (failed.length === 0) return `All ${report.entries.length} templates are valid.`;
 	const details = failed.map((e) => `${e.id}: ${e.problems.join("; ")}`).join(" · ");
