@@ -39,14 +39,19 @@ describe("SettingsTab linking", () => {
 		expect(h.row("Double linking").querySelector("button")).toBeNull();
 	});
 
-	it("shows links on and no warning without Virtual Linker", async () => {
+	it("AC-10.5 shows links on without Virtual Linker and lets the user turn them off", async () => {
 		const h = await openTab();
 		expect(h.row("Automatic links").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("true");
 		expect(descOf(h.row("Automatic links"))).toContain("Link words, forms and readings to their notes while reading.");
 		expect(h.row("Double linking").hidden).toBe(true);
+
+		clickToggle(h.row("Automatic links"));
+		await h.flush();
+		expect(h.plugin.settings.linker.enabled).toBe(false);
+		expect(h.row("Automatic links").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("false");
 	});
 
-	it("adds an excluded folder through the folder picker, once, in NFC", async () => {
+	it("AC-10.5 adds an excluded folder through the folder picker, once, in NFC", async () => {
 		const folder = "練習";
 		const h = await openTab({ files: { [`${folder.normalize("NFD")}/a.md`]: "x" } });
 		const add = h.tab.containerEl.querySelector<HTMLElement>(".setting-list-add");
@@ -65,7 +70,7 @@ describe("SettingsTab linking", () => {
 		expect(h.row(folder)).toBeTruthy();
 	});
 
-	it("removes an excluded folder and shows the empty state", async () => {
+	it("AC-10.5 removes an excluded folder and shows the empty state", async () => {
 		const h = await openTab({ stored: { settings: { linker: { excludedFolders: ["Inbox"] } } } });
 		h.tab.containerEl.querySelector<HTMLElement>(".setting-list-delete")?.click();
 		await h.flush();
