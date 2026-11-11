@@ -22,6 +22,7 @@ import type { Settings, TemplateManifest } from "../core/settings";
 import { lineDiff } from "../core/template/diff";
 import { BASE_PROPERTY_RULES, TemplateError, renderTemplate, type PropertyRules, type SystemKey } from "../core/template/engine";
 import { hashTemplate, syncHash } from "../core/template/hash";
+import { errorText } from "../core/text";
 import { buildHelpHeader } from "../core/template/header";
 import { decideTemplateStatus, type StatusDecision } from "../core/template/status";
 import type { DiffLine, ManabiError, PlaceholderDef, RenderResult, TemplateId, TemplateStatus, UpdateResult, ValidationReport, Value } from "../core/types";
@@ -108,10 +109,6 @@ class ChangedDuringUpdate extends Error {}
 
 function manabiError(code: ManabiError["code"], message: string, detail?: string): ManabiError {
 	return { code, message, detail };
-}
-
-function errorDetail(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
 }
 
 /** A missing or invalid template folder setting, with the FolderRoles error. */
@@ -201,7 +198,7 @@ export class TemplateStore {
 			});
 		} catch (e) {
 			if (e instanceof ChangedDuringUpdate) return { ok: false, reason: "changed-during-update" };
-			return { ok: false, reason: "changed-during-update", error: manabiError("write-failed", "The template could not be updated.", errorDetail(e)) };
+			return { ok: false, reason: "changed-during-update", error: manabiError("write-failed", "The template could not be updated.", errorText(e)) };
 		}
 		await this.recordWritten(id);
 		return { ok: true };
@@ -333,7 +330,7 @@ export class TemplateStore {
 			await this.deps.app.vault.create(path, text);
 			return { ok: true };
 		} catch (e) {
-			return { ok: false, error: manabiError("write-failed", `Could not write ${path}.`, errorDetail(e)) };
+			return { ok: false, error: manabiError("write-failed", `Could not write ${path}.`, errorText(e)) };
 		}
 	}
 

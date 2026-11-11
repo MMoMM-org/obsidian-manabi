@@ -6,7 +6,7 @@
  * (AC-13.5) and NFD/NFC spellings meet. Classification is injected (T3.1).
  */
 
-import { HANDSOFF_TAG, PROP } from "../schema";
+import { PROP, isHandsoffTag } from "../schema";
 import { nfc, nk, tagKey } from "../text";
 import type { IndexChange, IndexDirtyFlag, IndexFilter, KindId, NoteSummary, VaultIndex } from "../types";
 
@@ -186,7 +186,7 @@ export function createIndexStore(options: IndexStoreOptions): IndexStore {
 			kind: options.classify({ path: input.path, tags }),
 			title: titleOf(input.path),
 			mtime: input.mtime,
-			handsoff: tags.some((t) => tagKey(t) === HANDSOFF_TAG),
+			handsoff: tags.some(isHandsoffTag),
 			tags,
 			aliases: aliasesOf(fm),
 			props,

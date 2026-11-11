@@ -76,3 +76,17 @@ export function oneLine(s: string): string {
 		.filter((line) => line !== "")
 		.join(" ");
 }
+
+/** Whole number ≥ 0 written in ASCII digits (form text of number properties). */
+export const WHOLE_NUMBER = /^\d+$/;
+
+/** An Error's message, anything else stringified (for `ManabiError.detail`). */
+export function errorText(e: unknown): string {
+	return e instanceof Error ? e.message : String(e);
+}
+
+/** Local calendar date `YYYY-MM-DD`, the form the YAML guard leaves unquoted. */
+export function isoDate(d: Date): string {
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

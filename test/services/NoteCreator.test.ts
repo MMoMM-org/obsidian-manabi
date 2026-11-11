@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { setNormalizePathNfc, type App } from "../__mocks__/obsidian";
 import { makeApp, type MakeAppOptions } from "../helpers/makeApp";
-import { GENKI, contextOf, tracedIndex } from "../kinds/bookIndex";
+import { GENKI, chapterNote, contextOf, tracedIndex } from "../kinds/bookIndex";
 import { chapterContext, settingsWith } from "../kinds/fixtures";
 import { createPluginShim } from "../../src/adapters/PluginShim";
 import { HANDSOFF_TAG, LINKER_INCLUDE_TAG, PROP } from "../../src/core/schema";
@@ -23,7 +23,7 @@ import { exerciseKind } from "../../src/kinds/exercise";
 import { grammarKind } from "../../src/kinds/grammar";
 import { kanjiCompanionRequest, kanjiKind, type MeaningSuggestion } from "../../src/kinds/kanji";
 import { noteKind } from "../../src/kinds/note";
-import { createRegistry } from "../../src/kinds/registry";
+import { createRegistry, type KindRegistry } from "../../src/kinds/registry";
 import { FLASHCARD_FIELD, vocabKind, VOCAB_TYPE_FIELD } from "../../src/kinds/vocab";
 import { FolderRoles } from "../../src/services/FolderRoles";
 import { NoteCreator, type CreateOptions, type CreateResult } from "../../src/services/NoteCreator";
@@ -58,6 +58,7 @@ interface SetupOptions {
 	settings?: Parameters<typeof settingsWith>[0];
 	plugins?: MakeAppOptions["plugins"];
 	index?: IndexReader;
+	kinds?: KindRegistry;
 }
 
 function setup(opts: SetupOptions = {}): Setup {
@@ -79,7 +80,7 @@ function setup(opts: SetupOptions = {}): Setup {
 		app: app as never,
 		folders,
 		templates,
-		kinds: registry,
+		kinds: opts.kinds ?? registry,
 		index: opts.index ?? tracedIndex(),
 		shim: createPluginShim(app as never),
 		settings: () => settings,
@@ -269,6 +270,30 @@ describe("NoteCreator rollback (ADR-6)", () => {
 });
 
 describe("NoteCreator templates", () => {
+	it("a template that cannot be read fails at stage template and writes nothing", async () => {
+		const { app, creator } = setup({ files: { "Templates/vocab.md": "---\ntags: []\n---\n" } });
+		app.vault.failNext("read", new Error("EACCES"));
+		const res = await creator.create(vocab(TABERU, [kanji("食")]), DEFAULTS);
+		expect(res).toMatchObject({ ok: false, stage: "template", error: { code: "template-yaml", detail: "EACCES" }, leftovers: [] });
+		expect(app.vault.writeLog).toEqual([]);
+	});
+
+	it("a throwing kind callback fails at stage template and writes nothing", async () => {
+		const throwing = createRegistry({
+			vocab: (s) => ({ ...vocabKind(s), computed: () => { throw new Error("kind bug"); } }),
+			kanji: kanjiKind,
+		});
+		const { app, creator } = setup({ kinds: throwing });
+		const res = await creator.create(vocab(TABERU, [kanji("食")]), DEFAULTS);
+		expect(res).toMatchObject({ ok: false, stage: "template", error: { code: "template-yaml", detail: "kind bug" }, leftovers: [] });
+		expect(app.vault.writeLog).toEqual([]);
+	});
+
+	it("throws for a kind that is not registered (caller bug)", async () => {
+		const { creator } = setup({ kinds: createRegistry({ vocab: vocabKind }) });
+		await expect(creator.create(vocab(TABERU, [kanji("食")]), DEFAULTS)).rejects.toThrow("No kind registered for kanji");
+	});
+
 	it("a broken primary template writes nothing and names the template", async () => {
 		const { app, creator } = setup({ files: { "Templates/vocab.md": "---\ntags: [\n---\nBody\n" } });
 		const res = await creator.create(vocab(TABERU, [kanji("食")]), DEFAULTS);
@@ -404,6 +429,15 @@ describe("NoteCreator chapters and the book patch", () => {
 		expect(frontmatter(app, GENKI.path)[PROP.nextChapter]).toBe(2);
 		expect(body(app, GENKI.path)).toBe("Book body\n");
 		expect(app.vault.writeLog.filter((w) => w.op === "process").map((w) => w.path)).toEqual([GENKI.path]);
+	});
+
+	it("AC-6.4 with chapters 0, 1, 2 and 4 present, creating 3 sets next_chapter to 5", async () => {
+		const ix = tracedIndex([1, 2, 4].map((n) => chapterNote("GenSV1", n, `GenSV1C0${n}`, `Lesson ${n}`)));
+		const ctx = contextOf(ix.bookByCode("GenSV1") ?? fail());
+		const { app, creator } = setup({ files: { [GENKI.path]: bookText() }, index: ix });
+		const res = await creator.create(chapterRequest(ctx, "3"), DEFAULTS);
+		expect(okFiles(res)).toEqual(["Books/Genki/Vol 1/GenSV1C03 - あいさつ.md"]);
+		expect(frontmatter(app, GENKI.path)[PROP.nextChapter]).toBe(5);
 	});
 
 	it("skips the next_chapter patch when the book turned handsoff after the form opened", async () => {

@@ -6,6 +6,7 @@ import {
 	BOOK_TYPES,
 	DEFAULT_TAG_ROOT,
 	HANDSOFF_TAG,
+	isHandsoffTag,
 	JLPT_LEVELS,
 	KIND_IDS,
 	LINKER_INCLUDE_TAG,
@@ -185,5 +186,17 @@ describe("slug", () => {
 		["empty stays empty", "", ""],
 	])("%s", (_name, input, expected) => {
 		expect(slug(input)).toBe(expected);
+	});
+});
+
+describe("isHandsoffTag", () => {
+	it.each([
+		["handsoff", true],
+		["#handsoff", true],
+		[" HandsOff ", true],
+		["handsoff/x", false],
+		["hands", false],
+	])("%s → %s", (tag, hit) => {
+		expect(isHandsoffTag(tag)).toBe(hit);
 	});
 });

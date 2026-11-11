@@ -63,3 +63,14 @@ export function buildCreatePlan(input: CreatePlanInput): CreatePlan {
 		warnings: [...(input.warnings ?? [])],
 	};
 }
+
+/** `folder/name`; the vault root ("") adds no slash. */
+export function joinPath(folder: string, name: string): string {
+	return folder === "" ? name : `${folder}/${name}`;
+}
+
+/** Splits at the last slash; a file in the vault root has folder "". */
+export function splitPath(path: string): { folder: string; name: string } {
+	const cut = path.lastIndexOf("/");
+	return cut < 0 ? { folder: "", name: path } : { folder: path.slice(0, cut), name: path.slice(cut + 1) };
+}

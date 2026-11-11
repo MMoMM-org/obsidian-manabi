@@ -6,15 +6,14 @@
  */
 
 import { chapterCode, chapterTitle, nextChapterAfterCreate, nextChapterDefault } from "../core/codes";
-import { HANDSOFF_TAG, PROP, bookTag, chapterTag, kindTag } from "../core/schema";
+import { PROP, bookTag, chapterTag, isHandsoffTag, kindTag } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { nk, tagKey } from "../core/text";
+import { WHOLE_NUMBER } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
 import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
-const WHOLE_NUMBER = /^\d+$/;
 const NUMBER_PROBLEM: Problem = { code: "number", message: "Enter a whole number, 0 or more.", severity: "error" };
 const CONTEXT_PROBLEM: Problem = { code: "context", message: "Create a chapter from its book.", severity: "error" };
 
@@ -142,10 +141,6 @@ function computed(v: Values, ctx: ContextNote | null): Record<string, Value> {
 	const out: Record<string, Value> = { [PROP.chapterCode]: chapterCode(parts.code, parts.n), [PROP.chapterNo]: parts.n };
 	if (ctx !== null) out[PROP.book] = `[[${ctx.title}]]`;
 	return out;
-}
-
-function isHandsoffTag(tag: string): boolean {
-	return tagKey(tag) === nk(HANDSOFF_TAG);
 }
 
 /** The book's `next_chapter` after the chapter exists; null for a handsoff book (AC-10.9). */

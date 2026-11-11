@@ -3,13 +3,18 @@
  * Implementation Examples / Frontmatter generation): kind tags, field tags,
  * field properties and contributed aliases. Keys that need the context or the
  * card format (context tags, `computed`, banners, card tag) are added by the
- * caller. Shared by TemplateStore and NoteCreator.
+ * caller with `contextSystemKeys`. Also the values and the card line a written
+ * note gets. Shared by TemplateStore, NoteCreator and NoteEditor.
  */
 
+import { buildCardLine, cardSeparator, type CardSeparators } from "../core/flashcard";
 import { isEmptyValue } from "../core/form/store";
 import { PROP } from "../core/schema";
-import type { SystemKey } from "../core/template/engine";
-import type { FieldDef, Value } from "../core/types";
+import type { Settings } from "../core/settings";
+import { BASE_PROPERTY_RULES, type SystemKey } from "../core/template/engine";
+import { WHOLE_NUMBER } from "../core/text";
+import type { ContextNote, FieldDef, Value } from "../core/types";
+import { inheritedProps, inheritedTags } from "./context";
 import { fieldAliases, splitVariants } from "./shared";
 import type { NoteKind } from "./types";
 
@@ -39,4 +44,49 @@ export function kindSystemKeys(kind: NoteKind, values: Readonly<Record<string, V
 	const aliases = fieldAliases(kind.fields, values);
 	if (aliases.length > 0) keys.push({ key: PROP.aliases, value: aliases });
 	return [{ key: PROP.tags, value: tags.filter((t) => t !== "") }, ...keys];
+}
+
+/** Form text of a number-ruled property (`next_chapter`, `chapter_no`, `strokes`) as a number; anything else unchanged. */
+export function typedValue(key: string, v: Value): Value {
+	if (BASE_PROPERTY_RULES[key]?.type !== "number" || typeof v !== "string" || !WHOLE_NUMBER.test(v.trim())) return v;
+	return Number(v.trim());
+}
+
+/** The defined values, with number-ruled form text typed. */
+export function definedValues(values: Readonly<Record<string, Value | undefined>>): Record<string, Value> {
+	const out: Record<string, Value> = {};
+	for (const [key, v] of Object.entries(values)) if (v !== undefined) out[key] = typedValue(key, v);
+	return out;
+}
+
+/** Whether `key` is one of `autoKeys` (the template catalogue's list); `x*` stands for every key starting with `x`. */
+export function isAutoKey(autoKeys: readonly string[], key: string): boolean {
+	return autoKeys.some((k) => (k.endsWith("*") ? key.startsWith(k.slice(0, -1)) : k === key));
+}
+
+export interface ContextKeyInput {
+	computed: Readonly<Record<string, Value>>;
+	context: ContextNote | null;
+	settings: Settings;
+	/** `YYYY-MM-DD`. */
+	created: string;
+	/** Properties the template catalogue lists for this kind; other computed keys stay placeholders only. */
+	autoKeys: readonly string[];
+}
+
+/** Context tags, `created`, computed properties and banners: the system keys render cannot derive itself (AC-15.5). */
+export function contextSystemKeys(kind: NoteKind, input: ContextKeyInput): SystemKey[] {
+	const keys: SystemKey[] = [
+		{ key: PROP.tags, value: inheritedTags(kind, input.context, input.settings.tagRoot) },
+		{ key: PROP.created, value: input.created },
+	];
+	for (const [key, value] of Object.entries(input.computed)) if (isAutoKey(input.autoKeys, key)) keys.push({ key, value });
+	for (const [key, value] of Object.entries(inheritedProps(kind, input.context, input.settings))) keys.push({ key, value });
+	return keys;
+}
+
+/** `<front><separator><back>` with the given separators and the direction setting (AC-9.1, AC-9.2); "" without a card. */
+export function cardLine(kind: NoteKind, values: Readonly<Record<string, Value | undefined>>, settings: Settings, separators: CardSeparators): string {
+	const card = kind.flashcard?.(values, settings) ?? null;
+	return card === null ? "" : buildCardLine(card, cardSeparator(settings.flashcards.direction, separators));
 }

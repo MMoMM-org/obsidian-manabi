@@ -24,3 +24,5 @@
 - Card tag: kinds are built with `flashcards.tag = cardFormat().tag`, because system-key lists merge and could not remove a hard-coded tag.
 - "Create anyway" numbers the primary only and only on a real path collision (NFC + case-insensitive); a companion collision aborts in preflight.
 - Frontmatter patches never roll back notes: vanished or `handsoff` target → skipped; failure → warning. Rollback only for folder/file write errors.
+- Any failure before the first write that is not a preflight Abort (unreadable template, throwing kind callback) → stage `template`, code `template-yaml`; an unknown kind id throws (caller bug).
+- Shared write helpers: `kinds/systemKeys.ts` (`typedValue`, `definedValues`, `isAutoKey`, `contextSystemKeys`, `cardLine`); `core/text.ts` (`errorText`, `isoDate`, `WHOLE_NUMBER`); `core/plan.ts` (`joinPath`, `splitPath`); `core/schema.ts` (`isHandsoffTag`).

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { buildCreatePlan, missingFolders, type CreatePlanFile } from "../../src/core/plan";
+import { buildCreatePlan, joinPath, missingFolders, splitPath, type CreatePlanFile } from "../../src/core/plan";
 import type { FrontmatterPatch } from "../../src/core/types";
 
 const NFD_GA = "\u304B\u3099"; // か + combining dakuten
@@ -88,5 +88,17 @@ describe("buildCreatePlan", () => {
 		const files = [file("v.md", "primary"), file("k.md", "companion")];
 		buildCreatePlan({ files, folderExists: none });
 		expect(files.map((f) => f.role)).toEqual(["primary", "companion"]);
+	});
+});
+
+describe("joinPath / splitPath", () => {
+	it("joins under a folder and keeps the vault root bare", () => {
+		expect(joinPath("a/b", "c.md")).toBe("a/b/c.md");
+		expect(joinPath("", "c.md")).toBe("c.md");
+	});
+
+	it("splits at the last slash; a root file has folder \"\"", () => {
+		expect(splitPath("a/b/c.md")).toEqual({ folder: "a/b", name: "c.md" });
+		expect(splitPath("c.md")).toEqual({ folder: "", name: "c.md" });
 	});
 });

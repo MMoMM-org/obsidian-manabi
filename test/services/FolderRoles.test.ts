@@ -22,7 +22,7 @@ import { FolderRoles, validateFolderPattern, validateFolderSetting } from "../..
 
 const NFD = (s: string): string => s.normalize("NFD");
 /** The service's own folder type (the mock's TFolder is a different type to tsc). */
-type CreatedFolders = Parameters<FolderRoles["removeEmptyFolders"]>[0] extends readonly (infer F)[] ? F[] : never;
+type CreatedFolders = NonNullable<Parameters<FolderRoles["ensureFolder"]>[1]>;
 /** Parent NFC, last segment NFD. */
 const MIXED = (s: string): string => {
 	const cut = s.lastIndexOf("/");

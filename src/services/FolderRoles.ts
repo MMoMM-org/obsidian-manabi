@@ -8,7 +8,7 @@
 import { normalizePath, TFolder, type FileManager, type TAbstractFile, type Vault } from "obsidian";
 import { renderFolderPattern, type FolderResult } from "../core/codes";
 import { DEFAULT_FOLDERS, type FolderRole, type Settings } from "../core/settings";
-import { nfc, nfcEquals } from "../core/text";
+import { errorText, nfc, nfcEquals } from "../core/text";
 import type { ContextNote, ManabiError } from "../core/types";
 import type { NoteKind, Values } from "../kinds/types";
 
@@ -80,10 +80,6 @@ function startsWithSegments(path: readonly string[], prefix: readonly string[]):
 
 function childPath(parent: TFolder, name: string): string {
 	return parent.isRoot() ? name : `${parent.path}/${name}`;
-}
-
-function errorText(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
 }
 
 /** Depth-first: NFC and NFD twins may both exist, so every NFC-equal child is tried. */

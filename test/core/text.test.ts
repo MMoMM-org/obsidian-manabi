@@ -5,8 +5,11 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	WHOLE_NUMBER,
+	errorText,
 	FILE_NAME_MAX_UNITS,
 	firstFreeName,
+	isoDate,
 	nfc,
 	nfcEquals,
 	nk,
@@ -232,5 +235,33 @@ describe("tagKey", () => {
 	it("keeps a # that is not the first character", () => {
 		expect(tagKey("R/#x")).toBe("r/#x");
 		expect(tagKey("##double")).toBe("#double");
+	});
+});
+
+describe("errorText", () => {
+	it("gives an Error's message and stringifies anything else", () => {
+		expect(errorText(new Error("disk full"))).toBe("disk full");
+		expect(errorText("plain")).toBe("plain");
+		expect(errorText(42)).toBe("42");
+	});
+});
+
+describe("isoDate", () => {
+	it("formats the local calendar date as YYYY-MM-DD with zero padding", () => {
+		expect(isoDate(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+		expect(isoDate(new Date(2026, 10, 11, 0, 0))).toBe("2026-11-11");
+	});
+});
+
+describe("WHOLE_NUMBER", () => {
+	it.each([
+		["0", true],
+		["12", true],
+		["1.5", false],
+		["-1", false],
+		["", false],
+		["1e2", false],
+	])("%s → %s", (input, ok) => {
+		expect(WHOLE_NUMBER.test(input)).toBe(ok);
 	});
 });

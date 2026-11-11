@@ -5,7 +5,7 @@
  * tags and kept as entered in properties.
  */
 
-import { nfc } from "./text";
+import { nfc, nk, tagKey } from "./text";
 import type { KindId, VocabType } from "./types";
 
 export const DEFAULT_TAG_ROOT = "manabi";
@@ -128,4 +128,9 @@ export function validateTagRoot(input: string): TagRootResult {
 	if (value.includes("#")) return { ok: false, reason: "hash" };
 	if (value.includes("/")) return { ok: false, reason: "slash" };
 	return { ok: true, value };
+}
+
+/** The `handsoff` tag (AC-10.9), with or without `#`, any Latin case. */
+export function isHandsoffTag(tag: string): boolean {
+	return tagKey(tag) === nk(HANDSOFF_TAG);
 }

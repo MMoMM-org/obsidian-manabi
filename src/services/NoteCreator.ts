@@ -12,20 +12,19 @@
 import { TFile, TFolder, type FileManager, type Vault } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
 import { cardFormat, type CardFormat } from "../adapters/SrSettings";
-import { buildCardLine, cardSeparator } from "../core/flashcard";
 import { isEmptyValue } from "../core/form/store";
-import { buildCreatePlan, type CreatePlan, type CreatePlanFile } from "../core/plan";
-import { HANDSOFF_TAG, PROP } from "../core/schema";
+import { buildCreatePlan, joinPath, splitPath, type CreatePlan, type CreatePlanFile } from "../core/plan";
+import { PROP, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { TemplateError, type SystemKey } from "../core/template/engine";
-import { firstFreeName, nfc, nk, sanitizeFileName, tagKey } from "../core/text";
+import { TemplateError } from "../core/template/engine";
+import { errorText, firstFreeName, isoDate, nfc, sanitizeFileName } from "../core/text";
 import type { ContextNote, FrontmatterPatch, IndexReader, KindRequest, ManabiError, RenderResult, Value } from "../core/types";
-import { inheritedProps, inheritedTags } from "../kinds/context";
 import type { KindRegistry } from "../kinds/registry";
+import { cardLine, contextSystemKeys, definedValues } from "../kinds/systemKeys";
 import type { NoteKind } from "../kinds/types";
 import type { FolderRoles } from "./FolderRoles";
 import { AUTO_KEYS, CARD_LINE_PLACEHOLDER, CREATED_PLACEHOLDER } from "./TemplateCatalogue";
-import { PROPERTY_RULES, TemplatePathError, type TemplateStore } from "./TemplateStore";
+import { TemplatePathError, type TemplateStore } from "./TemplateStore";
 
 export interface CreateOptions {
 	/** "Create anyway": the primary gets ` 2`, ` 3` … when its path is taken (AC-2.6). */
@@ -99,52 +98,25 @@ class Abort extends Error {
 	}
 }
 
+/** A request names a kind the registry does not have: a caller bug, rethrown. */
+class UnknownKindError extends Error {}
+
 /** Thrown inside `processFrontMatter` to leave a `handsoff` note unwritten. */
 class HandsoffSkip extends Error {}
 
 const MD = ".md";
-const WHOLE_NUMBER = /^\d+$/;
 const EMPTY_NAME_MESSAGE = "Nothing is left of the note name after removing characters not allowed in file names.";
-
-function errorText(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
-}
-
-function joinPath(folder: string, name: string): string {
-	return folder === "" ? name : `${folder}/${name}`;
-}
-
-function splitPath(path: string): { folder: string; name: string } {
-	const cut = path.lastIndexOf("/");
-	return cut < 0 ? { folder: "", name: path } : { folder: path.slice(0, cut), name: path.slice(cut + 1) };
-}
+const PREPARE_MESSAGE = "The note could not be prepared from its template. Nothing was written.";
 
 /** Encoding- and case-independent key for collisions (SDD Complex Logic step 3). */
 function foldKey(s: string): string {
 	return nfc(s).toLowerCase();
 }
 
-/** Local calendar date `YYYY-MM-DD`, the form the YAML guard leaves unquoted. */
-export function isoDate(d: Date): string {
-	const pad = (n: number) => String(n).padStart(2, "0");
-	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** Form text of a number-ruled property (`next_chapter`, `chapter_no`, `strokes`) as a number. */
-function typedValue(key: string, v: Value): Value {
-	if (PROPERTY_RULES[key]?.type !== "number" || typeof v !== "string" || !WHOLE_NUMBER.test(v.trim())) return v;
-	return Number(v.trim());
-}
-
-/** `AUTO_KEYS` entry match; `x*` stands for every key starting with `x`. */
-function isAutoKey(kind: NoteKind, key: string): boolean {
-	return AUTO_KEYS[kind.id].some((k) => (k.endsWith("*") ? key.startsWith(k.slice(0, -1)) : k === key));
-}
-
 function isHandsoff(fm: Record<string, unknown>): boolean {
 	const raw = fm[PROP.tags];
 	const tags: unknown[] = Array.isArray(raw) ? raw : [raw];
-	return tags.some((t) => typeof t === "string" && tagKey(t) === nk(HANDSOFF_TAG));
+	return tags.some((t) => typeof t === "string" && isHandsoffTag(t));
 }
 
 /** Settings whose card tag is the one to write, so the kinds' tags carry it (AC-9.2). */
@@ -152,28 +124,17 @@ function withCardTag(settings: Settings, format: CardFormat): Settings {
 	return { ...settings, flashcards: { ...settings.flashcards, tag: format.tag } };
 }
 
-/** Defined values, with number-ruled form text typed. */
-function definedValues(values: Record<string, Value | undefined>): Record<string, Value> {
-	const out: Record<string, Value> = {};
-	for (const [key, v] of Object.entries(values)) if (v !== undefined) out[key] = typedValue(key, v);
-	return out;
-}
-
-/** Context tags, `created`, computed properties and banners; render adds the kind's own keys (AC-15.5). */
-function contextSystemKeys(kind: NoteKind, computed: Record<string, Value>, context: ContextNote | null, pass: Pass): SystemKey[] {
-	const keys: SystemKey[] = [
-		{ key: PROP.tags, value: inheritedTags(kind, context, pass.settings.tagRoot) },
-		{ key: PROP.created, value: pass.created },
-	];
-	for (const [key, value] of Object.entries(computed)) if (isAutoKey(kind, key)) keys.push({ key, value });
-	for (const [key, value] of Object.entries(inheritedProps(kind, context, pass.settings))) keys.push({ key, value });
-	return keys;
-}
-
-/** `<front><separator><back>` in the card format (AC-9.1, AC-9.2); "" removes the section. */
-function cardLine(kind: NoteKind, values: Record<string, Value | undefined>, pass: Pass): string {
-	const card = kind.flashcard?.(values, pass.settings) ?? null;
-	return card === null ? "" : buildCardLine(card, cardSeparator(pass.settings.flashcards.direction, pass.format.separators));
+/**
+ * Anything thrown before the first write: an Abort keeps its stage; a template
+ * error, an unreadable template or a throwing kind callback becomes stage
+ * `template` (the form offers "Open template" / "Use default once"). An
+ * unknown kind is a caller bug and is rethrown.
+ */
+function prepareFailure(e: unknown): CreateResult {
+	if (e instanceof UnknownKindError) throw e;
+	if (e instanceof Abort) return { ok: false, stage: e.stage, error: e.error, leftovers: [] };
+	if (e instanceof TemplateError || e instanceof TemplatePathError) return { ok: false, stage: "template", error: e, leftovers: [] };
+	return { ok: false, stage: "template", error: { code: "template-yaml", message: PREPARE_MESSAGE, detail: errorText(e) }, leftovers: [] };
 }
 
 export class NoteCreator {
@@ -187,23 +148,23 @@ export class NoteCreator {
 		const settings = this.deps.settings();
 		const format = cardFormat(settings, this.deps.shim);
 		const pass: Pass = { settings: withCardTag(settings, format), format, opts, created: isoDate(this.now()) };
+		let plan: CreatePlan;
 		try {
 			const notes = await this.renderAll(req, pass);
 			this.assignNames(notes, opts.allowDuplicate);
-			const plan = this.plan(notes);
+			plan = this.plan(notes);
 			this.checkFolders(plan);
-			return await this.execute(plan);
 		} catch (e) {
-			if (e instanceof Abort) return { ok: false, stage: e.stage, error: e.error, leftovers: [] };
-			throw e;
+			return prepareFailure(e);
 		}
+		return this.execute(plan);
 	}
 
 	// ── Plan ───────────────────────────────────────────────────────────
 
 	private kindOf(id: KindRequest["kind"], settings: Settings): NoteKind {
 		const kind = this.deps.kinds.get(id, settings);
-		if (kind === null) throw new Error(`No kind registered for ${id}`);
+		if (kind === null) throw new UnknownKindError(`No kind registered for ${id}`);
 		return kind;
 	}
 
@@ -245,16 +206,12 @@ export class NoteCreator {
 
 	private async render({ kind, values, context }: Draft, pass: Pass): Promise<RenderResult> {
 		const computed = kind.computed?.(values, context) ?? {};
-		const callerValues = { [CREATED_PLACEHOLDER]: pass.created, [CARD_LINE_PLACEHOLDER]: cardLine(kind, values, pass) };
-		const placeholders = { ...definedValues(values), ...computed, ...callerValues };
-		const systemKeys = contextSystemKeys(kind, computed, context, pass);
-		try {
-			const result = await this.deps.templates.render(kind.id, kind, placeholders, pass.settings.tagRoot, { useDefault: pass.opts.useDefaultTemplateOnce, systemKeys });
-			return { text: result.text, warnings: result.warnings.map((p) => `Template “${kind.id}” has an unknown placeholder {{${p}}}; it is left as written.`) };
-		} catch (e) {
-			if (e instanceof TemplateError || e instanceof TemplatePathError) throw new Abort("template", e);
-			throw e;
-		}
+		const card = cardLine(kind, values, pass.settings, pass.format.separators);
+		const placeholders = { ...definedValues(values), ...computed, [CREATED_PLACEHOLDER]: pass.created, [CARD_LINE_PLACEHOLDER]: card };
+		const { settings, created } = pass;
+		const systemKeys = contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] });
+		const result = await this.deps.templates.render(kind.id, kind, placeholders, settings.tagRoot, { useDefault: pass.opts.useDefaultTemplateOnce, systemKeys });
+		return { text: result.text, warnings: result.warnings.map((p) => `Template “${kind.id}” has an unknown placeholder {{${p}}}; it is left as written.`) };
 	}
 
 	// ── Preflight ──────────────────────────────────────────────────────
