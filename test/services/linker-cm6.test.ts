@@ -1,0 +1,199 @@
+/**
+ * Live Preview linker (T6.2, SDD ADR-4): the pure range builder over the
+ * exclude.ts helpers, the CM6 ViewPlugin + facet in a real EditorView, and the
+ * widget's `eq()`. Hover, click and registration: linker-cm6.events.test.ts.
+ */
+
+import { afterEach, describe, expect, it } from "vitest";
+import { cursorLineRanges, frontmatterRange, includedRanges, linkMatches, syntaxNodeRanges } from "../../src/core/linker/exclude";
+import { AutoLinkWidget, autoLinkRanges, type AutoLinkInput } from "../../src/services/linker-cm6";
+import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
+
+const NOTES = {
+	"Vocab/食べ物.md": ["食べ物"],
+	"Vocab/食べ.md": ["食べ"],
+	"Vocab/友達.md": ["友達"],
+};
+
+function input(text: string, overrides: Partial<AutoLinkInput> = {}): AutoLinkInput {
+	return {
+		text,
+		visibleRanges: [{ from: 0, to: text.length }],
+		selections: [],
+		nodes: [],
+		ownPath: null,
+		trie: trieOf(NOTES),
+		...overrides,
+	};
+}
+
+function linked(text: string, overrides: Partial<AutoLinkInput> = {}): string[] {
+	return autoLinkRanges(input(text, overrides)).map((m) => `${text.slice(m.from, m.to)}→${m.target}`);
+}
+
+describe("autoLinkRanges", () => {
+	it("AC-10.1 links the longest match: 食べ物 wins over 食べ", () => {
+		expect(linked("今日は食べ物を食べた")).toEqual(["食べ物→Vocab/食べ物.md", "食べ→Vocab/食べ.md"]);
+	});
+
+	it("AC-10.3 never links on a line holding a cursor or a selection", () => {
+		const text = "友達\n食べ物\n友達と食べ";
+		expect(linked(text, { selections: [{ from: 4, to: 4 }] })).toEqual(["友達→Vocab/友達.md", "友達→Vocab/友達.md", "食べ→Vocab/食べ.md"]);
+		expect(linked(text, { selections: [{ from: 9, to: 1 }] })).toEqual([]);
+	});
+
+	it("AC-10.3 never links inside frontmatter", () => {
+		expect(linked("---\naliases: [友達]\n---\n友達")).toEqual(["友達→Vocab/友達.md"]);
+	});
+
+	it("AC-10.3 skips inline code and existing links, but links inside other syntax nodes", () => {
+		const text = "`友達` [[友達]] **友達**";
+		const nodes = [
+			{ name: "inline-code", from: 0, to: 4 },
+			{ name: "hmd-internal-link", from: 5, to: 11 },
+			{ name: "strong", from: 12, to: 18 },
+		];
+		const matches = autoLinkRanges(input(text, { nodes }));
+		expect(matches).toEqual([{ from: 14, to: 16, target: "Vocab/友達.md" }]);
+	});
+
+	it("AC-10.3 never links to the note being viewed", () => {
+		expect(linked("友達と食べ物", { ownPath: "Vocab/友達.md" })).toEqual(["食べ物→Vocab/食べ物.md"]);
+	});
+
+	it("scans only the visible ranges", () => {
+		const text = "友達\n食べ物\n友達";
+		expect(linked(text, { visibleRanges: [{ from: 3, to: 6 }] })).toEqual(["食べ物→Vocab/食べ物.md"]);
+		expect(linked(text, { visibleRanges: [] })).toEqual([]);
+	});
+
+	it("ignores selections past the end of the text (a document prefix)", () => {
+		expect(linked("友達\n食べ物", { selections: [{ from: 50, to: 60 }] })).toEqual(["友達→Vocab/友達.md", "食べ物→Vocab/食べ物.md"]);
+	});
+
+	it("composes exactly the exclusions of the exclude.ts helpers", () => {
+		const text = "---\na: 友達\n---\n友達 `食べ物` 食べ\n友達\n食べ物";
+		const nodes = [{ name: "inline-code", from: 17, to: 22 }];
+		const selections = [{ from: 30, to: 30 }];
+		const visibleRanges = [{ from: 0, to: 33 }];
+		const trie = trieOf(NOTES);
+		const expected = linkMatches(text, trie, {
+			ownPath: null,
+			excluded: [
+				...includedRanges({ from: 0, to: text.length }, visibleRanges),
+				...syntaxNodeRanges(nodes),
+				...cursorLineRanges(text, selections),
+				frontmatterRange(text)!,
+			],
+		});
+		expect(expected.length).toBeGreaterThan(0);
+		expect(autoLinkRanges({ text, visibleRanges, selections, nodes, ownPath: null, trie })).toEqual(expected);
+	});
+});
+
+describe("AutoLinkWidget", () => {
+	it("eq() holds for the same text and target only", () => {
+		const a = new AutoLinkWidget("友達", "Vocab/友達.md");
+		expect(a.eq(new AutoLinkWidget("友達", "Vocab/友達.md"))).toBe(true);
+		expect(a.eq(new AutoLinkWidget("友達", "Vocab/友人.md"))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("ともだち", "Vocab/友達.md"))).toBe(false);
+	});
+
+	it("lets the editor see events inside the link", () => {
+		expect(new AutoLinkWidget("友達", "Vocab/友達.md").ignoreEvent()).toBe(false);
+	});
+});
+
+describe("Live Preview linker view plugin", () => {
+	let editor: Editor | null = null;
+	afterEach(() => {
+		editor?.destroy();
+		editor = null;
+	});
+
+	function mount(...args: Parameters<typeof mountEditor>): Editor {
+		editor = mountEditor(...args);
+		return editor;
+	}
+
+	it("AC-10.1 renders a.internal-link widgets with data-href and leaves the document unchanged", () => {
+		const doc = "今日は友達と食べ物を食べた。\n";
+		const e = mount({ doc, notes: NOTES });
+		const links = e.links();
+		expect(links.map((a) => [a.textContent, a.getAttribute("data-href"), a.getAttribute("href")])).toEqual([
+			["友達", "Vocab/友達", "Vocab/友達"],
+			["食べ物", "Vocab/食べ物", "Vocab/食べ物"],
+			["食べ", "Vocab/食べ", "Vocab/食べ"],
+		]);
+		expect(links.every((a) => a.classList.contains("internal-link"))).toBe(true);
+		expect(e.view.state.doc.toString()).toBe(doc);
+		expect(e.linker.asked).toContainEqual(["Diary/Today.md", doc.length]);
+	});
+
+	it("AC-10.3 does not link the cursor line, inline code or existing links", () => {
+		const e = mount({ doc: "友達 `食べ物` [[友達]] 食べ\n友達", notes: NOTES, cursor: 20 });
+		expect(e.links().map((a) => a.textContent)).toEqual(["友達", "食べ"]);
+		e.moveCursor(0);
+		expect(e.links().map((a) => a.textContent)).toEqual(["友達"]);
+	});
+
+	it("AC-10.3 draws nothing in source mode", () => {
+		const e = mount({ doc: "友達\n", notes: NOTES, livePreview: false });
+		expect(e.links()).toEqual([]);
+	});
+
+	it("AC-10.3 removes the links on a switch to source mode and redraws them on the way back", () => {
+		const e = mount({ doc: "友達\n", notes: NOTES });
+		expect(e.links()).toHaveLength(1);
+		e.setLivePreview(false);
+		expect(e.links()).toEqual([]);
+		e.setLivePreview(true);
+		expect(e.links()).toHaveLength(1);
+	});
+
+	it("AC-10.3 draws nothing in the target note itself", () => {
+		const e = mount({ doc: "友達と食べ物\n", notes: NOTES, path: "Vocab/友達.md" });
+		expect(e.links().map((a) => a.textContent)).toEqual(["食べ物"]);
+	});
+
+	it("draws nothing while composing and redraws once the composition ends", async () => {
+		const e = mount({ doc: "友達\n", notes: NOTES });
+		expect(e.links()).toHaveLength(1);
+		e.view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+		e.view.dispatch({ changes: { from: e.view.state.doc.length, insert: "た" } });
+		expect(e.links()).toEqual([]);
+		e.view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+		await Promise.resolve();
+		expect(e.links()).toHaveLength(1);
+	});
+
+	it("rebuilds the links when the linker publishes a new config", () => {
+		const e = mount({ doc: "友達と先生\n", notes: NOTES });
+		expect(e.links().map((a) => a.textContent)).toEqual(["友達"]);
+		e.linker.publish({ ...NOTES, "Vocab/先生.md": ["先生"] });
+		expect(e.app.workspace.updateOptions).toHaveBeenCalledTimes(1);
+		expect(e.links().map((a) => a.textContent)).toEqual(["友達", "先生"]);
+	});
+
+	it("AC-10.3 draws nothing in a document the linker refuses (excluded folder, too large, disabled)", () => {
+		const e = mount({ doc: "友達\n", notes: NOTES, path: "Archive/Old.md", size: 600 * 1024 });
+		e.linker.decision = { link: false, reason: "too-large" };
+		e.linker.publish(NOTES);
+		expect(e.links()).toEqual([]);
+		expect(e.linker.asked).toContainEqual(["Archive/Old.md", 600 * 1024]);
+	});
+
+	it("draws nothing in an editor without a file", () => {
+		const e = mount({ doc: "友達\n", notes: NOTES, path: null });
+		expect(e.links()).toEqual([]);
+	});
+
+	it("renders a hostile title as text", () => {
+		const hostile = "<img src=x onerror=alert(1)>";
+		const e = mount({ doc: `${hostile}\n`, notes: { "Vocab/evil.md": [hostile] } });
+		const [link] = e.links();
+		expect(link?.textContent).toBe(hostile);
+		expect(link?.children).toHaveLength(0);
+		expect(e.view.contentDOM.querySelector("img:not(.cm-widgetBuffer)")).toBeNull();
+	});
+});

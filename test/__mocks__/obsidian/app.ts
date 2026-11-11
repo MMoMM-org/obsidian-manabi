@@ -158,6 +158,8 @@ export class App {
 	codeBlockProcessors = new Map<string, CodeBlockHandler>();
 	postProcessors = new Set<PostProcessor>();
 	editorExtensions: unknown[] = [];
+	/** Page-preview hover sources by id (`registerHoverLinkSource`). */
+	hoverLinkSources = new Map<string, { display: string; defaultMod: boolean }>();
 
 	/**
 	 * Test hook: replay Obsidian's startup — vault `create` for every existing

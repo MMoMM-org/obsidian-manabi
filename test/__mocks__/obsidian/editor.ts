@@ -1,7 +1,27 @@
 /**
  * Text-backed Editor: positions, selection and range edits over a string
- * (research §6.1: getCursor, replaceRange, getSelection, somethingSelected).
+ * (research §6.1: getCursor, replaceRange, getSelection, somethingSelected),
+ * plus Obsidian's CM6 state fields as real `StateField`s so a real
+ * `EditorView` works in jsdom (set them with `.init(() => value)`).
  */
+
+import { StateField } from "@codemirror/state";
+import type { TFile } from "./files";
+
+/** Whether Live Preview is active; Obsidian's default editor mode. */
+export const editorLivePreviewField = StateField.define<boolean>({ create: () => true, update: (value) => value });
+
+/** The editor's `MarkdownFileInfo` (a HoverParent with the file). */
+export interface FakeMarkdownFileInfo {
+	file: TFile | null;
+	hoverPopover: unknown;
+	app?: unknown;
+}
+
+export const editorInfoField = StateField.define<FakeMarkdownFileInfo>({
+	create: () => ({ file: null, hoverPopover: null }),
+	update: (value) => value,
+});
 
 export interface EditorPosition {
 	line: number;

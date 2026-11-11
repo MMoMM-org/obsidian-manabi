@@ -982,3 +982,18 @@
 .is-mobile .mnb-panel-recent summary {
 	min-height: 44px;
 }
+
+/* ===== Automatic links (T6.2) ===== */
+/* Drawn only, the file never changes; dotted so they differ from real links. */
+
+a.internal-link.mnb-auto-link {
+	color: var(--link-color);
+	/* A dotted border: text-decoration-style is only partly supported in Chrome 114. */
+	text-decoration: none;
+	border-bottom: 1px dotted currentcolor;
+	padding-bottom: 1px;
+}
+
+a.internal-link.mnb-auto-link:hover {
+	color: var(--link-color-hover);
+}

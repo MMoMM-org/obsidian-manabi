@@ -1,6 +1,6 @@
 /**
  * Plugin: a Component whose registrations (commands, views, code-block and
- * post processors, editor extensions, setting tabs, ribbon icons) land in the
+ * post processors, editor extensions, hover link sources, setting tabs, ribbon icons) land in the
  * App's registries and are removed again on unload / `_runCleanup()`.
  * `loadData` / `saveData` and the `add*` methods stay `vi.fn` spies.
  */
@@ -96,6 +96,11 @@ export class Plugin extends Component {
 		this.register(() => {
 			this.app.editorExtensions = this.app.editorExtensions.filter((e) => e !== extension);
 		});
+	}
+
+	registerHoverLinkSource(id: string, info: { display: string; defaultMod: boolean }): void {
+		this.app.hoverLinkSources.set(id, info);
+		this.register(() => this.app.hoverLinkSources.delete(id));
 	}
 
 	onUserEnable(): void {}

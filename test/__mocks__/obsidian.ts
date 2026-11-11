@@ -37,7 +37,7 @@ export {
 } from "./obsidian/metadataCache";
 export { FileManager } from "./obsidian/fileManager";
 export { parseYaml, stringifyYaml } from "./obsidian/yaml";
-export { Editor, type EditorPosition } from "./obsidian/editor";
+export { Editor, editorInfoField, editorLivePreviewField, type EditorPosition, type FakeMarkdownFileInfo } from "./obsidian/editor";
 export {
 	ItemView,
 	MarkdownView,

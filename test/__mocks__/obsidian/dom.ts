@@ -140,6 +140,14 @@ export function installDomHelpers(): void {
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
 	g["activeWindow"] = window;
+	// Obsidian's global `createEl` (used where no parent exists yet, e.g. CM6 widgets).
+	const createEl = (tag: keyof HTMLElementTagNameMap, info?: DomElementInfo | string, callback?: Callback<HTMLElement>) => {
+		const el = augmentEl(document.createElement(tag));
+		applyInfo(el, info);
+		callback?.(el);
+		return el;
+	};
+	g["createEl"] = createEl;
 	g["createFragment"] = (callback?: Callback<DocumentFragment>) => {
 		const fragment = document.createDocumentFragment();
 		callback?.(fragment);
