@@ -64,7 +64,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: mock integration tests
   5. Success: `[ref: PRD/AC-15.1]` `[ref: PRD/AC-15.4]` `[ref: PRD/AC-15.6]` `[ref: PRD/AC-16.1]` `[ref: PRD/AC-16.2]` `[ref: PRD/AC-16.3]` `[ref: PRD/AC-16.4]` `[ref: PRD/AC-16.5]` `[ref: PRD/AC-9.3]` `[ref: PRD/AC-4.2]`; catalogue for Insert placeholder `[ref: PRD/AC-21.1]`
 
-- [ ] **T4.5 NoteCreator** `[activity: integration]`
+- [x] **T4.5 NoteCreator** `[activity: integration]`
 
   1. Prime: `[ref: SDD/Complex Logic]` (NoteCreator); `[ref: SDD/ADR-6]`; `[ref: SDD/Error Handling]`
   2. Test: happy path writes folders → companions → primary and applies patches; preflight collision aborts before the first write; "Create anyway" saves with ` 2`; fault injection at every write position of an 8-file plan leaves no artefacts (or reports leftovers); pre-existing items never touched; template error writes nothing; unknown-placeholder warnings returned; kanji companions created without dialogs with the meanings already in the request (prefetched by the form, T5.1; NoteCreator never calls Translate) and listed; `next_chapter` patched (a failing patch keeps the note and returns a warning; a vanished or `handsoff` target is skipped); `linker-include` and card line present; card line uses `cardFormat(settings, shim)` from T4.1 (SR separators and tag when `followSr`, else Manabi's) instead of the kinds' hard-coded separators and `settings.flashcards.tag`; no romaji generated when disabled and nothing backfilled
