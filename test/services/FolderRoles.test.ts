@@ -117,6 +117,19 @@ describe("validateFolderSetting / validateFolderPattern", () => {
 		expect(validateFolderSetting("vocab", value)).toMatchObject({ ok: false, error: { code: "path-invalid" } });
 	});
 
+	it.each(["a:b", "a?b", "a /b", "CON", "x/CON/y", "a#b", " lead"])("rejects %j, which sanitising would rename", (value) => {
+		expect(validateFolderSetting("vocab", value)).toMatchObject({ ok: false, error: { code: "path-invalid" } });
+		expect(validateFolderPattern(value)).toMatchObject({ ok: false, error: { code: "path-invalid" } });
+		expect(validateFolderPattern(`{family}/${value}`)).toMatchObject({ ok: false, error: { code: "path-invalid" } });
+	});
+
+	it("keeps placeholders and the default Japanese folder names valid", () => {
+		expect(validateFolderPattern("{family} - {type}/{level}")).toEqual({ ok: true, value: "{family} - {type}/{level}" });
+		for (const folder of Object.values(DEFAULT_FOLDERS).filter((f) => f !== "")) {
+			expect(validateFolderSetting("vocab", folder)).toEqual({ ok: true, value: folder });
+		}
+	});
+
 	it("rejects an empty setting for every role but home", () => {
 		const roles: FolderRole[] = ["vocab", "kanji", "grammar", "collections", "notes", "books", "exercises", "templates"];
 		for (const role of roles) expect(validateFolderSetting(role, "  ").ok).toBe(false);
@@ -289,7 +302,7 @@ describe("FolderRoles rename (AC-20.1)", () => {
 		expect(app.vault.getFolderByPath(OLD)).not.toBeNull();
 	});
 
-	it("keeps a created parent that is no longer empty and still reports write-failed when cleanup fails", async () => {
+	it("keeps a created parent that is no longer empty", async () => {
 		const { app, roles } = setup({ [`${OLD}/x.md`]: "" });
 		const offer = roles.renameOffer("grammar", OLD, "Neu/Grammatik");
 		if (!offer) throw new Error("expected offer");
@@ -302,13 +315,16 @@ describe("FolderRoles rename (AC-20.1)", () => {
 		};
 		expect(await roles.renameFolder(offer)).toMatchObject({ ok: false, error: { code: "write-failed" } });
 		expect(vault.getFolderByPath("Neu")).not.toBeNull();
+	});
 
-		const second = setup({ [`${OLD}/x.md`]: "" });
-		const offer2 = second.roles.renameOffer("grammar", OLD, "Neu/Grammatik");
-		if (!offer2) throw new Error("expected offer");
-		second.app.vault.failNext("rename");
-		second.app.vault.failNext("delete");
-		expect(await second.roles.renameFolder(offer2)).toMatchObject({ ok: false, error: { code: "write-failed" } });
+	it("still reports write-failed when removing a created parent fails", async () => {
+		const { app, roles } = setup({ [`${OLD}/x.md`]: "" });
+		const offer = roles.renameOffer("grammar", OLD, "Neu/Grammatik");
+		if (!offer) throw new Error("expected offer");
+		app.vault.failNext("rename");
+		app.vault.failNext("delete");
+		expect(await roles.renameFolder(offer)).toMatchObject({ ok: false, error: { code: "write-failed" } });
+		expect(app.vault.getFolderByPath("Neu")).not.toBeNull();
 	});
 
 	it("reports path-blocked when the target was taken after the offer", async () => {

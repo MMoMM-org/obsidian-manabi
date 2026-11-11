@@ -7,7 +7,7 @@
 
 import { normalizePath, TFolder, type FileManager, type TAbstractFile, type Vault } from "obsidian";
 import { renderFolderPattern, type FolderResult } from "../core/codes";
-import type { FolderRole, Settings } from "../core/settings";
+import { DEFAULT_FOLDERS, type FolderRole, type Settings } from "../core/settings";
 import { nfc, nfcEquals } from "../core/text";
 import type { ContextNote, ManabiError } from "../core/types";
 import type { NoteKind, Values } from "../kinds/types";
@@ -28,7 +28,7 @@ export interface FolderApp {
 	fileManager: Pick<FileManager, "renameFile">;
 }
 
-const ROLES: readonly FolderRole[] = ["vocab", "kanji", "grammar", "collections", "notes", "books", "exercises", "templates", "home"];
+const ROLES = Object.keys(DEFAULT_FOLDERS) as readonly FolderRole[];
 /** Roles whose sub-folder is rendered from the book folder pattern. */
 const PATTERN_ROLES: ReadonlySet<FolderRole> = new Set<FolderRole>(["books", "exercises"]);
 
@@ -37,6 +37,8 @@ const REASON_MESSAGES: Record<Exclude<FolderResult, { ok: true }>["reason"], str
 	parent: "Folder names must not be “.” or “..”.",
 	empty: "Folder names must not be empty.",
 };
+const RENAMED_MESSAGE =
+	"Folder names must not contain \\ : * ? \" < > | # ^ [ ], start or end with a space or dot, or be a reserved name such as CON.";
 
 function invalid(message: string, detail?: string): FolderCheck {
 	return { ok: false, error: { code: "path-invalid", message, detail } };
@@ -48,21 +50,28 @@ function segmentsOf(path: string): string[] {
 	return normal === "/" ? [] : normal.split("/");
 }
 
-function checkSegments(value: string, allowEmpty: boolean): FolderCheck {
+/**
+ * Per-segment check. `strict` (user-typed settings and patterns) also rejects
+ * names the sanitiser would change, so a typed folder is never silently renamed;
+ * `{placeholder}` text passes because braces are allowed in names.
+ */
+function checkSegments(value: string, allowEmpty: boolean, strict: boolean): FolderCheck {
 	if (value.trim() === "") return allowEmpty ? { ok: true, value: "" } : invalid(REASON_MESSAGES.empty, value);
 	const result = renderFolderPattern(value, {});
 	if (!result.ok) return invalid(REASON_MESSAGES[result.reason], value);
-	return { ok: true, value: segmentsOf(value).join("/") };
+	const path = segmentsOf(value).join("/");
+	if (strict && result.value !== path) return invalid(RENAMED_MESSAGE, value);
+	return { ok: true, value: path };
 }
 
 /** A folder setting; "" (vault root) only for `home`. Returns NFC without trailing slashes. */
 export function validateFolderSetting(role: FolderRole, value: string): FolderCheck {
-	return checkSegments(value, role === "home");
+	return checkSegments(value, role === "home", true);
 }
 
 /** The book folder pattern, e.g. `{family}/{level}`, checked per segment. */
 export function validateFolderPattern(pattern: string): FolderCheck {
-	return checkSegments(pattern, false);
+	return checkSegments(pattern, false, true);
 }
 
 function startsWithSegments(path: readonly string[], prefix: readonly string[]): boolean {
@@ -113,7 +122,8 @@ export class FolderRoles {
 		}
 		const sub = kind.folder.sub?.(values, ctx, settings) ?? "";
 		if (sub === "") return base;
-		const checked = checkSegments(sub, false);
+		// Sub-folders come from core already sanitised; keep them as rendered.
+		const checked = checkSegments(sub, false, false);
 		if (!checked.ok) return checked;
 		return { ok: true, value: base.value === "" ? checked.value : `${base.value}/${checked.value}` };
 	}
