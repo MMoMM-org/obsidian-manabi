@@ -69,6 +69,8 @@ export interface ResolvedTemplate {
 export interface RenderOptions {
 	/** "Use default once" (AC-15.4): ignore the vault template, no notice. */
 	useDefault?: boolean;
+	/** false: a missing vault template falls back to the default without the Restore notice. */
+	notify?: boolean;
 	/** Keys that need the context or the card format (context tags, computed, banner, card tag); win over the kind's keys. */
 	systemKeys?: readonly SystemKey[];
 }
@@ -154,7 +156,7 @@ export class TemplateStore {
 
 	/** Renders a note; throws `TemplateRenderError` on invalid frontmatter, nothing is written (AC-15.4). */
 	async render(id: TemplateId, kind: NoteKind | null, values: Record<string, Value>, root: string, opts: RenderOptions = {}): Promise<RenderResult> {
-		return this.renderResolved(await this.resolve(id, { useDefault: opts.useDefault }), id, kind, values, root, opts.systemKeys ?? []);
+		return this.renderResolved(await this.resolve(id, { useDefault: opts.useDefault, notify: opts.notify }), id, kind, values, root, opts.systemKeys ?? []);
 	}
 
 	/** Each template rendered with sample values; nothing is written (AC-15.6). */
@@ -325,9 +327,11 @@ export class TemplateStore {
 			return { ok: false, error: manabiError("path-blocked", `${path} already exists. Rename or delete it first.`) };
 		}
 		try {
+			// `path` is normalised; the file goes into the folder's on-disk spelling, which may be NFD (AC-18.5),
+			// so the joined path must not pass through normalizePath again (it folds to NFC).
 			const slash = path.lastIndexOf("/");
-			if (slash > 0) await this.deps.folders.ensureFolder(path.slice(0, slash));
-			await this.deps.app.vault.create(path, text);
+			const target = slash > 0 ? `${(await this.deps.folders.ensureFolder(path.slice(0, slash))).path}${path.slice(slash)}` : path;
+			await this.deps.app.vault.create(target, text);
 			return { ok: true };
 		} catch (e) {
 			return { ok: false, error: manabiError("write-failed", `Could not write ${path}.`, errorText(e)) };

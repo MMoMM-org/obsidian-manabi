@@ -139,6 +139,13 @@ describe("TemplateStore.render", () => {
 		expect(fm["meaning_en"]).toBe("to eat");
 	});
 
+	it("falls back to the default without the Restore notice when notify is false", async () => {
+		const { store } = setup();
+		const { text } = await store.render("home", null, {}, "manabi", { notify: false });
+		expect(text).toContain("manabi-home");
+		expect(notices()).toEqual([]);
+	});
+
 	it("keeps YAML 1.1 words and numeric titles as strings", async () => {
 		const tpl = '---\nname: "{{title}}"\n---\n';
 		for (const title of ["no", "null", "~", "1e3", "2024", "off", "1_000"]) {
@@ -389,6 +396,13 @@ describe("TemplateStore.saveNewNext, diff, skip and restore", () => {
 		expect(s.app.vault.contentOf("Support/Templates/book.md")).toBe(s.store.bundledText("book"));
 		expect(s.data.templates.entries.book).toEqual({ writtenHash: await hashTemplate(s.store.bundledText("book")), skippedHashes: [] });
 		expect((await s.store.status()).find((r) => r.id === "book")?.status).toBe("default");
+	});
+
+	it("AC-16.5 restores into a template folder stored in NFD", async () => {
+		const folder = "テンプレート";
+		const s = setup({ [`${folder}/home.md`.normalize("NFD")]: "mine" }, { templateFolder: folder });
+		await expect(s.store.restore("book")).resolves.toEqual({ ok: true });
+		expect(s.app.vault.contentOf(`${folder.normalize("NFD")}/book.md`)).toBe(s.store.bundledText("book"));
 	});
 
 	it("AC-16.5 restore never overwrites an existing template", async () => {
