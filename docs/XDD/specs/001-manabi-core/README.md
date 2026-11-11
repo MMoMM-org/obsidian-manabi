@@ -17,7 +17,7 @@
 | requirements.md | completed | 22 features (18 Must, 4 Should), 113 acceptance criteria (count corrected 2026-11-07); approved 2026-11-06 |
 | solution.md | completed | 15 ADRs confirmed; 113 EARS criteria, 1:1 with PRD |
 | mockups/ | completed | Clickable prototype v4.2 (Settings Display/Notes groups, two translation toggles, Copy book properties, 8 Home tiles, Keep-forms dialog removed); approved 2026-11-11 |
-| plan/ | completed | Incremental tier: 7 phases, 51 tasks, all 113 ACs traced |
+| plan/ | completed | Incremental tier: 7 phases, 53 tasks, all 113 ACs traced |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 

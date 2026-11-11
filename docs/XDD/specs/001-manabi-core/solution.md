@@ -352,7 +352,11 @@ graph LR
 │   │   ├── TemplateStore.ts           # resolve/render/validate, status/update/restore
 │   │   ├── TemplateCatalogue.ts       # TEMPLATE_IDS, static placeholder catalogue (description, example, sample value) and auto-added properties
 │   │   ├── Initializer.ts             # first run, preview, apply, report
-│   │   ├── Linker.ts                  # trie from index, CM6 extension, reading post-processor (Phase 6)
+│   │   ├── Linker.ts                  # linker state: trie from index (patched), time-sliced rebuild + swap, shouldLink, 500 KB notice (Phase 6)
+│   │   ├── linker-cm6.ts              # Live Preview: facet + ViewPlugin, AutoLinkWidget, hover source, fallback events
+│   │   ├── linker-reading.ts          # Reading view: post-processor over text nodes, coalesced rerender
+│   │   ├── linker-dev.ts              # dev-only syntax-node dump command (`__MANABI_DEV__`)
+│   │   ├── autoLink.ts                # shared `a.internal-link.mnb-auto-link` builder
 │   │   ├── VaultIndexService.ts       # time-sliced build, events, debounce, subscriptions
 │   │   └── FolderRoles.ts             # role → folder, NFC compare, folder rename (F20)
 │   ├── adapters/                      # NEW: the only files that touch app.plugins
@@ -723,7 +727,13 @@ ENTITY: IndexChange (NEW)
   protocol: async call; services never hold DOM references
 - from: Linker
   to: VaultIndexService
-  protocol: subscribe(kinds vocab/kanji/grammar; dirty title/aliases) → trie patch
+  protocol: subscribe(kinds vocab/kanji/grammar; dirty path/aliases/kind — the title comes from the path) → trie patch
+- from: Linker
+  to: PluginShim
+  protocol: isVirtualLinkerEnabled() read on reconfigure() (effective enabled = linker.enabled ?? !virtualLinker)
+- from: Linker (linker-cm6 / linker-reading)
+  to: Workspace / editor
+  protocol: onChange → facet swap + workspace.updateOptions(); preview views previewMode.rerender(true), coalesced 400 ms; registerHoverLinkSource
 
 Translate:
   - integration: "plugins.translate.api.translate(text, 'auto', to); never detect()"
@@ -1052,7 +1062,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Trade-offs: full-/half-width variants (ｶﾀｶﾅ vs カタカナ) are not treated as equal.
   - User confirmed: 2026-11-07 (structure); normalisation 2026-11-07
 
-- [x] ADR-4 Linker rendering: character trie, longest match; Live Preview via CM6 ViewPlugin with `Decoration.replace` widgets rendering `a.internal-link` (visible ranges only, never on cursor lines, excluded syntax nodes, frontmatter, own note, excluded folders), reconfigured through a facet + `workspace.updateOptions()`; Reading view via post-processor over text nodes; `linker.enabled = null` means auto-off while Virtual Linker is enabled.
+- [x] ADR-4 Linker rendering: character trie, longest match; Live Preview via CM6 ViewPlugin with `Decoration.replace` widgets rendering `a.internal-link` (visible ranges only, never on cursor lines, excluded syntax nodes, frontmatter, own note, excluded folders), reconfigured through a facet + `workspace.updateOptions()`; Reading view via post-processor over text nodes; `linker.enabled = null` means auto-off while Virtual Linker is enabled. Excluded folders, the templates folder and `*.new.md` are neither link sources nor link targets. Fallback hover/click events are on by default until the T7.3 live check settles native delegation.
   - Rationale: trie confirmed; replace widgets are proven by Virtual Linker and get native hover/click delegation; facet + updateOptions is the documented reconfigure path.
   - Trade-offs: syntax-node names beyond Virtual Linker's eight are unverified (dev command dumps them); hover delegation inside widgets needs a smoke test, fallback is a `hover-link` trigger.
   - User confirmed: 2026-11-07
@@ -1118,7 +1128,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Index build for 20k notes: no slice > 16 ms (budget 8 ms); total < 1.5 s desktop, < 5 s mid-range phone; zero `vault.read` during build.
   - Incremental update of one note (index + trie patch) < 5 ms; a burst of 500 changes yields one change event and at most one render per affected view.
   - Memory: note summaries ≤ 400 B average (≤ 8 MB at 20k); linker structure < 20 MB at 100k keys.
-  - Live Preview linker update ≤ 4 ms desktop / 8 ms mobile per 50-line viewport; linker disabled with a hint above 500 KB per note.
+  - Live Preview linker update ≤ 4 ms desktop / 8 ms mobile per 50-line viewport; linker off above 500 KB per note, with a notice once per note and session (decision 2026-11-11).
   - Side panel opens < 100 ms with 20k notes once the index is ready; no list renders > 100 rows initially.
   - Translation never delays Create; timeout 8 s.
 - **Usability**
@@ -1227,7 +1237,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-10.2 THE SYSTEM SHALL match inside words and choose the longest match on overlap.
 - [ ] AC-10.3 THE SYSTEM SHALL not link inside the target note itself, existing links, code, frontmatter/properties or lines holding a cursor.
 - [ ] AC-10.4 THE SYSTEM SHALL show the page preview on hover and open the note on click like a normal internal link.
-- [ ] AC-10.5 IF linking is off or the note is in an excluded folder, THEN THE SYSTEM SHALL render no automatic links.
+- [ ] AC-10.5 IF linking is off, the note is in an excluded folder or the note is larger than 500 KB, THEN THE SYSTEM SHALL render no automatic links; notes in excluded folders SHALL NOT be link targets; for a note larger than 500 KB THE SYSTEM SHALL show a notice once per note and session.
 - [ ] AC-10.6 WHILE Virtual Linker is enabled AND `linker.enabled` is `null`, THE SYSTEM SHALL keep its linker off and explain why in settings; IF the user sets it on while Virtual Linker is enabled, THEN THE SYSTEM SHALL link and show a double-linking warning.
 - [ ] AC-10.7 WHEN a vocab, kanji or grammar note is created, THE SYSTEM SHALL add `linker-include`.
 - [ ] AC-10.8 WHEN forms, readings or `kanji_form` change, THE SYSTEM SHALL update `aliases` = (aliases − old contributed) ∪ new contributed, deduplicated (NFC).
@@ -1326,6 +1336,11 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - `stringifyYaml` quoting of YAML-1.1 words (`no`, `null`, `~`) and numeric titles is unverified → pin with tests first.
 - esbuild needs `charset: "utf8"` or bundled Japanese templates are `\u`-escaped (2–3× size).
 - Templates folder and `*.new.md` must be excluded from the index and linker (they contain `{{…}}`).
+- Linker frontmatter must come from the document start, not the viewport prefix: a viewport ending inside a long frontmatter block has no closing fence (`documentFrontmatter`).
+- Every linker change would re-render every open Reading view; re-renders are coalesced (400 ms trailing timer).
+- Reading view links per text node: a term split across inline formatting (`食<b>べ物</b>`) is not linked (by design).
+- Unverified in real Obsidian until T7.3: code-block wrapper `block-language-*`, properties `.metadata-container`, `previewMode.rerender(true)` re-running post-processors, native hover/click delegation inside widgets, syntax-node names (dev command).
+- Live Preview size check uses the saved file size (`file.stat.size`), not the editor content; a note edited past 500 KB keeps its links until saved.
 
 ## Glossary
 

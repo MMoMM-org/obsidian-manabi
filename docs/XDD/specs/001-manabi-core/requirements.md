@@ -236,7 +236,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given Japanese text without spaces, Then matches are found inside words, and where matches overlap the longest one wins (食べ物 rather than 食べ).
   - [ ] Given a match inside the note it points to, an existing link, code, properties or the line being edited, Then no automatic link is shown.
   - [ ] Given an automatic link, Then hovering shows the link preview and clicking opens the note like a normal link.
-  - [ ] Given automatic linking is turned off in settings or a folder is excluded from it, Then no automatic links are shown there.
+  - [ ] Given automatic linking is turned off in settings or a folder is excluded from it, Then no automatic links are shown there, and notes in an excluded folder are not linked to from other notes; given a note larger than 500 KB, Then it gets no automatic links and a notice says so once per note and session.
   - [ ] Given the Virtual Linker plugin is enabled, Then Manabi's automatic linking starts turned off and the setting explains why, so words are not linked twice; the user can still turn it on, and then a warning explains that words may be linked twice.
   - [ ] Given a vocab, kanji or grammar note is created, Then it carries the `linker-include` tag (compatibility with Virtual Linker).
   - [ ] Given conjugated forms or readings are stored for a vocab note, Then they are all listed as aliases of the note, without duplicates, and removed values are removed from the aliases.

@@ -235,7 +235,7 @@ button { font: inherit; color: inherit; }
 .kv span:nth-child(odd) { color: var(--ob-muted); }
 a.il { color: var(--ob-link); text-decoration: none; }
 a.il:hover { text-decoration: underline; }
-a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-offset: 3px; }
+a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted currentcolor; padding-bottom: 1px; }
 .list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--ob-border); font-size: 14px; }
 .list li span { color: var(--ob-muted); font-size: 12.5px; }
@@ -704,13 +704,15 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
 
   // ---------- linker ----------
   function linker(s) {
+    const off = s === "vlinker";
+    const al = (w) => (off ? w : `<a class="al">${w}</a>`);
     const hover = s === "hover" ? `<div class="hover" style="top:118px;left:120px"><h6>食べ物</h6><div class="kv"><span>Reading</span><span>たべもの</span><span>Romaji</span><span>tabemono</span><span>German</span><span>Essen, Lebensmittel</span></div></div>` : "";
     const body = `<div class="ed">
-      <p>今日は<a class="al">友達</a>と<a class="al">食べ物</a>を<a class="al">食べた</a>。<a class="al">美味しかった</a>です。</p>
+      <p>今日は${al("友達")}と${al("食べ物")}を${al("食べた")}。${al("美味しかった")}です。</p>
       <p class="cur">明日も食べに行こう。<span class="help">← line with the cursor: not linked while you type</span></p>
       <p>Inline code is never linked: <code>食べる</code>. Existing links stay as they are: <a class="il">[[いく]]</a>.</p>
       <p class="help">Dotted = automatic link (render only, file unchanged). 食べ物 wins over 食べ (longest match); 食べた links to 食べる through its alias.</p>
-      ${s === "vlinker" ? '<div class="banner info"><p>Virtual Linker is enabled, so Manabi\'s automatic links start turned off. You can turn them on in Settings → Linking.</p></div>' : ""}
+      ${off ? '<p class="help">Virtual Linker is enabled, so automatic links start turned off: the note shows no automatic links. Settings → Linking explains why and can turn them on.</p>' : ""}
       ${hover}</div>`;
     return frame({ tabs: [["Diary 2026-11-07", true]], body });
   }
@@ -780,6 +782,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
       kanji: "Created 食べる and 1 kanji note: 食.",
       placeholder: "Template “vocab” uses an unknown placeholder {{meaning_fr}}. It was left as written.",
       updates: "Manabi 1.1 has newer templates. <a class='il'>Check for template updates</a>",
+      toolarge: "Automatic links are off for this note because it is larger than 500 KB.",
     }[s];
     const body = `<div class="note"><h1>食べる</h1><p class="help">(note content)</p></div><div class="notice">${n}</div>`;
     return frame({ tabs: [["食べる", true]], body, active: "taberu" });
@@ -809,8 +812,8 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
       states: [["normal", "Normal", ["AC-13.1", "AC-13.6"]], ["empty", "No chapters", ["AC-13.2"]]], notes: [] },
     { g: "Inside notes", id: "home", name: "Home", file: "src/ui/views/Home.ts", render: home,
       states: [["filled", "With notes", ["AC-14.1"]], ["welcome", "First note", ["AC-14.2"]], ["uninit", "Not initialised", ["AC-14.3"]]], notes: [] },
-    { g: "Inside notes", id: "linker", name: "Automatic links", file: "src/services/Linker.ts", render: linker,
-      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]]], notes: ["Links are drawn only; the file never changes."] },
+    { g: "Inside notes", id: "linker", name: "Automatic links", file: "src/services/linker-cm6.ts · linker-reading.ts · Linker.ts", render: linker,
+      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]]], notes: ["Links are drawn only; the file never changes.", "Hover shows Obsidian's own page preview of the target note (with the modifier key, like editor links).", "Notes in excluded folders get no automatic links and are not linked to."] },
     { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
       states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel.", "Order: actions for this note first, then where it belongs and its neighbours, then Continue with; Recent is collapsed by default. Counts live only on the home note."] },
     { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
@@ -818,7 +821,7 @@ a.al { color: var(--ob-link); text-decoration: underline dotted; text-underline-
     { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,
       states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template update · unchanged", ["AC-16.2", "AC-16.4"]], ["update-mod", "Template update · modified", ["AC-16.3", "AC-16.4"]], ["rollback", "Rollback report", ["AC-2.8"]]], notes: ["Keep forms (AC-11.5) and Overwrite/Reload (AC-11.6) are banners inside the form, not dialogs: see Edit vocab · Type change and Changed meanwhile."] },
     { g: "Dialogs and notices", id: "notices", name: "Notices", file: "Notice", render: notices,
-      states: [["first", "First run", ["AC-1.2"]], ["kanji", "Kanji created", ["AC-4.4"]], ["placeholder", "Unknown placeholder", ["AC-15.3"]], ["updates", "Template updates", ["AC-16.1"]]], notes: [] },
+      states: [["first", "First run", ["AC-1.2"]], ["kanji", "Kanji created", ["AC-4.4"]], ["placeholder", "Unknown placeholder", ["AC-15.3"]], ["updates", "Template updates", ["AC-16.1"]], ["toolarge", "Note over 500 KB", ["AC-10.5"]]], notes: ["The 500 KB notice appears once per note and session."] },
   ];
 
   // ---------- state & render ----------

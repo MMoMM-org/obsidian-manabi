@@ -50,7 +50,7 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
 
   1. Prime: `[ref: SDD/ADR-4]`; obsidian.d.ts `registerMarkdownPostProcessor` (7257), `MarkdownView.previewMode` (6153), `rerender` (5999)
   2. Test: text nodes split into `a.internal-link` via `createEl`; ancestors `a, code, pre, .internal-link, .external-link, .math, .tag, .frontmatter`, `manabi-*` blocks skipped; own note and excluded folders skipped; hostile titles stay text; open reading views re-render after trie changes
-  3. Implement: post-processor in `src/services/Linker.ts`
+  3. Implement: post-processor in `src/services/linker-reading.ts` (sibling module, allowance as in T6.2) with the shared anchor builder `src/services/autoLink.ts`
   4. Validate: jsdom tests
   5. Success: links in Reading view `[ref: PRD/AC-10.1]`; no links in code/links/own note `[ref: PRD/AC-10.3]`
 
@@ -61,10 +61,12 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
   3. Implement: dev-only command; record verified node names in `docs/ai/memory/tools.md` and add them to `EXCLUDED_NODE_PATTERNS` in `core/linker/exclude.ts`
   4. Validate: run in `test/Manabi` on a note with frontmatter, code, links, math, comments, tags, embeds
   5. Success: exclusion list verified against Obsidian 1.13.1 and latest `[ref: PRD/AC-10.3]`
+  - Deferred (decision 2026-11-11): the live run (steps 4–5) and recording verified names move to T7.3 via the T7.2 harness; this task delivered the command and its tests.
 
 - [x] **T6.5 Phase Validation** `[activity: validate]`
 
   - Run all Phase 6 tests; viewport benchmark within budget; manual smoke of hover/click in `test/Manabi`. Commit.
+  - Deferred (decision 2026-11-11): the viewport benchmark is written (`test/perf/linker.test.ts`) and run only on the user's go; the hover/click smoke moves to T7.3.
 
 - [ ] **T6.6 Drift fixes (Phase 6 drift check)** `[activity: frontend-ui]`
 
