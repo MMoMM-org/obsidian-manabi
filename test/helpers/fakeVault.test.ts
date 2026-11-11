@@ -148,6 +148,18 @@ describe("FakeVault failNext", () => {
 		await expect(vault.process(file, (s) => s + "z")).rejects.toThrow(/injected/i);
 		expect(vault.contentOf("a.md")).toBe("y");
 	});
+
+	it("with skip, lets that many calls succeed and fails the one after", async () => {
+		const vault = new FakeVault();
+		const injected = new Error("disk full");
+		vault.failNext("create", injected, { skip: 2 });
+
+		await vault.create("a.md", "x");
+		await vault.create("b.md", "x");
+		await expect(vault.create("c.md", "x")).rejects.toBe(injected);
+		expect(vault.getAbstractFileByPath("c.md")).toBeNull();
+		await expect(vault.create("c.md", "x")).resolves.toBeInstanceOf(TFile);
+	});
 });
 
 describe("FakeVault events", () => {

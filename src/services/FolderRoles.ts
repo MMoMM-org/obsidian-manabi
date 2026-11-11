@@ -144,13 +144,12 @@ export class FolderRoles {
 	/** Predicate form for `missingFolders`. */
 	readonly folderExists = (path: string): boolean => this.findFolder(path) !== null;
 
-	/** Creates missing segments parent → child; existing ones are reused in their on-disk spelling. */
-	async ensureFolder(path: string): Promise<TFolder> {
-		return this.ensureTracked(path, []);
-	}
-
-	/** As `ensureFolder`, appending each folder it creates to `created` (parent → child). */
-	private async ensureTracked(path: string, created: TFolder[]): Promise<TFolder> {
+	/**
+	 * Creates missing segments parent → child; existing ones are reused in their
+	 * on-disk spelling. Each folder this call creates is appended to `created`,
+	 * also when a later segment fails, so the caller can roll back.
+	 */
+	async ensureFolder(path: string, created: TFolder[] = []): Promise<TFolder> {
 		let current = this.app.vault.getRoot();
 		for (const segment of segmentsOf(path)) {
 			const existing = this.childOf(current, segment);
@@ -201,24 +200,31 @@ export class FolderRoles {
 		const name = segments.pop() ?? "";
 		const created: TFolder[] = [];
 		try {
-			const parent = await this.ensureTracked(segments.join("/"), created);
+			const parent = await this.ensureFolder(segments.join("/"), created);
 			await this.app.fileManager.renameFile(offer.from, childPath(parent, name));
 			return { ok: true };
 		} catch (e) {
-			await this.removeEmpty(created);
+			await this.removeEmptyFolders(created);
 			return { ok: false, error: { code: "write-failed", message: "The folder could not be renamed.", detail: errorText(e) } };
 		}
 	}
 
-	/** Best-effort rollback: deletes the given folders deepest first while they are empty; never throws. */
-	private async removeEmpty(created: readonly TFolder[]): Promise<void> {
+	/** Best-effort rollback: deletes the given folders deepest first while they are empty; never throws. Returns the folders left. */
+	async removeEmptyFolders(created: readonly TFolder[]): Promise<TFolder[]> {
+		const left: TFolder[] = [];
 		for (const folder of [...created].reverse()) {
-			if (folder.children.length > 0) continue;
-			try {
-				await this.app.vault.delete(folder);
-			} catch {
-				// Leave it; the rename error is what the caller reports.
-			}
+			if (folder.children.length > 0 || !(await this.tryDelete(folder))) left.push(folder);
+		}
+		return left;
+	}
+
+	private async tryDelete(folder: TFolder): Promise<boolean> {
+		try {
+			await this.app.vault.delete(folder);
+			return true;
+		} catch {
+			// Left in place; the caller reports the original error.
+			return false;
 		}
 	}
 

@@ -230,6 +230,48 @@ describe("FolderRoles.ensureFolder", () => {
 		await roles.ensureFolder("a");
 		expect(exists("a")).toBe(true);
 	});
+
+	it("records only the folders it created, parent to child", async () => {
+		const { roles } = setup({ "a/x.md": "" });
+		const created: TFolder[] = [];
+		await roles.ensureFolder("a/b/c", created);
+		expect(created.map((f) => f.path)).toEqual(["a/b", "a/b/c"]);
+	});
+
+	it("keeps the folders created before a later segment failed", async () => {
+		const { app, roles } = setup();
+		const created: TFolder[] = [];
+		app.vault.failNext("createFolder", new Error("disk full"), { skip: 1 });
+		await expect(roles.ensureFolder("a/b", created)).rejects.toThrow("disk full");
+		expect(created.map((f) => f.path)).toEqual(["a"]);
+	});
+});
+
+describe("FolderRoles.removeEmptyFolders", () => {
+	it("deletes the given folders deepest first while they are empty", async () => {
+		const { app, roles } = setup();
+		const created: TFolder[] = [];
+		await roles.ensureFolder("a/b", created);
+		const left = await roles.removeEmptyFolders(created);
+		expect(left).toEqual([]);
+		expect(app.vault.getAbstractFileByPath("a")).toBeNull();
+		expect(app.vault.writeLog.filter((w) => w.op === "delete").map((w) => w.path)).toEqual(["a/b", "a"]);
+	});
+
+	it("keeps and returns a folder that is not empty or cannot be deleted, never throwing", async () => {
+		const { app, roles } = setup();
+		const created: TFolder[] = [];
+		await roles.ensureFolder("a/b", created);
+		await app.vault.create("a/b/keep.md", "");
+		const left = await roles.removeEmptyFolders(created);
+		expect(left.map((f) => f.path)).toEqual(["a/b", "a"]);
+
+		const other = setup();
+		const made: TFolder[] = [];
+		await other.roles.ensureFolder("c", made);
+		other.app.vault.failNext("delete");
+		expect((await other.roles.removeEmptyFolders(made)).map((f) => f.path)).toEqual(["c"]);
+	});
 });
 
 describe("FolderRoles rename (AC-20.1)", () => {

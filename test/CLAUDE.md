@@ -23,7 +23,7 @@
 - `metadataCache._withhold(path)` / `_release(path)` — a not-yet-indexed note:
   `getFileCache` returns null until release, which fires `changed`.
 - `helpers/fakeVault.ts` — create/createFolder throw on existing paths, atomic
-  `process`, `failNext(op, err)`, `writeLog`, `seed()` (silent), exact path lookup.
+  `process`, `failNext(op, err?, { skip })` (fails the call after `skip` successful ones), `writeLog`, `seed()` (silent), exact path lookup.
 - `setNormalizePathNfc(false)` emulates the NFD regression; `helpers/makeVault.ts`
   generates (NFD) vaults — never commit NFD names.
 - `helpers/ime.ts` / `helpers/formHarness.ts` — IME sequences (chromium, safari,

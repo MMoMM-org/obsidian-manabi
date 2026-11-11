@@ -57,7 +57,7 @@ export class FakeVault extends Events {
 	private readonly root = new TFolder(ROOT_PATH);
 	private readonly entries = new Map<string, TAbstractFile>();
 	private readonly contents = new Map<string, string>();
-	private readonly failures = new Map<VaultOp, Error>();
+	private readonly failures = new Map<VaultOp, { error: Error; skip: number }>();
 	private lastMtime = 0;
 
 	constructor() {
@@ -83,9 +83,9 @@ export class FakeVault extends Events {
 		}
 	}
 
-	/** The next call of `op` rejects with `error` once, with no side effects. */
-	failNext(op: VaultOp, error: Error = new Error(`Injected ${op} failure`)): void {
-		this.failures.set(op, error);
+	/** The next call of `op` (after `skip` successful ones) rejects with `error` once, with no side effects. */
+	failNext(op: VaultOp, error: Error = new Error(`Injected ${op} failure`), opts: { skip?: number } = {}): void {
+		this.failures.set(op, { error, skip: opts.skip ?? 0 });
 	}
 
 	contentOf(path: string): string | undefined {
@@ -215,10 +215,14 @@ export class FakeVault extends Events {
 	// --- Internals ---
 
 	private consumeFailure(op: VaultOp): void {
-		const error = this.failures.get(op);
-		if (!error) return;
+		const failure = this.failures.get(op);
+		if (!failure) return;
+		if (failure.skip > 0) {
+			failure.skip--;
+			return;
+		}
 		this.failures.delete(op);
-		throw error;
+		throw failure.error;
 	}
 
 	private log(entry: VaultWrite): void {
