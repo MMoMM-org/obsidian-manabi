@@ -459,19 +459,18 @@ interface Settings {
   translate: { english: boolean; native: boolean };
   flashcards: { enabled: boolean; direction: "both" | "one"; tag: string /* "ankikaado" */; followSr: boolean };
   linker: { enabled: boolean | null /* null = auto */; excludedFolders: string[] };
-  folders: Record<FolderRole, string>;               // NFC; Japanese defaults
+  folders: Record<FolderRole, string>;               // NFC; Japanese defaults; folders.templates is the only template folder setting (T5.6)
   bookFolderPattern: string;                         // "{family}/{level}"
-  templateFolder: string;                            // duplicates folders.templates; settled in T5.6 (single source, then removed)
   openAfterCreate: "tab" | "split" | "none";
-  icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string }; // text/emoji only in v1
+  icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string }; // text, emoji or a one-line image embed (`![[jp.svg|16]]`); a missing embed target only warns
   sentenceOrder: Array<"ja" | "reading" | "native" | "en" | "romaji">;
   templateNotices: boolean;
   ribbon: boolean;
-  bannerPrefixes: string[];                          // ["banner", "icon"]
+  copyBookProperties: string[];                      // ["banner", "icon"]: name prefixes of book properties copied to new chapters and exercises
 }
 type FolderRole = "vocab" | "kanji" | "grammar" | "collections" | "notes" | "books" | "exercises" | "templates" | "home";
 ```
-Default folders (NFC): `日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)`, `…/漢字 - かんじ (Kanji)`, `…/文法 - ぶんぽう (Grammar)`, `…/語彙集 - ごいしゅう (Collections)`, `個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)`, `学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)`, `…/練習 - れんしゅう (Exercises)`, `サポート - (Support)/テンプレート - (Templates)`; `home` = vault root (home note `Manabi.md`). Exact strings are taken from the source vault during implementation. Folder settings are validated per segment (no `..`, no empty or absolute segments).
+Default folders (NFC): `日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)`, `…/漢字 - かんじ (Kanji)`, `…/文法 - ぶんぽう (Grammar)`, `…/語彙集 - ごいしゅう (Collections)`, `個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)`, `学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)`, `…/練習 - れんしゅう (Exercises)`, `サポート - (Support)/テンプレート - (Templates)`; `home` = vault root (home note `Manabi.md`). Exact strings are taken from the source vault during implementation. Folder settings are validated per segment (no `..`, no empty or absolute segments). The index reads `tagRoot` and `folders.templates` once when it is built: a change takes effect after reloading Manabi or restarting Obsidian, and both settings say so (decision T5.6). A pre-release `templateFolder` is folded into `folders.templates` by `migrate`; a pre-release `bannerPrefixes` is ignored.
 
 `migrate(raw)`: run `migrations[n]` up to `schemaVersion`, then deep-merge defaults **per section** (the scaffold's shallow spread loses nested defaults), drop unknown keys; a newer `schemaVersion` is kept untouched and a Notice warns. `onExternalSettingsChange` reloads and re-migrates (Sync).
 
@@ -925,7 +924,7 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 - Accessibility: Tab order = visual order; Cmd/Ctrl+Enter submits from any field; Esc cancels; segmented controls with arrow keys; `aria-describedby` for errors; touch targets ≥ 44 px on mobile (`.is-mobile`).
 - Keyboard (`keyAction` in core/form/submit-guard): plain Enter in a single-line field (not composing) never submits; it returns `next` and the view moves focus to the next visible field (from the title that is the reading field when visible). In a textarea plain Enter inserts a newline (`none`). Only Cmd/Ctrl+Enter submits (`submit`); the primary "Create ⌘↵" button stays visible as the explicit submit. Field-local Enter actions stay with the view's widget and take precedence (e.g. the tag picker's "create new tag" row).
 - Advanced ("More") group, collapsed on mobile: vocab — description, flashcard toggle + preview; kanji — strokes, JLPT, flashcard toggle + preview; grammar — pattern, JLPT; collection, note, book, chapter, exercise — description. The "Saved as" line is always visible.
-- Kana assist: WHERE `romaji.kanaAssist` is on, Latin letters typed into a reading field are converted to kana as typed (`kanaAssist` in core/romaji, wanakana IME mode), skipped while composing; off by default. In IME mode ん before a vowel needs `nn` (`konnichiha` → こんにちは); the setting description says so.
+- Kana assist: WHERE `romaji.kanaAssist` is on, Latin letters typed into a reading field are converted to kana as typed (`kanaAssist` in core/romaji, wanakana IME mode), skipped while composing; off by default. In IME mode ん before a vowel needs `nn` (`kinnenn` → きんえん; `konnichiha` gives こんいちは, こんにちは needs `konnnichiha`); the setting description says so.
 - Index not ready: forms, views and the side panel show "Loading index…"; the duplicate check reports nothing (never "no duplicate") until the index is ready.
 
 ```
@@ -1146,7 +1145,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-6.4 WHEN a chapter is created, THE SYSTEM SHALL default the number to max existing + 1 (or `next_chapter`), preview `<BOOKCODE>C<NN> - <title>` and afterwards set `next_chapter` = max + 1.
 - [ ] AC-6.5 IF the chapter number exists in the book, THEN THE SYSTEM SHALL warn and offer "Create anyway".
 - [ ] AC-6.6 THE SYSTEM SHALL list only chapters of the chosen book for exercises and tag exercises with book and chapter tags.
-- [ ] AC-6.7 WHEN a chapter or exercise is created, THE SYSTEM SHALL copy every book property matching `bannerPrefixes`.
+- [ ] AC-6.7 WHEN a chapter or exercise is created, THE SYSTEM SHALL copy every book property whose name starts with one of `copyBookProperties`.
 
 **F7 Romaji [core/romaji, form store]**
 - [ ] AC-7.1 THE SYSTEM SHALL produce doubled-vowel romaji by default (とうきょう → toukyou, コーヒー → koohii).
@@ -1226,7 +1225,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-16.5 IF a template is missing, THEN THE SYSTEM SHALL offer Restore in the update check.
 
 **F17 Settings [ui/settings]**
-- [ ] AC-17.1 THE SYSTEM SHALL provide the settings listed in `Settings` (including tag root, languages, romaji, translation, flashcards, linker, folders, book pattern, template folder, open behaviour, icons, sentence order, notices, ribbon).
+- [ ] AC-17.1 THE SYSTEM SHALL provide the settings listed in `Settings` (including tag root, languages, romaji, translation, flashcards, linker, folders, book pattern, template folder (`folders.templates`), open behaviour, icons (text, emoji or a one-line image embed), sentence order, book properties copied to new chapters and exercises (by name prefix), notices, ribbon); tag root and template folder take effect after a reload.
 - [ ] AC-17.2 THE SYSTEM SHALL state on language and translation settings that they apply to new notes only.
 - [ ] AC-17.3 IF Translate is unavailable, THEN THE SYSTEM SHALL disable the translation settings with an explanation and a link to the Translate plugin's community page.
 - [ ] AC-17.4 THE SYSTEM SHALL default folder names to the Japanese source-vault names, each renamable.
