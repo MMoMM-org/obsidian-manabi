@@ -5,7 +5,7 @@
  * longer exists, and still lists the rest.
  */
 
-import { TFile, type Component } from "obsidian";
+import type { Component } from "obsidian";
 import { PROP, chapterTag } from "../../core/schema";
 import type { IndexChange, KindId, NoteSummary } from "../../core/types";
 import { changedNotes, type BlockDef, type BlockView } from "./block";
@@ -83,26 +83,25 @@ function affects(change: IndexChange, view: BlockView): boolean {
 	);
 }
 
-/** Lower-case link names of the host, to spot a created, deleted or renamed target. */
-function linkNames(view: BlockView): Set<string> {
-	const { app } = view.deps;
-	const file = app.vault.getFileByPath(view.path);
-	const links = file === null ? [] : (app.metadataCache.getFileCache(file)?.links ?? []);
-	return new Set(links.map((l) => (l.link.split("#")[0] ?? "").replace(/^.*\//, "").toLowerCase()));
-}
-
+/**
+ * Re-renders when the host's missing links change: a link edited in the body,
+ * or a linked file created, deleted or renamed. Other body edits (every
+ * keystroke in Live Preview) leave the block alone.
+ */
 function watch(view: () => BlockView, owner: Component, rerender: () => void): void {
 	const { app } = view().deps;
-	const onFile = (file: unknown, oldPath?: string): void => {
-		if (!(file instanceof TFile)) return;
-		const names = linkNames(view());
-		const old = (oldPath ?? "").replace(/^.*\//, "").replace(/\.md$/i, "").toLowerCase();
-		if (names.has(file.basename.toLowerCase()) || (old !== "" && names.has(old))) rerender();
+	const key = (): string => unresolvedLinks(view()).join("\n");
+	let last = key();
+	const refresh = (): void => {
+		const next = key();
+		if (next === last) return;
+		last = next;
+		rerender();
 	};
-	owner.registerEvent(app.metadataCache.on("changed", (file) => file.path === view().path && rerender()));
-	owner.registerEvent(app.vault.on("create", (file) => onFile(file)));
-	owner.registerEvent(app.vault.on("delete", (file) => onFile(file)));
-	owner.registerEvent(app.vault.on("rename", (file, oldPath) => onFile(file, oldPath)));
+	owner.registerEvent(app.metadataCache.on("changed", (file) => file.path === view().path && refresh()));
+	owner.registerEvent(app.vault.on("create", refresh));
+	owner.registerEvent(app.vault.on("delete", refresh));
+	owner.registerEvent(app.vault.on("rename", refresh));
 }
 
 export const chapterNotesBlock: BlockDef = { language: "manabi-chapter-notes", render, affects, watch };

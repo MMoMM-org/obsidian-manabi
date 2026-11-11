@@ -7,8 +7,9 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { augmentEl } from "../../__mocks__/obsidian/dom";
-import { R, note, settle, textOf, viewEnv } from "./harness";
-import { MarkdownRenderChild, type MarkdownPostProcessorContext } from "../../__mocks__/obsidian";
+import { BOOK, book } from "./fixtures";
+import { R, button, note, settle, textOf, viewEnv } from "./harness";
+import { MarkdownRenderChild, MarkdownRenderer, type MarkdownPostProcessorContext } from "../../__mocks__/obsidian";
 
 const VOCAB = "Vocab/食べる.md";
 const vocab = (meaning = "to eat", extra: Record<string, unknown> = {}) =>
@@ -16,6 +17,8 @@ const vocab = (meaning = "to eat", extra: Record<string, unknown> = {}) =>
 
 afterEach(() => {
 	document.body.empty();
+	MarkdownRenderer._calls.length = 0;
+	MarkdownRenderer._components.length = 0;
 });
 
 describe("AC-13.1 code blocks render from the index", () => {
@@ -124,5 +127,39 @@ describe("AC-13.1 code blocks render from the index", () => {
 		expect(textOf(el)).toContain("たべる");
 		for (const node of el.querySelectorAll("*")) expect(node.ownerDocument).toBe(popout);
 		for (const c of children) c.unload();
+	});
+
+	it("a re-render drops the previous render's button listeners", async () => {
+		const env = await viewEnv({ files: { [BOOK]: book() } });
+		const block = await env.render("manabi-actions", BOOK);
+		const old = button(block.el, "Add chapter");
+		await env.write(BOOK, note([`${R}/book`, `${R}/book/gensv1`, "extra"], { book_code: "GenSV1" }));
+		expect(button(block.el, "Add chapter")).not.toBe(old);
+		old.click();
+		await settle();
+		expect(env.forms()).toHaveLength(0);
+	});
+
+	it("a re-render unloads the component that owns a rendered icon embed", async () => {
+		const icons = { enabled: true, ja: "🇯🇵", romaji: "🎌", english: "![[gb.svg|16]]", native: "" };
+		const env = await viewEnv({ files: { [VOCAB]: vocab() }, settings: { icons } });
+		await env.render("manabi-vocab", VOCAB);
+		const [owner] = MarkdownRenderer._components;
+		let unloaded = false;
+		owner?.register(() => (unloaded = true));
+		await env.write(VOCAB, vocab("to dine"));
+		expect(MarkdownRenderer._components).toHaveLength(2);
+		expect(unloaded).toBe(true);
+	});
+
+	it("follows a rename of the host while the index is still loading", async () => {
+		const env = await viewEnv({ files: { [VOCAB]: vocab() }, indexReady: false });
+		const block = await env.render("manabi-vocab", VOCAB);
+		const file = env.app.vault.getFileByPath(VOCAB);
+		if (!file) throw new Error("missing note");
+		await env.app.vault.rename(file, "Vocab/食べる (verb).md");
+		await env.startIndex();
+		await settle();
+		expect(textOf(block.el)).toContain("たべる");
 	});
 });

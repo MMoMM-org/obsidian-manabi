@@ -84,6 +84,12 @@ export class ManabiBlockChild extends MarkdownRenderChild {
 
 	onload(): void {
 		this.active = true;
+		// tracked from the start, so a rename while the index loads is not missed
+		this.registerEvent(
+			this.deps.app.vault.on("rename", (file, oldPath) => {
+				if (samePath(oldPath, this.path)) this.path = file.path;
+			}),
+		);
 		if (this.deps.index.state === "ready") {
 			this.start();
 			return;
@@ -106,8 +112,6 @@ export class ManabiBlockChild extends MarkdownRenderChild {
 	}
 
 	private onChange(change: IndexChange): void {
-		const moved = change.changed.find((c) => c.dirty.has("path") && samePath(c.old.path, this.path));
-		if (moved !== undefined) this.path = moved.new.path;
 		const touchesHost = changedNotes(change).some((n) => samePath(n.path, this.path)) && this.deps.index.get(this.path) !== this.rendered;
 		if (touchesHost || this.def.affects?.(change, this.view()) === true) this.render();
 	}

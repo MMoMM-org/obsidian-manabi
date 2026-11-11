@@ -119,4 +119,22 @@ describe("manabi-chapter-notes", () => {
 		const block = await env.render("manabi-chapter-notes", CH1);
 		expect(textOf(block.el)).toBe("Loading index…");
 	});
+
+	it("AC-13.5 a note tagged with a longer chapter code does not re-render the block", async () => {
+		const env = await viewEnv({ files: { [BOOK]: book(), [CH1]: chapter("GenSV1", 1), "Vocab/a.md": vocabIn("GenSV1C01") } });
+		const block = await env.render("manabi-chapter-notes", CH1);
+		const before = block.el.firstElementChild;
+		await env.write("Vocab/b.md", vocabIn("GenSV1C010"));
+		expect(block.el.firstElementChild).toBe(before);
+	});
+
+	it("a body edit that keeps the links does not re-render; a link change does", async () => {
+		const env = await viewEnv({ files: { [BOOK]: book(), [CH1]: chapter("GenSV1", 1, [], "See [[Particles]].\n") } });
+		const block = await env.render("manabi-chapter-notes", CH1);
+		const before = block.el.firstElementChild;
+		await env.write(CH1, chapter("GenSV1", 1, [], "See [[Particles]] and more text.\n"));
+		expect(block.el.firstElementChild).toBe(before);
+		await env.write(CH1, chapter("GenSV1", 1, [], "See [[Particles]] and [[Verbs]].\n"));
+		expect(missing(block.el)).toHaveLength(2);
+	});
 });

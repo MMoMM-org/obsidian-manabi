@@ -38,10 +38,13 @@ export interface MarkdownHost {
 
 export class MarkdownRenderer extends MarkdownRenderChild {
 	static _calls: Array<{ markdown: string; sourcePath: string }> = [];
+	/** The owning component of each call, in call order (lifecycle checks). */
+	static _components: Component[] = [];
 
 	/** Renders the markdown as inert text (no HTML parsing) and records the call. */
-	static async render(_app: unknown, markdown: string, el: HTMLElement, sourcePath: string, _component: Component): Promise<void> {
+	static async render(_app: unknown, markdown: string, el: HTMLElement, sourcePath: string, component: Component): Promise<void> {
 		MarkdownRenderer._calls.push({ markdown, sourcePath });
+		MarkdownRenderer._components.push(component);
 		const block = el.ownerDocument.createElement("div");
 		block.textContent = markdown;
 		el.appendChild(block);
