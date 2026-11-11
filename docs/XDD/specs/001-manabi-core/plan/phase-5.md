@@ -49,7 +49,7 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
   4. Validate: jsdom tests
   5. Success: setup dialog `[ref: PRD/AC-1.1]`; preview before writing `[ref: PRD/AC-1.4]`; report counts `[ref: PRD/AC-1.5]`; view differences `[ref: PRD/AC-16.3]`
 
-- [ ] **T5.3 Commands, ribbon and menus** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.3 Commands, ribbon and menus** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes]` (commands table); `[ref: PRD/Feature 2, 19, 21, 22]`
   2. Test: one command per kind + `new-any`, none with hotkeys, ids/names without plugin name or "command"; `edit-vocab` available only on vocab notes; `add-example-sentence` opens the sentence form with the selection as the Japanese line and its confirm replaces the selection; `edit-vocab` checkCallback is true only when `index.state === "ready"` and the active file is an indexed vocab note (`NoteEditor.open` throws otherwise); selection commands (kanji variant only for exactly one kanji); `insert-placeholder` only in the template folder and inserts at the cursor; folder context menu "New Manabi note here" with role pre-selection; ribbon icon toggled by setting

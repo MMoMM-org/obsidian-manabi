@@ -136,6 +136,7 @@
 | 2026-11-11 | T5.2 complete (TypePicker, SetupModal with folder names / preview / report, TemplateUpdateModal + renderDiff, RollbackReport; `FolderSuggest` options; `onCheckUpdates` wired; `saveFolderNames` restores names on a failed save); merged: 3061 tests | Spec + code-quality review PASS after escalation to opus@max |
 | 2026-11-11 | Model escalation: T5.5 opus → opus@max | Trigger: second review FAIL (spec: the mock `getActiveFile()` returned null for a non-file view, contrary to obsidian.d.ts; the orchestrator had prescribed that mock behaviour) |
 | 2026-11-11 | T5.5 complete (`manabi-home` block with all 8 counts, welcome, init banner; `SidePanelView` with actions, place, neighbours, related, Continue with, Recent; `core/place.ts`; `schema.tagCode` as the single tag-code parser; panel re-renders only for Manabi note changes); merged: 3143 tests. SDD gotcha added for `active-leaf-change` on the panel | Spec + code-quality review PASS after escalation to opus@max |
+| 2026-11-11 | T5.3 complete (all commands, folder/editor menus, ribbon with live `sync()`, `createAddExampleSentence`, PlaceholderPicker; `nativeLanguageName("")` fix); picker entry points open forms without context (AC-2.7 only locks a given context); merged: 3184 tests | Spec + code-quality review PASS first round |
 
 ## Context
 
