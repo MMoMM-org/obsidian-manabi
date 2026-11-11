@@ -187,10 +187,10 @@ describe("AC-4.2 reading rows", () => {
 		expect(parseReadingRows("ショク".normalize("NFD"))[0]?.reading).toBe("ショク");
 	});
 
-	it("are textareas in the main group, create mode only, with help", () => {
+	it("are reading-rows textareas in the main group, create mode only, with help", () => {
 		for (const id of [ON_ROWS_FIELD, KUN_ROWS_FIELD]) {
 			const f = fieldOf(kanjiKind(english), id);
-			expect(f).toMatchObject({ type: "textarea", group: "main", modes: ["create"] });
+			expect(f).toMatchObject({ type: "textarea", widget: "reading-rows", group: "main", modes: ["create"] });
 			expect(f.help).toContain("reading | example word | meaning");
 		}
 		expect(fieldOf(kanjiKind(english), ON_ROWS_FIELD).label).toBe("On'yomi");

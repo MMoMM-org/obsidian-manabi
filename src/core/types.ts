@@ -84,7 +84,12 @@ export interface FieldBase {
 }
 
 export type FieldDef =
-	| (FieldBase & { type: "text" | "textarea" })
+	| (FieldBase & { type: "text" })
+	| (FieldBase & {
+			type: "textarea";
+			/** "reading-rows": edited as reading | example | meaning rows (kanji readings); a plain textarea when absent. */
+			widget?: "reading-rows";
+	  })
 	| (FieldBase & { type: "segmented"; options: Opt[]; remember?: keyof ManabiData["ui"] })
 	| (FieldBase & {
 			type: "combobox";

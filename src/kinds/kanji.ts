@@ -90,6 +90,7 @@ function readingRowsField(id: string, script: ReadingScript): FieldDef {
 		label: script.label,
 		help: ROWS_HELP,
 		type: "textarea",
+		widget: "reading-rows",
 		modes: CREATE_ONLY,
 		group: "main",
 		validate: (v) => {

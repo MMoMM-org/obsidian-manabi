@@ -12,7 +12,7 @@ import type { Component } from "obsidian";
 import type { FieldFlags } from "../../core/form/store";
 import type { Settings } from "../../core/settings";
 import type { FieldDef, FormState, IndexReader, Opt, Value } from "../../core/types";
-import { KUN_ROWS_FIELD, ON_ROWS_FIELD, parseReadingRows, type ReadingRow } from "../../kinds/kanji";
+import { parseReadingRows, type ReadingRow } from "../../kinds/kanji";
 import { elementOf, legacyKeyCode } from "./input-guard";
 
 export interface FieldContext {
@@ -68,7 +68,6 @@ interface Widget {
 
 const UNAVAILABLE_HINT = "Translation unavailable, enter manually.";
 const EDITED_HINT = "You edited this field; suggestions will not replace it.";
-const READING_ROW_FIELDS: ReadonlySet<string> = new Set([ON_ROWS_FIELD, KUN_ROWS_FIELD]);
 const TARGET = "mnb-target";
 /** keyCode of keys an IME processes. */
 const IME_KEY_CODE = 229;
@@ -202,7 +201,7 @@ function buildWidget(parts: RowParts, field: FieldDef, ctx: FieldContext): Widge
 		case "multi":
 			return textWidget(parts.lineEl, field, ctx, "input");
 		case "textarea":
-			return READING_ROW_FIELDS.has(field.id) ? rowsWidget(parts.lineEl, field, ctx) : textWidget(parts.lineEl, field, ctx, "textarea");
+			return field.widget === "reading-rows" ? rowsWidget(parts.lineEl, field, ctx) : textWidget(parts.lineEl, field, ctx, "textarea");
 		case "segmented":
 			return segmentedWidget(parts.lineEl, field, field.options, ctx);
 		case "combobox":

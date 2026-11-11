@@ -385,7 +385,15 @@ describe("toggle and readonly widgets", () => {
 });
 
 describe("kanji reading rows widget", () => {
-	const rows = base(ON_ROWS_FIELD, "textarea", { label: "On'yomi" });
+	const rows = base(ON_ROWS_FIELD, "textarea", { label: "On'yomi", widget: "reading-rows" });
+
+	it("is chosen by the field's widget, not its id", () => {
+		const { h } = setup([base("readings", "textarea", { label: "Readings", widget: "reading-rows" }), base(ON_ROWS_FIELD, "textarea", { label: "Plain" })]);
+		expect(h.queryAll('[data-field="readings"] input')).toHaveLength(3);
+		expect(h.query('[data-field="readings"] textarea')).toBeNull();
+		expect(h.query(`[data-field="${ON_ROWS_FIELD}"] textarea`)).not.toBeNull();
+		expect(h.queryAll(`[data-field="${ON_ROWS_FIELD}"] input`)).toHaveLength(0);
+	});
 
 	it("AC-4.2 edits reading | example | meaning rows and writes the textarea format", () => {
 		const { h, store } = setup([rows]);
