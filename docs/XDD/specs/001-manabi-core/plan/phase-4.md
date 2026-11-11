@@ -40,7 +40,7 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: unit tests with fake plugin registry
   5. Success: suggestions when available `[ref: PRD/AC-8.1]`; missing/failing/slow never blocks `[ref: PRD/AC-8.3]`; SR separators and tag `[ref: PRD/AC-9.2]`; Virtual Linker detection `[ref: PRD/AC-10.6]`
 
-- [ ] **T4.2 VaultIndexService** `[activity: data-architecture]` `[parallel: true]`
+- [x] **T4.2 VaultIndexService** `[activity: data-architecture]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-3]`; `[ref: SDD/Implementation Gotchas]` (rename, resolved, create-on-load); `[ref: SDD/Quality Requirements/Performance]`
   2. Test: build starts after layout-ready and first `resolved`, in slices ≤ 8 ms with yields; null caches retried on `changed`; incremental `changed`/`deleted`/`rename`; never rebuild on `resolved`; 250 ms debounced merged diffs, nothing emitted when empty; `state` building → ready; `cancelled` on unload stops within one slice; 20k synthetic notes build within budget, no `vault.read`
