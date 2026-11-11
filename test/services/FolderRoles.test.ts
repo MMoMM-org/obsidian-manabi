@@ -278,6 +278,39 @@ describe("FolderRoles rename (AC-20.1)", () => {
 		expect(app.vault.writeLog).toEqual([]);
 	});
 
+	it("removes the parent folders it created when the rename fails", async () => {
+		const { app, roles } = setup({ [`${OLD}/x.md`]: "" });
+		const offer = roles.renameOffer("grammar", OLD, "Neu/Tief/Grammatik");
+		if (!offer) throw new Error("expected offer");
+		app.vault.failNext("rename");
+		expect(await roles.renameFolder(offer)).toMatchObject({ ok: false, error: { code: "write-failed" } });
+		expect(app.vault.getAbstractFileByPath("Neu")).toBeNull();
+		expect(app.vault.writeLog.filter((w) => w.op === "delete").map((w) => w.path)).toEqual(["Neu/Tief", "Neu"]);
+		expect(app.vault.getFolderByPath(OLD)).not.toBeNull();
+	});
+
+	it("keeps a created parent that is no longer empty and still reports write-failed when cleanup fails", async () => {
+		const { app, roles } = setup({ [`${OLD}/x.md`]: "" });
+		const offer = roles.renameOffer("grammar", OLD, "Neu/Grammatik");
+		if (!offer) throw new Error("expected offer");
+		const vault = app.vault;
+		const rename = vault.rename.bind(vault);
+		vault.rename = async (file, newPath) => {
+			vault.seed({ "Neu/other.md": "" });
+			vault.failNext("rename");
+			await rename(file, newPath);
+		};
+		expect(await roles.renameFolder(offer)).toMatchObject({ ok: false, error: { code: "write-failed" } });
+		expect(vault.getFolderByPath("Neu")).not.toBeNull();
+
+		const second = setup({ [`${OLD}/x.md`]: "" });
+		const offer2 = second.roles.renameOffer("grammar", OLD, "Neu/Grammatik");
+		if (!offer2) throw new Error("expected offer");
+		second.app.vault.failNext("rename");
+		second.app.vault.failNext("delete");
+		expect(await second.roles.renameFolder(offer2)).toMatchObject({ ok: false, error: { code: "write-failed" } });
+	});
+
 	it("reports path-blocked when the target was taken after the offer", async () => {
 		const { app, roles } = setup({ [`${OLD}/x.md`]: "" });
 		const offer = roles.renameOffer("grammar", OLD, NEW);
@@ -287,7 +320,7 @@ describe("FolderRoles rename (AC-20.1)", () => {
 	});
 });
 
-describe("FolderRoles.roleOf (AC-2.11 pre-selection)", () => {
+describe("FolderRoles.roleOf (folder → role for the context-menu pre-selection)", () => {
 	it("returns the role of a role folder and of folders below it", () => {
 		const { roles } = setup();
 		expect(roles.roleOf(DEFAULT_FOLDERS.vocab)).toBe("vocab");

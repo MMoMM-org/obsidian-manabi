@@ -24,7 +24,7 @@ export interface RenameOffer {
 
 /** The slice of `App` FolderRoles uses. */
 export interface FolderApp {
-	vault: Pick<Vault, "getAbstractFileByPath" | "getRoot" | "createFolder">;
+	vault: Pick<Vault, "getAbstractFileByPath" | "getRoot" | "createFolder" | "delete">;
 	fileManager: Pick<FileManager, "renameFile">;
 }
 
@@ -136,20 +136,27 @@ export class FolderRoles {
 
 	/** Creates missing segments parent → child; existing ones are reused in their on-disk spelling. */
 	async ensureFolder(path: string): Promise<TFolder> {
+		return this.ensureTracked(path, []);
+	}
+
+	/** As `ensureFolder`, appending each folder it creates to `created` (parent → child). */
+	private async ensureTracked(path: string, created: TFolder[]): Promise<TFolder> {
 		let current = this.app.vault.getRoot();
 		for (const segment of segmentsOf(path)) {
-			current = await this.ensureChild(current, segment);
+			const existing = this.childOf(current, segment);
+			current = existing instanceof TFolder ? existing : await this.createChild(current, segment, existing, created);
 		}
 		return current;
 	}
 
-	private async ensureChild(parent: TFolder, name: string): Promise<TFolder> {
-		const existing = this.childOf(parent, name);
-		if (existing instanceof TFolder) return existing;
+	/** Only folders this call created are recorded; one created by another writer stays untouched. */
+	private async createChild(parent: TFolder, name: string, existing: TAbstractFile | undefined, created: TFolder[]): Promise<TFolder> {
 		const target = childPath(parent, name);
 		if (existing) throw new Error(`A file blocks the folder “${target}”.`);
 		try {
-			return await this.app.vault.createFolder(target);
+			const folder = await this.app.vault.createFolder(target);
+			created.push(folder);
+			return folder;
 		} catch (e) {
 			// "Folder already exists": another writer won the race.
 			const raced = this.childOf(parent, name);
@@ -182,12 +189,26 @@ export class FolderRoles {
 		}
 		const segments = segmentsOf(offer.to);
 		const name = segments.pop() ?? "";
+		const created: TFolder[] = [];
 		try {
-			const parent = await this.ensureFolder(segments.join("/"));
+			const parent = await this.ensureTracked(segments.join("/"), created);
 			await this.app.fileManager.renameFile(offer.from, childPath(parent, name));
 			return { ok: true };
 		} catch (e) {
+			await this.removeEmpty(created);
 			return { ok: false, error: { code: "write-failed", message: "The folder could not be renamed.", detail: errorText(e) } };
+		}
+	}
+
+	/** Best-effort rollback: deletes the given folders deepest first while they are empty; never throws. */
+	private async removeEmpty(created: readonly TFolder[]): Promise<void> {
+		for (const folder of [...created].reverse()) {
+			if (folder.children.length > 0) continue;
+			try {
+				await this.app.vault.delete(folder);
+			} catch {
+				// Leave it; the rename error is what the caller reports.
+			}
 		}
 	}
 
