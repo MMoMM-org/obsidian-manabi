@@ -65,3 +65,11 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
 - [x] **T6.5 Phase Validation** `[activity: validate]`
 
   - Run all Phase 6 tests; viewport benchmark within budget; manual smoke of hover/click in `test/Manabi`. Commit.
+
+- [ ] **T6.6 Drift fixes (Phase 6 drift check)** `[activity: frontend-ui]`
+
+  1. Prime: Decisions Log 2026-11-11 (Phase 6 drift check D1–D3); `[ref: PRD/AC-10.5]`; `[ref: PRD/AC-10.6]`
+  2. Test: a note larger than 500 KB shows one Notice "Automatic links are off for this note because it is larger than 500 KB." once per note and session (Live Preview and Reading view share the once-set; no Notice for disabled or excluded notes); the excluded-folders setting states that notes in these folders are neither linked nor link targets; AC ids on the settings linking tests (AC-10.6) and the retagged linker tests (`linker-cm6.test.ts` longest match → AC-10.2, refused documents → AC-10.5)
+  3. Implement: `src/services/Linker.ts` (or the T6.2/T6.3 consumers) and `src/ui/settings/definitions/linking.ts`
+  4. Validate: unit tests; gates green
+  5. Success: 500 KB hint `[ref: SDD/Quality Requirements]`; excluded folders documented `[ref: PRD/AC-10.5]`
