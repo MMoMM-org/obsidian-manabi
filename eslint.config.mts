@@ -84,7 +84,11 @@ const NETWORK_DESTRUCTURE = {
 
 const APP_PLUGINS = {
 	selector:
-		"MemberExpression:matches([property.name='plugins'], [property.value='plugins']):matches([object.name='app'], [object.property.name='app'])",
+		"MemberExpression:matches([property.name='plugins'], [property.value='plugins']):matches(" +
+		"[object.name='app'], [object.property.name='app'], " +
+		// through a cast: `(app as X).plugins`, `(this.app as unknown as X).plugins`
+		"[object.expression.name='app'], [object.expression.property.name='app'], " +
+		"[object.expression.expression.name='app'], [object.expression.expression.property.name='app'])",
 	message: `Only ${PLUGIN_SHIM} touches app.plugins (ADR-13).`,
 };
 

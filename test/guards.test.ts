@@ -65,6 +65,8 @@ const BOUNDARY_SAMPLES: ForbiddenSample[] = [
 	{ rule: "core-obsidian-import", code: 'import type { App } from "obsidian";', path: "src/core/nested/x.ts" },
 	{ rule: "app-plugins", code: "const p = this.app.plugins;", path: "src/services/x.ts" },
 	{ rule: "app-plugins", code: 'const p = app?.["plugins"];', path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = (app as unknown as { plugins?: unknown }).plugins;", path: "src/services/x.ts" },
+	{ rule: "app-plugins", code: "const p = (this.app as Registry)?.plugins;", path: "src/services/x.ts" },
 ];
 
 const CLEAN_SAMPLES: Array<{ name: string; code: string; path: string }> = [
@@ -125,6 +127,15 @@ describe("repository source", () => {
 		expect(files).toContain("src/main.ts");
 		const violations = files.flatMap((file) => scanSource(readFileSync(path.join(REPO_ROOT, file), "utf8"), file));
 		expect(violations).toEqual([]);
+	});
+
+	it("would flag the PluginShim's own app.plugins access anywhere else", () => {
+		// comments stripped: the doc comment names app.plugins and would match on its own
+		const shim = readFileSync(path.join(REPO_ROOT, PLUGIN_SHIM_PATH), "utf8")
+			.replace(/\/\*[\s\S]*?\*\//g, "")
+			.replace(/\/\/.*$/gm, "");
+		const rules = scanSource(shim, "src/services/PluginShimCopy.ts").map((v) => v.rule);
+		expect(rules).toContain("app-plugins");
 	});
 });
 
@@ -340,6 +351,16 @@ describe("ESLint guard rules", () => {
 		{
 			title: "app.plugins outside the PluginShim",
 			code: "export const f = (p: { app: { plugins: unknown } }): unknown => p.app.plugins;",
+			ruleId: "no-restricted-syntax",
+		},
+		{
+			title: "app.plugins through a cast outside the PluginShim",
+			code: "export const f = (app: object): unknown => (app as unknown as { plugins?: unknown }).plugins;",
+			ruleId: "no-restricted-syntax",
+		},
+		{
+			title: "this.app.plugins through a cast outside the PluginShim",
+			code: "export class C {\n\tapp = {};\n\tf(): unknown {\n\t\treturn (this.app as { plugins?: unknown }).plugins;\n\t}\n}",
 			ruleId: "no-restricted-syntax",
 		},
 	];

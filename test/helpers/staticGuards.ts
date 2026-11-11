@@ -66,7 +66,9 @@ const SOURCE_GUARDS: PatternGuard[] = [
 	{ rule: "regex-lookbehind", pattern: /\(\?<[=!]/g },
 	{
 		rule: "app-plugins",
-		pattern: /\bapp\s*(?:\?\.|\.)\s*plugins\b|\bapp\s*(?:\?\.)?\[\s*["'`]plugins["'`]\s*\]/g,
+		// direct, bracketed, or through a cast: `(app as unknown as X).plugins`
+		pattern:
+			/\bapp\s*(?:\?\.|\.)\s*plugins\b|\bapp\s*(?:\?\.)?\[\s*["'`]plugins["'`]\s*\]|\bapp\s+(?:as|satisfies)\b[^;]*?\)\s*(?:\?\.|\.)\s*plugins\b/g,
 		appliesTo: (path) => path !== PLUGIN_SHIM_PATH,
 	},
 ];
