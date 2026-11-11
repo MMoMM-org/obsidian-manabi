@@ -17,7 +17,7 @@ import { buildCreatePlan, joinPath, splitPath, type CreatePlan, type CreatePlanF
 import { PROP, hasHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { TemplateError } from "../core/template/engine";
-import { errorText, firstFreeName, isoDate, nfc, sanitizeFileName } from "../core/text";
+import { errorText, firstFreeName, isoDate, pathKey, sanitizeFileName } from "../core/text";
 import type { ContextNote, FrontmatterPatch, IndexReader, KindRequest, ManabiError, RenderResult, Value } from "../core/types";
 import type { KindRegistry } from "../kinds/registry";
 import { cardLine, contextSystemKeys, definedValues } from "../kinds/systemKeys";
@@ -107,11 +107,6 @@ class HandsoffSkip extends Error {}
 const MD = ".md";
 const EMPTY_NAME_MESSAGE = "Nothing is left of the note name after removing characters not allowed in file names.";
 const PREPARE_MESSAGE = "The note could not be prepared from its template. Nothing was written.";
-
-/** Encoding- and case-independent key for collisions (SDD Complex Logic step 3). */
-function foldKey(s: string): string {
-	return nfc(s).toLowerCase();
-}
 
 /**
  * Anything thrown before the first write: an Abort keeps its stage; a template
@@ -209,12 +204,12 @@ export class NoteCreator {
 	private assignNames(notes: Note[], allowDuplicate: boolean): void {
 		const planned = new Set<string>();
 		for (const note of notes) {
-			const taken = (name: string) => planned.has(foldKey(joinPath(note.folder, name + MD))) || this.exists(note.folder, name + MD);
+			const taken = (name: string) => planned.has(pathKey(joinPath(note.folder, name + MD))) || this.exists(note.folder, name + MD);
 			if (taken(note.name)) {
 				if (!allowDuplicate || note.role !== "primary") throw new Abort("preflight", { code: "path-blocked", message: `“${joinPath(note.folder, note.name + MD)}” already exists.` });
 				note.name = firstFreeName(note.name, taken);
 			}
-			planned.add(foldKey(joinPath(note.folder, note.name + MD)));
+			planned.add(pathKey(joinPath(note.folder, note.name + MD)));
 		}
 	}
 
@@ -223,7 +218,7 @@ export class NoteCreator {
 		const { folders } = this.deps;
 		if (folders.findEntry(joinPath(folder, fileName)) !== null) return true;
 		const parent = folders.findFolder(folder);
-		return parent !== null && parent.children.some((c) => foldKey(c.name) === foldKey(fileName));
+		return parent !== null && parent.children.some((c) => pathKey(c.name) === pathKey(fileName));
 	}
 
 	private plan(notes: Note[]): CreatePlan {

@@ -439,14 +439,54 @@ describe("NoteEditor.save — title change", () => {
 		expect(res).toMatchObject({ ok: false, error: { code: "path-blocked" } });
 		expect(s.app.vault.contentOf(PATH)).toBe(before);
 		expect(s.app.vault.writeLog).toEqual([]);
+		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
 	});
 
-	it("a rename failure maps to write-failed", async () => {
+	it("a rename failure maps to write-failed; properties are saved and the card line is still updated", async () => {
+		const s = setup();
+		s.app.vault.failNext("rename");
+		const res = await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
+		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed. Flashcard line updated." } });
+		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
+		expect(fmOf(s.app)["description"]).toBe("eat");
+		expect(bodyOf(s.app)).toContain(`喰べる:=:eat ${REVIEW}`);
+	});
+
+	it("a rename failure with a missing card line says both", async () => {
+		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM, "\nNo card here.\n") } });
+		s.app.vault.failNext("rename");
+		const res = await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
+		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed. Flashcard line not updated." } });
+		expect(bodyOf(s.app)).toBe("\nNo card here.\n");
+		expect(fmOf(s.app)["description"]).toBe("eat");
+	});
+
+	it("a rename failure without card update says only that", async () => {
 		const s = setup();
 		s.app.vault.failNext("rename");
 		const res = await openAndSave(s, { title: "喰べる" });
+		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed." } });
+		expect(bodyOf(s.app)).toBe(BODY);
+	});
+
+	it.each([["", "empty"], ["???", "only forbidden characters"]])("save refuses a title that sanitises to nothing (%j, %s): path-invalid, nothing written", async (title) => {
+		const s = setup();
+		const before = s.app.vault.contentOf(PATH);
+		const res = await openAndSave(s, { title, description: "eat" }, { updateCard: true });
+		expect(res).toMatchObject({ ok: false, error: { code: "path-invalid" } });
+		expect(s.app.vault.contentOf(PATH)).toBe(before);
+		expect(s.app.vault.writeLog).toEqual([]);
+	});
+
+	it("save of a note that vanished since open maps to write-failed and writes nothing", async () => {
+		const s = setup();
+		const note = opened(await s.editor.open(s.file as never));
+		await s.app.vault.delete(s.file);
+		const writes = s.app.vault.writeLog.length;
+		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { updateCard: true, overwrite: false });
 		expect(res).toMatchObject({ ok: false, error: { code: "write-failed" } });
-		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
+		expect(s.app.vault.writeLog.slice(writes)).toEqual([]);
+		expect(s.app.vault.getFileByPath("Vocab/喰べる.md")).toBeNull();
 	});
 
 	it("a frontmatter write failure maps to write-failed", async () => {

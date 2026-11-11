@@ -16,7 +16,7 @@ import { mergeAliases } from "../core/aliases";
 import { DEFAULT_SEPARATORS, replaceCardLine } from "../core/flashcard";
 import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { errorText, nfc, sanitizeFileName, tagKey } from "../core/text";
+import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
 import type { EditSession, FieldDef, KindId, ManabiError, Value } from "../core/types";
 import { classify, type KindRegistry } from "../kinds/registry";
 import { TITLE_FIELD } from "../kinds/shared";
@@ -64,6 +64,9 @@ export type SaveResult = { ok: true } | { ok: false; conflict: string[] } | { ok
 type Frontmatter = Record<string, unknown>;
 type Snapshot = Record<string, Value | undefined>;
 
+/** What a title change means for the file. */
+type RenameTarget = { kind: "keep" } | { kind: "rename"; path: string } | { kind: "refuse"; result: SaveResult };
+
 /** Settings, card format and kind of one call. */
 interface Pass {
 	settings: Settings;
@@ -78,6 +81,7 @@ class Conflict extends Error {
 	}
 }
 
+/** Thrown inside `processFrontMatter` when the note turned `handsoff` after the cache check (AC-10.9). */
 class HandsoffStop extends Error {}
 
 /** Thrown inside `vault.process` when the card line cannot be replaced. */
@@ -90,6 +94,7 @@ class CardMiss extends Error {
 const MD = ".md";
 const OK: SaveResult = { ok: true };
 const CARD_NOT_UPDATED = "Properties saved; flashcard line not updated.";
+const RENAME_FAILED = "Properties saved; the note could not be renamed.";
 const HANDSOFF_MESSAGE = "This note is tagged handsoff. Manabi never changes it.";
 const TAG_SEPARATOR = /[,\s]+/;
 
@@ -99,11 +104,6 @@ function failed(code: ManabiError["code"], message: string, cause?: unknown): Sa
 
 function same(a: unknown, b: unknown): boolean {
 	return JSON.stringify(a) === JSON.stringify(b);
-}
-
-/** Encoding- and case-independent key for name collisions. */
-function foldKey(s: string): string {
-	return nfc(s).toLowerCase();
 }
 
 // ── Reading values ─────────────────────────────────────────────────────
@@ -265,20 +265,17 @@ export class NoteEditor {
 		const file = this.deps.app.vault.getFileByPath(session.path);
 		if (file === null) return failed("write-failed", `“${session.path}” no longer exists.`);
 		const target = this.renameTarget(file, pass.kind, values);
-		if (typeof target !== "string" && target !== null) return target;
+		if (target.kind === "refuse") return target.result;
 		const edit = this.edit(session, values, pass, opts.overwrite);
-		const precheck = this.precheck(file, edit, target === null && !opts.updateCard);
+		const precheck = this.precheck(file, edit, target.kind === "keep" && !opts.updateCard);
 		if (precheck !== null) return precheck;
 		const frontmatter = await this.writeFrontmatter(file, edit);
 		if (!frontmatter.ok) return frontmatter;
-		if (target !== null) {
-			try {
-				await this.deps.app.fileManager.renameFile(file, target);
-			} catch (e) {
-				return failed("write-failed", "Properties saved; the note could not be renamed.", e);
-			}
-		}
-		return opts.updateCard ? this.updateCard(file, session, values, pass) : OK;
+		const renameError = target.kind === "rename" ? await this.rename(file, target.path) : null;
+		const card = opts.updateCard ? await this.updateCard(file, session, values, pass) : OK;
+		if (renameError === null) return card;
+		const cardOutcome = !opts.updateCard ? "" : card.ok ? " Flashcard line updated." : " Flashcard line not updated.";
+		return failed("write-failed", RENAME_FAILED + cardOutcome, renameError.cause);
 	}
 
 	/** Replaces the selection (or inserts at the cursor) with `lines`, each on its own line (AC-12.2). */
@@ -300,17 +297,27 @@ export class NoteEditor {
 		return { settings, format, kind };
 	}
 
-	/** The new path for a changed title, null when unchanged, or the error when it is invalid or taken. */
-	private renameTarget(file: TFile, kind: NoteKind, values: FieldValues): string | null | SaveResult {
+	/** Keep the file, rename it to the sanitised title in its folder, or refuse an empty or taken name. */
+	private renameTarget(file: TFile, kind: NoteKind, values: FieldValues): RenameTarget {
 		const name = sanitizeFileName(kind.filename(values));
-		if (!name.ok) return failed("path-invalid", "Nothing is left of the title after removing characters not allowed in file names.");
-		if (nfc(name.value) === nfc(file.basename)) return null;
+		if (!name.ok) return { kind: "refuse", result: failed("path-invalid", "Nothing is left of the title after removing characters not allowed in file names.") };
+		if (nfc(name.value) === nfc(file.basename)) return { kind: "keep" };
 		const fileName = name.value + MD;
 		const parent = file.parent;
-		const taken = parent?.children.some((c) => c !== file && foldKey(c.name) === foldKey(fileName)) ?? false;
+		const taken = parent?.children.some((c) => c !== file && pathKey(c.name) === pathKey(fileName)) ?? false;
 		const path = parent === null || parent.isRoot() ? fileName : `${parent.path}/${fileName}`;
-		if (taken) return failed("path-blocked", `“${path}” already exists.`);
-		return normalizePath(path);
+		if (taken) return { kind: "refuse", result: failed("path-blocked", `“${path}” already exists.`) };
+		return { kind: "rename", path: normalizePath(path) };
+	}
+
+	/** Renames through the file manager so links follow; the failure, or null. */
+	private async rename(file: TFile, path: string): Promise<{ cause: unknown } | null> {
+		try {
+			await this.deps.app.fileManager.renameFile(file, path);
+			return null;
+		} catch (e) {
+			return { cause: e };
+		}
 	}
 
 	private edit(session: OpenedNote, values: FieldValues, pass: Pass, overwrite: boolean): Edit {

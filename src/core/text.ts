@@ -32,6 +32,11 @@ export function tagKey(tag: string): string {
 	return nk(tag.startsWith("#") ? tag.slice(1) : tag);
 }
 
+/** Path collision key: NFC + full lowercase, as file systems fold names (SDD Complex Logic step 3). Not trimmed. */
+export function pathKey(s: string): string {
+	return nfc(s).toLowerCase();
+}
+
 /** NFC on both sides (AC-18.5). */
 export function nfcEquals(a: string, b: string): boolean {
 	return nfc(a) === nfc(b);

@@ -15,6 +15,7 @@ import {
 	nk,
 	numberedName,
 	oneLine,
+	pathKey,
 	sanitizeFileName,
 	tagKey,
 } from "../../src/core/text";
@@ -263,5 +264,14 @@ describe("WHOLE_NUMBER", () => {
 		["1e2", false],
 	])("%s → %s", (input, ok) => {
 		expect(WHOLE_NUMBER.test(input)).toBe(ok);
+	});
+});
+
+describe("pathKey", () => {
+	it("folds encoding and every letter case, but not whitespace or width", () => {
+		expect(pathKey(`Vocab/${NFD_GA}.MD`)).toBe(`vocab/${NFC_GA}.md`);
+		expect(pathKey("ΑΒΓ")).toBe("αβγ");
+		expect(pathKey(" a ")).toBe(" a ");
+		expect(pathKey("ｶﾀｶﾅ")).not.toBe(pathKey("カタカナ"));
 	});
 });
