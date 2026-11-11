@@ -52,7 +52,7 @@ function excludedFolders(ctx: SettingsContext): Item {
 	return {
 		type: "list",
 		heading: "Excluded folders",
-		emptyState: "No excluded folders. Automatic links are skipped in the folders you add here.",
+		emptyState: "No excluded folders. No automatic links in these folders once you add them.",
 		addItem: {
 			name: "Add folder",
 			action: () => {

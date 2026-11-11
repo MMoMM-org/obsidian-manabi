@@ -251,6 +251,21 @@ describe("SettingsTab languages and translation", () => {
 		expect(help.querySelector<HTMLAnchorElement>("a")?.href).toBe(TRANSLATE_PLUGIN_URL);
 	});
 
+	it("shows the translation toggles off while Translate is missing and keeps the stored choice", async () => {
+		const h = await openTab();
+		for (const name of ["English suggestions", "Native-language suggestions"]) {
+			expect(h.row(name).querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("false");
+		}
+		expect(h.tab.getControlValue("translate.english")).toBe(false);
+		expect(h.plugin.settings.translate).toEqual({ english: true, native: true });
+	});
+
+	it("shows the stored translation choice while Translate is available", async () => {
+		const h = await openTab({ plugins: { translate: true }, stored: { settings: { translate: { native: false } } } });
+		expect(h.row("English suggestions").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("true");
+		expect(h.row("Native-language suggestions").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("false");
+	});
+
 	it("AC-17.3 also disables translation suggestions while Translate is installed but not configured", async () => {
 		const h = await openTab({ plugins: { translate: { canTranslate: false } } });
 		expect(isDisabled(h.row("English suggestions"))).toBe(true);
@@ -480,7 +495,7 @@ describe("SettingsTab linking", () => {
 		h.tab.containerEl.querySelector<HTMLElement>(".setting-list-delete")?.click();
 		await h.flush();
 		expect(h.plugin.settings.linker.excludedFolders).toEqual([]);
-		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toContain("No excluded folders");
+		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe("No excluded folders. No automatic links in these folders once you add them.");
 	});
 });
 

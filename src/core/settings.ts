@@ -33,7 +33,7 @@ export interface Settings {
 	folders: Record<FolderRole, string>;
 	bookFolderPattern: string;
 	openAfterCreate: "tab" | "split" | "none";
-	/** Text/emoji only in v1. */
+	/** Text, emoji or a one-line image embed. */
 	icons: { enabled: boolean; ja: string; romaji: string; english: string; native: string };
 	sentenceOrder: SentencePart[];
 	templateNotices: boolean;

@@ -24,6 +24,7 @@ export type { SettingsTabDeps } from "./context";
 
 /** Keys whose change alters other rows (descriptions, banners, disabled state). */
 const RESTRUCTURING_KEYS: ReadonlySet<string> = new Set(["linker.enabled", "flashcards.followSr"]);
+const TRANSLATE_KEYS: ReadonlySet<string> = new Set(["translate.english", "translate.native"]);
 const ICON_KEYS: ReadonlySet<string> = new Set(["icons.ja", "icons.romaji", "icons.english", "icons.native"]);
 
 export class SettingsTab extends PluginSettingTab {
@@ -71,6 +72,8 @@ export class SettingsTab extends PluginSettingTab {
 		if (key === "linker.enabled") return effectiveLinking(this.ctx);
 		if (key === "flashcards.followSr") return effectiveFollowSr(this.ctx);
 		if (key === "copyBookProperties") return settings.copyBookProperties.join(", ");
+		// Shown off while Translate is missing; the stored choice is kept.
+		if (TRANSLATE_KEYS.has(key) && !this.ctx.deps.translate.isAvailable()) return false;
 		return readSetting(settings, key);
 	}
 
