@@ -82,6 +82,11 @@ describe("sentenceLines (AC-12.2)", () => {
 		expect(sentenceLines(input({ includeReading: false }), settings({ icons }))).toContain("I eat bread every morning.");
 	});
 
+	it.each(["![[jp.svg|16]]", "![](https://example.org/jp.png)"])("writes an image icon %s verbatim", (ja) => {
+		const icons = { ...settings().icons, ja };
+		expect(sentenceLines(input({ ja: "文。" }), settings({ icons, sentenceOrder: ["ja"] }))).toEqual([`${ja} 文。`]);
+	});
+
 	it("trims text and icons", () => {
 		const icons = { ...settings().icons, ja: " JA " };
 		expect(sentenceLines(input({ ja: "  文。 " }), settings({ icons, sentenceOrder: ["ja"] }))).toEqual(["JA 文。"]);

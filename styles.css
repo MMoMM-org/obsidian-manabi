@@ -502,3 +502,69 @@
 	--callout-color: var(--color-orange-rgb);
 	--callout-icon: lucide-flame;
 }
+
+/* ===== Settings (T5.6) ===== */
+
+.mnb-settings-banner {
+	display: block;
+	margin: 6px 0;
+	padding: 8px 12px;
+	border-radius: var(--radius-m);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+}
+
+.mnb-settings-banner p {
+	margin: 0 0 6px 0;
+}
+
+.mnb-settings-banner p:last-child {
+	margin-bottom: 0;
+}
+
+.mnb-settings-banner-warn {
+	border-color: var(--text-warning);
+}
+
+.mnb-settings-banner-info {
+	border-color: var(--interactive-accent);
+}
+
+.mnb-settings-help {
+	display: block;
+	padding: 4px 0 8px 0;
+	font-size: var(--font-small);
+	color: var(--text-muted);
+}
+
+.mnb-settings-warning {
+	margin-top: 4px;
+	color: var(--text-warning);
+}
+
+.mnb-template-status {
+	margin-right: 8px;
+	padding: 1px 8px;
+	border-radius: var(--radius-l);
+	font-size: var(--font-smallest);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
+.mnb-template-status-default {
+	color: var(--text-success);
+}
+
+.mnb-template-status-update {
+	color: var(--text-accent);
+}
+
+.mnb-template-status-missing {
+	color: var(--text-error);
+}
+
+.mnb-folder-error {
+	min-height: 1em;
+	font-size: var(--font-small);
+	color: var(--text-error);
+}

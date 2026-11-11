@@ -44,7 +44,7 @@ describe("writeSetting", () => {
 		["romaji.enabled", "yes"],
 		["linker.enabled", "auto"],
 		["sentenceOrder", ["ja", "fr"]],
-		["bannerPrefixes", ["a", 1]],
+		["copyBookProperties", ["a", 1]],
 		["romaji", { style: "macron" }],
 		["nope", "x"],
 		["romaji.__proto__", "x"],

@@ -51,8 +51,8 @@ export function bannerCopy(props: Readonly<Record<string, unknown>>, prefixes: r
 export function inheritedProps(
 	kind: Pick<NoteKind, "context">,
 	ctx: ContextNote | null,
-	settings: Pick<Settings, "bannerPrefixes">,
+	settings: Pick<Settings, "copyBookProperties">,
 ): Record<string, Value> {
 	if (ctx === null || kind.context.copyBanner !== true) return {};
-	return bannerCopy(ctx.props, settings.bannerPrefixes);
+	return bannerCopy(ctx.props, settings.copyBookProperties);
 }

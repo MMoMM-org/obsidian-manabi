@@ -111,8 +111,8 @@ describe("inheritedProps", () => {
 		expect(inheritedProps(kind(true), bookContext({ props }), settings)).toEqual({ banner: "![[cover.png]]" });
 	});
 
-	it("uses the bannerPrefixes setting", () => {
-		const s = settingsWith({ bannerPrefixes: ["book"] });
+	it("uses the copyBookProperties setting", () => {
+		const s = settingsWith({ copyBookProperties: ["book"] });
 		expect(inheritedProps(kind(true), bookContext({ props }), s)).toEqual({ book_code: "GenSV1" });
 	});
 

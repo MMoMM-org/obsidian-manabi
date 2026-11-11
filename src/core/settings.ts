@@ -38,7 +38,7 @@ export interface Settings {
 	sentenceOrder: SentencePart[];
 	templateNotices: boolean;
 	ribbon: boolean;
-	bannerPrefixes: string[];
+	copyBookProperties: string[];
 }
 
 export interface TemplateManifest {
@@ -101,7 +101,7 @@ export function defaultData(): ManabiData {
 			sentenceOrder: [...SENTENCE_PARTS],
 			templateNotices: true,
 			ribbon: true,
-			bannerPrefixes: ["banner", "icon"],
+			copyBookProperties: ["banner", "icon"],
 		},
 		initState: "never",
 		templates: { lastNotifiedVersion: "", entries: {} },

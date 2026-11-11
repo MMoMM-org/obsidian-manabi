@@ -25,7 +25,7 @@ describe("ManabiPlugin settings", () => {
 	});
 
 	it("saves the whole migrated data", async () => {
-		const plugin = makePlugin({ exampleSetting: "default" });
+		const plugin = makePlugin({ legacyKey: "default" });
 		await plugin.loadSettings();
 		await plugin.saveSettings();
 		expect(plugin.saveData).toHaveBeenCalledWith(defaultData());
@@ -39,5 +39,32 @@ describe("ManabiPlugin settings", () => {
 
 		await plugin.saveSettings();
 		expect(plugin.saveData).not.toHaveBeenCalled();
+	});
+
+	it("keeps the known stored values of newer data for a read-only view", async () => {
+		const plugin = makePlugin({ schemaVersion: 2, settings: { tagRoot: "future", romaji: { style: "macron" } } });
+		await plugin.loadSettings();
+		expect(plugin.settings.tagRoot).toBe("future");
+		expect(plugin.settings.romaji.style).toBe("macron");
+		expect(plugin.data.settings).toBe(plugin.settings);
+		expect(plugin.isReadOnly).toBe(true);
+	});
+
+	it("is not read-only for current data", async () => {
+		const plugin = makePlugin(null);
+		await plugin.loadSettings();
+		expect(plugin.isReadOnly).toBe(false);
+	});
+});
+
+describe("ManabiPlugin onload", () => {
+	it("registers the settings tab without writing to the vault", async () => {
+		const plugin = makePlugin(null);
+		const app = plugin.app as unknown as App;
+
+		await plugin.onload();
+
+		expect(app.setting.pluginTabs).toHaveLength(1);
+		expect(app.vault.writeLog).toEqual([]);
 	});
 });

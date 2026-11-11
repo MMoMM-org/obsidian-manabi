@@ -35,7 +35,7 @@ describe("defaultData", () => {
 				sentenceOrder: ["ja", "reading", "native", "en", "romaji"],
 				templateNotices: true,
 				ribbon: true,
-				bannerPrefixes: ["banner", "icon"],
+				copyBookProperties: ["banner", "icon"],
 			},
 			initState: "never",
 			templates: { lastNotifiedVersion: "", entries: {} },
@@ -113,7 +113,7 @@ describe("migrate", () => {
 				sentenceOrder: ["en", "ja"],
 				templateNotices: false,
 				ribbon: false,
-				bannerPrefixes: ["banner"],
+				copyBookProperties: ["banner"],
 			},
 			initState: "done",
 			templates: {
@@ -160,10 +160,10 @@ describe("migrate", () => {
 	});
 
 	it.each([
-		["a non-array", { settings: { bannerPrefixes: "banner" } }],
-		["an array with a non-string", { settings: { bannerPrefixes: ["banner", 3] } }],
+		["a non-array", { settings: { copyBookProperties: "banner" } }],
+		["an array with a non-string", { settings: { copyBookProperties: ["banner", 3] } }],
 	])("falls back to the default list for %s", (_label, raw) => {
-		expect(migrated(raw).settings.bannerPrefixes).toEqual(["banner", "icon"]);
+		expect(migrated(raw).settings.copyBookProperties).toEqual(["banner", "icon"]);
 	});
 
 	it("falls back to the default sentence order when a part is unknown", () => {
@@ -257,11 +257,18 @@ describe("migrate", () => {
 		expect(data.settings.folders.vocab).toBe(nfd.normalize("NFC"));
 	});
 
+	it("ignores the pre-release bannerPrefixes key", () => {
+		const data = migrated({ settings: { bannerPrefixes: ["cover"], copyBookProperties: ["banner"] } });
+		expect(data.settings.copyBookProperties).toEqual(["banner"]);
+		expect(data.settings).not.toHaveProperty("bannerPrefixes");
+		expect(migrated({ settings: { bannerPrefixes: "x" } }).settings.copyBookProperties).toEqual(["banner", "icon"]);
+	});
+
 	it("does not share arrays with the raw data", () => {
-		const raw = { settings: { bannerPrefixes: ["banner"] } };
+		const raw = { settings: { copyBookProperties: ["banner"] } };
 		const data = migrated(raw);
-		data.settings.bannerPrefixes.push("icon");
-		expect(raw.settings.bannerPrefixes).toEqual(["banner"]);
+		data.settings.copyBookProperties.push("icon");
+		expect(raw.settings.copyBookProperties).toEqual(["banner"]);
 	});
 
 	it.each([2, 99])("returns data of the newer schema version %i untouched, flagged", (version) => {

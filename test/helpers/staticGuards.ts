@@ -43,7 +43,12 @@ interface PatternGuard {
 export const PLUGIN_SHIM_PATH = "src/adapters/PluginShim.ts";
 
 /** URLs the bundle may contain: documentation links only (no host is ever contacted). */
-export const BUNDLE_URL_ALLOWLIST: readonly string[] = ["https://github.com/MMoMM-org/obsidian-manabi"];
+export const BUNDLE_URL_ALLOWLIST: readonly string[] = [
+	"https://github.com/MMoMM-org/obsidian-manabi",
+	// Community plugin pages linked from the settings (src/ui/settings/links.ts), verified 2026-11-11.
+	"https://community.obsidian.md/plugins/translate",
+	"https://community.obsidian.md/plugins/obsidian-spaced-repetition",
+];
 
 /** Desktop-only runtime modules that break mobile like Node built-ins (AC-18.4). */
 const DESKTOP_ONLY_MODULES = ["electron"];

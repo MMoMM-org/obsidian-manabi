@@ -33,6 +33,7 @@ describe("HeaderSection", () => {
 		expect(text).toContain("v1.2.3");
 		expect(text).toContain("Marcus Breiden");
 		expect(text).toContain("Documentation");
+		expect(text).toContain("Japanese study notes");
 	});
 
 	it("does not render a hanko image until one is wired up", () => {

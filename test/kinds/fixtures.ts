@@ -9,7 +9,7 @@ type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends unknown[] ? S
 /**
  * Default settings with a one-level merge: an object section (`languages`,
  * `romaji`, …) is merged key by key, so `{ romaji: { enabled: false } }` keeps
- * the other romaji defaults; scalars and arrays (`tagRoot`, `bannerPrefixes`)
+ * the other romaji defaults; scalars and arrays (`tagRoot`, `copyBookProperties`)
  * are replaced whole. The merge goes one level deep only.
  */
 export function settingsWith(patch: SettingsPatch = {}): Settings {
