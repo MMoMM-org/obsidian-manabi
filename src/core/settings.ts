@@ -25,6 +25,7 @@ export interface Settings {
 	languages: { english: boolean; native: string; preferNativeDescription: boolean };
 	romaji: { enabled: boolean; style: "doubled" | "macron"; kanaAssist: boolean };
 	translate: { english: boolean; native: boolean };
+	/** `followSr`: separators and tag from Spaced Repetition while it is enabled (AC-9.2). */
 	flashcards: { enabled: boolean; direction: "both" | "one"; tag: string; followSr: boolean };
 	/** `enabled: null` = auto. */
 	linker: { enabled: boolean | null; excludedFolders: string[] };
@@ -92,7 +93,7 @@ export function defaultData(): ManabiData {
 			languages: { english: true, native: "", preferNativeDescription: false },
 			romaji: { enabled: true, style: "doubled", kanaAssist: false },
 			translate: { english: true, native: true },
-			flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: false },
+			flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: true },
 			linker: { enabled: null, excludedFolders: [] },
 			folders: { ...DEFAULT_FOLDERS },
 			bookFolderPattern: "{family}/{level}",
