@@ -134,6 +134,7 @@
 | 2026-11-11 | Model escalation: T5.2 opus → opus@max | Trigger: second review FAIL (code quality: a rejected `saveFolderNames` leaves the setup buttons disabled) |
 | 2026-11-11 | Lint-forced wording (sentence case flags "Manabi" in `createEl` text): T5.2 "New Manabi note" → "New note", "Run “Initialize vault” again to finish." → "Run the initialize vault command again to finish." (conflict line kept: interpolated, matches the command name); T5.5 home welcome "Welcome to Manabi. Start…" → "Welcome. Start with one word or register your textbook.", side panel "Not a Manabi note." → "This plugin does not manage this note."; mockup updated for the T5.5 strings | Same rule as the T5.6 rewording row |
 | 2026-11-11 | T5.2 complete (TypePicker, SetupModal with folder names / preview / report, TemplateUpdateModal + renderDiff, RollbackReport; `FolderSuggest` options; `onCheckUpdates` wired; `saveFolderNames` restores names on a failed save); merged: 3061 tests | Spec + code-quality review PASS after escalation to opus@max |
+| 2026-11-11 | Model escalation: T5.5 opus → opus@max | Trigger: second review FAIL (spec: the mock `getActiveFile()` returned null for a non-file view, contrary to obsidian.d.ts; the orchestrator had prescribed that mock behaviour) |
 
 ## Context
 
