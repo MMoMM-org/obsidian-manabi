@@ -40,7 +40,7 @@ export const KEEP_FORMS_PROMPT = "keep-forms";
 const BOTH_MODES: FieldBase["modes"] = ["create", "edit"];
 const FALLBACK_TYPE: VocabType = "other";
 
-const TYPE_LABELS: Record<VocabType, string> = {
+export const TYPE_LABELS: Record<VocabType, string> = {
 	verb: "Verb",
 	noun: "Noun",
 	adjective: "Adjective",
@@ -48,7 +48,7 @@ const TYPE_LABELS: Record<VocabType, string> = {
 	other: "Other",
 };
 
-const VERB_CLASS_OPTIONS: Opt[] = [
+export const VERB_CLASS_OPTIONS: Opt[] = [
 	{ value: "godan", label: "Godan (u-verb)" },
 	{ value: "ichidan", label: "Ichidan (ru-verb)" },
 	{ value: "irregular", label: "Irregular (suru/kuru)" },
@@ -56,7 +56,7 @@ const VERB_CLASS_OPTIONS: Opt[] = [
 ];
 
 /** [property, English expression, Japanese form name or pattern] — labels as in the mockup. */
-const VERB_FORMS = [
+export const VERB_FORMS = [
 	[PROP.formsMasu, "Polite present", "ます形 · masu-form"],
 	[PROP.formsTe, "Te-form (connecting, requests)", "て形 · te-form"],
 	[PROP.formsTa, "Plain past", "た形 · ta-form"],
@@ -65,7 +65,7 @@ const VERB_FORMS = [
 	[PROP.formsVolitional, "Volitional (let's)", "意向形 · ikou-kei"],
 ] as const;
 
-const ADJECTIVE_FORMS = [
+export const ADJECTIVE_FORMS = [
 	[PROP.formsAdjPresAffPlain, "Present affirmative, plain", "〜い"],
 	[PROP.formsAdjPresAffPolite, "Present affirmative, polite", "〜いです"],
 	[PROP.formsAdjPresNegPlain, "Present negative, plain", "〜くない"],

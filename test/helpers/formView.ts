@@ -38,6 +38,8 @@ export interface FormEnvOptions {
 	windowTimers?: boolean;
 	/** Replace parts of the services (e.g. a failing `saveData`). */
 	services?: (services: FormServices) => FormServices;
+	/** Index change window; default the service's 250 ms (views tests use 0). */
+	indexDebounceMs?: number;
 }
 
 export interface FormEnv {
@@ -74,7 +76,7 @@ export async function formEnv(opts: FormEnvOptions = {}): Promise<FormEnv> {
 	let saves = 0;
 	const shim = createPluginShim(app as never);
 	const folders = new FolderRoles(app as never, () => settings);
-	const index = new VaultIndexService(app as never, { settings, propWhitelist: propWhitelist(settings) });
+	const index = new VaultIndexService(app as never, { settings, propWhitelist: propWhitelist(settings), ...(opts.indexDebounceMs === undefined ? {} : { debounceMs: opts.indexDebounceMs }) });
 	index.load();
 	const templates = new TemplateStore({ app: app as never, folders, kinds: registry, settings: () => settings, manifest: () => data.templates, save: async () => {}, pluginVersion: "1.0.0", yaml: yamlPort });
 	const clock = manualClock();
