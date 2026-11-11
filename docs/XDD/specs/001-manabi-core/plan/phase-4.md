@@ -88,6 +88,6 @@ Delivers the Obsidian-side services that read, create and edit notes and templat
   4. Validate: mock integration tests (write counter on FakeVault)
   5. Success: `[ref: PRD/AC-1.1]` `[ref: PRD/AC-1.2]` `[ref: PRD/AC-1.3]` `[ref: PRD/AC-1.4]` `[ref: PRD/AC-1.5]` `[ref: PRD/AC-1.6]` `[ref: PRD/AC-1.7]`
 
-- [ ] **T4.8 Phase Validation** `[activity: validate]`
+- [x] **T4.8 Phase Validation** `[activity: validate]`
 
   - Run all Phase 4 tests; services/adapters coverage ≥ 80 / 70; perf test: one incremental note update (index upsert + linker trie patch combined) < 5 ms `[ref: SDD/Quality Requirements/Performance]`; guard test confirms `app.plugins` only in PluginShim; register all eight kinds in `KIND_FACTORIES` (`src/kinds/registry.ts`) with a test that every schema kind id is registered and builds for default settings. Commit.
