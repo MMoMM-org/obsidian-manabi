@@ -14,6 +14,7 @@ import { KIND_IDS } from "../core/schema";
 import type { FolderRole } from "../core/settings";
 import { errorText, pathKey } from "../core/text";
 import type { ContextNote, KindId, TemplateId, Value } from "../core/types";
+import { NOTE_FOLDER_FIELD } from "../kinds/note";
 import type { FolderRoles } from "../services/FolderRoles";
 import { TEMPLATE_IDS } from "../services/TemplateCatalogue";
 import type { TemplateStore } from "../services/TemplateStore";
@@ -94,11 +95,25 @@ function createForm(deps: CommandDeps, kind: KindId, prefill?: Record<string, Va
 	launch(deps.forms, { mode: "create", kind, context: activeContext(deps, kind), ...(prefill === undefined ? {} : { prefill }) });
 }
 
-/** The type picker; the chosen type opens its create form without context (ribbon, folder menu, side panel). */
-export function openTypePicker(deps: CommandDeps, preselect?: KindId): void {
+/**
+ * The type picker; the chosen type opens its create form without context
+ * (ribbon, folder menu, side panel). From the folder menu, `folder` fills the
+ * chosen type's folder field when it has one (note: PRD AC-5.4).
+ */
+export function openTypePicker(deps: CommandDeps, preselect?: KindId, folder?: string): void {
 	const { app, settings } = deps.forms;
-	const onChoose = (kind: KindId): void => launch(deps.forms, { mode: "create", kind, context: null });
+	const onChoose = (kind: KindId): void => {
+		const prefill = folderPrefill(deps, kind, folder);
+		launch(deps.forms, { mode: "create", kind, context: null, ...(prefill === null ? {} : { prefill }) });
+	};
 	new TypePicker(app, { settings: settings(), onChoose, ...(preselect === undefined ? {} : { preselect }) }).open();
+}
+
+function folderPrefill(deps: CommandDeps, kindId: KindId, folder: string | undefined): Record<string, Value> | null {
+	if (folder === undefined) return null;
+	const kind = deps.forms.kinds.get(kindId, deps.forms.settings());
+	const hasField = kind?.fields.some((f) => f.id === NOTE_FOLDER_FIELD) ?? false;
+	return hasField ? { [NOTE_FOLDER_FIELD]: folder } : null;
 }
 
 function addSentenceFromEditor(deps: CommandDeps, editor: Editor, file: TFile | null): void {
@@ -225,7 +240,7 @@ export function registerMenus(plugin: MenuHost, deps: CommandDeps): void {
 		workspace.on("file-menu", (menu, file) => {
 			if (!(file instanceof TFolder)) return;
 			const preselect = preselectFor(deps, file);
-			menu.addItem((item) => item.setTitle(FOLDER_ITEM).setIcon(ICON).onClick(() => openTypePicker(deps, preselect)));
+			menu.addItem((item) => item.setTitle(FOLDER_ITEM).setIcon(ICON).onClick(() => openTypePicker(deps, preselect, file.path)));
 		}),
 	);
 	plugin.registerEvent(

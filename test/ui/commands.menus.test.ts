@@ -48,6 +48,30 @@ describe("folder menu (AC-2.11)", () => {
 		expect(pickerRows()).toHaveLength(8);
 	});
 
+	it("AC-5.4 a sub-folder of the notes folder fills the note's folder field; creating saves there with the sub-folder tag", async () => {
+		const env = await commandEnv({ files: { "Notes/Ideas/x.md": "" } });
+		env.fileMenu("Notes/Ideas")._click(HERE);
+		await settle();
+		await choose("Note");
+		expect(targets(env)).toEqual([{ mode: "create", kind: "note", context: null, prefill: { folder: "Notes/Ideas" } }]);
+		const h = env.h(env.forms()[0]!);
+		expect(h.query(".mnb-readonly")?.textContent).toBe("Notes/Ideas");
+		h.type(h.getByLabel("Title") as HTMLInputElement, "Counting");
+		h.click(h.query<HTMLButtonElement>(".mnb-form-actions .mod-cta")!);
+		await settle(8);
+		const created = env.app.vault.getFileByPath("Notes/Ideas/Counting.md");
+		expect(created).not.toBeNull();
+		expect(await env.app.vault.read(created!)).toMatch(/manabi\/note\/ideas/);
+	});
+
+	it("a type without a folder field gets no folder prefill", async () => {
+		const env = await commandEnv({ files: { "Notes/Ideas/x.md": "" } });
+		env.fileMenu("Notes/Ideas")._click(HERE);
+		await settle();
+		await choose("Vocab");
+		expect(targets(env)).toEqual([{ mode: "create", kind: "vocab", context: null }]);
+	});
+
 	it("files get no menu item", async () => {
 		const env = await commandEnv({ files });
 		expect(env.fileMenu("Elsewhere/c.md").items.map((i) => i.title)).not.toContain(HERE);
