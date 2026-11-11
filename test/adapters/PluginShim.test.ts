@@ -93,3 +93,35 @@ describe("isVirtualLinkerEnabled", () => {
 		expect(isVirtualLinkerEnabled(shimOf(makeApp()))).toBe(false);
 	});
 });
+
+describe("PluginShim.openPluginSettings", () => {
+	it("opens the settings window on the plugin's tab", () => {
+		const app = makeApp();
+		const shim = shimOf(app);
+
+		expect(shim.canOpenPluginSettings()).toBe(true);
+		expect(shim.openPluginSettings("virtual-linker")).toBe(true);
+		expect(app.setting._opened).toEqual({ open: true, tabId: "virtual-linker" });
+	});
+
+	it.each([
+		["no settings registry", (app: Record<string, unknown>) => delete app["setting"]],
+		["no openTabById", (app: Record<string, unknown>) => (app["setting"] = { open: () => undefined })],
+		["a registry that is not an object", (app: Record<string, unknown>) => (app["setting"] = 3)],
+	])("is unavailable with %s", (_label, damage) => {
+		const app = makeApp() as unknown as Record<string, unknown>;
+		damage(app);
+		const shim = shimOf(app);
+
+		expect(shim.canOpenPluginSettings()).toBe(false);
+		expect(shim.openPluginSettings("virtual-linker")).toBe(false);
+	});
+
+	it("reports false when opening throws", () => {
+		const app = makeApp();
+		app.setting.openTabById = () => {
+			throw new Error("boom");
+		};
+		expect(shimOf(app).openPluginSettings("virtual-linker")).toBe(false);
+	});
+});
