@@ -651,6 +651,90 @@ export function closeSettingsSnippet(): string {
 	return true;`);
 }
 
+/** Properties the settings layout probe reports from matching rules. */
+export const LAYOUT_PROPS = ["max-width", "width", "margin", "margin-left", "margin-right", "padding", "padding-left", "padding-right"] as const;
+
+export interface LayoutRule {
+	selector: string;
+	/** The {@link LAYOUT_PROPS} the rule sets. */
+	props: Record<string, string>;
+	/** Stylesheet href, else its owner node (`style#id`, `link[…]`), else "inline"; with the enclosing @media/@supports. */
+	source: string;
+}
+
+export interface LayoutElement {
+	role: "content" | "first child" | "first row";
+	el: string;
+	left: number;
+	width: number;
+	maxWidth: string;
+	marginLeft: string;
+	paddingLeft: string;
+	/** Rules in the window's stylesheets that match the element and set one of {@link LAYOUT_PROPS} (at most 40). */
+	rules: LayoutRule[];
+}
+
+export interface SettingsLayout {
+	/** The active settings tab's name. */
+	tab: string;
+	elements: LayoutElement[];
+	/** Stylesheets whose rules could not be read (cross-origin). */
+	unreadable: string[];
+}
+
+/**
+ * Where the open settings put their content column and why (to tell
+ * Obsidian's own layout from Manabi's styles): for `.vertical-tab-content`,
+ * its first child and its first `.setting-item`, the box, the computed
+ * max-width / margin-left / padding-left, and the stylesheet rules that set
+ * width, margins or padding on them, with their source.
+ */
+export function settingsLayoutSnippet(): string {
+	return sync(`const root = __settingsRoot();
+	if (!root) return { tab: "", elements: [], unreadable: [] };
+	const doc = root.ownerDocument;
+	const view = doc.defaultView || window;
+	const PROPS = ${lit(LAYOUT_PROPS)};
+	const sourceOf = (sheet) => {
+		if (sheet.href) return sheet.href;
+		const n = sheet.ownerNode || [...doc.querySelectorAll("style, link")].find((x) => x.sheet === sheet);
+		if (!n || !n.tagName) return "inline";
+		if (n.id) return n.tagName.toLowerCase() + "#" + n.id;
+		const attrs = [...n.attributes].map((a) => a.name + "=" + a.value).join(" ");
+		return n.tagName.toLowerCase() + (attrs ? "[" + attrs + "]" : "");
+	};
+	const unreadable = [];
+	const rules = [];
+	const collect = (list, source, group) => {
+		for (const r of list) {
+			if (r.selectorText !== undefined) rules.push({ rule: r, source: group ? source + " (" + group + ")" : source });
+			else if (r.cssRules) collect(r.cssRules, source, r.media ? "@media " + r.media.mediaText : r.conditionText ? "@supports " + r.conditionText : group);
+		}
+	};
+	for (const sheet of [...doc.styleSheets]) {
+		let list = null;
+		try { list = sheet.cssRules; } catch (e) { list = null; }
+		if (list) collect(list, sourceOf(sheet), "");
+		else unreadable.push(sourceOf(sheet));
+	}
+	const matching = (el) => rules
+		.filter(({ rule }) => { try { return el.matches(rule.selectorText); } catch (e) { return false; } })
+		.map(({ rule, source }) => ({ selector: rule.selectorText, props: Object.fromEntries(PROPS.map((p) => [p, rule.style.getPropertyValue(p)]).filter(([, v]) => v !== "")), source }))
+		.filter((r) => Object.keys(r.props).length > 0)
+		.slice(0, 40);
+	const describe = (role, el) => {
+		const box = el.getBoundingClientRect();
+		let cs = null;
+		try { cs = view.getComputedStyle(el); } catch (e) { cs = null; }
+		const get = (p) => (cs ? cs[p] : "");
+		return { role, el: __name(el), left: Math.round(box.left), width: Math.round(box.width), maxWidth: get("maxWidth"), marginLeft: get("marginLeft"), paddingLeft: get("paddingLeft"), rules: matching(el) };
+	};
+	const content = root.matches(".vertical-tab-content") ? root : root.querySelector(".vertical-tab-content");
+	const nav = root.querySelector(".vertical-tab-nav-item.is-active");
+	const parts = content ? [["content", content], ["first child", content.firstElementChild], ["first row", content.querySelector(".setting-item")]] : [];
+	return { tab: __text(nav), elements: parts.filter(([, el]) => el).map(([role, el]) => describe(role, el)), unreadable };`);
+}
+
 /**
  * Everything that tells where Obsidian put its settings window (for a failed
  * open): the settings object's keys and flags, its elements, the main

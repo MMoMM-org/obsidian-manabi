@@ -48,6 +48,8 @@ import {
 	SETTINGS_ROOT,
 	closeSettingsSnippet,
 	settingsProbeSnippet,
+	settingsLayoutSnippet,
+	type SettingsLayout,
 	modKeydownSnippet,
 	activateSearchResultSnippet,
 	searchKeySnippet,
@@ -842,5 +844,44 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 
 	it("waits two animation frames", async () => {
 		await expect(run<Promise<boolean>>(twoFramesSnippet())).resolves.toBe(true);
+	});
+});
+
+describe("settingsLayoutSnippet", () => {
+	const STYLE = `.vertical-tab-content { max-width: 700px; margin-left: auto; margin-right: auto; padding-left: 12px }
+	@media (min-width: 1px) { .vertical-tab-content .setting-item { padding-left: 4px } }
+	.unrelated { max-width: 1px }
+	.vertical-tab-content { color: red }`;
+
+	function settings(): HTMLElement {
+		const root = html(`<style id="obsidian-app-css">${STYLE}</style><div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-nav-item is-active">Manabi</div><div class="vertical-tab-content"><div class="mnb-settings"><div class="setting-item"><div class="setting-item-name">Tag root</div></div></div></div></div></div>`);
+		g.app = { workspace: {}, setting: { containerEl: root.querySelector(".modal-container") } };
+		return root;
+	}
+
+	it("reports the content column and its first row: box, computed spacing and the rules that set it, with their stylesheet", () => {
+		const root = settings();
+		const content = root.querySelector(".vertical-tab-content");
+		if (content) content.getBoundingClientRect = () => ({ left: 735, width: 700, top: 0, bottom: 0, right: 1435, height: 0, x: 735, y: 0, toJSON: () => ({}) });
+		const layout = run<SettingsLayout>(settingsLayoutSnippet());
+		expect(layout.tab).toBe("Manabi");
+		expect(layout.elements.map((e) => e.role)).toEqual(["content", "first child", "first row"]);
+		const [col, child, row] = layout.elements;
+		expect(col).toMatchObject({ el: "div.vertical-tab-content", left: 735, width: 700, maxWidth: "700px", paddingLeft: "12px" });
+		expect(col?.rules).toEqual([{ selector: ".vertical-tab-content", props: { "max-width": "700px", "margin-left": "auto", "margin-right": "auto", "padding-left": "12px" }, source: "style#obsidian-app-css" }]);
+		expect(child?.el).toBe("div.mnb-settings");
+		expect(row?.rules).toEqual([{ selector: ".vertical-tab-content .setting-item", props: { "padding-left": "4px" }, source: "style#obsidian-app-css (@media (min-width: 1px))" }]);
+	});
+
+	it("tells a stylesheet whose rules cannot be read, and reports no settings", () => {
+		settings();
+		const sheet = document.styleSheets[0];
+		if (sheet) Object.defineProperty(sheet, "cssRules", { get: () => { throw new Error("SecurityError"); } });
+		const layout = run<SettingsLayout>(settingsLayoutSnippet());
+		expect(layout.unreadable).toEqual(["style#obsidian-app-css"]);
+		expect(layout.elements[0]?.rules).toEqual([]);
+		document.body.innerHTML = "";
+		g.app = { workspace: {} };
+		expect(run<SettingsLayout>(settingsLayoutSnippet())).toEqual({ tab: "", elements: [], unreadable: [] });
 	});
 });

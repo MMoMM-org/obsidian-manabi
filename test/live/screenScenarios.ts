@@ -16,7 +16,7 @@ import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
 import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
-import { SETTINGS_ROOT, lit } from "./page";
+import { SETTINGS_ROOT, lit, settingsLayoutSnippet, type SettingsLayout } from "./page";
 
 /** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
 export const TYPE_PICKER_PLACEHOLDER = "Type to filter\u2026";
@@ -84,8 +84,34 @@ async function sidePanel(ui: Driver, notePath: string): Promise<void> {
 	await new Promise((r) => setTimeout(r, 500));
 }
 
+let settingsLayoutLogged = false;
+
+/**
+ * Once per run: logs where the settings put their content column and which
+ * stylesheet rules do it, for Manabi's tab and Obsidian's first core tab
+ * (General), to tell Obsidian's layout from Manabi's styles. Diagnostic
+ * only: a failure is logged, the scenario goes on at Manabi's tab.
+ */
+async function logSettingsLayout(ui: Driver): Promise<void> {
+	if (settingsLayoutLogged) return;
+	settingsLayoutLogged = true;
+	try {
+		const manabi = await ui.eval<SettingsLayout>(settingsLayoutSnippet());
+		const coreTab = await ui.eval<string>(`(() => { const tabs = app.setting.settingTabs || []; const id = tabs[0] ? tabs[0].id : "about"; app.setting.openTabById(id); return id; })()`);
+		await new Promise((r) => setTimeout(r, 500));
+		const general = await ui.eval<SettingsLayout>(settingsLayoutSnippet());
+		console.log(`[live] SETTINGS-LAYOUT ${JSON.stringify({ manabi, core: { id: coreTab, ...general } })}`);
+	} catch (e) {
+		console.warn(`[live] SETTINGS-LAYOUT failed: ${e instanceof Error ? e.message : String(e)}`);
+	} finally {
+		await ui.eval(`(() => { app.setting.openTabById("manabi"); return true; })()`).catch(() => undefined);
+		await ui.untilTrue(`(${SETTINGS_ROOT})?.querySelector(".setting-item") != null`, "Manabi's settings rows again").catch(() => undefined);
+	}
+}
+
 async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
 	await ui.openSettings("manabi");
+	await logSettingsLayout(ui);
 	if (rowName === undefined) return;
 	await ui.eval(`(() => {
 		const re = new RegExp(${lit(rowName.source)}, ${lit(rowName.flags)});
