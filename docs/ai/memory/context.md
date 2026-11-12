@@ -16,6 +16,7 @@
 6. Publish — ask the user before each outward step (making the repo public, the release, the obsidian-releases PR). Re-check that plugin id `manabi` is still free.
 
 ## Open items
+- Before submission (docs/submission-checklist.md): user confirms `fundingUrl` accepts donations; read `process.versions.chrome` on Obsidian 1.15.0 in the next live run and align `browserslist` (now `chrome 114`); delete `scripts/api-inspect.template.mjs`; the community developer scorecard (≥ 90, no failures) is only measurable at submission (T7.7 / user).
 - T7.1 wiring done. Settings changes: `saveSettings()` → `ribbon.sync()` + `services.settingsChanged(false)` (home `onInitStateChange` when `initState` changed; `linker.reconfigure()` only when `linker`/`folders` changed); `onExternalSettingsChange` re-migrates and always reconfigures. A runtime Virtual Linker toggle is still only seen on the next linker/folders save, external change or reload. First run is skipped while data is read-only (newer schema).
 - Guide link (home welcome) = bare repo URL `https://github.com/MMoMM-org/obsidian-manabi` (already allowlisted); unverifiable while the repo is private — check at publish.
 - tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
