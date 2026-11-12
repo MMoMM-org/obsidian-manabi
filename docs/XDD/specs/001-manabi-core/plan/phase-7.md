@@ -48,7 +48,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   4. Validate: `npm run test:live` runs the self-test locally
   5. Success: real-Obsidian checks are automatable `[ref: SDD/ADR-14]`
 
-- [ ] **T7.3 Live end-to-end tests** `[activity: test-strategy]`
+- [x] **T7.3 Live end-to-end tests** `[activity: test-strategy]`
 
   1. Prime: `[ref: research.md/§6.3 Live test list]`; `[ref: PRD/Feature 2, 10, 17, 18]`
   2. Test: fresh vault shows the setup dialog once with no writes; init + idempotent re-run; vocab with kanji created through the real form (frontmatter, tags, `linker-include`, kanji companion); form tab survives opening other notes; edit conflict via external write; linker decorations in Live Preview and Reading view, not in code/links/properties/cursor line, hover preview and click open; folder rename with link update; view refresh after another note changes; NFD folder on disk found; settings search finds Manabi settings; `emulateMobile(true)` form layout; IME via CDP `Input.imeSetComposition` + Enter does not submit

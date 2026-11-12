@@ -1,6 +1,7 @@
 # Context Memory
 
-## Current focus (2026-11-11)
+## Current focus (2026-11-12)
+- T7.3 live tests complete (host run 12: 178 passed; screenshots + syntax-node dump verified). Phase 7 open: T7.4 perf run (only on the user's go), T7.5 manual device checklist (AC-18.1/18.3/18.4), T7.7 phase validation (flip `STRICT_BY_DEFAULT` once 113/113).
 - Phase 5 (UI) and Phase 6 (linker) complete on `feat/001-manabi-core`; Phase 7: T7.1 wiring done (`src/composition.ts` builds the service graph, `src/main.ts` is lifecycle glue); next T7.2 live harness.
 - T7.6 (2026-11-12, branch `task/T7.6`): strict traceability checks, CI coverage/guard/traceability steps, README, `docs/configuration.md`. Traceability 109/113 in report mode (open: AC-17.5 live, AC-18.1/18.3/18.4 manual rows). T7.7 flips `STRICT_BY_DEFAULT` and the CI env once 113/113.
 - Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 15 ADRs confirmed.
