@@ -63,6 +63,8 @@ node scripts/fetch-obsidian-asar.mjs latest   # resolves the latest public versi
 
 The script downloads `obsidian-<x.y.z>.asar.gz` from the [obsidian-releases GitHub releases](https://github.com/obsidianmd/obsidian-releases/releases) and unpacks it into `.obsidian-cache/`, which is gitignored. It prints only the path on stdout and reuses a cached file without downloading again. `latest` is read from that repo's `desktop-releases.json`.
 
+Trust rests on TLS and the obsidianmd/obsidian-releases repo. Obsidian publishes no hash for older app versions, so the script checks none. It checks every redirect hop before following it: https only, and only to the GitHub hosts `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` and `raw.githubusercontent.com`. It gives up after a timeout (30 s for the JSON, 10 min for the asar) or past a size cap (1 MB of JSON, 500 MB compressed, 1 GB unpacked). A partial file is always removed.
+
 The harness copies the asar into the temporary profile under its own name, `obsidian-<x.y.z>.asar`. That is the name Obsidian's loader looks for in its user data folder, so the installer runs that version instead of its bundled one. This is the same approach wdio-obsidian-service uses. App updates stay off (`updateDisabled`), so the version cannot change during a run. Your real profile is never read or written.
 
 **There is no public 1.13.1.** No 1.13.1 release exists on GitHub (it was an insider build). The oldest public version at or above `minAppVersion` is **1.13.4**, so use it as the minimum-version run.
