@@ -6,8 +6,10 @@
  * setup, each with the reason. test/live-unit/mockups.test.ts checks that
  * both lists together cover the registry exactly.
  *
- * A scenario leaves Obsidian showing the state and may return a cleanup that
- * undoes its vault or settings changes, so the next device pass starts the same.
+ * A scenario leaves Obsidian showing the state. Each change to the vault,
+ * the settings or Obsidian itself registers its undo (`ui.onCleanup`) as soon
+ * as it is made; the runner drains them after the capture even when the
+ * scenario failed half-way (test/live/cleanups.ts), so later scenarios start clean.
  */
 
 import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
@@ -16,8 +18,8 @@ import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
 import { lit } from "./page";
 
-export type Cleanup = () => Promise<void>;
-export type Scenario = (ui: Driver) => Promise<Cleanup | void>;
+/** Brings Obsidian into one mockup state; every change it makes registers its undo with `ui.onCleanup` right away. */
+export type Scenario = (ui: Driver) => Promise<void>;
 
 // ── Screenshot vault ──────────────────────────────────────────────────
 
@@ -103,34 +105,41 @@ async function selectLine(ui: Driver, line: number): Promise<void> {
 const BROKEN_TEMPLATE = "---\ntags: [unclosed\n---\n# {{title}}\n";
 const PLACEHOLDER_TEMPLATE = "---\ntags: []\n---\n{{meaning_fr}}\n\n```manabi-vocab\n```\n";
 
-async function removeCreated(ui: Driver, paths: string[]): Promise<void> {
-	for (const p of paths) await ui.vaultRemove(p);
+/** Removes the notes on cleanup (whether or not the scenario got to create them). */
+function removeOnCleanup(ui: Driver, paths: string[]): void {
+	ui.onCleanup(async () => {
+		for (const p of paths) await ui.vaultRemove(p);
+	});
+}
+
+/** Sets a value through the plugin now and registers `undo` (same form: `p` = the plugin) first. */
+async function withPluginUndone(ui: Driver, change: string, undo: string): Promise<void> {
+	ui.onCleanup(() => ui.withPlugin(undo));
+	await ui.withPlugin(change);
 }
 
 /**
  * Marks a plugin as enabled for Manabi's PluginShim (`enabledPlugins`) and,
  * with `plugin`, puts a stand-in object under `app.plugins.plugins[id]` (a
- * JS expression); the cleanup removes both. Nothing is installed on disk.
+ * JS expression). The undo is registered first and removes both. Nothing is
+ * installed on disk.
  */
-async function stubPlugin(ui: Driver, id: string, plugin: string | null = null): Promise<Cleanup> {
+async function stubPlugin(ui: Driver, id: string, plugin: string | null = null): Promise<void> {
+	ui.onCleanup(async () => {
+		await ui.eval(`(() => { app.plugins.enabledPlugins.delete(${lit(id)}); if (${lit(plugin !== null)}) delete app.plugins.plugins[${lit(id)}]; return true; })()`);
+	});
 	await ui.eval(`(() => {
 		app.plugins.enabledPlugins.add(${lit(id)});
 		if (${lit(plugin !== null)}) app.plugins.plugins[${lit(id)}] = ${plugin ?? "null"};
 		return true;
 	})()`);
-	return async () => {
-		await ui.eval(`(() => { app.plugins.enabledPlugins.delete(${lit(id)}); if (${lit(plugin !== null)}) delete app.plugins.plugins[${lit(id)}]; return true; })()`);
-	};
 }
 
-/** Virtual Linker counts as enabled (AC-10.6); the linker is rebuilt for it, and again by the cleanup. */
-async function virtualLinkerOn(ui: Driver): Promise<Cleanup> {
-	const remove = await stubPlugin(ui, VIRTUAL_LINKER_ID);
+/** Virtual Linker counts as enabled (AC-10.6) and the linker is rebuilt for it; the undo resets the linker setting and rebuilds again. */
+async function virtualLinkerOn(ui: Driver): Promise<void> {
+	ui.onCleanup(() => ui.withPlugin(`p.settings.linker.enabled = null; await p.services.linker.reconfigure()`));
+	await stubPlugin(ui, VIRTUAL_LINKER_ID);
 	await ui.eval(`app.plugins.plugins.manabi.services.linker.reconfigure().then(() => true)`);
-	return async () => {
-		await remove();
-		await ui.withPlugin(`p.settings.linker.enabled = null; await p.services.linker.reconfigure()`);
-	};
 }
 
 /** A Translate stand-in whose `translate` never answers (`pending`) or rejects (`failing`), as `plugins.translate.api` (TranslateAdapter). */
@@ -142,33 +151,54 @@ function translateStub(mode: "pending" | "failing"): string {
 /**
  * Makes the template `id` look written by an older plugin version: the vault
  * file is the bundled default plus a line, recorded as written (`writtenHash`);
- * `edited` adds a user line on top, so it counts as modified. Returns the cleanup.
+ * `edited` adds a user line on top, so it counts as modified. Both changes
+ * register their undo before they are made.
  */
-async function olderTemplate(ui: Driver, id: string, edited: boolean): Promise<Cleanup> {
+async function olderTemplate(ui: Driver, id: string, edited: boolean): Promise<void> {
 	const bundled = await ui.eval<string>(`app.plugins.plugins.manabi.services.templates.bundledText(${lit(id)})`);
 	const older = `${bundled.replace(/\n?$/, "\n")}Older default line.\n`;
-	const restoreFile = await ui.vaultSwap(`${LIVE_FOLDERS.templates}/${id}.md`, edited ? `${older}My own line.\n` : older);
 	const before = await ui.eval<string>(`JSON.stringify(app.plugins.plugins.manabi.data.templates)`);
+	ui.onCleanup(() => ui.withPlugin(`p.data.templates = JSON.parse(${lit(before)})`));
+	await ui.vaultSwap(`${LIVE_FOLDERS.templates}/${id}.md`, edited ? `${older}My own line.\n` : older);
 	const hash = await hashTemplate(older);
 	await ui.withPlugin(`p.data.templates.entries[${lit(id)}] = { writtenHash: ${lit(hash)}, skippedHashes: [] }; p.data.templates.lastNotifiedVersion = ""`);
-	return async () => {
-		await restoreFile();
-		await ui.withPlugin(`p.data.templates = JSON.parse(${lit(before)})`);
-	};
 }
 
-/** Replaces `app.vault.create` (fails from the `failFrom`-th call on) and `fileManager.trashFile` (always fails) until the cleanup. */
-async function failingWrites(ui: Driver, failFrom: number): Promise<Cleanup> {
+/**
+ * Replaces `app.vault.create` (fails from the `failFrom`-th call on) and
+ * `fileManager.trashFile` (always fails). The undo is registered first; it
+ * restores each method as it was: the own property back, or deleted when
+ * the method came from the prototype.
+ */
+async function failingWrites(ui: Driver, failFrom: number): Promise<void> {
+	ui.onCleanup(async () => {
+		await ui.eval(`(() => {
+			const w = window.__mnbWrites;
+			if (!w) return true;
+			for (const [target, name, saved] of [[app.vault, "create", w.create], [app.fileManager, "trashFile", w.trash]]) {
+				if (saved.own) target[name] = saved.fn; else delete target[name];
+			}
+			delete window.__mnbWrites;
+			return true;
+		})()`);
+	});
 	await ui.eval(`(() => {
 		const vault = app.vault, fm = app.fileManager;
-		window.__mnbWrites = { create: vault.create, trash: fm.trashFile, calls: 0 };
-		vault.create = function (...args) { window.__mnbWrites.calls++; if (window.__mnbWrites.calls >= ${lit(failFrom)}) return Promise.reject(new Error("disk full (simulated)")); return window.__mnbWrites.create.apply(this, args); };
+		const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+		window.__mnbWrites = { create: { own: own(vault, "create"), fn: vault.create }, trash: { own: own(fm, "trashFile"), fn: fm.trashFile }, calls: 0 };
+		const create = vault.create;
+		vault.create = function (...args) { window.__mnbWrites.calls++; if (window.__mnbWrites.calls >= ${lit(failFrom)}) return Promise.reject(new Error("disk full (simulated)")); return create.apply(this, args); };
 		fm.trashFile = () => Promise.reject(new Error("file in use (simulated)"));
 		return true;
 	})()`);
-	return async () => {
-		await ui.eval(`(() => { const w = window.__mnbWrites; if (w) { app.vault.create = w.create; app.fileManager.trashFile = w.trash; delete window.__mnbWrites; } return true; })()`);
-	};
+}
+
+/** The vocab form for 食べる with the kanji companion ticked, then Create; the undo removes both notes. */
+async function createTaberu(ui: Driver): Promise<void> {
+	removeOnCleanup(ui, [`${LIVE_FOLDERS.vocab}/食べる.md`, `${LIVE_FOLDERS.kanji}/食.md`]);
+	await form(ui, "new-vocab", [["type", "verb"], ["title", "食べる"], ["reading", "たべる"]]);
+	await ui.setCheck("Create kanji note 食", true);
+	await ui.click("form", "Create");
 }
 
 // ── Scenarios ─────────────────────────────────────────────────────────
@@ -180,42 +210,36 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"vocab:ime": async (ui) => {
 		await form(ui, "new-vocab");
 		await ui.eval(`(() => { const i = document.querySelector('.workspace-leaf.mod-active .mnb-row[data-field="title"] input'); i?.focus(); return !!i; })()`);
+		ui.onCleanup(async () => void (await ui.cdp.insertText("")));
 		await ui.cdp.imeSetComposition("たべ");
-		return async () => void (await ui.cdp.insertText(""));
 	},
 	"vocab:edited": (ui) => form(ui, "new-vocab", [["title", "たべもの"], ["romaji", "tabemono (food)"]]),
 	"vocab:duplicate": (ui) => form(ui, "new-vocab", [["title", "学生"], ["reading", "がくせい"]]),
 	"vocab:invalid": (ui) => form(ui, "new-vocab", [["title", "食べる/飲む?"]]),
 	"vocab:pending": async (ui) => {
-		const remove = await stubPlugin(ui, "translate", translateStub("pending"));
+		await stubPlugin(ui, "translate", translateStub("pending"));
 		await form(ui, "new-vocab", [["title", "ねこ"]]);
 		await new Promise((r) => setTimeout(r, 1_000));
-		return remove;
 	},
 	"vocab:unavailable": async (ui) => {
-		const remove = await stubPlugin(ui, "translate", translateStub("failing"));
+		await stubPlugin(ui, "translate", translateStub("failing"));
 		await form(ui, "new-vocab", [["title", "ねこ"]]);
 		await ui.untilForm((f) => JSON.stringify(f.fields).includes("Translation unavailable"), "the translation-unavailable hint");
-		return remove;
 	},
 	"vocab:failed": async (ui) => {
+		ui.onCleanup(() => ui.eval(`app.vault.adapter.remove("Blocked").then(() => true, () => true)`).then(() => undefined));
 		await ui.eval(`app.vault.adapter.write("Blocked", "a file where the vocab folder should be").then(() => true)`);
 		await ui.untilTrue(`app.vault.getAbstractFileByPath("Blocked") !== null`, "the blocking file in the vault");
-		await ui.withPlugin(`p.settings.folders.vocab = "Blocked"`);
+		await withPluginUndone(ui, `p.settings.folders.vocab = "Blocked"`, `p.settings.folders.vocab = ${lit(LIVE_FOLDERS.vocab)}`);
 		await form(ui, "new-vocab", [["title", "のみもの"]]);
 		await ui.click("form", "Create");
 		await ui.untilForm((f) => f.banners.some((b) => b.text.includes("blocks the folder")), "the blocked-folder banner");
-		return async () => {
-			await ui.withPlugin(`p.settings.folders.vocab = ${lit(LIVE_FOLDERS.vocab)}`);
-			await ui.eval(`app.vault.adapter.remove("Blocked").then(() => true)`);
-		};
 	},
 	"vocab:template": async (ui) => {
-		const restore = await ui.vaultSwap(`${LIVE_FOLDERS.templates}/vocab.md`, BROKEN_TEMPLATE);
+		await ui.vaultSwap(`${LIVE_FOLDERS.templates}/vocab.md`, BROKEN_TEMPLATE);
 		await form(ui, "new-vocab", [["title", "のみもの"]]);
 		await ui.click("form", "Create");
 		await ui.untilForm((f) => f.banners.length > 0, "the template error banner");
-		return restore;
 	},
 
 	"edit:verb": (ui) => editOf(ui, KAKU[0]),
@@ -226,7 +250,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.untilForm((f) => f.banners.some((b) => b.buttons.includes("Keep forms")), "the keep-forms question");
 	},
 	"edit:conflict": async (ui) => {
-		const original = await ui.vaultPut(KAKU[0], KAKU[1]);
+		await ui.vaultSwap(KAKU[0], KAKU[1]);
 		await editOf(ui, KAKU[0]);
 		await ui.setField("meaning_en", "to write (edited in the form)");
 		await ui.vaultPut(KAKU[0], KAKU[1].replace("meaning_en: to write", "meaning_en: to write (changed meanwhile)"));
@@ -234,7 +258,6 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.eval(`(() => { app.workspace.setActiveLeaf(app.workspace.getLeavesOfType("manabi-form")[0], { focus: true }); return true; })()`);
 		await ui.click("form", "Save");
 		await ui.untilForm((f) => f.banners.some((b) => b.buttons.includes("Overwrite")), "the conflict banner");
-		return async () => void (await ui.vaultPut(KAKU[0], original ?? KAKU[1]));
 	},
 	"edit:rename": async (ui) => {
 		await editOf(ui, KAKU[0]);
@@ -287,9 +310,8 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 	"vnote:normal": (ui) => viewNote(ui, KAKU[0]),
 	"vnote:romajioff": async (ui) => {
-		await ui.withPlugin(`p.settings.romaji.enabled = false`);
+		await withPluginUndone(ui, `p.settings.romaji.enabled = false`, `p.settings.romaji.enabled = true`);
 		await viewNote(ui, KAKU[0]);
-		return () => ui.withPlugin(`p.settings.romaji.enabled = true`);
 	},
 	"vnote:empty": (ui) => viewNote(ui, IKU[0]),
 	"vnote:error": (ui) => viewNote(ui, BROKEN[0]),
@@ -304,20 +326,19 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"home:filled": (ui) => viewNote(ui, HOME[0]),
 	"home:welcome": async (ui) => {
 		// The index reads the tag root once at load: under another root no note is a Manabi note.
+		ui.onCleanup(async () => {
+			await ui.withPlugin(`p.settings.tagRoot = "manabi"`);
+			await ui.reloadPlugin();
+			await ui.indexReady();
+		});
 		await ui.withPlugin(`p.settings.tagRoot = "nothing-here"`);
 		await ui.reloadPlugin();
 		await ui.indexReady();
 		await viewNote(ui, HOME[0]);
-		return async () => {
-			await ui.withPlugin(`p.settings.tagRoot = "manabi"`);
-			await ui.reloadPlugin();
-			await ui.indexReady();
-		};
 	},
 	"home:uninit": async (ui) => {
-		await ui.withPlugin(`p.data.initState = "dismissed"`);
+		await withPluginUndone(ui, `p.data.initState = "dismissed"`, `p.data.initState = "done"`);
 		await viewNote(ui, HOME[0]);
-		return () => ui.withPlugin(`p.data.initState = "done"`);
 	},
 
 	"linker:normal": async (ui) => {
@@ -327,17 +348,15 @@ export const SCENARIOS: Record<string, Scenario> = {
 	},
 	"linker:hover": async (ui) => {
 		await SCENARIOS["linker:normal"]?.(ui);
+		ui.onCleanup(() => ui.mouseAway());
 		await ui.hover(".workspace-leaf.mod-active .cm-content a.mnb-auto-link", MOD);
 		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the hover preview", 4_000);
 		await new Promise((r) => setTimeout(r, 600));
-		return () => ui.mouseAway();
 	},
-
 	"linker:vlinker": async (ui) => {
-		const off = await virtualLinkerOn(ui);
+		await virtualLinkerOn(ui);
 		await ui.open(SAMPLE[0], "live");
 		await new Promise((r) => setTimeout(r, 800));
-		return off;
 	},
 
 	"panel:chapter": (ui) => sidePanel(ui, CHAPTER_1[0]),
@@ -347,15 +366,13 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"settings:general": (ui) => settingsAt(ui),
 	"settings:notranslate": (ui) => settingsAt(ui, /translat/i),
 	"settings:vlinker": async (ui) => {
-		const off = await virtualLinkerOn(ui);
+		await virtualLinkerOn(ui);
 		await settingsAt(ui, /^Automatic links$/);
-		return off;
 	},
 	"settings:vlinker-on": async (ui) => {
-		const off = await virtualLinkerOn(ui);
+		await virtualLinkerOn(ui);
 		await ui.withPlugin(`p.settings.linker.enabled = true`);
 		await settingsAt(ui, /^Automatic links$/);
-		return off;
 	},
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:templates": async (ui) => {
@@ -387,65 +404,51 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.click("modal", preview.buttons.at(-1) ?? "Finish");
 		await ui.untilModal(/^(Manabi is (partly )?set up|Nothing to do)$/);
 	},
-
 	"modals:update": async (ui) => {
-		const restore = await olderTemplate(ui, "kanji", false);
+		await olderTemplate(ui, "kanji", false);
 		await ui.command("manabi:check-template-updates");
 		await ui.untilModal("Template updates");
-		return restore;
 	},
 	"modals:update-mod": async (ui) => {
-		const restore = await olderTemplate(ui, "grammar", true);
+		await olderTemplate(ui, "grammar", true);
 		await ui.command("manabi:check-template-updates");
 		await ui.untilModal("Template updates");
-		return restore;
 	},
 	"modals:rollback": async (ui) => {
-		const restore = await failingWrites(ui, 2);
+		// Registered first, so the notes are removed after the writes work again (undo runs newest first).
+		removeOnCleanup(ui, [`${LIVE_FOLDERS.kanji}/食.md`, `${LIVE_FOLDERS.vocab}/食べる.md`]);
+		await failingWrites(ui, 2);
 		await form(ui, "new-vocab", [["type", "verb"], ["title", "食べる"], ["reading", "たべる"]]);
 		await ui.setCheck("Create kanji note 食", true);
 		await ui.click("form", "Create");
 		await ui.untilModal("Note not created");
-		return async () => {
-			await restore();
-			await removeCreated(ui, [`${LIVE_FOLDERS.kanji}/食.md`, `${LIVE_FOLDERS.vocab}/食べる.md`]);
-		};
 	},
 
 	"notices:first": async (ui) => {
-		await ui.withPlugin(`p.data.initState = "never"`);
+		await withPluginUndone(ui, `p.data.initState = "never"`, `p.data.initState = "done"`);
 		await ui.eval(`app.plugins.plugins.manabi.services.checkFirstRun().then(() => true)`);
 		await ui.until(() => ui.notices(), (n) => n.length > 0, "the first-run notice");
-		return () => ui.withPlugin(`p.data.initState = "done"`);
 	},
 	"notices:kanji": async (ui) => {
-		await form(ui, "new-vocab", [["type", "verb"], ["title", "食べる"], ["reading", "たべる"]]);
-		await ui.setCheck("Create kanji note 食", true);
-		await ui.click("form", "Create");
+		await createTaberu(ui);
 		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("kanji note")), "the kanji notice");
-		return () => removeCreated(ui, [`${LIVE_FOLDERS.vocab}/食べる.md`, `${LIVE_FOLDERS.kanji}/食.md`]);
 	},
 	"notices:placeholder": async (ui) => {
-		const restore = await ui.vaultSwap(`${LIVE_FOLDERS.templates}/vocab.md`, PLACEHOLDER_TEMPLATE);
+		removeOnCleanup(ui, [`${LIVE_FOLDERS.vocab}/のみもの.md`]);
+		await ui.vaultSwap(`${LIVE_FOLDERS.templates}/vocab.md`, PLACEHOLDER_TEMPLATE);
 		await form(ui, "new-vocab", [["title", "のみもの"]]);
 		await ui.click("form", "Create");
 		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("placeholder")), "the unknown-placeholder notice");
-		return async () => {
-			await restore();
-			await removeCreated(ui, [`${LIVE_FOLDERS.vocab}/のみもの.md`]);
-		};
 	},
 	"notices:updates": async (ui) => {
-		const restore = await olderTemplate(ui, "kanji", false);
+		await olderTemplate(ui, "kanji", false);
 		await ui.eval(`app.plugins.plugins.manabi.services.templates.notifyUpdatesOnce().then(() => true)`);
 		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("newer templates")), "the template-updates notice");
-		return restore;
 	},
 	"notices:toolarge": async (ui) => {
-		const restore = await ui.vaultSwap(LARGE_NOTE, largeNote());
+		await ui.vaultSwap(LARGE_NOTE, largeNote());
 		await ui.open(LARGE_NOTE, "live");
 		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("500 KB")), "the 500 KB notice");
-		return restore;
 	},
 };
 

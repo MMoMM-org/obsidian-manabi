@@ -7,6 +7,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { CleanupStack, type Cleanup } from "./cleanups";
 import type { LiveSession } from "./harness";
 import {
 	centerOfSnippet,
@@ -54,7 +55,15 @@ const MODE_STATE: Record<NoteMode, Record<string, unknown>> = {
 const show = (value: unknown): string => JSON.stringify(value, null, 1)?.slice(0, 4000) ?? String(value);
 
 export class Driver {
+	/** Undo steps of the running screenshot scenario; the runner drains them after each scenario. */
+	readonly cleanups = new CleanupStack();
+
 	constructor(readonly session: LiveSession) {}
+
+	/** Registers an undo for a change just made (screenshot scenarios); it runs even if the scenario fails later. */
+	onCleanup(cleanup: Cleanup): void {
+		this.cleanups.add(cleanup);
+	}
 
 	get cdp(): LiveSession["cdp"] {
 		return this.session.cdp;
@@ -253,13 +262,14 @@ export class Driver {
 		await this.eval(`(async () => { const f = app.vault.getFileByPath(${lit(rel)}); if (f) await app.vault.delete(f); return true; })()`);
 	}
 
-	/** Puts `text` at `rel` and returns the undo: the previous text back, or the note removed. */
-	async vaultSwap(rel: string, text: string): Promise<() => Promise<void>> {
-		const before = await this.vaultPut(rel, text);
-		return async () => {
+	/** Puts `text` at `rel` and registers the undo first: the previous text back, or the note removed. */
+	async vaultSwap(rel: string, text: string): Promise<void> {
+		const before = await this.eval<string | null>(`(async () => { const f = app.vault.getFileByPath(${lit(rel)}); return f ? await app.vault.read(f) : null; })()`);
+		this.onCleanup(async () => {
 			if (before === null) await this.vaultRemove(rel);
 			else await this.vaultPut(rel, before);
-		};
+		});
+		await this.vaultPut(rel, text);
 	}
 
 	/** Runs `body` with `p` = the Manabi plugin, then saves its settings (as the settings tab does). */

@@ -19,6 +19,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { runScenario } from "./cleanups";
 import { Driver, emulatePhone } from "./driver";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, liveScreenshots, type LiveSession } from "./harness";
 import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, screenshotName, stateKey, type Device, type Theme } from "./mockups";
@@ -33,6 +34,7 @@ interface Capture {
 	key: string;
 	device: Device;
 	files: string[];
+	/** Setup or capture error, and failed undo steps ("cleanup failed: …"). */
 	error: string | null;
 }
 
@@ -68,7 +70,7 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 		const unreachable = Object.entries(UNREACHABLE).map(([key, reason]) => ({ key, reason }));
 		await writeFile(path.join(OUT, "manifest.json"), `${JSON.stringify({ obsidian: session?.appVersion, themeApi, captures, unreachable }, null, "\t")}\n`);
 		const failed = captures.filter((c) => c.error !== null);
-		console.log(`[live] SCREENSHOTS ${captures.length} states captured into ${OUT}; ${failed.length} with setup errors: ${failed.map((c) => `${c.key}/${c.device}`).join(", ") || "none"}`);
+		console.log(`[live] SCREENSHOTS ${captures.length} states captured into ${OUT}; ${failed.length} with setup or cleanup errors: ${failed.map((c) => `${c.key}/${c.device}`).join(", ") || "none"}`);
 		await session?.close();
 	});
 
@@ -96,29 +98,27 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 						if (scenario === undefined) throw new Error(`No scenario for ${key}`);
 						await ui.closeAll();
 						await ui.mouseAway();
-						let error: unknown = null;
-						let cleanup: (() => Promise<void>) | void = undefined;
-						try {
-							cleanup = await scenario(ui);
-						} catch (e) {
-							error = e;
-						}
 						const files: string[] = [];
-						try {
-							for (const theme of THEMES) {
-								themeApi = await setTheme(ui, theme);
-								await new Promise((r) => setTimeout(r, SETTLE_MS));
-								const name = screenshotName(screen.id, state.id, device, theme);
-								await writeFile(path.join(OUT, name), await ui.cdp.screenshot());
-								files.push(name);
+						const capture = async (): Promise<string[]> => {
+							try {
+								for (const theme of THEMES) {
+									themeApi = await setTheme(ui, theme);
+									await new Promise((r) => setTimeout(r, SETTLE_MS));
+									const name = screenshotName(screen.id, state.id, device, theme);
+									await writeFile(path.join(OUT, name), await ui.cdp.screenshot());
+									files.push(name);
+								}
+							} finally {
+								await setTheme(ui, "light").catch(() => undefined);
 							}
-						} finally {
-							await setTheme(ui, "light").catch(() => undefined);
-							if (cleanup) await cleanup().catch((e: unknown) => console.warn(`[live] cleanup of ${key} failed:`, e));
-							captures.push({ key, device, files, error: error === null ? null : String(error instanceof Error ? error.message : error) });
-						}
-						// Captured anyway, so the reviewer sees what the failed setup left on screen.
-						if (error !== null) throw error instanceof Error ? error : new Error(String(error));
+							return files;
+						};
+						// Captured even after a setup error (the reviewer sees what was left); the undo stack is always drained.
+						const outcome = await runScenario(() => scenario(ui), capture, ui.cleanups);
+						const cleanup = outcome.cleanupErrors.length > 0 ? `cleanup failed: ${outcome.cleanupErrors.join("; ")}` : null;
+						const error = [outcome.error, cleanup].filter((e) => e !== null).join(" | ");
+						captures.push({ key, device, files, error: error === "" ? null : error });
+						if (error !== "") throw new Error(error);
 					}, 60_000);
 				}
 			}
