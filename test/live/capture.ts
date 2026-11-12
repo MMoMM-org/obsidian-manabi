@@ -4,16 +4,23 @@
  * dialogs opened from them, live in a window of their own, which the main
  * window's CDP client does not capture. That window is marked in the page
  * (`CAPTURE_MARK` on its `<html>`) and found among the CDP page targets by
- * the mark. The theme is checked in the captured window before each shot.
+ * the mark. Before each shot the viewport grows to fit the state's
+ * scrollers and the theme is checked in the captured window; after it the
+ * image itself is checked (its mean brightness) and retaken when it shows
+ * the other theme.
  */
 
 import { CdpClient, connectWebSocket, listTargets, type CdpTarget, type CdpTransport } from "./cdp";
 import type { Driver } from "./driver";
 import type { Theme } from "./mockups";
-import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, themeProbeSnippet, unmarkWindowSnippet, type MarkResult } from "./page";
+import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, scrollOverflowSnippet, themeProbeSnippet, twoFramesSnippet, unmarkWindowSnippet, type MarkResult, type ScrollOverflow } from "./page";
+import { decodePng, imageThemeMismatch, meanBrightness } from "./png";
 import { THEME_WAIT, nextThemeStep, themeMismatch, type ThemeProbe, type ThemeWait } from "./theme";
+import { fitViewportHeight } from "./viewport";
 
 const PROBE_MS = 3_000;
+/** Settle time after a viewport resize, before measuring again. */
+const FIT_SETTLE_MS = 250;
 
 export interface DeviceMetrics {
 	width: number;
@@ -65,13 +72,19 @@ export class CaptureWindow {
 		/** True when the client is ours (another window) and must be closed. */
 		private readonly owned: boolean,
 		readonly mark: MarkResult,
+		/** The device's base metrics; the height grows in `fit` and is reset in `close`. */
+		private readonly metrics: DeviceMetrics,
+		private readonly maxHeight: number,
 	) {}
 
-	/** Marks and finds the window showing the state; fails clearly when it is another window that no CDP target holds. */
-	static async open(ui: Driver, metrics: DeviceMetrics): Promise<CaptureWindow> {
+	/**
+	 * Marks and finds the window showing the state; fails clearly when it is
+	 * another window that no CDP target holds. `maxHeight` caps `fit`.
+	 */
+	static async open(ui: Driver, metrics: DeviceMetrics, maxHeight: number): Promise<CaptureWindow> {
 		const token = markToken();
 		const mark = await ui.eval<MarkResult>(markWindowSnippet(token, "capture"), PROBE_MS);
-		if (mark.where !== "other") return new CaptureWindow(ui, ui.cdp, false, mark);
+		if (mark.where !== "other") return new CaptureWindow(ui, ui.cdp, false, mark, metrics, maxHeight);
 		const found = await connectMarkedTarget(ui.session.port, token);
 		if (found.client === null) {
 			await ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
@@ -84,16 +97,47 @@ export class CaptureWindow {
 			await ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
 			throw e;
 		}
-		return new CaptureWindow(ui, found.client, true, mark);
+		return new CaptureWindow(ui, found.client, true, mark, metrics, maxHeight);
+	}
+
+	/**
+	 * Grows the viewport so the state's scrollers show in full, up to the cap:
+	 * measures, resizes, waits a painted frame, measures once more (the layout
+	 * changes with the size, e.g. CodeMirror renders more lines). Returns the
+	 * final height and whether the cap cut it.
+	 */
+	async fit(): Promise<{ height: number; capped: boolean }> {
+		let fitted = { height: this.metrics.height, capped: false };
+		for (let pass = 0; pass < 2; pass++) {
+			const probe = await this.ui.eval<ScrollOverflow>(scrollOverflowSnippet(), PROBE_MS);
+			const next = fitViewportHeight(probe.viewport, probe.scrollers.map((s) => s.overflow), { base: this.metrics.height, cap: this.maxHeight });
+			if (next.height === probe.viewport) return next;
+			await this.resize(next.height);
+			await this.frames();
+			await sleep(FIT_SETTLE_MS);
+			fitted = next;
+		}
+		return fitted;
+	}
+
+	/** Two animation frames of the captured window (a frame painted after the last change). */
+	async frames(): Promise<void> {
+		await this.ui.eval<boolean>(twoFramesSnippet(), PROBE_MS);
 	}
 
 	screenshot(): Promise<Buffer> {
 		return this.client.screenshot();
 	}
 
+	/** Back to the base size, our client closed, the mark removed. */
 	async close(): Promise<void> {
+		await this.resize(this.metrics.height).catch(() => undefined);
 		if (this.owned) this.client.close();
 		await this.ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
+	}
+
+	private async resize(height: number): Promise<void> {
+		await this.client.send("Emulation.setDeviceMetricsOverride", { ...this.metrics, height }, { timeoutMs: PROBE_MS });
 	}
 }
 
@@ -121,4 +165,34 @@ export async function ensureTheme(ui: Driver, theme: Theme): Promise<string> {
 		if (step.action === "reapply") await ui.eval(applyThemeSnippet(theme), PROBE_MS);
 		await sleep(THEME_WAIT.intervalMs);
 	}
+}
+
+/** Tries per capture before a wrong-theme image fails it. */
+export const SHOT_ATTEMPTS = 3;
+
+export interface ShotSteps {
+	/** Brings the window to the theme and a painted frame (every attempt). */
+	prepare(): Promise<void>;
+	take(): Promise<Buffer>;
+	/** Before a retake: let a late frame land. */
+	retry(): Promise<void>;
+}
+
+/**
+ * Takes a screenshot whose pixels show `theme` (mean brightness, see
+ * png.ts): prepare, take, check; on a wrong image wait, prepare and retake,
+ * up to {@link SHOT_ATTEMPTS} times, then fail with the measured value.
+ */
+export async function verifiedShot(theme: Theme, steps: ShotSteps, attempts = SHOT_ATTEMPTS): Promise<{ png: Buffer; brightness: number; attempt: number }> {
+	let last = "";
+	for (let attempt = 1; attempt <= attempts; attempt++) {
+		if (attempt > 1) await steps.retry();
+		await steps.prepare();
+		const png = await steps.take();
+		const brightness = meanBrightness(decodePng(png));
+		const mismatch = imageThemeMismatch(brightness, theme);
+		if (mismatch === null) return { png, brightness, attempt };
+		last = mismatch;
+	}
+	throw new Error(`The ${theme} capture stayed wrong after ${attempts} attempts: ${last}; not writing it`);
 }

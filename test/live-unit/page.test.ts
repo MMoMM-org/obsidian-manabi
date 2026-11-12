@@ -33,6 +33,9 @@ import {
 	unmarkWindowSnippet,
 	CAPTURE_MARK,
 	type MarkResult,
+	scrollOverflowSnippet,
+	twoFramesSnippet,
+	type ScrollOverflow,
 	noticesSnippet,
 	openSettingsSnippet,
 	setFieldSnippet,
@@ -716,5 +719,43 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 		g.app = { workspace: {} };
 		expect(run<MarkResult>(markWindowSnippet("t4", "settings"))).toEqual({ where: "none", title: "" });
 		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+	});
+});
+
+describe("capture fitting (scrollOverflowSnippet / twoFramesSnippet)", () => {
+	/** jsdom has no layout: give an element the scroll and client heights a browser would. */
+	function heights(el: Element | null, scroll: number, client: number): void {
+		if (el === null) throw new Error("no element");
+		Object.defineProperty(el, "scrollHeight", { get: () => scroll });
+		Object.defineProperty(el, "clientHeight", { get: () => client });
+	}
+
+	it("lists the visible scrollers that run past their box, by how much", () => {
+		const root = html(`<div class="workspace-leaf mod-active"><div class="view-content mnb-form-view">form</div></div><div class="vertical-tab-content">settings</div><div class="modal">fits</div><div class="view-content" hidden>hidden tab</div>`);
+		heights(root.querySelector(".mnb-form-view"), 1340, 760);
+		heights(root.querySelector(".vertical-tab-content"), 2000, 700);
+		heights(root.querySelector(".modal"), 400, 400);
+		heights(root.querySelector("[hidden]"), 9000, 0);
+		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
+		expect(probe.viewport).toBe(window.innerHeight);
+		expect(probe.scrollers).toEqual([
+			{ el: "div.view-content.mnb-form-view", overflow: 580 },
+			{ el: "div.vertical-tab-content", overflow: 1300 },
+		]);
+	});
+
+	it("measures in the marked window (the settings' own window)", () => {
+		const other = otherDocument("Settings");
+		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-content">list</div></div></div>`;
+		heights(other.querySelector(".vertical-tab-content"), 1500, 600);
+		g.app = { workspace: {}, setting: { containerEl: other.querySelector(".modal-container") } };
+		html(`<div class="view-content">main</div>`);
+		heights(document.querySelector(".view-content"), 5000, 100);
+		run<MarkResult>(markWindowSnippet("t5", "capture"));
+		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers).toEqual([{ el: "div.vertical-tab-content", overflow: 900 }]);
+	});
+
+	it("waits two animation frames", async () => {
+		await expect(run<Promise<boolean>>(twoFramesSnippet())).resolves.toBe(true);
 	});
 });

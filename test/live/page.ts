@@ -70,6 +70,8 @@ const PRELUDE = String.raw`
 	const __row = (root, id) => (root ? [...root.querySelectorAll(".mnb-row[data-field]")].find((r) => r.getAttribute("data-field") === id) || null : null);
 	const __settingsRoot = () => ${SETTINGS_ROOT};
 	const __docs = () => ${DOCUMENTS};
+	// The window a capture is aimed at (markWindowSnippet), while it is open; else the main one.
+	const __captureDoc = () => { const d = window.__mnbMarked; return d && d.defaultView && !d.defaultView.closed ? d : document; };
 	const __popoutDocs = () => (app.workspace && app.workspace.floatingSplit ? app.workspace.floatingSplit.children || [] : []).map((w) => w.doc || (w.win && w.win.document));
 	// Elements of another window (settings, popouts) belong to its own realm: use its setters and event classes.
 	const __win = (el) => (el.ownerDocument && el.ownerDocument.defaultView) || window;
@@ -201,8 +203,7 @@ export function applyThemeSnippet(theme: "light" | "dark"): string {
  * settings dialog and body (see ThemeProbe in theme.ts).
  */
 export function themeProbeSnippet(): string {
-	return sync(`const marked = window.__mnbMarked;
-	const doc = marked && marked.defaultView && !marked.defaultView.closed ? marked : document;
+	return sync(`const doc = __captureDoc();
 	const view = doc.defaultView || window;
 	let background = "";
 	for (const el of [doc.querySelector(".workspace"), doc.querySelector(".modal.mod-settings"), doc.body]) {
@@ -252,6 +253,36 @@ export function unmarkWindowSnippet(): string {
 	if (d && d.documentElement) d.documentElement.removeAttribute(${lit(CAPTURE_MARK)});
 	window.__mnbMarked = null;
 	return true;`);
+}
+
+/** The scrollers whose content a capture should show in full: note views, forms and panels (their view content), dialogs, the settings list. */
+export const SCROLLERS = [".view-content", ".markdown-preview-view", ".cm-scroller", ".modal", ".modal-content", ".prompt-results", ".vertical-tab-content", ".vertical-tab-content-container"] as const;
+
+export interface ScrollOverflow {
+	/** The capture window's viewport height (CSS px). */
+	viewport: number;
+	/** Each visible scroller whose content runs past its box: what it is and by how many px. */
+	scrollers: Array<{ el: string; overflow: number }>;
+}
+
+/** How far each visible scroller of the capture window runs past its box (for growing the viewport). */
+export function scrollOverflowSnippet(): string {
+	return sync(`const doc = __captureDoc();
+	const view = doc.defaultView || window;
+	const name = (el) => el.tagName.toLowerCase() + (String(el.className) ? "." + String(el.className).trim().split(/\\s+/).join(".") : "");
+	const scrollers = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible)
+		.map((el) => ({ el: name(el), overflow: el.scrollHeight - el.clientHeight }))
+		.filter((s) => s.overflow > 1);
+	return { viewport: view.innerHeight, scrollers };`);
+}
+
+/** Resolves after two animation frames of the capture window (a painted frame after a change); false when frames do not come within 1 s. */
+export function twoFramesSnippet(): string {
+	return async(`const view = __captureDoc().defaultView || window;
+	return await new Promise((resolve) => {
+		const timer = setTimeout(() => resolve(false), 1000);
+		view.requestAnimationFrame(() => view.requestAnimationFrame(() => { clearTimeout(timer); resolve(true); }));
+	});`);
 }
 
 /** Texts of the notices on screen. */

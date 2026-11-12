@@ -19,12 +19,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, it } from "vitest";
-import { CaptureWindow, ensureTheme } from "./capture";
+import { CaptureWindow, ensureTheme, verifiedShot } from "./capture";
 import { runScenario } from "./cleanups";
 import { Driver, PHONE, emulatePhone } from "./driver";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, liveScreenshots, type LiveSession } from "./harness";
 import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason, type Device } from "./mockups";
 import { SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./screenScenarios";
+import { VIEWPORT_CAP } from "./viewport";
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
 const DESKTOP = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false } as const;
@@ -35,6 +36,10 @@ interface Capture {
 	key: string;
 	device: Device;
 	files: string[];
+	/** Viewport height the state was captured at (grown to fit its scrollers) and whether the cap cut it. */
+	viewport: { height: number; capped: boolean } | null;
+	/** Mean brightness (0–255) of each file and the attempt that passed the theme check. */
+	shots: Array<{ file: string; brightness: number; attempt: number }>;
 	/** Setup or capture error, and failed undo steps ("cleanup failed: …"). */
 	error: string | null;
 }
@@ -91,16 +96,30 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 						await ui.closeAll();
 						await ui.mouseAway();
 						const files: string[] = [];
-						// From the window that shows the state (desktop settings have their own), once its theme has settled.
+						const shots: Capture["shots"] = [];
+						let viewport: Capture["viewport"] = null;
+						// From the window that shows the state (desktop settings have their own), grown to show its
+						// scrollers in full; each image is checked to show its theme and retaken when it does not.
 						const capture = async (): Promise<string[]> => {
-							const shot = await CaptureWindow.open(ui, METRICS[device]);
+							const shot = await CaptureWindow.open(ui, METRICS[device], VIEWPORT_CAP[device]);
 							try {
+								viewport = await shot.fit();
 								for (const theme of THEMES) {
-									themeApi = await ensureTheme(ui, theme);
-									await new Promise((r) => setTimeout(r, SETTLE_MS));
 									const name = screenshotName(screen.id, state.id, device, theme);
-									await writeFile(path.join(OUT, name), await shot.screenshot());
+									const taken = await verifiedShot(theme, {
+										prepare: async () => {
+											themeApi = await ensureTheme(ui, theme);
+											await new Promise((r) => setTimeout(r, SETTLE_MS));
+											await shot.frames();
+										},
+										take: () => shot.screenshot(),
+										retry: () => shot.frames(),
+									}).catch((e: unknown) => {
+										throw new Error(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+									});
+									await writeFile(path.join(OUT, name), taken.png);
 									files.push(name);
+									shots.push({ file: name, brightness: Math.round(taken.brightness), attempt: taken.attempt });
 								}
 							} finally {
 								await shot.close();
@@ -112,7 +131,7 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 						const outcome = await runScenario(() => scenario(ui), capture, ui.cleanups);
 						const cleanup = outcome.cleanupErrors.length > 0 ? `cleanup failed: ${outcome.cleanupErrors.join("; ")}` : null;
 						const error = [outcome.error, cleanup].filter((e) => e !== null).join(" | ");
-						captures.push({ key, device, files, error: error === "" ? null : error });
+						captures.push({ key, device, files, viewport, shots, error: error === "" ? null : error });
 						if (error !== "") throw new Error(error);
 					}, 60_000);
 				}

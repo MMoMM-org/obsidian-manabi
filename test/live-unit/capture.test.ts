@@ -6,7 +6,8 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { captureCandidates, connectMarkedTarget, markToken } from "../live/capture";
+import { SHOT_ATTEMPTS, captureCandidates, connectMarkedTarget, markToken, verifiedShot } from "../live/capture";
+import { encodePng, solid } from "./pngFixture";
 import type { CdpTarget, CdpTransport } from "../live/cdp";
 import { takeGuardViolations } from "../helpers/guards";
 
@@ -99,5 +100,53 @@ describe("connectMarkedTarget", () => {
 		await expect(connectMarkedTarget(port, "mnb-t")).resolves.toEqual({ client: null, targets });
 		// The one socket it tried, to the unreachable page (DevTools is not tried).
 		expect(takeGuardViolations().map((v) => v.detail)).toEqual(["WebSocket(ws://127.0.0.1:9/devtools/page/gone)"]);
+	});
+});
+
+describe("verifiedShot", () => {
+	const DARK_PNG = encodePng(solid(20, 10, 30));
+	const LIGHT_PNG = encodePng(solid(20, 10, 250));
+
+	/** Steps that hand out the given images in turn and log what ran. */
+	function steps(images: Buffer[]) {
+		const log: string[] = [];
+		let next = 0;
+		return {
+			log,
+			prepare: () => Promise.resolve(void log.push("prepare")),
+			retry: () => Promise.resolve(void log.push("retry")),
+			take: () => {
+				log.push("take");
+				const image = images[Math.min(next++, images.length - 1)];
+				if (image === undefined) throw new Error("no image");
+				return Promise.resolve(image);
+			},
+		};
+	}
+
+	it("returns the first image that shows the theme, with its brightness", async () => {
+		const s = steps([DARK_PNG]);
+		const shot = await verifiedShot("dark", s);
+		expect(shot).toMatchObject({ png: DARK_PNG, attempt: 1 });
+		expect(shot.brightness).toBeCloseTo(30);
+		expect(s.log).toEqual(["prepare", "take"]);
+	});
+
+	it("retakes a light frame under the dark name after waiting and preparing again", async () => {
+		const s = steps([LIGHT_PNG, DARK_PNG]);
+		const shot = await verifiedShot("dark", s);
+		expect(shot.attempt).toBe(2);
+		expect(s.log).toEqual(["prepare", "take", "retry", "prepare", "take"]);
+	});
+
+	it("fails with the measured brightness after the last attempt, so no wrong image is written", async () => {
+		const s = steps([LIGHT_PNG]);
+		await expect(verifiedShot("dark", s)).rejects.toThrow(new RegExp(`dark capture stayed wrong after ${SHOT_ATTEMPTS} attempts: mean brightness 250`));
+		expect(s.log.filter((l) => l === "take")).toHaveLength(SHOT_ATTEMPTS);
+	});
+
+	it("checks light captures too", async () => {
+		await expect(verifiedShot("light", steps([DARK_PNG]))).rejects.toThrow(/too dark for light/);
+		await expect(verifiedShot("light", steps([LIGHT_PNG]))).resolves.toMatchObject({ attempt: 1 });
 	});
 });
