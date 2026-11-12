@@ -18,7 +18,8 @@ export default {
 	tempDirName: ".stryker-tmp",
 	// Keep the sandbox copy to what tests need; the docker home holds live,
 	// rotating files that vanish mid-copy. Docs stay out except the PRD, which
-	// the traceability gate reads (`/docs/**` so the re-include can apply).
+	// the traceability gate reads, and the configuration page, which
+	// test/docs/configuration.test.ts reads (`/docs/**` so the re-includes apply).
 	ignorePatterns: [
 		"/claude-docker/",
 		"/claude-docker-home/",
@@ -30,6 +31,7 @@ export default {
 		"/reports/",
 		"/docs/**",
 		"!/docs/XDD/specs/**/requirements.md",
+		"!/docs/configuration.md",
 		"/test/Manabi/",
 		"/test/live/",
 	],
