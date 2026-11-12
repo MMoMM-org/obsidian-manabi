@@ -325,6 +325,47 @@ describe("FormView keyboard", () => {
 		expect(files(env)).toContain("Vocab/ねこ.md");
 	});
 
+	/** Mod+Enter as Obsidian's keymap routes it: through the active view's scope, before any DOM listener (live 1.15.0, 2026-11-12). */
+	function keymapModEnter(view: FormView, target: HTMLElement, init: KeyboardEventInit = {}): { handled: boolean; event: KeyboardEvent } {
+		const event = new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true, ...init });
+		Object.defineProperty(event, "target", { value: target });
+		const scope = view.scope as unknown as { _dispatch(evt: KeyboardEvent): boolean } | null;
+		if (scope === null) throw new Error("the form view has no keymap scope");
+		return { handled: scope._dispatch(event), event };
+	}
+
+	it("AC-18.2 Mod+Enter submits through the view's keymap scope, where Obsidian handles it before the DOM", async () => {
+		const env = await formEnv();
+		const { view, h } = await vocabForm(env);
+		await typeWord(h, "ねこ");
+		const { handled, event } = keymapModEnter(view, input(h, "Word"));
+		expect(handled).toBe(true);
+		expect(event.defaultPrevented).toBe(true);
+		await settle(6);
+		expect(files(env)).toContain("Vocab/ねこ.md");
+	});
+
+	it("AC-18.1 Mod+Enter through the keymap scope does nothing while an IME composes", async () => {
+		const env = await formEnv();
+		const { view, h } = await vocabForm(env);
+		const word = input(h, "Word");
+		h.type(word, "ねこ");
+		word.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+		const { event } = keymapModEnter(view, word, { isComposing: true, keyCode: 229 } as KeyboardEventInit);
+		expect(event.defaultPrevented).toBe(false);
+		await settle(6);
+		expect(files(env)).toEqual([]);
+	});
+
+	it("leaves Mod+Enter outside the form to Obsidian", async () => {
+		const env = await formEnv();
+		const { view } = await vocabForm(env);
+		const elsewhere = document.body.createDiv();
+		expect(keymapModEnter(view, elsewhere).event.defaultPrevented).toBe(false);
+		await settle(6);
+		expect(files(env)).toEqual([]);
+	});
+
 	it("shows ⌘↵ on macOS", async () => {
 		Platform.isMacOS = true;
 		const env = await formEnv();

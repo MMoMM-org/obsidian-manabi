@@ -21,7 +21,7 @@ import type { NoteCreator } from "../../services/NoteCreator";
 import type { NoteEditor, OpenedNote } from "../../services/NoteEditor";
 import { BannerList, type Banner } from "./banners";
 import { duplicateNotice, findDuplicates, plannedPath, plannedPathText, sanitisedNameNote, type DuplicateNotice, type PlannedPath } from "./duplicates";
-import { attachInputGuard, type GuardAction } from "./input-guard";
+import { attachInputGuard, type GuardAction, type InputGuard } from "./input-guard";
 import { KanjiPrefetch } from "./prefetch";
 import { renderField, type FieldControl, type FieldContext, type FieldNote } from "./render";
 import { openPath, runSubmit, type SubmitDeps, type SubmitOptions, type SubmitOutcome } from "./submit";
@@ -124,6 +124,8 @@ export class FormSession {
 	private busy = false;
 	private closed = false;
 	private composing = false;
+	/** Set by `layout()` in the constructor. */
+	private guard: InputGuard | null = null;
 	private failure: Banner | null = null;
 	private prompt: Prompt | null = null;
 	private titleError: string | null = null;
@@ -162,6 +164,11 @@ export class FormSession {
 	}
 
 	// ── Public ──────────────────────────────────────────────────────────
+
+	/** A keydown Obsidian's keymap routed to the form's view scope (Mod+Enter); true when the form acted on it. */
+	handleShortcut(e: KeyboardEvent): boolean {
+		return this.guard?.handleKey(e) ?? false;
+	}
 
 	focusFirst(): void {
 		const first = this.controls.get(TITLE_FIELD) ?? [...this.controls.values()].find((c) => c.focusTarget() !== null);
@@ -225,7 +232,7 @@ export class FormSession {
 		this.renderUpdateCard(main);
 		const saved = form.createDiv({ cls: "mnb-saved" });
 		this.renderActions(root);
-		attachInputGuard({ root, owner: this.owner, schedule, onComposing: (c) => this.onComposing(c), onAction: (a, t) => this.onAction(a, t) });
+		this.guard = attachInputGuard({ root, owner: this.owner, schedule, onComposing: (c) => this.onComposing(c), onAction: (a, t) => this.onAction(a, t) });
 		return { form, banners, kanji, kanjiList: kanji.querySelector<HTMLElement>(".mnb-kanji-list") ?? kanji, saved, formsHead, formsGroup };
 	}
 

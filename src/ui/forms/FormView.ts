@@ -8,7 +8,7 @@
  * register the view type and call `openForm`.
  */
 
-import { Component, ItemView, Notice, type TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { Component, ItemView, Notice, Scope, type TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { parseDraft } from "../../core/form/draft";
 import { errorText } from "../../core/text";
 import type { ContextNote, FormDraft, KindId, Provenance, Value } from "../../core/types";
@@ -84,6 +84,10 @@ export class FormView extends ItemView {
 		private readonly services: FormServices,
 	) {
 		super(leaf);
+		// Obsidian's keymap takes Mod+Enter before any DOM listener (live 1.15.0, 2026-11-12), so the
+		// submit shortcut is registered on the view's scope and decided by the form's keyboard guard.
+		this.scope = new Scope(this.app.scope);
+		this.scope.register(["Mod"], "Enter", (evt) => (this.session?.handleShortcut(evt) === true ? false : undefined));
 	}
 
 	getViewType(): string {

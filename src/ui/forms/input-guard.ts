@@ -55,7 +55,17 @@ function movesOn(target: HTMLElement): boolean {
 	return target.instanceOf(HTMLInputElement) && !["button", "submit", "reset"].includes(target.type);
 }
 
-export function attachInputGuard(opts: InputGuardOptions): void {
+export interface InputGuard {
+	/**
+	 * Decides a keydown from outside the DOM listener: Obsidian's keymap hands
+	 * Mod+Enter to the active view's scope before any DOM listener sees it
+	 * (live 1.15.0). True when the form acted (the event is then cancelled);
+	 * false while an IME composes or when the target is not in the form.
+	 */
+	handleKey(e: KeyboardEvent): boolean;
+}
+
+export function attachInputGuard(opts: InputGuardOptions): InputGuard {
 	const { root, owner } = opts;
 	let ime: ImeState = IDLE_IME;
 	let cancelTick: (() => void) | null = null;
@@ -77,12 +87,15 @@ export function attachInputGuard(opts: InputGuardOptions): void {
 			signal("tick");
 		}, 0);
 	});
-	owner.registerDomEvent(root, "keydown", (e) => {
+	const handleKey = (e: KeyboardEvent): boolean => {
 		const target = elementOf(e.target);
-		if (e.defaultPrevented || target === null) return;
+		if (e.defaultPrevented || target === null || !root.contains(target)) return false;
 		const action = keyAction(keyInput(e), { ime, multiline: target.instanceOf(HTMLTextAreaElement), isMac: Platform.isMacOS });
-		if (action === "none" || (action === "next" && !movesOn(target))) return;
+		if (action === "none" || (action === "next" && !movesOn(target))) return false;
 		e.preventDefault();
 		opts.onAction(action, target);
-	});
+		return true;
+	};
+	owner.registerDomEvent(root, "keydown", (e) => void handleKey(e));
+	return { handleKey };
 }
