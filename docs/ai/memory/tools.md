@@ -17,9 +17,15 @@
 
 ## Syntax-node dump (2026-11-11, T6.4)
 - Dev-only command "Dump syntax nodes of the active editor" (`manabi:dump-syntax-nodes`, `src/services/linker-dev.ts`): exists only in the dev build (`npm run dev`, `__MANABI_DEV__` define from `esbuild.shared.mjs` `devDefine`; vitest defines it true). Open a note in `test/Manabi`, run it from the command palette, read the `console.debug` list (developer console, Verbose level): each node name once with count, sample range/text and whether `EXCLUDED_NODE_PATTERNS` excludes it.
-- Verification of the node names against Obsidian 1.15.0 (minAppVersion; and adding new ones to `EXCLUDED_NODE_PATTERNS`) is pending T7.3 (live harness T7.2).
+- Verification of the node names against Obsidian 1.15.0 (minAppVersion; and adding new ones to `EXCLUDED_NODE_PATTERNS`) is pending the host run of `test/live/syntaxNodes.dev.test.ts` (T7.3: `npm run build:dev && MANABI_LIVE_DEV=1 …`, writes `test/live/output/syntax-nodes-<version>.json`).
 - Traceability (T7.6): `STRICT_BY_DEFAULT` in `test/traceability/lib.ts` is the one-line flip (T7.7); `TRACEABILITY_STRICT=1`/`0` overrides. Manual ACs (`MANUAL_ACS`) count only via `test/manual/results.md`. CI runs it as a named step with `TRACEABILITY_STRICT: "0"` plus `npm run test:coverage` instead of `npm test`.
 - `test/docs/configuration.test.ts` fails when a settings key (definitions or stored leaf) is missing from `docs/configuration.md` in backticks — document new settings there. Any test that reads a file under `docs/` needs a `!/docs/...` re-include in `stryker.config.mjs` `ignorePatterns`, or the Stryker dry run fails with ENOENT (T7.6).
+
+## Live end-to-end tests (2026-11-12, T7.3)
+- One temp vault + Obsidian per `test/live/*.test.ts`; `Driver` (`driver.ts`) wraps commands, forms, modals, disk and CDP mouse/keys; waits poll and print the last state seen. Page code lives in `page.ts` snippets with JSON-literal arguments, unit-tested in jsdom (`test/live-unit/page.test.ts`, `// @vitest-environment jsdom`; jsdom has no layout, so tests set `globalThis.__mnbLaidOut`).
+- Opt-ins: `MANABI_LIVE_DEV=1` (dev dump; plugin dir defaults to `build-dev/` from `npm run build:dev`), `MANABI_LIVE_SCREENSHOTS=1` (mockup capture into gitignored `test/live/screenshots/`). The mockup registry is parsed from `mockups/index.html`; `test/live-unit/mockups.test.ts` fails when a state is neither a scenario nor in `UNREACHABLE`.
+- `test/traceability.test.ts` scans all of `test/` recursively, so live test titles with AC ids count.
+- Linker hover/click print `[live] LINK-EVENTS` (hover-link sources, openLinkText calls) for the fallbackEvents decision — pending the host run.
 
 ## Perf benchmarks (2026-11-12, T7.4)
 - Budgets (SDD Quality Requirements / Performance) and where they are measured:

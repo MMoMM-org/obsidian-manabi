@@ -23,8 +23,53 @@ What the run includes:
 | File | What it checks |
 |------|----------------|
 | `test/live/harness.selftest.test.ts` | The vault opens with Manabi loaded. A Manabi command runs via `app.commands.executeCommandById`, and the result is read from disk. Cleanup is checked. |
+| `test/live/firstRun.test.ts` | An empty vault shows "Set up Manabi" once and writes nothing; "Not now" sticks across a plugin reload; a vault with notes gets one notice (AC-1.1, 1.2, 1.3, 1.7). |
+| `test/live/init.test.ts` | Initialize vault: preview before any write, Create, report counts, an existing template kept unchanged, a second run with nothing to do and no file changed (AC-1.4, 1.5, 1.6). |
+| `test/live/nfd.test.ts` | A vocab folder written NFD on disk is found through the NFC setting; init creates no NFC twin (AC-18.5). |
+| `test/live/form.test.ts` | Vocab with kanji through the real form (frontmatter, tags, `linker-include`, kanji companion), the form tab surviving another note, "Create anyway", the edit conflict after an external write, IME composition + Enter (AC-2.1, 2.2, 2.6, 3.6, 3.7, 10.7, 11.6, 18.1, 18.2). |
+| `test/live/mobile.test.ts` | `app.emulateMobile(true)` on a 390 × 844 viewport: More collapsed, Create/Cancel on screen, targets ≥ 44 px (AC-18.3, secondary: no on-screen keyboard). |
+| `test/live/linker.test.ts` | Automatic links in Live Preview and Reading view, none in code, links, math, comments, tags, embeds, properties or the cursor line; hover preview and click open; the file never changes (AC-10.1, 10.3, 10.4). Prints `[live] LINK-EVENTS` lines (see below). |
+| `test/live/views.test.ts` | A `manabi-verbs` view refreshes after another note is created or edited (AC-13.1). |
+| `test/live/rename.test.ts` | Settings → Folders → Vocab → Change folder with "Rename existing folder too": folder moved, links rewritten (AC-20.1). |
+| `test/live/settingsSearch.test.ts` | Obsidian's settings search finds Manabi settings (AC-17.5). |
+| `test/live/syntaxNodes.dev.test.ts` | Opt-in, dev build: the syntax-node dump on the linker sample note (see below). |
+| `test/live/screenshots.test.ts` | Opt-in: every mockup screen and state captured for review (see below). |
 | `test/live/perf.smoke.test.ts` | Long frames on a 5k-note vault. This is an indicator, not a gate, and it takes minutes. It is skipped unless `MANABI_LIVE_PERF=1` is set (see below). |
 | `test/live/cdp.socket.test.ts` | The CDP client over a real WebSocket, against a fake endpoint. |
+
+Each file builds its own temp vault and Obsidian instance. The page-side helpers (`test/live/page.ts`), fixtures (`fixtures.ts`), disk read-back (`disk.ts`) and the mockup registry (`mockups.ts`, `screenScenarios.ts`) are unit-tested in `test/live-unit/` and run with `npm test`.
+
+### Native vs fallback link events
+
+`linker.test.ts` hovers (with Cmd/Ctrl) and clicks an automatic link in Live Preview and in Reading view and prints one line per action:
+
+```
+[live] LINK-EVENTS {"view":"live-preview","action":"hover","events":{"hover":{"manabi":1},"opens":[]},"outcome":"preview shown"}
+```
+
+`hover` counts the workspace `hover-link` triggers by source: `manabi` is Manabi's fallback handler (linker-cm6 `fallbackEvents`), any other source is Obsidian's own delegation. `opens` lists the `openLinkText` calls. The tests require only the visible outcome (one preview, one open); these lines decide whether the fallback stays on.
+
+### Syntax-node dump (dev build, opt-in)
+
+The dev command "Dump syntax nodes of the active editor" exists only in a dev build. `npm run build:dev` writes one to `build-dev/` (no watch, the test vault is left alone); `MANABI_LIVE_DEV=1` runs the dump test and points the harness at `build-dev/` unless `MANABI_PLUGIN_DIR` is set:
+
+```bash
+npm run build:dev
+OBSIDIAN_EXPECT_VERSION=1.15.0 MANABI_LIVE_DEV=1 \
+  npx vitest run --config vitest.live.config.ts test/live/syntaxNodes.dev.test.ts
+```
+
+It prints `[live] SYNTAX-NODES …` tables (Live Preview and source mode) and writes `test/live/output/syntax-nodes-<version>.json` (gitignored). The verified names go into `docs/ai/memory/tools.md` and `EXCLUDED_NODE_PATTERNS`.
+
+### Mockup screenshots (opt-in)
+
+```bash
+npm run build
+OBSIDIAN_EXPECT_VERSION=1.15.0 MANABI_LIVE_SCREENSHOTS=1 \
+  npx vitest run --config vitest.live.config.ts test/live/screenshots.test.ts
+```
+
+Every state of the mockup registry (`SCREENS` in `docs/XDD/specs/001-manabi-core/mockups/index.html`) is set up in real Obsidian and captured on desktop (1280 × 800) and the emulated phone layout (390 × 844), light and dark, as `test/live/screenshots/<screen>-<state>-<desktop|mobile>-<light|dark>.png`, with `manifest.json` (captures, setup errors, unreachable states). The folder is gitignored: the PNGs are for the side-by-side review with the mockups only (ADR-15). States that need contrived setup (Translate or Virtual Linker installed, failing writes, older template versions, the millisecond index-loading state) are skipped tests with their reason (`UNREACHABLE` in `test/live/screenScenarios.ts`). A failed scenario still saves what was on screen and fails its test.
 
 The perf smoke never runs as part of a plain `npm run test:live`. Perf runs need the user's explicit go and a quiet machine. To run it on purpose:
 
@@ -46,9 +91,11 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 | `OBSIDIAN_ASAR` | unset | Path to an unpacked `obsidian-<x.y.z>.asar` (see `scripts/fetch-obsidian-asar.mjs`). It is copied into the temp profile so the installer runs that app version. |
 | `OBSIDIAN_EXPECT_VERSION` | unset | The launch fails unless Obsidian reports this version, for example `1.15.0`. |
 | `OBSIDIAN_VERSION_LABEL` | the expected version, else `asar <file>`, else `default` | A label shown in test names and logs. |
-| `MANABI_PLUGIN_DIR` | `build/` | The folder the plugin files are copied from. |
+| `MANABI_PLUGIN_DIR` | `build/` (`build-dev/` with `MANABI_LIVE_DEV=1`) | The folder the plugin files are copied from. |
 | `MANABI_LIVE` | unset | Set to `0` to skip live tests even when Obsidian is installed. |
 | `MANABI_LIVE_PERF` | unset | Set to `1` to also run the 5k-note perf smoke. Any other value skips it. |
+| `MANABI_LIVE_DEV` | unset | Set to `1` to run the dev-build checks (syntax-node dump). The plugin folder then defaults to `build-dev/` (`npm run build:dev`). |
+| `MANABI_LIVE_SCREENSHOTS` | unset | Set to `1` to run the mockup screenshot capture. |
 
 ## Choosing the Obsidian version
 
