@@ -117,7 +117,7 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 | `MANABI_LIVE_PERF` | unset | Set to `1` to also run the 5k-note perf smoke. Any other value skips it. |
 | `MANABI_LIVE_DEV` | unset | Set to `1` to run the dev-build checks (syntax-node dump). The plugin folder then defaults to `build-dev/` (`npm run build:dev`). |
 | `MANABI_LIVE_SCREENSHOTS` | unset | Set to `1` to run the mockup screenshot capture. |
-| `MANABI_LIVE_WINDOW` | `1920x1200` | Size of Obsidian's window (CSS px) and of the desktop captures, as `WIDTHxHEIGHT` (640x480 to 16000x16000). Right after launch the harness sizes the window: CDP `Browser.setWindowBounds`, else Electron's `setContentSize`, else `window.resizeTo`; the log says which worked (`[live] window 1920x1200 via …`) or warns when none did (the screen may clamp it; the captures still use the size). |
+| `MANABI_LIVE_WINDOW` | `1920x1200` | Size of Obsidian's window (CSS px) and of the desktop captures, as `WIDTHxHEIGHT` (640x480 to 16000x16000). Right after launch the harness sizes the window and puts it at the top left of the screen's work area, never larger than the work area: Electron's `BrowserWindow.setBounds` (works on 1.15), else CDP `Browser.setWindowBounds` (not in Electron 43), else `window.moveTo` + `resizeTo`. The log says which worked and where (`[live] window 1920x1200 via … (inner 1920x1170) at 0,25 (outer …)`) or warns when none did; the menu bar costing up to 40 px of height is accepted, and the captures still use the full size. |
 
 ## Choosing the Obsidian version
 
