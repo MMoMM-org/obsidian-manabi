@@ -32,5 +32,16 @@ jobs:
             - run: npm ci
             - run: npm run typecheck
             - run: npm run build --if-present
-            - run: npm test
+            # Full suite with the coverage thresholds from vitest.config.ts (SDD "Test gates").
+            - name: Tests with coverage
+              run: npm run test:coverage
+            # Already part of the suite above; separate steps make a failure visible by name.
+            - name: Static guard and bundle scan
+              run: npx vitest run test/guards.test.ts
+            # Report mode until all 113 ACs are covered. T7.7: switch to TRACEABILITY_STRICT=1
+            # (or drop the variable once STRICT_BY_DEFAULT in test/traceability/lib.ts is true).
+            - name: Traceability (report mode)
+              run: npx vitest run test/traceability.test.ts
+              env:
+                  TRACEABILITY_STRICT: "0"
             - run: npm run lint
