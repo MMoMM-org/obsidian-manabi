@@ -8,7 +8,7 @@
 - Mutation testing needs Node 22+ (@stryker-mutator/core 10.x engines); CI runs Node 22 only (PRs and main); mutation testing runs locally, so no `engines` field is set — run `npm run test:mutation` locally on Node 22+.
 - Static guard (`test/guards.test.ts`) scans `src/` including comments for bare network identifiers: never write the word `fetch` (or `requestUrl`, `XMLHttpRequest`, `WebSocket`, `innerHTML`) in `src/` comments — say "download"/"retrieve". New URLs in the bundle must be added to `BUNDLE_URL_ALLOWLIST` (`test/helpers/staticGuards.ts`).
 - obsidianmd lint rules cannot be suppressed: inline disables are forbidden by the plugin config and config overrides are blocked by a repo hook. Fix the code instead.
-- Stryker 10 has no `--thresholds.*` CLI flag (`unknown option`): per-run gates live in `stryker.core.config.mjs` (core, break 85) and `stryker.modules.config.mjs` (5 modules: romaji, codes, aliases, flashcard, template engine; break 90), each spreading the base config; run via `npm run test:mutation:core` / `test:mutation:modules`.
+- Stryker 10 has no `--thresholds.*` CLI flag (`unknown option`): per-run gates live in `stryker.core.config.mjs` (core, break 85) and `stryker.modules.config.mjs` (5 modules: romaji, codes, aliases, flashcard, template engine; break 90), each spreading the base config; run via `npm run test:mutation:core` / `test:mutation:modules`; `stryker.kinds.config.mjs` (`npm run test:mutation:kinds`, src/kinds, break 80) since T7.6.
 - vitest glob coverage thresholds are aggregates over all matched files (no `perFile`): one uncovered branch in `src/core` does not fail the gate. v8 counts no branches inside a never-called function, only its lines (T2.11 check).
 - DOM mock: `createFragment` fragments carry `createEl`/`createDiv`/`createSpan`/`appendText` like Obsidian's (used for Notices with buttons).
 
@@ -18,6 +18,8 @@
 ## Syntax-node dump (2026-11-11, T6.4)
 - Dev-only command "Dump syntax nodes of the active editor" (`manabi:dump-syntax-nodes`, `src/services/linker-dev.ts`): exists only in the dev build (`npm run dev`, `__MANABI_DEV__` define from `esbuild.shared.mjs` `devDefine`; vitest defines it true). Open a note in `test/Manabi`, run it from the command palette, read the `console.debug` list (developer console, Verbose level): each node name once with count, sample range/text and whether `EXCLUDED_NODE_PATTERNS` excludes it.
 - Verification of the node names against Obsidian 1.15.0 (minAppVersion; and adding new ones to `EXCLUDED_NODE_PATTERNS`) is pending T7.3 (live harness T7.2).
+- Traceability (T7.6): `STRICT_BY_DEFAULT` in `test/traceability/lib.ts` is the one-line flip (T7.7); `TRACEABILITY_STRICT=1`/`0` overrides. Manual ACs (`MANUAL_ACS`) count only via `test/manual/results.md`. CI runs it as a named step with `TRACEABILITY_STRICT: "0"` plus `npm run test:coverage` instead of `npm test`.
+- `test/docs/configuration.test.ts` fails when a settings key (definitions or stored leaf) is missing from `docs/configuration.md` in backticks — document new settings there.
 
 ## Perf benchmarks (2026-11-12, T7.4)
 - Budgets (SDD Quality Requirements / Performance) and where they are measured:

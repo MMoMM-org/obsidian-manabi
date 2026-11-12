@@ -2,6 +2,7 @@
 
 ## Current focus (2026-11-11)
 - Phase 5 (UI) and Phase 6 (linker) complete on `feat/001-manabi-core`; Phase 7: T7.1 wiring done (`src/composition.ts` builds the service graph, `src/main.ts` is lifecycle glue); next T7.2 live harness.
+- T7.6 (2026-11-12, branch `task/T7.6`): strict traceability checks, CI coverage/guard/traceability steps, README, `docs/configuration.md`. Traceability 109/113 in report mode (open: AC-17.5 live, AC-18.1/18.3/18.4 manual rows). T7.7 flips `STRICT_BY_DEFAULT` and the CI env once 113/113.
 - Spec `docs/XDD/specs/001-manabi-core/`: research.md complete, requirements.md (PRD) approved; solution.md (SDD) complete, 15 ADRs confirmed.
   Implementation on branch `feat/001-manabi-core` (pushed, no PR yet): **Phase 1 complete** (2026-11-07), **Phase 2 (Pure core) complete** (2026-11-08). **Phase 3 (Note kinds) complete** (2026-11-08; T3.2–T3.5 recovered after a session crash). Follow-ups done: AC-8.1 translation suggestions wired in vocab/kanji/sentence, `kun_readings` plain hiragana, kinds helpers deduplicated (`textValue`, `nameKey`, `Values`, `PREVIEW_FIELD`, core `tagKey`). **Phase 4 (services/adapters) complete** (2026-11-11). Next: Phases 5/6 via `/implement 001`. Mode used: Agent Team, model tier hard (Opus implementers). UI mockups v3 approved (ADR-15).
 - Decisions so far: README.md Decisions Log in the spec directory. Read it before proposing anything that might contradict it.
