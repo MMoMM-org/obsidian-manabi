@@ -14,7 +14,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, rmSync, type WriteStream } from "node:fs";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -24,6 +24,7 @@ import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVau
 import { resolveLiveConfig, type LiveConfig } from "./config";
 import { createEmergencyCleanup } from "./emergency";
 import { createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
+import { logStamp } from "./runLog";
 import { asarVersionOf, versionProblem } from "./version";
 import { waitFor } from "./wait";
 
@@ -31,6 +32,8 @@ export { CdpClient } from "./cdp";
 export type { KeyPress } from "./cdp";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+/** Run logs and per-launch Obsidian logs (gitignored). */
+export const LIVE_OUTPUT_DIR = path.join(REPO_ROOT, "test", "live", "output");
 
 export const liveConfig: LiveConfig = resolveLiveConfig(process.env, existsSync, REPO_ROOT);
 export const liveAvailable: boolean = liveConfig.available;
@@ -56,6 +59,8 @@ export interface LiveSession {
 	profileDir: string;
 	/** Version Obsidian reports in its user agent (`obsidian/x.y.z`). */
 	appVersion: string;
+	/** Obsidian's own stdout/stderr of this launch (test/live/output/obsidian-*.log). */
+	logFile: string;
 	/** Quits Obsidian, deletes the temp profile and (if built by `buildVault`) the vault. Safe to call twice. */
 	close(): Promise<void>;
 }
@@ -90,10 +95,20 @@ function freePort(): Promise<number> {
 	});
 }
 
-/** Last lines of Obsidian's stdout/stderr, appended to launch errors. */
-function outputTail(child: ChildProcess, maxLines = 40): () => string {
+let launches = 0;
+
+/** A new per-launch log file for Obsidian's output. */
+function openLaunchLog(): { file: string; stream: WriteStream } {
+	mkdirSync(LIVE_OUTPUT_DIR, { recursive: true });
+	const file = path.join(LIVE_OUTPUT_DIR, `obsidian-${logStamp(new Date())}-${process.pid}-${++launches}.log`);
+	return { file, stream: createWriteStream(file) };
+}
+
+/** Writes Obsidian's stdout/stderr to `log` (never the terminal); returns its last lines for launch errors. */
+function outputTail(child: ChildProcess, log: WriteStream, maxLines = 40): () => string {
 	const lines: string[] = [];
 	const push = (chunk: Buffer) => {
+		log.write(chunk);
 		lines.push(...chunk.toString("utf8").split("\n").filter((l) => l.trim() !== ""));
 		lines.splice(0, Math.max(0, lines.length - maxLines));
 	};
@@ -195,6 +210,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 	const profileDir = await realpath(await mkdtemp(path.join(tmpdir(), "manabi-live-profile-")));
 	let child: ChildProcess | null = null;
 	let cdp: CdpClient | null = null;
+	const log = openLaunchLog();
 	let closing: Promise<void> | null = null;
 	const unregister = emergency.register({
 		kill: () => {
@@ -208,6 +224,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			try {
 				cdp?.close();
 				if (child) await stopProcess(child);
+				log.stream.end();
 				await removeDir(profileDir);
 				if (ownedVaults.delete(vault)) await removeDir(vault);
 			} finally {
@@ -226,7 +243,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		child = started;
-		const tail = outputTail(started);
+		const tail = outputTail(started, log.stream);
 		const spawnError = new Promise<never>((_, reject) => started.once("error", (e) => reject(new Error(`Cannot start ${config.bin}: ${e.message}`))));
 		spawnError.catch(() => undefined); // only the race below reports it
 
@@ -248,10 +265,11 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			timeoutMs: TIMEOUTS.plugin,
 			what: `plugin "${PLUGIN_ID}" to load (check the build in ${config.pluginDir} and the console of the Obsidian window)`,
 		});
-		console.debug(`[live] Obsidian ${appVersion} (${config.label}) on ${vault}`);
-		return { cdp: client, vaultPath: vault, profileDir, appVersion, close };
+		console.log(`[live] Obsidian ${appVersion} (${config.label}) on ${vault}; Obsidian log ${log.file}`);
+		return { cdp: client, vaultPath: vault, profileDir, appVersion, logFile: log.file, close };
 	} catch (error) {
 		await close().catch((cleanupError: unknown) => console.warn("[live] cleanup after a failed launch failed:", cleanupError));
+		if (error instanceof Error) error.message += `\nObsidian log: ${log.file}`;
 		throw error;
 	}
 }
