@@ -2,6 +2,97 @@
 
 Structured Japanese study notes for vocabulary, kanji, grammar and textbook chapters, with romaji, translations and flashcards.
 
+Manabi replaces a stack of scripting plugins (Templater, Dataview, Meta Bind, CustomJS, QuickAdd) with one plugin: one
+form per note, views that keep books and chapters up to date, and templates that stay plain notes you can edit. It works
+on desktop and mobile and makes no network requests of its own.
+
+## Features
+
+- **Vault setup.** On first start Manabi offers to create its folders, templates and a home note. It shows a preview
+  first, creates only what is missing and never changes existing files. Run **Initialize vault** any time later.
+- **One form per note.** Vocab, kanji, grammar, collection, own notes, books, chapters and exercises are created from
+  a single form in a tab: duplicate check by title and alias, safe file names, book and chapter context filled in, and
+  nothing written when you cancel. Commands: **New vocab**, **New kanji**, … and **New note…** (type picker), the
+  folder context menu and the ribbon icon.
+- **Built for Japanese.** Kanji-aware vocab creation (offers kanji notes for new kanji in a word), Hepburn romaji with doubled
+  vowels or macrons, optional romaji-to-kana typing, verb and adjective forms that become aliases, and forms that do not
+  submit while an input method is composing.
+- **Textbook structure.** Books with codes and families, numbered chapters and exercises; chapters and exercises copy
+  the book's banner and icon properties.
+- **Editing vocab.** **Edit vocab** opens all fields and forms of a word in one form; only properties change, and a
+  note changed in the meantime asks before overwriting.
+- **Example sentences.** **Add example sentence** writes the Japanese line, translations and romaji with configurable
+  icons and order.
+- **Views inside notes.** Vocab card, word forms, chapters of a book, notes of a chapter or collection, verbs by type
+  and an actions block, each updating as the vault changes.
+- **Home note and side panel.** Counts per note type, recently changed notes, the chapter worked on last, and a side
+  panel with actions, context and neighbours of the active note.
+- **Templates you own.** Templates are notes in your template folder. Manabi never overwrites a template you edited;
+  updates are offered with a diff, and **Validate templates** reports problems.
+- **Flashcards and links.** An optional flashcard line in Spaced Repetition format, and automatic links from words,
+  forms and readings to their notes while you read (the note text is never changed).
+
+All settings are described in [docs/configuration.md](docs/configuration.md).
+
+## Works well with
+
+None of these plugins is required; Manabi detects them and adapts.
+
+| Plugin | What Manabi does with it |
+|--------|--------------------------|
+| [Translate](https://community.obsidian.md/plugins/translate) | Suggests English and native-language meanings and sentence translations in the forms. Suggestions are always editable and never delay Create. |
+| [Spaced Repetition](https://community.obsidian.md/plugins/obsidian-spaced-repetition) | Reviews the flashcard lines Manabi writes. Manabi follows its separators and flashcard tag and keeps its review comments untouched. |
+| Banner and icon plugins (for example Pixel Banner, Iconic) | Book properties starting with `banner` and `icon` are copied to new chapters and exercises (configurable). |
+| Virtual Linker | Manabi writes the `linker-include` tag and the forms as aliases, so Virtual Linker can link them. While Virtual Linker is enabled, Manabi's own automatic links are off by default, to avoid linking words twice; you can still turn them on. |
+
+## Privacy
+
+Manabi works entirely inside your vault: no network APIs, no telemetry, no data outside your vault. The only way text
+can leave your device is through the optional Translate plugin, with the provider you configured there. Details in
+[PRIVACY.md](PRIVACY.md); security reporting in [SECURITY.md](SECURITY.md).
+
+## Note schema
+
+Manabi notes are ordinary Markdown notes. A note's kind is identified by its tag; `R` is the tag root setting (default
+`manabi`). Notes in the template folder are never treated as Manabi notes.
+
+| Kind | Kind tag | Main properties |
+|------|----------|-----------------|
+| Vocab | `R/vocab/<verb\|noun\|adjective\|adverb\|other>` | `reading`, `kanji_form`, `romaji`, `meaning_en`, `meaning_native`, `description`, `verb_class`, `adjective_class`, `forms_*` |
+| Kanji | `R/kanji` | `on_readings`, `kun_readings`, `meaning_en`, `meaning_native`, `strokes`, `jlpt` |
+| Grammar | `R/grammar` | `pattern`, `jlpt`, `description` |
+| Collection | `R/collection` | `collection_code`, `description` |
+| Own note | `R/note` or `R/note/<sub>` | `description` |
+| Book | `R/book` | `book_code`, `book_name`, `book_family`, `book_type`, `book_level`, `next_chapter` |
+| Chapter | `R/chapter` | `book`, `book_code`, `chapter_no`, `chapter_code`, copied book properties |
+| Exercise | `R/exercise` | `chapter`, `book_code`, `chapter_code`, copied book properties |
+
+Most kinds also carry `aliases` and `created`. Context tags tie notes together: `R/book/<code>` and
+`R/chapter/<code>` (set from the book or chapter a note is created in) and `R/collection/<code>` (added by hand).
+Other tags: `linker-include` on vocab, kanji and grammar notes, the flashcard tag (default `ankikaado`) when a
+flashcard line is written, and `handsoff`, which you set on a note Manabi must never write to.
+
+Settings live in `<vault>/<config folder>/plugins/manabi/data.json` with a schema version; older data is migrated on
+load, and data from a newer version is shown read-only and never overwritten.
+
+## Coming from a Templater vault
+
+Manabi does not convert an existing vault and does not run Templater, Dataview or Meta Bind code. If your study notes
+come from a scripted setup:
+
+- **Retag notes you want Manabi to recognise.** Only the kind tags above count (for example `manabi/vocab/noun`,
+  `manabi/kanji`); notes without them are left alone and do not appear in views or links. Set the tag root first if
+  you use another one.
+- **Move or rename properties** to the names in the schema; Manabi reads its own property names only.
+- **Old script blocks stay as they are.** Remove Templater commands, `dataview`/`dataviewjs` blocks and Meta Bind
+  buttons once Manabi's views replace them; Manabi neither runs nor rewrites them.
+- **Check folder templates and new-file triggers.** Templater folder templates, "trigger on new file creation" or a
+  Folder Notes template path can rewrite notes Manabi creates. Turn them off for Manabi's folders, or remove them
+  when you uninstall Templater.
+- **Disable automatic plugins you no longer need,** such as Virtual Linker if Manabi's own links replace it.
+
+Try it on a copy of your vault first.
+
 ## Installation
 
 ### Community Plugins (after listing)
@@ -19,10 +110,6 @@ Structured Japanese study notes for vocabulary, kanji, grammar and textbook chap
 1. Install [BRAT](https://github.com/TfTHacker/obsidian42-brat)
 2. Add beta plugin: `MMoMM-org/obsidian-manabi`
 
-## Usage
-
-<!-- Describe how to use the plugin -->
-
 ## Development
 
 ```bash
@@ -30,62 +117,29 @@ git clone https://github.com/MMoMM-org/obsidian-manabi.git
 cd obsidian-manabi
 git config core.hooksPath .githooks
 npm install
-npm run dev       # Watch mode
-npm run build     # Production build
-npm test          # Run tests
-npm run lint      # Lint src/ (eslint) + styles.css (stylelint)
-npm run lint:css  # Just the CSS browser-compat check
+npm run dev            # Watch mode, deploys into the test vault test/Manabi
+npm run build          # Type check + production build
+npm test               # Unit and integration tests (includes the traceability gate)
+npm run test:coverage  # Tests with coverage thresholds (SDD "Test gates")
+npm run lint           # eslint (obsidianmd rules) on src/ + stylelint on styles.css
+npm run test:mutation:core   # Stryker, src/core ≥ 85 %; also :modules (≥ 90 %) and :kinds (≥ 80 %)
 ```
 
-`npm run lint` also runs stylelint with `stylelint-no-unsupported-browser-features`
-over `styles.css`, reproducing the Obsidian community-plugin bot's CSS
-browser-compat check locally. The Chromium floor it validates against is the
-`browserslist` field in `package.json` (template default `chrome 114` for
-`minAppVersion` 1.5.7) — **bump it to match your own `minAppVersion`'s Chromium**
-when you raise the floor (Obsidian 1.6.5 / Electron 30 → `chrome 124`).
+`npm run lint` also runs stylelint with `stylelint-no-unsupported-browser-features` over `styles.css`, reproducing the
+Obsidian community-plugin bot's CSS browser-compat check locally against the `browserslist` field in `package.json`.
 
-### Hot-reload vault for development
+### Test vault
 
-Plugin development is dramatically faster (~30x per iteration) when the build output is symlinked into a dedicated test vault that can be reload-cycled via `Settings → Community Plugins → toggle off, then on`, rather than restarting Obsidian.
+Open `test/Manabi/` as a vault in Obsidian. `npm run dev` copies the build into its `.obsidian/plugins/manabi/` folder
+on every rebuild, and the bundled Hot-Reload plugin reloads Manabi automatically. Do not edit or symlink the files in
+that folder by hand; the build owns them.
 
-**One-time setup:**
+### Release gates
 
-1. Create the test vault directory structure inside the repo:
-
-   ```
-   test/manabi/
-   ├── .obsidian/
-   │   └── plugins/
-   │       └── manabi/   # this is what you symlink to
-   └── (test notes go here)
-   ```
-
-   Add `test/manabi/.obsidian/workspace*` to `.gitignore` (per-developer state).
-
-2. Symlink build outputs into the plugin folder:
-
-   ```bash
-   cd test/manabi/.obsidian/plugins/manabi/
-   ln -s ../../../../../main.js main.js
-   ln -s ../../../../../manifest.json manifest.json
-   ln -s ../../../../../styles.css styles.css 2>/dev/null || true
-   ```
-
-3. Open the test vault in Obsidian, enable the plugin under Community Plugins.
-
-**Iteration loop:**
-
-```bash
-npm run dev    # esbuild watch — rebuilds main.js on every save
-```
-
-When you change source: switch to Obsidian → Settings → Community Plugins → toggle the plugin off, then on. The new build is loaded.
-
-**First-light gate.** Don't wait until feature-complete to exercise the plugin in a real vault. UI and API-boundary code carry roughly 80% of plugin bugs but ~30% of LOC, and unit tests against the Obsidian mock cannot catch path conventions, vault-modify-vs-adapter mistakes, popout-window assumptions, or layout-ready timing. Schedule a real-vault smoke session at ~50% of total scope and again before any milestone.
-
-### Diagnostics for external APIs
-
-If this plugin integrates with an external HTTP API or daemon, copy `scripts/api-inspect.template.mjs` to `scripts/<service>-inspect.mjs` and adapt the `BASE_URL` / auth scheme. Use it from day 1 — when an integration bug appears, the SDK's error message rarely tells you whether the bug is auth, path, content-type, or schema. Raw HTTP status + headers + body usually localises in seconds. Observed usage in MiYo: Dropbox path-prefix bugs (archivist), Docker daemon attach hangs (Hashi).
+CI (`.github/workflows/lint.yml`, on pull requests and `main`) runs type check, build, tests with coverage thresholds,
+the static guard and bundle scan (`test/guards.test.ts`), the traceability report and lint. Every PRD acceptance
+criterion must be named in a test title; the device-only criteria are recorded in
+[test/manual/results.md](test/manual/results.md). `TRACEABILITY_STRICT=1 npm test` enforces full coverage.
 
 ## License
 
