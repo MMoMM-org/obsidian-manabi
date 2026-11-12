@@ -1322,6 +1322,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 ### Implementation Gotchas
 - `Vault.create` / `createFolder` throw if the target exists; folders are created segment by segment tolerating "exists".
 - `metadataCache.changed` does not fire on rename → handle `vault.rename`; never rebuild on `resolved` (fires after every modify); register vault `create` only after layout-ready.
+- `metadataCache` `resolved` can fire before the plugin loads and then never again (empty or small vaults, live 1.15.0) → at layout-ready the index also starts when every Markdown file already has a cache entry (`cacheIsWarm`); it must not wait for `resolved` alone.
 - `ctx.frontmatter` in code-block processors is stale in Live Preview → read `metadataCache.getFileCache`.
 - `MarkdownRenderChild`s unload on every section re-render (cursor leaving a block) → subscriptions must be idempotent.
 - `navigation = false` on FormView/SidePanelView, otherwise `getLeaf(false)` reuses the form tab.
@@ -1330,6 +1331,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - Frontmatter links: `"[[" + fileToLinktext(file, source) + "]]"`, body links: `generateMarkdownLink`.
 - `onUserEnable` may not fire for Sync-enabled plugins → fallback check in `onLayoutReady`.
 - Safari/iOS fires the committing Enter after `compositionend` with `isComposing = false` → one-tick `justComposed` flag.
+- Obsidian's keymap hands Mod+Enter to the active view's `Scope` before any DOM listener sees it (live 1.15.0) → `FormView.scope` registers Mod+Enter and routes it to `InputGuard.handleKey`, the same decision as the form-root keydown listener; a DOM listener alone never receives Mod+Enter. CDP cannot deliver Cmd+Enter on macOS, so a real Cmd+Enter after an IME commit stays a manual check (T7.5).
 - Never commit NFD file names (git on macOS normalises); generate NFD in tests.
 - Translate `canTranslate` may be a property or function; never call `detect()` (DeepL quota).
 - SR runtime path `plugins['obsidian-spaced-repetition'].data.settings` is unverified → guards + fallbacks.
