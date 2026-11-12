@@ -16,7 +16,7 @@ import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
 import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
-import { SETTINGS_ROOT, lit, settingsLayoutSnippet, type SettingsLayout } from "./page";
+import { MANABI_TAB_SHOWN, SETTINGS_ROOT, lit, settingsLayoutSnippet, type SettingsLayout } from "./page";
 
 /** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
 export const TYPE_PICKER_PLACEHOLDER = "Type to filter\u2026";
@@ -88,8 +88,8 @@ let settingsLayoutLogged = false;
 
 /**
  * Once per run: logs where the settings put their content column and which
- * stylesheet rules do it, for Manabi's tab and Obsidian's first core tab
- * (General), to tell Obsidian's layout from Manabi's styles. Diagnostic
+ * stylesheet rules do it, for Manabi's tab and the first tab Obsidian
+ * lists (a core tab), to tell Obsidian's layout from Manabi's styles. Diagnostic
  * only: a failure is logged, the scenario goes on at Manabi's tab.
  */
 async function logSettingsLayout(ui: Driver): Promise<void> {
@@ -105,7 +105,7 @@ async function logSettingsLayout(ui: Driver): Promise<void> {
 		console.warn(`[live] SETTINGS-LAYOUT failed: ${e instanceof Error ? e.message : String(e)}`);
 	} finally {
 		await ui.eval(`(() => { app.setting.openTabById("manabi"); return true; })()`).catch(() => undefined);
-		await ui.untilTrue(`(${SETTINGS_ROOT})?.querySelector(".setting-item") != null`, "Manabi's settings rows again").catch(() => undefined);
+		await ui.untilTrue(MANABI_TAB_SHOWN, "Manabi's settings tab again").catch(() => undefined);
 	}
 }
 

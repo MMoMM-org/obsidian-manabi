@@ -35,6 +35,7 @@ import {
 	type Scope,
 	type SetFieldResult,
 	SETTINGS_OPEN,
+	MANABI_TAB_SHOWN,
 	SETTINGS_ROOT,
 	DOCUMENTS,
 	closeSettingsSnippet,
@@ -159,7 +160,7 @@ export class Driver {
 		await this.eval(openSettingsSnippet(tab));
 		try {
 			await this.untilTrue(SETTINGS_OPEN, "the settings dialog");
-			if (tab === "manabi") await this.untilTrue(`(${SETTINGS_ROOT})?.querySelector(".setting-item") != null`, "Manabi's settings rows");
+			if (tab === "manabi") await this.untilTrue(MANABI_TAB_SHOWN, "Manabi's settings tab with its rows");
 		} catch (e) {
 			const probe = await this.eval<unknown>(settingsProbeSnippet(), 5_000).catch((x: unknown) => `probe failed: ${String(x)}`);
 			const targets = await listTargets(this.session.port).catch(() => []);

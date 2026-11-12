@@ -53,6 +53,18 @@ export const SETTINGS_ROOT = `(() => {
 /** True while Obsidian's settings are open (see {@link SETTINGS_ROOT}). */
 export const SETTINGS_OPEN = `(${SETTINGS_ROOT} !== null)`;
 
+/**
+ * True while the settings show Manabi's tab with its rows, as a
+ * self-contained expression: rows, and Manabi's own header row
+ * (`.mnb-settings-header`) or the active tab named "Manabi". Rows alone
+ * are true for every tab.
+ */
+export const MANABI_TAB_SHOWN = `((root) => {
+	if (!root || !root.querySelector(".setting-item")) return false;
+	const nav = root.querySelector(".vertical-tab-nav-item.is-active");
+	return root.querySelector(".mnb-settings-header") !== null || (!!nav && (nav.textContent || "").trim() === "Manabi");
+})(${SETTINGS_ROOT})`;
+
 /** Shared helpers every snippet starts with. */
 const PRELUDE = String.raw`
 	const __text = (el) => (el ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
@@ -670,7 +682,7 @@ export interface LayoutElement {
 	maxWidth: string;
 	marginLeft: string;
 	paddingLeft: string;
-	/** Rules in the window's stylesheets that match the element and set one of {@link LAYOUT_PROPS} (at most 40). */
+	/** Rules in the window's stylesheets that match the element and set one of {@link LAYOUT_PROPS}: the last 40 in sheet order, where the cascade winners are. */
 	rules: LayoutRule[];
 }
 
@@ -687,7 +699,9 @@ export interface SettingsLayout {
  * Obsidian's own layout from Manabi's styles): for `.vertical-tab-content`,
  * its first child and its first `.setting-item`, the box, the computed
  * max-width / margin-left / padding-left, and the stylesheet rules that set
- * width, margins or padding on them, with their source.
+ * width, margins or padding on them, with their source. Rules inside
+ * @media / @supports blocks are included; nested CSS rules and @import-ed
+ * sheets are not recursed.
  */
 export function settingsLayoutSnippet(): string {
 	return sync(`const root = __settingsRoot();
@@ -721,7 +735,7 @@ export function settingsLayoutSnippet(): string {
 		.filter(({ rule }) => { try { return el.matches(rule.selectorText); } catch (e) { return false; } })
 		.map(({ rule, source }) => ({ selector: rule.selectorText, props: Object.fromEntries(PROPS.map((p) => [p, rule.style.getPropertyValue(p)]).filter(([, v]) => v !== "")), source }))
 		.filter((r) => Object.keys(r.props).length > 0)
-		.slice(0, 40);
+		.slice(-40);
 	const describe = (role, el) => {
 		const box = el.getBoundingClientRect();
 		let cs = null;

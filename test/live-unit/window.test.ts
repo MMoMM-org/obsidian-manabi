@@ -50,6 +50,20 @@ describe("firstWorkingResize", () => {
 		expect(result).toEqual({ via: null, inner: { width: 1280, height: 800 }, tried: ["cdp: Browser.setWindowBounds not supported", "resizeTo: size stayed 1280x800"] });
 	});
 
+	it("stops after a failed placement when the size already matches, without trying to resize a good window", async () => {
+		const ran: string[] = [];
+		const result = await firstWorkingResize(
+			[
+				{ name: "electron", run: () => Promise.reject(new Error("no @electron/remote")) },
+				{ name: "cdp", run: () => Promise.resolve(void ran.push("cdp")) },
+			],
+			() => Promise.resolve(want),
+			want,
+		);
+		expect(result).toEqual({ via: "size ok, placement failed (electron: no @electron/remote)", inner: want, tried: [] });
+		expect(ran).toEqual([]);
+	});
+
 	it("runs the first way even when the size already matches: it also places the window", async () => {
 		const ran: string[] = [];
 		const result = await firstWorkingResize([{ name: "electron", run: () => Promise.resolve(void ran.push("electron")) }, { name: "cdp", run: () => Promise.resolve(void ran.push("cdp")) }], () => Promise.resolve(want), want);

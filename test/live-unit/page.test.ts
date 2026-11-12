@@ -45,6 +45,7 @@ import {
 	typeInModalSnippet,
 	workspaceStateSnippet,
 	SETTINGS_OPEN,
+	MANABI_TAB_SHOWN,
 	SETTINGS_ROOT,
 	closeSettingsSnippet,
 	settingsProbeSnippet,
@@ -883,5 +884,33 @@ describe("settingsLayoutSnippet", () => {
 		document.body.innerHTML = "";
 		g.app = { workspace: {} };
 		expect(run<SettingsLayout>(settingsLayoutSnippet())).toEqual({ tab: "", elements: [], unreadable: [] });
+	});
+});
+
+describe("MANABI_TAB_SHOWN", () => {
+	const settings = (nav: string, body: string): void => {
+		const root = html(`<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-nav-item is-active">${nav}</div><div class="vertical-tab-content">${body}</div></div></div>`);
+		g.app = { workspace: {}, setting: { containerEl: root.querySelector(".modal-container") } };
+	};
+
+	it("is false on a core tab, although it has setting rows", () => {
+		settings("General", `<div class="setting-item"><div class="setting-item-name">Language</div></div>`);
+		expect(run<boolean>(MANABI_TAB_SHOWN)).toBe(false);
+	});
+
+	it("is true on Manabi's tab, by its header row or its tab name", () => {
+		settings("General", `<div class="setting-item mnb-settings-header"></div><div class="setting-item">Tag root</div>`);
+		expect(run<boolean>(MANABI_TAB_SHOWN)).toBe(true);
+		document.body.innerHTML = "";
+		settings("Manabi", `<div class="setting-item">Tag root</div>`);
+		expect(run<boolean>(MANABI_TAB_SHOWN)).toBe(true);
+	});
+
+	it("is false before the rows are rendered and with no settings open", () => {
+		settings("Manabi", "");
+		expect(run<boolean>(MANABI_TAB_SHOWN)).toBe(false);
+		document.body.innerHTML = "";
+		g.app = { workspace: {} };
+		expect(run<boolean>(MANABI_TAB_SHOWN)).toBe(false);
 	});
 });

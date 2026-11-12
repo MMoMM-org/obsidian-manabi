@@ -52,8 +52,11 @@ const sizeText = (s: WindowSize): string => `${s.width}x${s.height}`;
 
 /**
  * Runs the ways in order until `measure` matches `want`: always at least
- * the first, since it also places the window. Returns the way that worked
- * (null when none did), the final inner size and what each failed attempt saw.
+ * the first, since it also places the window. When a way fails on a window
+ * whose size already matches, it stops there (the size is fine, only the
+ * placement failed) instead of resizing a good window. Returns the way that
+ * worked (null when none did), the final inner size and what each failed
+ * attempt saw.
  */
 export async function firstWorkingResize(ways: readonly ResizeWay[], measure: () => Promise<WindowSize>, want: WindowSize): Promise<{ via: string | null; inner: WindowSize; tried: string[] }> {
 	const tried: string[] = [];
@@ -65,7 +68,10 @@ export async function firstWorkingResize(ways: readonly ResizeWay[], measure: ()
 			if (innerMatches(inner, want)) return { via: way.name, inner, tried };
 			tried.push(`${way.name}: size stayed ${sizeText(inner)}`);
 		} catch (e) {
-			tried.push(`${way.name}: ${e instanceof Error ? e.message : String(e)}`);
+			const why = `${way.name}: ${e instanceof Error ? e.message : String(e)}`;
+			inner = await measure();
+			if (innerMatches(inner, want)) return { via: `size ok, placement failed (${why})`, inner, tried };
+			tried.push(why);
 		}
 	}
 	return { via: null, inner, tried };
@@ -74,12 +80,19 @@ export async function firstWorkingResize(ways: readonly ResizeWay[], measure: ()
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 300));
 const CALL = { timeoutMs: 5_000 };
 
-/** The Electron window's frame (outer minus content) and its screen's work area. */
-const ELECTRON_STATE = `(() => {
+/** Leaves fullscreen and maximized, so the bounds can be set. */
+const ELECTRON_NORMAL = `(() => {
 	const remote = window.require("@electron/remote");
 	const w = remote.getCurrentWindow();
 	if (w.isFullScreen()) w.setFullScreen(false);
 	if (w.isMaximized()) w.unmaximize();
+	return true;
+})()`;
+
+/** The Electron window's frame (outer minus content) and its screen's work area, read after leaving fullscreen / maximized settled. */
+const ELECTRON_BOUNDS = `(() => {
+	const remote = window.require("@electron/remote");
+	const w = remote.getCurrentWindow();
 	const outer = w.getBounds();
 	const content = w.getContentBounds();
 	let workArea = null;
@@ -93,7 +106,9 @@ function resizeWays(cdp: CdpClient, want: WindowSize): ResizeWay[] {
 		{
 			name: "BrowserWindow.setBounds",
 			run: async () => {
-				const state = await cdp.evaluate<{ frame: WindowSize; workArea: Bounds | null }>(ELECTRON_STATE, CALL);
+				await cdp.evaluate(ELECTRON_NORMAL, CALL);
+				await settle();
+				const state = await cdp.evaluate<{ frame: WindowSize; workArea: Bounds | null }>(ELECTRON_BOUNDS, CALL);
 				const bounds = placeWindow({ want, ...state });
 				await cdp.evaluate(`(() => { const w = window.require("@electron/remote").getCurrentWindow(); w.setBounds(${JSON.stringify(bounds)}); return true; })()`, CALL);
 				await settle();
