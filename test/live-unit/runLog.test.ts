@@ -53,6 +53,11 @@ describe("LiveLogReporter", () => {
 		reporter.onTestCaseResult(testCase("live forms > AC-2.1: opens", "passed", [], 1234.4));
 		reporter.onTestCaseResult(testCase("live forms > AC-18.1: IME", "failed", [{ message: "Timed out", stack: "Error: Timed out\n    at form.test.ts:152" }]));
 		reporter.onTestCaseResult(testCase("live screenshots > x", "skipped"));
+		reporter.onTestModuleEnd({
+			moduleId: path.join(process.cwd(), "test/live/mobile.test.ts"),
+			errors: () => [],
+			children: { allSuites: () => [{ fullName: "live form on the phone layout", errors: () => [{ message: "Timed out", stack: "Error: Timed out\n    at emulatePhone" }] }][Symbol.iterator]() },
+		} as unknown as TestModule);
 		reporter.onTestRunEnd([], [{ message: "boom" }]);
 
 		const log = await readFile(reporter.file, "utf8");
@@ -63,8 +68,9 @@ describe("LiveLogReporter", () => {
 		expect(log).toContain("FAILED live forms > AC-18.1: IME\n    Error: Timed out\n        at form.test.ts:152");
 		expect(log).toContain("SKIPPED live screenshots > x");
 		expect(log).toContain("UNHANDLED     boom");
-		expect(log).toContain("# 1 passed, 1 failed, 1 skipped, 1 unhandled errors");
-		expect(said).toEqual([`[live] run log: ${reporter.file}`, `[live] 1 passed, 1 failed, 1 skipped, 1 unhandled errors. Full log: ${reporter.file}`]);
+		expect(log).toContain("SUITE ERROR live form on the phone layout (its tests are reported as skipped)\n    Error: Timed out\n        at emulatePhone");
+		expect(log).toContain("# 1 passed, 1 failed, 1 skipped, 1 suite errors (beforeAll/afterAll), 1 unhandled errors");
+		expect(said).toEqual([`[live] run log: ${reporter.file}`, `[live] 1 passed, 1 failed, 1 skipped, 1 suite errors (beforeAll/afterAll), 1 unhandled errors. Full log: ${reporter.file}`]);
 	});
 
 	it("cuts a console entry over the line cap", async () => {

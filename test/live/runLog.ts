@@ -41,6 +41,7 @@ export class LiveLogReporter implements Reporter {
 	private readonly now: () => Date;
 	private readonly counts: Counts = { passed: 0, failed: 0, skipped: 0 };
 	private readonly dir: string;
+	private hookErrors = 0;
 
 	constructor(options: RunLogOptions) {
 		this.now = options.now ?? (() => new Date());
@@ -60,6 +61,24 @@ export class LiveLogReporter implements Reporter {
 		this.append(`\n== ${path.relative(process.cwd(), module.moduleId)}`);
 	}
 
+	/**
+	 * Errors of the file itself and of its suites (a failing beforeAll or
+	 * afterAll): vitest then reports the tests as skipped, so without this the
+	 * reason would not be in the log.
+	 */
+	onTestModuleEnd(module: TestModule): void {
+		const sources: Array<{ name: string; errors: ReadonlyArray<{ message: string; stack?: string }> }> = [
+			{ name: path.relative(process.cwd(), module.moduleId), errors: module.errors() },
+			...[...module.children.allSuites()].map((suite) => ({ name: suite.fullName, errors: suite.errors() })),
+		];
+		for (const { name, errors } of sources) {
+			for (const error of errors) {
+				this.hookErrors++;
+				this.append(`SUITE ERROR ${name} (its tests are reported as skipped)\n${indent(error.stack ?? error.message)}`);
+			}
+		}
+	}
+
 	onUserConsoleLog(log: { content: string; type: string }): void {
 		this.append(`  [${log.type}] ${capLine(log.content.replace(/\n$/, ""))}`);
 	}
@@ -77,7 +96,8 @@ export class LiveLogReporter implements Reporter {
 	onTestRunEnd(_modules: ReadonlyArray<TestModule>, errors: ReadonlyArray<{ message: string; stack?: string }>): void {
 		for (const error of errors) this.append(`UNHANDLED ${indent(error.stack ?? error.message)}`);
 		const { passed, failed, skipped } = this.counts;
-		const summary = `${passed} passed, ${failed} failed, ${skipped} skipped${errors.length > 0 ? `, ${errors.length} unhandled errors` : ""}`;
+		const extra = [this.hookErrors > 0 ? `${this.hookErrors} suite errors (beforeAll/afterAll)` : "", errors.length > 0 ? `${errors.length} unhandled errors` : ""].filter(Boolean);
+		const summary = [`${passed} passed, ${failed} failed, ${skipped} skipped`, ...extra].join(", ");
 		this.append(`\n# ${summary}`);
 		this.announce(`[live] ${summary}. Full log: ${this.file}`);
 	}
