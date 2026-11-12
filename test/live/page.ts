@@ -250,16 +250,20 @@ export function markedWindowOpenSnippet(): string {
 	return !!(d && d.defaultView && !d.defaultView.closed);`);
 }
 
-/** Removes the mark and forgets the marked document. */
+/** Removes the window mark and the scroller numbers, and forgets the marked document. */
 export function unmarkWindowSnippet(): string {
 	return sync(`const d = window.__mnbMarked;
 	if (d && d.documentElement) d.documentElement.removeAttribute(${lit(CAPTURE_MARK)});
+	for (const doc of [d, document]) if (doc && doc.querySelectorAll) doc.querySelectorAll("[" + ${lit(SCROLLER_MARK)} + "]").forEach((el) => el.removeAttribute(${lit(SCROLLER_MARK)}));
 	window.__mnbMarked = null;
 	return true;`);
 }
 
 /** The scrollers whose content a capture should show in full: note views, forms and panels (their view content), dialogs, the settings list. */
 export const SCROLLERS = [".view-content", ".markdown-preview-view", ".cm-scroller", ".modal", ".modal-content", ".prompt-results", ".vertical-tab-content", ".vertical-tab-content-container"] as const;
+
+/** Layout boxes that are not content even with a background (CodeMirror's structure and gutters, the Reading view sizer). */
+export const STRUCTURE = [".cm-gutters", ".cm-gutter", ".cm-sizer", ".cm-contentContainer", ".cm-content", ".cm-layer", ".markdown-preview-sizer", ".markdown-preview-pusher", ".workspace-leaf-content", ".view-content"] as const;
 
 /** Attribute that numbers the measured scrollers, so a tile can scroll the one it was measured on. */
 export const SCROLLER_MARK = "data-mnb-scroller";
@@ -275,6 +279,8 @@ export interface MeasuredScroller {
 	client: number;
 	/** True when it really scrolls (overflow-y auto/scroll/overlay and more to scroll). */
 	scrollable: boolean;
+	/** Index of the nearest measured scroller around it, or null. */
+	parent: number | null;
 }
 
 export interface ScrollOverflow {
@@ -286,33 +292,52 @@ export interface ScrollOverflow {
 
 /**
  * Measures the visible scrollers of the capture window: how far down their
- * real content goes (elements with their own text, and media and form
- * controls; empty boxes such as Obsidian's scroll-past-end padding or
- * CodeMirror's gutter spacers do not count), their visible height, and
- * whether they scroll. Numbers them with {@link SCROLLER_MARK}.
+ * real content goes, their visible height, whether they scroll and the
+ * nearest measured scroller around each. Content is what has its own text,
+ * media, form controls, progress/meter/details, and boxes with a background
+ * or border; empty layout boxes (Obsidian's scroll-past-end padding,
+ * CodeMirror's structure) do not count. For CodeMirror and Reading view the
+ * sizer's height without its bottom padding also counts, so lines not
+ * rendered yet (virtualised) are included. Numbers the scrollers with
+ * {@link SCROLLER_MARK} after measuring.
  */
 export function scrollOverflowSnippet(): string {
 	return sync(`const doc = __captureDoc();
 	const view = doc.defaultView || window;
-	const MEDIA = ["IMG", "SVG", "CANVAS", "VIDEO", "INPUT", "TEXTAREA", "SELECT", "BUTTON", "HR", "IFRAME"];
-	const ownContent = (d) => MEDIA.includes(d.tagName.toUpperCase()) || [...d.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== "");
-	const contentOf = (el) => {
-		const origin = el.getBoundingClientRect().top + (el.clientTop || 0) - el.scrollTop;
+	const MEDIA = ["IMG", "SVG", "CANVAS", "VIDEO", "INPUT", "TEXTAREA", "SELECT", "BUTTON", "HR", "IFRAME", "PROGRESS", "METER", "DETAILS"];
+	const STRUCTURE = ${lit(STRUCTURE.join(", "))};
+	const style = (el) => { try { return view.getComputedStyle(el); } catch (e) { return null; } };
+	const px = (v) => parseFloat(v) || 0;
+	const padBottom = (el) => { const cs = el ? style(el) : null; return cs ? px(cs.paddingBottom) : 0; };
+	const transparent = (c) => !c || c === "transparent" || /^rgba\\(.*,\\s*0\\s*\\)$/.test(c);
+	const boxed = (d) => { if (d.matches(STRUCTURE)) return false; const cs = style(d); return !!cs && (!transparent(cs.backgroundColor) || ["Top", "Right", "Bottom", "Left"].some((s) => px(cs["border" + s + "Width"]) > 0 && cs["border" + s + "Style"] !== "none")); };
+	const ownText = (d) => [...d.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== "");
+	const isContent = (d, el) => MEDIA.includes(d.tagName.toUpperCase()) || ownText(d) || (d !== el && boxed(d));
+	const walk = (el, origin) => {
 		let bottom = 0;
 		for (const d of [el, ...el.querySelectorAll("*")]) {
-			if (!ownContent(d)) continue;
 			const r = d.getBoundingClientRect();
-			if (r.width === 0 && r.height === 0) continue;
+			if (r.height <= 0 || !isContent(d, el)) continue;
 			bottom = Math.max(bottom, r.bottom - origin);
 		}
-		return Math.ceil(bottom);
+		return bottom;
 	};
-	const scrolls = (el) => { let y = ""; try { y = view.getComputedStyle(el).overflowY; } catch (e) { y = ""; } return ["auto", "scroll", "overlay"].includes(y) && el.scrollHeight - el.clientHeight > 1; };
-	doc.querySelectorAll("[" + ${lit(SCROLLER_MARK)} + "]").forEach((el) => el.removeAttribute(${lit(SCROLLER_MARK)}));
-	const scrollers = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible).map((el, index) => {
-		el.setAttribute(${lit(SCROLLER_MARK)}, String(index));
-		return { el: __name(el), index, content: contentOf(el), client: el.clientHeight, scrollable: scrolls(el) };
+	// Virtualised content: the sizer's extent without the padding below it (scroll past end).
+	const sized = (el, origin) => {
+		if (el.matches(".cm-scroller")) return el.scrollHeight - padBottom(el) - [".cm-sizer", ".cm-contentContainer", ".cm-content"].reduce((sum, s) => sum + padBottom(el.querySelector(s)), 0);
+		const sizer = el.matches(".markdown-preview-view") ? el.querySelector(".markdown-preview-sizer") : null;
+		return sizer ? sizer.getBoundingClientRect().bottom - origin - padBottom(sizer) : 0;
+	};
+	const contentOf = (el) => { const origin = el.getBoundingClientRect().top + (el.clientTop || 0) - el.scrollTop; return Math.ceil(Math.max(walk(el, origin), sized(el, origin))); };
+	const scrolls = (el) => { const cs = style(el); return !!cs && ["auto", "scroll", "overlay"].includes(cs.overflowY) && el.scrollHeight - el.clientHeight > 1; };
+	const els = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible);
+	const scrollers = els.map((el, index) => {
+		let parent = null;
+		for (let p = el.parentElement; p && parent === null; p = p.parentElement) { const i = els.indexOf(p); if (i >= 0) parent = i; }
+		return { el: __name(el), index, content: contentOf(el), client: el.clientHeight, scrollable: scrolls(el), parent };
 	});
+	doc.querySelectorAll("[" + ${lit(SCROLLER_MARK)} + "]").forEach((el) => el.removeAttribute(${lit(SCROLLER_MARK)}));
+	els.forEach((el, index) => el.setAttribute(${lit(SCROLLER_MARK)}, String(index)));
 	return { viewport: view.innerHeight, scrollers };`);
 }
 

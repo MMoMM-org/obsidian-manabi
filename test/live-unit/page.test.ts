@@ -757,7 +757,7 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		layout(root.querySelector(".mod-footer"), { top: 1320, bottom: 2400 });
 		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
 		expect(probe.viewport).toBe(window.innerHeight);
-		expect(probe.scrollers).toEqual([{ el: "div.view-content", index: 0, content: 1220, client: 760, scrollable: true }]);
+		expect(probe.scrollers).toEqual([{ el: "div.view-content", index: 0, content: 1220, client: 760, scrollable: true, parent: null }]);
 		expect(scroller?.getAttribute(SCROLLER_MARK)).toBe("0");
 	});
 
@@ -774,9 +774,47 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		g.__mnbLaidOut = (el: Element) => !el.closest("[hidden]");
 		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
 		expect(probe.scrollers).toEqual([
-			{ el: "div.vertical-tab-content", index: 0, content: 1730, client: 700, scrollable: true },
-			{ el: "div.modal", index: 1, content: 40, client: 400, scrollable: false },
+			{ el: "div.vertical-tab-content", index: 0, content: 1730, client: 700, scrollable: true, parent: null },
+			{ el: "div.modal", index: 1, content: 40, client: 400, scrollable: false, parent: null },
 		]);
+	});
+
+	it("counts boxes with a background or border, progress bars and details, but not CodeMirror's structure", () => {
+		const root = html(`<div class="view-content" style="overflow-y: auto"><div class="cm-gutters" style="background-color: rgb(20, 20, 20)"></div><div class="swatch" style="background-color: rgb(200, 0, 0)"></div><div class="framed" style="border-bottom: 1px solid red"></div><progress></progress><details></details><div class="clear" style="background-color: rgba(0, 0, 0, 0)"></div></div>`);
+		const scroller = root.querySelector(".view-content");
+		layout(scroller, { top: 0, bottom: 500 }, { scroll: 9000, client: 500 });
+		layout(root.querySelector(".cm-gutters"), { top: 0, bottom: 9000 });
+		layout(root.querySelector(".clear"), { top: 0, bottom: 8000 });
+		const bottoms: Array<[string, number]> = [[".swatch", 600], [".framed", 700], ["progress", 800], ["details", 900]];
+		for (const [selector, bottom] of bottoms) {
+			layout(root.querySelector(selector), { top: bottom - 10, bottom });
+			expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers[0]?.content, selector).toBe(bottom);
+			root.querySelector(selector)?.remove();
+		}
+	});
+
+	it("counts CodeMirror lines not rendered yet: scroll height without the scroll-past-end padding", () => {
+		const root = html(`<div class="cm-scroller" style="overflow-y: auto; padding-bottom: 10px"><div class="cm-sizer"><div class="cm-contentContainer"><div class="cm-content" style="padding-bottom: 400px"><div class="cm-line">first</div></div></div></div></div>`);
+		layout(root.querySelector(".cm-scroller"), { top: 0, bottom: 800 }, { scroll: 5410, client: 800 });
+		layout(root.querySelector(".cm-line"), { top: 0, bottom: 20 });
+		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers[0]?.content).toBe(5000);
+	});
+
+	it("counts Reading view content by its sizer without the padding below it", () => {
+		const root = html(`<div class="markdown-preview-view" style="overflow-y: auto"><div class="markdown-preview-sizer" style="padding-bottom: 300px"><p>first</p></div></div>`);
+		layout(root.querySelector(".markdown-preview-view"), { top: 50, bottom: 850 }, { scroll: 3000, client: 800 });
+		layout(root.querySelector(".markdown-preview-sizer"), { top: 50, bottom: 3050 });
+		layout(root.querySelector("p"), { top: 60, bottom: 80 });
+		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers[0]?.content).toBe(2700);
+	});
+
+	it("names each scroller's nearest measured parent, and numbers them only after measuring; unmark removes the numbers", () => {
+		const root = html(`<div class="view-content"><div class="cm-scroller"><span>x</span></div></div><div class="modal"><span>y</span></div>`);
+		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
+		expect(probe.scrollers.map((sc) => [sc.el, sc.parent])).toEqual([["div.view-content", null], ["div.cm-scroller", 0], ["div.modal", null]]);
+		expect([...root.querySelectorAll(`[${SCROLLER_MARK}]`)].map((el) => el.getAttribute(SCROLLER_MARK))).toEqual(["0", "1", "2"]);
+		run(unmarkWindowSnippet());
+		expect(root.querySelectorAll(`[${SCROLLER_MARK}]`)).toHaveLength(0);
 	});
 
 	it("measures in the marked window (the settings' own window)", () => {

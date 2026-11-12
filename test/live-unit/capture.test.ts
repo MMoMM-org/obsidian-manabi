@@ -227,7 +227,7 @@ describe("CaptureWindow", () => {
 	/** A measurement whose scrollers (40 px less than the viewport) overflow by `overflows` px. */
 	const probe = (viewport: number, ...overflows: number[]): ScrollOverflow => ({
 		viewport,
-		scrollers: overflows.map((overflow, index) => ({ el: "div.view-content", index, content: viewport - 40 + overflow - CONTENT_MARGIN_PX, client: viewport - 40, scrollable: true })),
+		scrollers: overflows.map((overflow, index) => ({ el: "div.view-content", index, content: overflow > 0 ? viewport - 40 + overflow - CONTENT_MARGIN_PX : viewport - 40, client: viewport - 40, scrollable: true, parent: null })),
 	});
 	const CAP = viewportCap(METRICS);
 
@@ -267,7 +267,7 @@ describe("CaptureWindow", () => {
 		const shot = await CaptureWindow.open(ui, METRICS, CAP);
 		const plan = await shot.tilePlan();
 		const client = CAP - 40;
-		expect(plan).toEqual({ index: 0, el: "div.view-content", offsets: [0, client, 20_000] });
+		expect(plan).toEqual({ index: 0, el: "div.view-content", offsets: [0, client, 20_000], others: [] });
 		await shot.scrollTo(0, client);
 		expect(log).toEqual([`scroll ${client}`]);
 	});

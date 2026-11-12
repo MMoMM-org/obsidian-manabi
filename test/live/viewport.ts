@@ -28,10 +28,15 @@ export function viewportCap({ deviceScaleFactor }: { deviceScaleFactor: number }
 	return Math.floor(MAX_CAPTURE_DEVICE_PX / ratio);
 }
 
-/** How far a scroller's content (plus the margin) runs past its box; 0 when it fits. */
+/**
+ * How much a scroller must grow to show its content with the margin below
+ * it; 0 when the content is inside its box. The margin applies only to
+ * content that runs out, so a box its content fills exactly (a background
+ * panel) does not grow the viewport on every pass.
+ */
 export function overflowOf({ content, client }: ScrollerExtent, margin = CONTENT_MARGIN_PX): number {
-	const over = content + margin - client;
-	return Number.isFinite(over) && over > 0 ? Math.ceil(over) : 0;
+	if (!Number.isFinite(content) || !Number.isFinite(client) || content <= client + SLACK_PX) return 0;
+	return Math.ceil(content + margin - client);
 }
 
 /** Overflows of at most this many px are rounding, not content. */
@@ -62,16 +67,36 @@ export function tileOffsets(extent: ScrollerExtent, margin = CONTENT_MARGIN_PX):
 	return offsets.filter((top, i) => i === 0 || top > (offsets[i - 1] ?? 0));
 }
 
+/** A measured scroller with what tiling needs: its number, whether it scrolls, the nearest measured scroller around it. */
+export interface TileCandidate extends ScrollerExtent {
+	index: number;
+	scrollable: boolean;
+	parent: number | null;
+}
+
+/** Content past the box by more than the rounding slack; the growth margin does not count here. */
+const cutOff = (s: ScrollerExtent): number => (s.content > s.client + SLACK_PX ? Math.ceil(s.content - s.client) : 0);
+
+/** True when `a` is `b`, or one encloses the other (by the measured parent chain). */
+function related<T extends TileCandidate>(a: T, b: T, all: readonly T[]): boolean {
+	const chain = (s: T): number[] => {
+		const out: number[] = [];
+		for (let p: number | null = s.index; p !== null; p = all.find((x) => x.index === p)?.parent ?? null) out.push(p);
+		return out;
+	};
+	return chain(a).includes(b.index) || chain(b).includes(a.index);
+}
+
 /**
  * The scroller to capture in tiles after the viewport was fitted: the
- * scrollable one with the most content left over; null when all fits.
- * Throws when content overflows but nothing there can scroll (it would be
- * cut off silently).
+ * scrollable one with the most content cut off, and the other cut-off
+ * scrollers not nested with it (for the log); null when all shows. Throws
+ * when content is cut off but nothing there can scroll.
  */
-export function pickTileScroller<T extends ScrollerExtent & { index: number; scrollable: boolean }>(scrollers: readonly T[]): T | null {
-	const over = scrollers.filter((s) => overflowOf(s) > SLACK_PX).sort((a, b) => overflowOf(b) - overflowOf(a));
+export function pickTileScroller<T extends TileCandidate>(scrollers: readonly T[]): { scroller: T; others: T[] } | null {
+	const over = scrollers.filter((s) => cutOff(s) > 0).sort((a, b) => cutOff(b) - cutOff(a));
 	if (over.length === 0) return null;
-	const pick = over.find((s) => s.scrollable);
-	if (pick === undefined) throw new Error(`The content overflows by ${overflowOf(over[0] as T)} px, but no scroller there can scroll; it would be cut off`);
-	return pick;
+	const scroller = over.find((s) => s.scrollable);
+	if (scroller === undefined) throw new Error(`The content overflows by ${cutOff(over[0] as T)} px, but no scroller there can scroll; it would be cut off`);
+	return { scroller, others: over.filter((s) => !related(s, scroller, scrollers)) };
 }

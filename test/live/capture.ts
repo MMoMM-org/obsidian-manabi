@@ -127,13 +127,16 @@ export class CaptureWindow {
 
 	/**
 	 * After `fit`: the scroller whose content still does not show, with the
-	 * scroll positions of the tiles that show all of it; null when all shows.
+	 * scroll positions of the tiles that show all of it and the other
+	 * scrollers still cut off (not tiled; for the log); null when all shows.
 	 * Throws when content is cut off and nothing there scrolls.
 	 */
-	async tilePlan(): Promise<{ index: number; el: string; offsets: number[] } | null> {
+	async tilePlan(): Promise<{ index: number; el: string; offsets: number[]; others: string[] } | null> {
 		const probe = await this.ui.eval<ScrollOverflow>(scrollOverflowSnippet(), PROBE_MS);
 		const pick = pickTileScroller(probe.scrollers);
-		return pick === null ? null : { index: pick.index, el: pick.el, offsets: tileOffsets(pick) };
+		if (pick === null) return null;
+		const { scroller, others } = pick;
+		return { index: scroller.index, el: scroller.el, offsets: tileOffsets(scroller), others: others.map((o) => o.el) };
 	}
 
 	/** Scrolls the measured scroller `index` to `top` and waits a painted frame; throws when it is gone. */

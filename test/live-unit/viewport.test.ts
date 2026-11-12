@@ -33,8 +33,14 @@ describe("overflowOf", () => {
 		expect(overflowOf({ content: 760 - CONTENT_MARGIN_PX, client: 760 })).toBe(0);
 	});
 
+	it("adds no margin to content that fills its box exactly (it would grow the viewport on every pass)", () => {
+		expect(overflowOf({ content: 760, client: 760 })).toBe(0);
+		expect(overflowOf({ content: 761, client: 760 })).toBe(0);
+		expect(overflowOf({ content: 762, client: 760 })).toBe(2 + CONTENT_MARGIN_PX);
+	});
+
 	it("rounds up and ignores unreadable values", () => {
-		expect(overflowOf({ content: 800.2, client: 800 }, 0)).toBe(1);
+		expect(overflowOf({ content: 801.2, client: 800 }, 0)).toBe(2);
 		expect(overflowOf({ content: Number.NaN, client: 800 })).toBe(0);
 	});
 });
@@ -98,20 +104,30 @@ describe("tileOffsets", () => {
 });
 
 describe("pickTileScroller", () => {
+	const sc = (index: number, content: number, client: number, scrollable: boolean, parent: number | null = null) => ({ index, content, client, scrollable, parent });
+
 	it("picks the scrollable scroller with the most content left over", () => {
-		const scrollers = [
-			{ index: 0, content: 30_000, client: 16_000, scrollable: false },
-			{ index: 1, content: 30_000, client: 15_900, scrollable: true },
-			{ index: 2, content: 17_000, client: 16_000, scrollable: true },
-		];
-		expect(pickTileScroller(scrollers)?.index).toBe(1);
+		const scrollers = [sc(0, 30_000, 16_000, false), sc(1, 30_000, 15_900, true, 0), sc(2, 17_000, 16_000, true)];
+		expect(pickTileScroller(scrollers)?.scroller.index).toBe(1);
 	});
 
 	it("is null when everything fits", () => {
-		expect(pickTileScroller([{ index: 0, content: 500, client: 800, scrollable: true }])).toBeNull();
+		expect(pickTileScroller([sc(0, 500, 800, true)])).toBeNull();
+	});
+
+	it("does not call content cut off for the margin alone: a fixed box whose content ends just inside it fits", () => {
+		expect(pickTileScroller([sc(0, 792, 800, false)])).toBeNull();
+		expect(pickTileScroller([sc(0, 801, 800, false)])).toBeNull(); // within the rounding slack
 	});
 
 	it("reports overflowing content that no scroller can scroll", () => {
-		expect(() => pickTileScroller([{ index: 0, content: 30_000, client: 16_000, scrollable: false }])).toThrow(/overflows by .* px, but no scroller there can scroll/);
+		expect(() => pickTileScroller([sc(0, 30_000, 16_000, false)])).toThrow(/overflows by 14000 px, but no scroller there can scroll/);
+	});
+
+	it("lists other cut-off scrollers, but not the picked one's ancestors or descendants", () => {
+		const scrollers = [sc(0, 30_000, 16_000, false), sc(1, 30_000, 16_000, true, 0), sc(2, 20_000, 16_000, false, 1), sc(3, 17_000, 16_000, true), sc(4, 100, 800, true)];
+		const plan = pickTileScroller(scrollers);
+		expect(plan?.scroller.index).toBe(1);
+		expect(plan?.others.map((o) => o.index)).toEqual([3]);
 	});
 });

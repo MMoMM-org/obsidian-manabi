@@ -66,13 +66,17 @@ async function captureState(ui: Driver, device: Device, key: string, nameOf: (th
 		const plan = fit ? await shot.tilePlan() : null;
 		record.tiles = plan?.offsets.length ?? 1;
 		if (record.viewport.capped || record.tiles > 1) console.log(`[live] ${key}/${device}: viewport ${record.viewport.height} px${record.viewport.capped ? " (capped)" : ""}, tiled into ${record.tiles} parts${plan ? ` by scrolling ${plan.el}` : ""}`);
-		for (const theme of THEMES) {
-			for (const [i, top] of (plan?.offsets ?? [0]).entries()) {
-				if (plan) await shot.scrollTo(plan.index, top);
-				await shootVerified(ui, shot, theme, tileName(nameOf(theme), i + 1), record);
+		if (plan && plan.others.length > 0) console.log(`[live] ${key}/${device}: also overflows (not tiled): ${plan.others.join(", ")}`);
+		try {
+			for (const theme of THEMES) {
+				for (const [i, top] of (plan?.offsets ?? [0]).entries()) {
+					if (plan) await shot.scrollTo(plan.index, top);
+					await shootVerified(ui, shot, theme, tileName(nameOf(theme), i + 1), record);
+				}
 			}
+		} finally {
+			if (plan) await shot.scrollTo(plan.index, 0).catch(() => undefined);
 		}
-		if (plan) await shot.scrollTo(plan.index, 0);
 	} finally {
 		await shot.close();
 		await ensureTheme(ui, "light").catch(() => undefined);
