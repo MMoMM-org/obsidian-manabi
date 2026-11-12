@@ -15,6 +15,23 @@ export function lit(value: unknown): string {
 }
 
 /**
+ * Every document Obsidian may render into, as a self-contained expression:
+ * the main window, the focused window (`activeDocument`), the settings'
+ * window and every popout. A dialog opened from a window lives in that
+ * window's document, which `document` alone does not reach.
+ */
+export const DOCUMENTS = `(() => {
+	const docs = [document];
+	const add = (d) => { if (d && d.querySelectorAll && !docs.includes(d)) docs.push(d); };
+	if (typeof activeDocument !== "undefined") add(activeDocument);
+	const s = typeof app !== "undefined" ? app.setting : null;
+	if (s && s.containerEl) add(s.containerEl.ownerDocument);
+	const floating = typeof app !== "undefined" && app.workspace && app.workspace.floatingSplit ? app.workspace.floatingSplit.children || [] : [];
+	for (const w of floating) add(w.doc || (w.win && w.win.document));
+	return docs;
+})()`;
+
+/**
  * The root element of Obsidian's settings while they are open, else null, as
  * a self-contained expression. Tried in order: the settings object's own
  * elements (in whatever document they live: the main window or a popout),
@@ -24,10 +41,7 @@ export function lit(value: unknown): string {
 export const SETTINGS_ROOT = `(() => {
 	const s = typeof app !== "undefined" ? app.setting : null;
 	for (const el of [s && s.containerEl, s && s.modalEl, s && s.contentEl]) if (el && el.isConnected && el.querySelector) return el.closest(".modal-container") || el;
-	const docs = [document];
-	const floating = typeof app !== "undefined" && app.workspace && app.workspace.floatingSplit ? app.workspace.floatingSplit.children || [] : [];
-	for (const w of floating) { const d = w.doc || (w.win && w.win.document); if (d && !docs.includes(d)) docs.push(d); }
-	for (const d of docs) {
+	for (const d of ${DOCUMENTS}) {
 		const hit = d.querySelector(".modal.mod-settings") || d.querySelector(".vertical-tab-content-container") || d.querySelector(".vertical-tab-content");
 		if (hit) return hit.closest(".modal-container, .workspace-leaf, body") || hit;
 	}
@@ -53,7 +67,15 @@ const PRELUDE = String.raw`
 	const __formRoot = () => { const leaf = __formLeaf(); return leaf && leaf.view && leaf.view.contentEl ? leaf.view.contentEl : null; };
 	const __row = (root, id) => (root ? [...root.querySelectorAll(".mnb-row[data-field]")].find((r) => r.getAttribute("data-field") === id) || null : null);
 	const __settingsRoot = () => ${SETTINGS_ROOT};
-	const __topModal = () => { const all = [...document.querySelectorAll(".modal-container .modal")]; return all[all.length - 1] || null; };
+	const __docs = () => ${DOCUMENTS};
+	// Elements of another window (settings, popouts) belong to its own realm: use its setters and event classes.
+	const __win = (el) => (el.ownerDocument && el.ownerDocument.defaultView) || window;
+	const __typeValue = (input, text) => {
+		Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value").set.call(input, text);
+		input.dispatchEvent(new (__win(input).Event)("input", { bubbles: true }));
+	};
+	const __all = (selector) => __docs().flatMap((d) => [...d.querySelectorAll(selector)]);
+	const __topModal = () => { const all = __all(".modal-container .modal"); return all[all.length - 1] || null; };
 	const __buttons = (scope) => [...scope.querySelectorAll("button, .mod-cta, [role=button]")].filter(__visible);
 	const __fieldValue = (row) => {
 		const multi = [...row.querySelectorAll(".mnb-rows input")];
@@ -87,7 +109,7 @@ export interface ModalState {
 
 /** Every open modal, bottom to top: title, text, visible button labels. */
 export function modalsSnippet(): string {
-	return sync(`return [...document.querySelectorAll(".modal-container .modal")].map((m) => ({
+	return sync(`return __all(".modal-container .modal").map((m) => ({
 		title: __text(m.querySelector(".modal-title")),
 		text: __text(m.querySelector(".modal-content") || m),
 		buttons: __buttons(m).map(__label),
@@ -96,7 +118,7 @@ export function modalsSnippet(): string {
 
 /** Texts of the notices on screen. */
 export function noticesSnippet(): string {
-	return sync(`return [...document.querySelectorAll(".notice")].map(__text);`);
+	return sync(`return __all(".notice").map(__text);`);
 }
 
 export interface ClickResult {
@@ -110,7 +132,7 @@ export type Scope = "modal" | "form" | { selector: string };
 function scopeExpr(scope: Scope): string {
 	if (scope === "modal") return "__topModal()";
 	if (scope === "form") return "__formRoot()";
-	return `(() => { const all = [...document.querySelectorAll(${lit(scope.selector)})].filter(__visible); return all[all.length - 1] || null; })()`;
+	return `(() => { const all = __all(${lit(scope.selector)}).filter(__visible); return all[all.length - 1] || null; })()`;
 }
 
 /** Clicks the visible button whose label (without its shortcut hint) is `label`, in the top modal, the active form or a selector. */
@@ -218,16 +240,14 @@ export function setFieldSnippet(fieldId: string, value: string | boolean, index 
 	const select = row.querySelector("select");
 	if (select) {
 		select.value = String(value);
-		select.dispatchEvent(new Event("change", { bubbles: true }));
+		select.dispatchEvent(new (__win(select).Event)("change", { bubbles: true }));
 		return { ok: true, how: "select" };
 	}
 	const inputs = [...row.querySelectorAll("input:not([type=checkbox]), textarea")];
 	const input = inputs[${lit(index)}];
 	if (!input) return { ok: false, how: "no text input " + ${lit(index)} + " in " + ${lit(fieldId)} };
 	input.focus();
-	const proto = input.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-	Object.getOwnPropertyDescriptor(proto, "value").set.call(input, String(value));
-	input.dispatchEvent(new Event("input", { bubbles: true }));
+	__typeValue(input, String(value));
 	return { ok: true, how: "text" };`);
 }
 
@@ -439,8 +459,7 @@ export function typeInModalSnippet(selector: string, text: string, scope: "modal
 	const input = modal ? [...modal.querySelectorAll(${lit(selector)})].filter(__visible)[0] : null;
 	if (!input) return false;
 	input.focus();
-	Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${lit(text)});
-	input.dispatchEvent(new Event("input", { bubbles: true }));
+	__typeValue(input, ${lit(text)});
 	return true;`);
 }
 
@@ -448,6 +467,10 @@ export function typeInModalSnippet(selector: string, text: string, scope: "modal
 
 export interface WorkspaceState {
 	layoutReady: boolean;
+	/** Documents searched: the main window, the focused one, the settings' window, popouts. */
+	documents: number;
+	/** `app.isMobile` (null when absent) and the `EmulateMobile` flag of `app.emulateMobile`. */
+	isMobile: { app: boolean | null; emulated: string | null };
 	/** Each open modal: container and modal classes, title. */
 	modals: Array<{ container: string; modal: string; title: string }>;
 	settingsOpen: boolean;
@@ -469,16 +492,17 @@ export function workspaceStateSnippet(): string {
 	const services = app.plugins && app.plugins.plugins && app.plugins.plugins.manabi ? app.plugins.plugins.manabi.services : null;
 	return {
 		layoutReady: ws.layoutReady === true,
-		modals: [...document.querySelectorAll(".modal-container")].map((c) => { const m = c.querySelector(".modal"); return { container: String(c.className), modal: m ? String(m.className) : "", title: __text(m && m.querySelector(".modal-title")) }; }),
+		documents: __docs().length,
+		isMobile: { app: app.isMobile === undefined ? null : app.isMobile === true, emulated: (() => { try { return localStorage.getItem("EmulateMobile"); } catch (e) { return null; } })() },
+		modals: __all(".modal-container").map((c) => { const m = c.querySelector(".modal"); return { container: String(c.className), modal: m ? String(m.className) : "", title: __text(m && m.querySelector(".modal-title")) }; }),
 		settingsOpen: __settingsRoot() !== null,
 		active: leafInfo(ws.activeLeaf),
 		leaves,
-		notices: [...document.querySelectorAll(".notice")].map(__text),
+		notices: __all(".notice").map(__text),
 		body: String(document.body.className).split(/\\s+/).filter((c) => /^(is-|theme-|mod-)/.test(c)),
 		indexState: services && services.index ? services.index.state : null,
 	};`);
 }
-
 
 // ── Input event log ───────────────────────────────────────────────────
 
@@ -518,12 +542,15 @@ export function recordInputEventsSnippet(fieldId: string): string {
 /**
  * Dispatches a keydown for `key` with Cmd (macOS) or Ctrl held on the
  * focused element, as the browser does for a shortcut, for when CDP cannot
- * deliver it (macOS keeps Cmd shortcuts for the app menu). Returns whether
- * the event was cancelled (a handler acted on it).
+ * deliver it (macOS keeps Cmd shortcuts for the app menu). `composing`
+ * marks it as an IME key (`isComposing`, keyCode 229), as a platform IME
+ * delivers keys during a composition. Returns whether the event was
+ * cancelled (a handler acted on it).
  */
-export function modKeydownSnippet(key: string, mac: boolean): string {
+export function modKeydownSnippet(key: string, mac: boolean, composing = false): string {
 	return sync(`const target = document.activeElement || document.body;
-	const event = new KeyboardEvent("keydown", { key: ${lit(key)}, code: ${lit(key)}, metaKey: ${lit(mac)}, ctrlKey: ${lit(!mac)}, bubbles: true, cancelable: true });
+	const event = new (__win(target).KeyboardEvent)("keydown", { key: ${lit(key)}, code: ${lit(key)}, metaKey: ${lit(mac)}, ctrlKey: ${lit(!mac)}, isComposing: ${lit(composing)}, bubbles: true, cancelable: true });
+	if (${lit(composing)}) Object.defineProperty(event, "keyCode", { value: 229 });
 	target.dispatchEvent(event);
 	return event.defaultPrevented;`);
 }
@@ -541,6 +568,65 @@ export function inputEventsSnippet(): string {
 export function endCompositionSnippet(): string {
 	return sync(`const input = document.activeElement;
 	if (!input || !("value" in input)) return false;
-	input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: input.value }));
+	input.dispatchEvent(new (__win(input).CompositionEvent)("compositionend", { bubbles: true, data: input.value }));
 	return true;`);
+}
+
+// ── Settings search ───────────────────────────────────────────────────
+
+/** Elements that may hold the settings search results (Obsidian has not documented their classes). */
+const RESULT_SCOPE = '[class*="search"], [class*="result"], [class*="suggestion"]';
+
+export interface SearchResultClick {
+	clicked: boolean;
+	/** Text and classes of the element clicked, or of the candidates seen. */
+	seen: string[];
+}
+
+/**
+ * Clicks the settings search result that names `name`: the shortest visible
+ * element in a search, result or suggestion container whose text contains
+ * it, through its nearest clickable ancestor.
+ */
+export function clickSearchResultSnippet(name: string): string {
+	return sync(`const wanted = ${lit(name)}.toLowerCase();
+	const scopes = __all(${lit(RESULT_SCOPE)}).filter(__visible);
+	const hits = [];
+	for (const scope of scopes) for (const el of [scope, ...scope.querySelectorAll("*")]) {
+		if (!__visible(el) || el.closest(".setting-item-control")) continue;
+		const text = __text(el);
+		if (text.toLowerCase().includes(wanted)) hits.push({ el, text });
+	}
+	hits.sort((a, b) => a.text.length - b.text.length);
+	const hit = hits[0];
+	if (!hit) return { clicked: false, seen: scopes.slice(0, 15).map((s) => String(s.className) + ": " + __text(s).slice(0, 120)) };
+	const target = hit.el.closest(".suggestion-item, .tree-item-self, .vertical-tab-nav-item, [class*='result-item'], [class*='search-result'], .setting-item") || hit.el;
+	target.click();
+	return { clicked: true, seen: [String(target.className) + ": " + __text(target).slice(0, 120)] };`);
+}
+
+export interface SettingShown {
+	/** Label of the active settings tab. */
+	tab: string;
+	/** Whether a visible setting row carries `name`. */
+	row: boolean;
+}
+
+/** The active settings tab and whether the row `name` is visible in the settings. */
+export function settingShownSnippet(name: string): string {
+	return sync(`const root = __settingsRoot();
+	if (!root) return { tab: "", row: false };
+	const tab = root.querySelector(".vertical-tab-nav-item.is-active");
+	const row = [...root.querySelectorAll(".setting-item-name")].some((n) => __visible(n) && __text(n) === ${lit(name)});
+	return { tab: __text(tab), row };`);
+}
+
+/** What the settings search shows: the focused element, the search containers and their text (for a failure message). */
+export function settingsSearchProbeSnippet(): string {
+	return sync(`const name = (el) => el.tagName.toLowerCase() + (String(el.className) ? "." + String(el.className).trim().split(/\\s+/).join(".") : "");
+	const active = __docs().map((d) => d.activeElement).filter(Boolean).map((el) => name(el) + (el.value !== undefined ? " value=" + JSON.stringify(el.value) : ""));
+	return {
+		active,
+		containers: __all(${lit(RESULT_SCOPE)}).filter(__visible).slice(0, 15).map((el) => ({ el: name(el), children: el.children.length, text: __text(el).slice(0, 200) })),
+	};`);
 }

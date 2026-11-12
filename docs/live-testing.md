@@ -29,7 +29,7 @@ A failing `beforeAll` or `afterAll` makes vitest report that file's tests as ski
 
 Settings opened by a test are closed after it (`app.setting.close()`), also when it failed. A failed settings open adds a settings probe (the settings object's keys and elements, body children, popouts) and the CDP target list.
 
-Cmd+Enter over CDP: macOS can keep Cmd shortcuts for the app menu, so the keydown never reaches the page. The IME test then dispatches the same keydown on the focused field (what the form's keyboard guard reads) and logs `[live] IME: Mod+Enter … did not reach the page over CDP`. A plain Enter during the composition always goes through CDP.
+Cmd+Enter over CDP: on macOS, CDP cannot deliver Cmd+Enter to the page (host runs 2 and 3, 2026-11-12). The IME test sends it over CDP and also dispatches the same keydown on the focused field, during the composition as an IME key (`isComposing`, keyCode 229). That keydown passes Obsidian's keymap to the form view's scope and the form's keyboard guard, which is what the test proves. One line sums up what was used: `[live] IME proof: Mod+Enter via CDP|synthetic, compositionend real|synthetic`. A plain Enter during the composition always goes through CDP. A real Cmd+Enter with a real IME stays a manual check: see the IME rows in `test/manual/results.md` (T7.5).
 
 When no Obsidian binary is found (Linux container, CI), every live test is skipped and the run exits 0. The CDP client's socket test (`test/live/cdp.socket.test.ts`) still runs, because it uses a fake DevTools endpoint.
 

@@ -27,6 +27,7 @@ import {
 	type SetFieldResult,
 	SETTINGS_OPEN,
 	SETTINGS_ROOT,
+	DOCUMENTS,
 	closeSettingsSnippet,
 	settingsProbeSnippet,
 	workspaceStateSnippet,
@@ -204,7 +205,7 @@ export class Driver {
 	/** Closes every modal (close button, else Escape), every Manabi form and every notice. */
 	async closeAll(): Promise<void> {
 		await this.eval(`(() => {
-			document.querySelectorAll(".modal-container .modal-close-button").forEach((b) => b.click());
+			for (const d of ${DOCUMENTS}) d.querySelectorAll(".modal-container .modal-close-button, .suggestion-container").forEach((b) => (b.classList.contains("suggestion-container") ? b.remove() : b.click()));
 			for (const leaf of app.workspace.getLeavesOfType("manabi-form")) leaf.detach();
 			document.querySelectorAll(".notice").forEach((n) => n.remove());
 			return true;

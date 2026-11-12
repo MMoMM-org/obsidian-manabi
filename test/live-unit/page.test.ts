@@ -33,12 +33,17 @@ import {
 	closeSettingsSnippet,
 	settingsProbeSnippet,
 	modKeydownSnippet,
+	clickSearchResultSnippet,
+	settingShownSnippet,
+	settingsSearchProbeSnippet,
 	type WorkspaceState,
 	type ClickResult,
 	type FormState,
 	type LinkEvents,
 	type ModalState,
 	type SetFieldResult,
+	type SearchResultClick,
+	type SettingShown,
 } from "../live/page";
 
 type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean };
@@ -328,6 +333,8 @@ describe("workspaceStateSnippet", () => {
 		};
 		expect(run<WorkspaceState>(workspaceStateSnippet())).toEqual({
 			layoutReady: true,
+			documents: 1,
+			isMobile: { app: null, emulated: null },
 			modals: [{ container: "modal-container mod-dim", modal: "modal mod-settings", title: "Settings" }],
 			settingsOpen: true,
 			active: { type: "markdown", file: "Notes/A.md", mode: "preview" },
@@ -429,5 +436,58 @@ describe("modKeydownSnippet", () => {
 		expect(run<boolean>(modKeydownSnippet("Enter", true))).toBe(true);
 		expect(run<boolean>(modKeydownSnippet("Enter", false))).toBe(false);
 		expect(seen).toEqual(["Enter meta=true ctrl=false", "Enter meta=false ctrl=true"]);
+	});
+
+	it("marks a key typed during a composition as an IME key (isComposing, keyCode 229)", () => {
+		const input = formRoot.querySelector<HTMLInputElement>('[data-field="title"] input');
+		const seen: string[] = [];
+		input?.addEventListener("keydown", (e) => seen.push(`${String(e.isComposing)} ${e.keyCode}`));
+		input?.focus();
+		run(modKeydownSnippet("Enter", true, true));
+		expect(seen).toEqual(["true 229"]);
+	});
+});
+
+describe("settings search snippets", () => {
+	it("clicks the shortest search result naming the setting through its clickable ancestor", () => {
+		html(`<div class="setting-search-results">
+			<div class="suggestion-item mod-manabi"><span class="title">Romaji-to-kana typing help</span><small>Manabi › Romaji</small></div>
+			<div class="suggestion-item"><span>Other plugin: romaji-to-kana typing help extended with more words</span></div>
+		</div>`);
+		const clicks: string[] = [];
+		document.querySelectorAll(".suggestion-item").forEach((el, i) => el.addEventListener("click", () => clicks.push(String(i))));
+		const result = run<SearchResultClick>(clickSearchResultSnippet("Romaji-to-kana typing help"));
+		expect(result.clicked).toBe(true);
+		expect(clicks).toEqual(["0"]);
+		expect(result.seen[0]).toContain("suggestion-item mod-manabi");
+	});
+
+	it("lists the search containers when nothing names the setting", () => {
+		html(`<div class="search-results">Nothing found</div>`);
+		expect(run<SearchResultClick>(clickSearchResultSnippet("Tag root"))).toEqual({ clicked: false, seen: ["search-results: Nothing found"] });
+	});
+
+	it("tells the active settings tab and whether the row is shown", () => {
+		const root = html(`<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-nav-item is-active">Manabi</div><div class="setting-item"><div class="setting-item-name">Tag root</div></div></div></div>`);
+		g.app = { workspace: {}, setting: { containerEl: root.querySelector(".modal-container") } };
+		expect(run<SettingShown>(settingShownSnippet("Tag root"))).toEqual({ tab: "Manabi", row: true });
+		expect(run<SettingShown>(settingShownSnippet("Book folder pattern"))).toEqual({ tab: "Manabi", row: false });
+	});
+
+	it("probes the focused element and the search containers", () => {
+		html(`<div class="setting-search"><input type="search" value="tag"></div>`);
+		document.querySelector<HTMLInputElement>(".setting-search input")?.focus();
+		const probe = run<{ active: string[]; containers: Array<{ el: string }> }>(settingsSearchProbeSnippet());
+		expect(probe.active).toEqual(['input value="tag"']);
+		expect(probe.containers.map((c) => c.el)).toEqual(["div.setting-search"]);
+	});
+});
+
+describe("documents", () => {
+	it("finds dialogs in the settings' own document", () => {
+		const other = document.implementation.createHTMLDocument("settings window");
+		other.body.innerHTML = `<div class="modal-container"><div class="modal"><div class="modal-title">Change folder</div><button>Save</button></div></div>`;
+		g.app = { workspace: {}, setting: { containerEl: other.body } };
+		expect(run<ModalState[]>(modalsSnippet()).map((m) => m.title)).toEqual(["Change folder"]);
 	});
 });

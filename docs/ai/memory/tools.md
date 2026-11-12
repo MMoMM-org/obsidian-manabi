@@ -54,3 +54,5 @@
 | — | — | `test:perf` | linker trie heap | — | 20 MB | — |
 | — | — | `test:perf` | linker patch | — | 5 ms | — |
 | — | — | `test:live` | live longest frame per phase (5k notes) | — | 50 ms | — |
+- Obsidian 1.15.0 runs Electron 43.8.4, Chromium 150.0.7871.250 (live launch line, 2026-11-12) → `browserslist` `chrome 150` (stylelint browser-feature check).
+- Live 1.15.0 findings (2026-11-12): Obsidian's keymap takes Mod+Enter before any DOM listener, so form shortcuts go through the view `scope` (FormView); CDP `Input.dispatchKeyEvent` cannot deliver Cmd+Enter on macOS at all (the IME test dispatches it on the field and logs `[live] IME proof`); metadataCache `resolved` can fire before onload in an empty vault (the index starts at layout-ready when every note is cached); settings and dialogs opened from them can live outside the main `document` (page snippets search `DOCUMENTS`); the settings search shows a result list, and a setting appears only after a result is clicked.

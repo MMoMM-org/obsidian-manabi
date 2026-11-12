@@ -137,26 +137,35 @@ describe.skipIf(!liveAvailable)(`live forms (Obsidian ${liveConfig.label})`, () 
 			await ui.untilForm((f) => f.focused === "title", "focus in the title field");
 			expect(await ui.eval<boolean>(recordInputEventsSnippet("title")), "event log on the title input").toBe(true);
 			const events = () => ui.eval<InputEventSeen[]>(inputEventsSnippet());
-			const modHeld = MOD === MODIFIER.meta ? "meta=true" : "ctrl=true";
+			const mac = MOD === MODIFIER.meta;
+			const proof = { modEnter: "CDP", compositionend: "real" };
 			/**
-			 * Mod+Enter over CDP; when no keydown with the modifier reached the page
-			 * (macOS keeps Cmd shortcuts for the app menu), the same keydown is
-			 * dispatched on the focused field, which is what the form's guard reads.
+			 * Mod+Enter while composing, over CDP and then dispatched on the field as
+			 * an IME key (isComposing, keyCode 229): on macOS CDP cannot deliver
+			 * Cmd+Enter (the app menu keeps it), so only the dispatched one is sure
+			 * to reach Obsidian's keymap and the form's guard.
 			 */
-			const modEnter = async (when: string): Promise<void> => {
-				const seenBefore = (await events()).length;
+			const modEnterComposing = async (): Promise<void> => {
 				await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
-				await new Promise((r) => setTimeout(r, 200));
-				const arrived = (await events()).slice(seenBefore).some((e) => e.type === "document-keydown" && e.detail.startsWith("Enter ") && e.detail.includes(modHeld));
-				if (arrived) return void console.log(`[live] IME: Mod+Enter ${when} arrived over CDP`);
-				const handled = await ui.eval<boolean>(modKeydownSnippet("Enter", MOD === MODIFIER.meta));
-				console.log(`[live] IME: Mod+Enter ${when} did not reach the page over CDP; dispatched it on the field (handled: ${String(handled)})`);
+				await ui.eval<boolean>(modKeydownSnippet("Enter", mac, true));
+			};
+			/**
+			 * Mod+Enter after the commit over CDP; when no note appears within
+			 * 1 s, the same keydown is dispatched on the field. A note from a late
+			 * CDP keydown on top would be a second file, which the test catches.
+			 */
+			const modEnterCommitted = async (): Promise<void> => {
+				await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
+				const viaCdp = await ui.until(() => vocabFiles(), (f) => f.includes(`${LIVE_FOLDERS.vocab}/のむ.md`), "a note from Mod+Enter over CDP", 1_000).then(() => true, () => false);
+				if (viaCdp) return;
+				proof.modEnter = "synthetic";
+				await ui.eval<boolean>(modKeydownSnippet("Enter", mac));
 			};
 
 			await ui.cdp.imeSetComposition("のむ");
 			await ui.untilForm((f) => f.fields["title"]?.value === "のむ", "the composition in the title field");
 			// Mod+Enter first: a plain Enter commits the composition in Chromium.
-			await modEnter("while composing");
+			await modEnterComposing();
 			await ui.cdp.pressKey(ENTER);
 			await new Promise((r) => setTimeout(r, 500));
 			const composing = await ui.form();
@@ -171,14 +180,17 @@ describe.skipIf(!liveAvailable)(`live forms (Obsidian ${liveConfig.label})`, () 
 			// CDP's insertText may not end the composition the way a platform IME's commit does.
 			if (!(await events()).some((e) => e.type === "compositionend")) {
 				await ui.eval(endCompositionSnippet());
-				console.log("[live] IME: Input.insertText fired no compositionend; dispatched one as the IME commit");
+				proof.compositionend = "synthetic";
 				await new Promise((r) => setTimeout(r, 100));
 			}
-			await modEnter("after the commit");
+			await modEnterCommitted();
 			await ui.untilDisk(`${LIVE_FOLDERS.vocab}/のむ.md`).catch(async (e: unknown) => {
 				const files = (await listVault(session.vaultPath)).map((x) => x.path);
 				throw new Error(`${e instanceof Error ? e.message : String(e)}\nVault: ${JSON.stringify(files)}\nForm: ${JSON.stringify(await ui.form())}\nEvents: ${JSON.stringify(await events())}`);
 			});
+			console.log(`[live] IME proof: Mod+Enter via ${proof.modEnter}, compositionend ${proof.compositionend}`);
+			await new Promise((r) => setTimeout(r, 1_000));
+			expect((await vocabFiles()).filter((f) => !before.includes(f)), "exactly one note, no second submit from a late keydown").toEqual([`${LIVE_FOLDERS.vocab}/のむ.md`]);
 		});
 	});
 });

@@ -1,35 +1,20 @@
 /**
  * Live: Obsidian's settings search finds Manabi's settings (plan T7.3,
  * research §6.3 "settings search finds Manabi"; PRD AC-17.5). The settings
- * open on their first tab (not Manabi's), so a hit proves the search reached
- * the declarative definitions. Search terms are setting names from
- * src/ui/settings/definitions.
+ * open on their first tab (not Manabi's); the test types the term, chooses
+ * the hit in the result list and expects the Manabi tab with that row, so a
+ * pass proves the search reached the declarative definitions. Search terms
+ * are setting names from src/ui/settings/definitions.
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Driver } from "./driver";
 import { dataFile } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
-import { SETTINGS_ROOT, lit, typeInModalSnippet } from "./page";
+import { SETTINGS_ROOT, clickSearchResultSnippet, lit, settingShownSnippet, settingsSearchProbeSnippet, typeInModalSnippet, type SearchResultClick, type SettingShown } from "./page";
 
 /** Search inputs Obsidian has used for the settings search; the first visible one is typed into. */
 const SEARCH_INPUT = 'input[type="search"], .setting-search input, .vertical-tab-header input[type="text"], input[placeholder*="earch"]';
-
-interface SearchHits {
-	/** Visible setting names in the settings content. */
-	names: string[];
-	/** Text near the hits that names the plugin (group headings, tab labels). */
-	context: string;
-}
-
-const HITS = `(() => {
-	const modal = ${SETTINGS_ROOT};
-	if (!modal) return { names: [], context: "" };
-	const visible = (el) => el.getClientRects().length > 0;
-	const names = [...modal.querySelectorAll(".setting-item-name")].filter(visible).map((n) => n.textContent.trim());
-	const context = [...modal.querySelectorAll(".setting-item-heading, .vertical-tab-nav-item.is-active, .setting-search-result-heading, h2, h3")].filter(visible).map((n) => n.textContent.trim()).join(" | ");
-	return { names, context };
-})()`;
 
 describe.skipIf(!liveAvailable)(`live settings search (Obsidian ${liveConfig.label})`, () => {
 	let session: LiveSession;
@@ -60,8 +45,14 @@ describe.skipIf(!liveAvailable)(`live settings search (Obsidian ${liveConfig.lab
 			throw new Error(`${e instanceof Error ? e.message : String(e)}\nInputs in the settings dialog: ${JSON.stringify(inputs)}`);
 		});
 		expect(typed).toBe(true);
-		const hits = await ui.until(() => ui.eval<SearchHits>(HITS), (h) => h.names.includes(name), `${lit(name)} among the search results`);
-		console.debug(`[live] settings search ${lit(term)}: ${hits.names.length} results; context: ${hits.context}`);
-		expect(hits.names).toContain(name);
+		console.log(`[live] settings search ${lit(term)} typed; probe: ${JSON.stringify(await ui.eval(settingsSearchProbeSnippet()))}`);
+
+		// 1.15.0 lists the hits and shows a setting only once a hit is chosen (user check of host run 3).
+		const click = await ui.until(() => ui.eval<SearchResultClick>(clickSearchResultSnippet(name)), (r) => r.clicked, `${lit(name)} among the search results`).catch(async (e: unknown) => {
+			throw new Error(`${e instanceof Error ? e.message : String(e)}\nSearch probe: ${JSON.stringify(await ui.eval(settingsSearchProbeSnippet()))}`);
+		});
+		console.log(`[live] settings search ${lit(term)}: clicked ${click.seen.join(" | ")}`);
+		const shown = await ui.until(() => ui.eval<SettingShown>(settingShownSnippet(name)), (v) => v.row, `the ${lit(name)} row shown after choosing the result`);
+		expect(shown.tab, "the Manabi tab is the active one").toContain("Manabi");
 	});
 });
