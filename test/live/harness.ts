@@ -61,6 +61,10 @@ export interface LiveSession {
 	appVersion: string;
 	/** Obsidian's own stdout/stderr of this launch (test/live/output/obsidian-*.log). */
 	logFile: string;
+	/** The remote-debugging port (for `listTargets`). */
+	port: number;
+	/** Electron and Chromium of the running app (`process.versions` in the window, else the user agent). */
+	runtime: { electron: string; chrome: string };
 	/** Quits Obsidian, deletes the temp profile and (if built by `buildVault`) the vault. Safe to call twice. */
 	close(): Promise<void>;
 }
@@ -265,8 +269,11 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			timeoutMs: TIMEOUTS.plugin,
 			what: `plugin "${PLUGIN_ID}" to load (check the build in ${config.pluginDir} and the console of the Obsidian window)`,
 		});
-		console.log(`[live] Obsidian ${appVersion} (${config.label}) on ${vault}; Obsidian log ${log.file}`);
-		return { cdp: client, vaultPath: vault, profileDir, appVersion, logFile: log.file, close };
+		const runtime = await client.evaluate<{ electron: string; chrome: string }>(
+			`(() => { const v = typeof process !== "undefined" && process.versions ? process.versions : {}; const ua = /Chrome\\/([\\d.]+)/.exec(navigator.userAgent); return { electron: v.electron || "unknown", chrome: v.chrome || (ua ? ua[1] : "unknown") }; })()`,
+		);
+		console.log(`[live] Obsidian ${appVersion} (${config.label}), Electron ${runtime.electron}, Chromium ${runtime.chrome} on ${vault}; Obsidian log ${log.file}`);
+		return { cdp: client, vaultPath: vault, profileDir, appVersion, logFile: log.file, port, runtime, close };
 	} catch (error) {
 		await close().catch((cleanupError: unknown) => console.warn("[live] cleanup after a failed launch failed:", cleanupError));
 		if (error instanceof Error) error.message += `\nObsidian log: ${log.file}`;
