@@ -13,6 +13,7 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"test:live": "vitest run --config vitest.live.config.ts",
+		"live:open": "vite-node scripts/live-open.ts --",
 		"test:mutation": "stryker run stryker.config.mjs",
 		"test:mutation:core": "stryker run stryker.core.config.mjs",
 		"test:mutation:modules": "stryker run stryker.modules.config.mjs",

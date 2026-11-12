@@ -76,6 +76,17 @@ OBSIDIAN_EXPECT_VERSION=1.15.0 MANABI_LIVE_DEV=1 \
 
 It prints `[live] SYNTAX-NODES …` tables (Live Preview and source mode) and writes `test/live/output/syntax-nodes-<version>.json` (gitignored). The verified names go into `docs/ai/memory/tools.md` and `EXCLUDED_NODE_PATTERNS`.
 
+### Inspect by hand
+
+```bash
+npm run build
+npm run live:open                 # the screenshot vault
+npm run live:open -- --empty      # an empty vault: Manabi's first-run dialog
+npm run live:open -- --keep       # keep the temp vault afterwards (its path is printed)
+```
+
+Opens a throw-away Obsidian launched exactly like the live tests: a temp profile (your own Obsidian profile and vaults are never touched), a trusted temp vault with the plugin from `build/` (or `MANABI_PLUGIN_DIR`), the version check when `OBSIDIAN_EXPECT_VERSION` is set, and the window sized and placed per `MANABI_LIVE_WINDOW`. It prints the vault path and the Obsidian log path and stays open until you quit Obsidian or press Ctrl-C; then the temp profile and (without `--keep`) the vault are removed. It does not build: run `npm run build` first. It runs through `vite-node`, which comes with vitest.
+
 ### Mockup screenshots (opt-in)
 
 ```bash

@@ -66,6 +66,8 @@ export interface LiveSession {
 	port: number;
 	/** Electron and Chromium of the running app (`process.versions` in the window, else the user agent). */
 	runtime: { electron: string; chrome: string };
+	/** Resolves when the Obsidian process exits (quit by the user, crashed or stopped by close()). */
+	exited: Promise<void>;
 	/** Quits Obsidian, deletes the temp profile and (if built by `buildVault`) the vault. Safe to call twice. */
 	close(): Promise<void>;
 }
@@ -248,6 +250,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		child = started;
+		const exitedPromise = new Promise<void>((resolve) => started.once("exit", () => resolve()));
 		const tail = outputTail(started, log.stream);
 		const spawnError = new Promise<never>((_, reject) => started.once("error", (e) => reject(new Error(`Cannot start ${config.bin}: ${e.message}`))));
 		spawnError.catch(() => undefined); // only the race below reports it
@@ -276,7 +279,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			`(() => { const v = typeof process !== "undefined" && process.versions ? process.versions : {}; const ua = /Chrome\\/([\\d.]+)/.exec(navigator.userAgent); return { electron: v.electron || "unknown", chrome: v.chrome || (ua ? ua[1] : "unknown") }; })()`,
 		);
 		console.log(`[live] Obsidian ${appVersion} (${config.label}), Electron ${runtime.electron}, Chromium ${runtime.chrome} on ${vault}; Obsidian log ${log.file}`);
-		return { cdp: client, vaultPath: vault, profileDir, appVersion, logFile: log.file, port, runtime, close };
+		return { cdp: client, vaultPath: vault, profileDir, appVersion, logFile: log.file, port, runtime, exited: exitedPromise, close };
 	} catch (error) {
 		await close().catch((cleanupError: unknown) => console.warn("[live] cleanup after a failed launch failed:", cleanupError));
 		if (error instanceof Error) error.message += `\nObsidian log: ${log.file}`;
