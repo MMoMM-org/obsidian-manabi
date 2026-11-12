@@ -25,7 +25,8 @@
 - One temp vault + Obsidian per `test/live/*.test.ts`; `Driver` (`driver.ts`) wraps commands, forms, modals, disk and CDP mouse/keys; waits poll and print the last state seen. Page code lives in `page.ts` snippets with JSON-literal arguments, unit-tested in jsdom (`test/live-unit/page.test.ts`, `// @vitest-environment jsdom`; jsdom has no layout, so tests set `globalThis.__mnbLaidOut`).
 - Opt-ins: `MANABI_LIVE_DEV=1` (dev dump; plugin dir defaults to `build-dev/` from `npm run build:dev`), `MANABI_LIVE_SCREENSHOTS=1` (mockup capture into gitignored `test/live/screenshots/`). The mockup registry is parsed from `mockups/index.html`; `test/live-unit/mockups.test.ts` fails when a state is neither a scenario nor in `UNREACHABLE`.
 - `test/traceability.test.ts` scans all of `test/` recursively, so live test titles with AC ids count.
-- Linker hover/click print `[live] LINK-EVENTS` (hover-link sources, openLinkText calls) for the fallbackEvents decision — pending the host run.
+- Linker hover/click print `[live] LINK-EVENTS` (hover-link sources, openLinkText calls). ADR-4: native hover/click verified on 1.15.0, 2026-11-12 (Live Preview hover fired `preview` + `manabi` with the fallback on; the click opened once via Obsidian's onInternalLinkClick; Reading view native only), so `fallbackEvents` now defaults to false; the widget mousedown is still prevented.
+- Reading view links the text of inline raw HTML (`<b>学生</b>`), Live Preview does not: Obsidian renders raw HTML as ordinary elements, indistinguishable from Markdown output; reported only (not in AC-10.3).
 
 ## Perf benchmarks (2026-11-12, T7.4)
 - Budgets (SDD Quality Requirements / Performance) and where they are measured:

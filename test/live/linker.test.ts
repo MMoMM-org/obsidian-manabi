@@ -5,12 +5,11 @@
  * AC-10.4). The sample note holds the word in every construct the linker
  * must skip (fixtures `linkerSampleNote`).
  *
- * Native vs fallback (linker-cm6 `fallbackEvents`): each hover and click
- * records which path handled it — `hover-link` triggers by source ("manabi" =
- * Manabi's fallback handler, anything else = Obsidian's own delegation) and
- * the `openLinkText` calls — and prints a `[live] LINK-EVENTS` line. That
- * result decides the default later; the tests only require the user-visible
- * outcome (one preview, one open).
+ * Native link events (linker-cm6 `fallbackEvents` off by default since the
+ * 1.15.0 run of 2026-11-12): each hover must trigger exactly one `hover-link`,
+ * from Obsidian's own delegation (never source "manabi"), and each click
+ * exactly one `openLinkText`. Every hover and click also prints a
+ * `[live] LINK-EVENTS` line with what was seen.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -31,7 +30,7 @@ const MARKERS = new Set(Object.keys(LINKER_LINES).map((l) => marker(l as LinkerL
 const SAMPLE_LINES = linkerSampleNote().split("\n");
 const lineOf = (text: string): number => SAMPLE_LINES.indexOf(text);
 
-/** Path report of one hover or click, printed for the native-vs-fallback decision. */
+/** What one hover or click triggered, printed as LINK-EVENTS. */
 interface PathReport {
 	view: "live-preview" | "reading";
 	action: "hover" | "click";
@@ -59,7 +58,7 @@ describe.skipIf(!liveAvailable)(`live automatic links (Obsidian ${liveConfig.lab
 		console.debug(`[live] ${where}: html line has ${html.length} automatic link(s) (reported, not asserted)`);
 	};
 
-	const hoverAndReport = async (view: PathReport["view"], selector: string): Promise<boolean> => {
+	const hoverAndReport = async (view: PathReport["view"], selector: string): Promise<{ shown: boolean; events: LinkEvents }> => {
 		await ui.mouseAway();
 		await ui.eval(linkEventsSnippet());
 		await ui.hover(selector, MOD);
@@ -68,10 +67,19 @@ describe.skipIf(!liveAvailable)(`live automatic links (Obsidian ${liveConfig.lab
 		reports.push({ view, action: "hover", events, outcome: shown ? "preview shown" : "no preview" });
 		await ui.mouseAway();
 		await ui.eval(`(() => { document.querySelectorAll(${lit(POPOVER)}).forEach((p) => p.remove()); return true; })()`);
-		return shown;
+		return { shown, events };
 	};
 
-	const clickAndReport = async (view: PathReport["view"], selector: string): Promise<{ active: string | null; leaves: number }> => {
+	/** One preview, from exactly one native `hover-link` (no "manabi" source: the fallback is off). */
+	const expectNativeHover = (result: { shown: boolean; events: LinkEvents }) => {
+		const report = JSON.stringify(reports.at(-1));
+		expect(result.shown, `preview shown; ${report}`).toBe(true);
+		const total = Object.values(result.events.hover).reduce((a, b) => a + b, 0);
+		expect(total, `exactly one hover-link; ${report}`).toBe(1);
+		expect(result.events.hover["manabi"], `no fallback hover-link; ${report}`).toBeUndefined();
+	};
+
+	const clickAndReport = async (view: PathReport["view"], selector: string): Promise<{ active: string | null; leaves: number; opens: number }> => {
 		await ui.eval(linkEventsSnippet());
 		await ui.clickAt(selector);
 		const active = await ui.until(() => ui.activeFile(), (p) => p === TARGET_PATH, `${TARGET_PATH} to open`, 5_000).catch(async () => ui.activeFile());
@@ -79,7 +87,7 @@ describe.skipIf(!liveAvailable)(`live automatic links (Obsidian ${liveConfig.lab
 		const leaves = await ui.eval<number>(`app.workspace.getLeavesOfType("markdown").filter((l) => l.view.file?.path === ${lit(TARGET_PATH)}).length`);
 		const events = await ui.eval<LinkEvents>(linkEventsSnippet());
 		reports.push({ view, action: "click", events, outcome: `active ${String(active)}, ${leaves} leaf/leaves on the target` });
-		return { active, leaves };
+		return { active, leaves, opens: events.opens.length };
 	};
 
 	beforeAll(async () => {
@@ -118,14 +126,13 @@ describe.skipIf(!liveAvailable)(`live automatic links (Obsidian ${liveConfig.lab
 			expect(await ui.readDisk(SAMPLE)).toBe(linkerSampleNote());
 		});
 
-		it("AC-10.4: hovering with the modifier shows the page preview (path reported as LINK-EVENTS)", async () => {
-			const linkSelector = `${LIVE_ROOT} .cm-content a.mnb-auto-link`;
-			expect(await hoverAndReport("live-preview", linkSelector), `reports: ${JSON.stringify(reports.at(-1))}`).toBe(true);
+		it("AC-10.4: hovering with the modifier shows the page preview through one native hover-link", async () => {
+			expectNativeHover(await hoverAndReport("live-preview", `${LIVE_ROOT} .cm-content a.mnb-auto-link`));
 		});
 
-		it("AC-10.4: clicking opens the target note once, like a normal link (path reported as LINK-EVENTS)", async () => {
+		it("AC-10.4: clicking opens the target note once, like a normal link", async () => {
 			const result = await clickAndReport("live-preview", `${LIVE_ROOT} .cm-content a.mnb-auto-link`);
-			expect(result, JSON.stringify(reports.at(-1))).toEqual({ active: TARGET_PATH, leaves: 1 });
+			expect(result, JSON.stringify(reports.at(-1))).toEqual({ active: TARGET_PATH, leaves: 1, opens: 1 });
 		});
 	});
 
@@ -137,13 +144,13 @@ describe.skipIf(!liveAvailable)(`live automatic links (Obsidian ${liveConfig.lab
 			expectExclusions(seen, "Reading view");
 		});
 
-		it("AC-10.4: hovering with the modifier shows the page preview (path reported as LINK-EVENTS)", async () => {
-			expect(await hoverAndReport("reading", `${READING_ROOT} a.mnb-auto-link`), `reports: ${JSON.stringify(reports.at(-1))}`).toBe(true);
+		it("AC-10.4: hovering with the modifier shows the page preview through one native hover-link", async () => {
+			expectNativeHover(await hoverAndReport("reading", `${READING_ROOT} a.mnb-auto-link`));
 		});
 
-		it("AC-10.4: clicking opens the target note once (path reported as LINK-EVENTS)", async () => {
+		it("AC-10.4: clicking opens the target note once", async () => {
 			const result = await clickAndReport("reading", `${READING_ROOT} a.mnb-auto-link`);
-			expect(result, JSON.stringify(reports.at(-1))).toEqual({ active: TARGET_PATH, leaves: 1 });
+			expect(result, JSON.stringify(reports.at(-1))).toEqual({ active: TARGET_PATH, leaves: 1, opens: 1 });
 			expect(await ui.readDisk(SAMPLE)).toBe(linkerSampleNote());
 		});
 	});

@@ -1,7 +1,7 @@
 /**
- * Live Preview linker registration (T6.2, SDD ADR-4): hover source, the
- * fallback hover/click handlers inside widgets, the onChange → updateOptions
- * hookup and a clean unload.
+ * Live Preview linker registration (T6.2, SDD ADR-4): hover source, native
+ * hover/click by default with the optional fallback handlers inside widgets,
+ * the onChange → updateOptions hookup and a clean unload.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,9 +53,11 @@ describe("registerLivePreviewLinker", () => {
 	});
 });
 
-describe("fallback link events", () => {
+const FALLBACK = { options: { fallbackEvents: true } };
+
+describe("fallback link events (fallbackEvents: true)", () => {
 	it("AC-10.4 hovering an automatic link triggers hover-link for page preview", () => {
-		const e = mount();
+		const e = mount(FALLBACK);
 		const seen: unknown[] = [];
 		e.app.workspace.on("hover-link", (payload: unknown) => void seen.push(payload));
 		const link = firstLink(e);
@@ -67,7 +69,7 @@ describe("fallback link events", () => {
 	});
 
 	it("AC-10.4 clicking an automatic link opens its note like an internal link", () => {
-		const e = mount();
+		const e = mount(FALLBACK);
 		const open = vi.spyOn(e.app.workspace, "openLinkText").mockResolvedValue(undefined);
 		const link = firstLink(e);
 		const down = mouse("mousedown");
@@ -88,7 +90,7 @@ describe("fallback link events", () => {
 	});
 
 	it("ignores events outside automatic links and other mouse buttons", () => {
-		const e = mount();
+		const e = mount(FALLBACK);
 		const open = vi.spyOn(e.app.workspace, "openLinkText").mockResolvedValue(undefined);
 		const seen: unknown[] = [];
 		e.app.workspace.on("hover-link", (payload: unknown) => void seen.push(payload));
@@ -100,16 +102,40 @@ describe("fallback link events", () => {
 		expect(open).not.toHaveBeenCalled();
 	});
 
-	it("AC-10.4 leaves hover and click to Obsidian when the fallback is disabled", () => {
-		const e = mount({ options: { fallbackEvents: false } });
+});
+
+describe("native link events (default; verified live on 1.15.0, 2026-11-12)", () => {
+	it.each([
+		["by default", {}],
+		["with fallbackEvents: false", { options: { fallbackEvents: false } }],
+	])("AC-10.4 leaves hover and click to Obsidian %s", (_label, opts) => {
+		const e = mount(opts);
 		const open = vi.spyOn(e.app.workspace, "openLinkText").mockResolvedValue(undefined);
 		const seen: unknown[] = [];
 		e.app.workspace.on("hover-link", (payload: unknown) => void seen.push(payload));
 		const link = firstLink(e);
+		const reachedObsidian: Event[] = [];
+		const delegate = (event: Event): void => void reachedObsidian.push(event);
+		document.addEventListener("click", delegate);
 		link.dispatchEvent(mouse("mouseover"));
-		link.dispatchEvent(mouse("click"));
+		const click = mouse("click");
+		link.dispatchEvent(click);
+		document.removeEventListener("click", delegate);
 		expect(seen).toEqual([]);
 		expect(open).not.toHaveBeenCalled();
+		expect(reachedObsidian).toEqual([click]);
+		expect(click.defaultPrevented).toBe(false);
 		expect(e.app.hoverLinkSources.has("manabi")).toBe(true);
+	});
+
+	it("AC-10.4 still keeps the cursor off the line on mousedown, so the link stays for Obsidian's click", () => {
+		const e = mount();
+		const down = mouse("mousedown");
+		firstLink(e).dispatchEvent(down);
+		expect(down.defaultPrevented).toBe(true);
+		const right = mouse("mousedown", { button: 2 });
+		firstLink(e).dispatchEvent(right);
+		expect(right.defaultPrevented).toBe(false);
+		expect(e.view.state.selection.main.head).toBe(e.view.state.doc.length);
 	});
 });

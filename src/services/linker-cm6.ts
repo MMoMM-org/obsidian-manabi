@@ -83,7 +83,7 @@ export interface AutoLinkEvents {
 export interface LivePreviewLinkerSource {
 	readonly config: Linker["config"];
 	shouldLink: Linker["shouldLink"];
-	/** Null leaves hover and click to Obsidian's own delegation. */
+	/** Null (the default) leaves hover and click to Obsidian's own delegation. */
 	readonly events: AutoLinkEvents | null;
 }
 
@@ -204,6 +204,11 @@ function autoLinkOf(target: EventTarget | null): HTMLElement | null {
 	return el?.closest<HTMLElement>(`a.${AUTO_LINK_CLASS}`) ?? null;
 }
 
+/** True when `event` hit an automatic link in an editor with a file. */
+function onAutoLink(event: MouseEvent, view: EditorView): boolean {
+	return autoLinkOf(event.target) !== null && editorFile(view.state) !== null;
+}
+
 /** The link event for `event` when the fallback handles it. */
 function linkEvent(event: MouseEvent, view: EditorView): { events: AutoLinkEvents; link: AutoLinkEvent } | null {
 	const events = view.state.facet(livePreviewLinkerFacet)?.events ?? null;
@@ -249,8 +254,8 @@ export const livePreviewLinkerPlugin = ViewPlugin.fromClass(LivePreviewLinker, {
 			return false;
 		},
 		mousedown(event, view) {
-			if (event.button !== 0 || linkEvent(event, view) === null) return false;
-			// Keeps the cursor off the line, so the link stays to receive the click.
+			if (event.button !== 0 || !onAutoLink(event, view)) return false;
+			// Keeps the cursor off the line, so the link stays to receive the click (Obsidian's or the fallback's).
 			event.preventDefault();
 			return true;
 		},
@@ -276,9 +281,11 @@ export const livePreviewLinkerPlugin = ViewPlugin.fromClass(LivePreviewLinker, {
 
 export interface LivePreviewLinkerOptions {
 	/**
-	 * Handle hover and click inside widgets with `hover-link` and
-	 * `openLinkText` (default true). Off leaves them to Obsidian's delegation
-	 * (ADR-4 trade-off, smoke-tested in T7.3).
+	 * Also handle hover and click inside widgets with `hover-link` and
+	 * `openLinkText` (default false). Off leaves them to Obsidian's own
+	 * delegation of `a.internal-link`: verified live on 1.15.0 (2026-11-12,
+	 * test/live/linker.test.ts), where the fallback fired a second
+	 * `hover-link` next to Obsidian's (ADR-4 trade-off).
 	 */
 	fallbackEvents?: boolean;
 }
@@ -299,7 +306,7 @@ export function registerLivePreviewLinker(plugin: Plugin, linker: LinkerFeed, op
 	const { workspace } = plugin.app;
 	const hoverSource = plugin.manifest.id;
 	plugin.registerHoverLinkSource(hoverSource, { display: plugin.manifest.name, defaultMod: true });
-	const events = options.fallbackEvents === false ? null : workspaceEvents(workspace, hoverSource);
+	const events = options.fallbackEvents === true ? workspaceEvents(workspace, hoverSource) : null;
 	const sourceOf = (config: Linker["config"]): Extension =>
 		livePreviewLinkerFacet.of({ config, shouldLink: (path, size) => linker.shouldLink(path, size), events });
 	// Changed in place: per obsidian.d.ts `registerEditorExtension`, updateOptions()
