@@ -357,6 +357,22 @@ describe("FormView keyboard", () => {
 		expect(files(env)).toEqual([]);
 	});
 
+	it("AC-18.2 submits once when the same Mod+Enter reaches both the keymap scope and the form's DOM listener", async () => {
+		const env = await formEnv();
+		const { view, h } = await vocabForm(env);
+		await typeWord(h, "ねこ");
+		const word = input(h, "Word");
+		const event = new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true });
+		const scope = view.scope as unknown as { _dispatch(evt: KeyboardEvent): boolean };
+		Object.defineProperty(event, "target", { value: word, configurable: true });
+		scope._dispatch(event);
+		// The DOM listener then sees the cancelled event (the real target is set by dispatchEvent).
+		Object.defineProperty(event, "target", { get: () => word });
+		word.dispatchEvent(event);
+		await settle(6);
+		expect(files(env).filter((f) => f.startsWith("Vocab/"))).toEqual(["Vocab/ねこ.md"]);
+	});
+
 	it("leaves Mod+Enter outside the form to Obsidian", async () => {
 		const env = await formEnv();
 		const { view } = await vocabForm(env);

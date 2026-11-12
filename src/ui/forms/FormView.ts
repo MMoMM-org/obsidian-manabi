@@ -87,6 +87,8 @@ export class FormView extends ItemView {
 		// Obsidian's keymap takes Mod+Enter before any DOM listener (live 1.15.0, 2026-11-12), so the
 		// submit shortcut is registered on the view's scope and decided by the form's keyboard guard.
 		this.scope = new Scope(this.app.scope);
+		// Keymap convention: returning false cancels the event (the form submitted); undefined leaves it alone,
+		// so while an IME composes or outside the form Obsidian treats the key as usual.
 		this.scope.register(["Mod"], "Enter", (evt) => (this.session?.handleShortcut(evt) === true ? false : undefined));
 	}
 
