@@ -14,9 +14,11 @@
 
 import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
+import type { TemplateId } from "../../src/core/types";
 import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
-import { MANABI_TAB_SHOWN, SETTINGS_ROOT, lit, settingsLayoutSnippet, type SettingsLayout } from "./page";
+import { MANABI_TAB_SHOWN, SETTINGS_ROOT, lit, templateRowsSnippet, settingsLayoutSnippet, type SettingsLayout } from "./page";
+import { templateMixMismatches, templateSetup, type TemplateRowShown } from "./templateMix";
 
 /** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
 export const TYPE_PICKER_PLACEHOLDER = "Type to filter\u2026";
@@ -181,16 +183,56 @@ function translateStub(mode: "pending" | "failing"): string {
  * Makes the template `id` look written by an older plugin version: the vault
  * file is the bundled default plus a line, recorded as written (`writtenHash`);
  * `edited` adds a user line on top, so it counts as modified. Both changes
- * register their undo before they are made.
+ * register their undo before they are made. `file` defaults to the live
+ * vault's template folder.
  */
-async function olderTemplate(ui: Driver, id: string, edited: boolean): Promise<void> {
+async function olderTemplate(ui: Driver, id: string, edited: boolean, file = `${LIVE_FOLDERS.templates}/${id}.md`): Promise<void> {
 	const bundled = await ui.eval<string>(`app.plugins.plugins.manabi.services.templates.bundledText(${lit(id)})`);
 	const older = `${bundled.replace(/\n?$/, "\n")}Older default line.\n`;
 	const before = await ui.eval<string>(`JSON.stringify(app.plugins.plugins.manabi.data.templates)`);
 	ui.onCleanup(() => ui.withPlugin(`p.data.templates = JSON.parse(${lit(before)})`));
-	await ui.vaultSwap(`${LIVE_FOLDERS.templates}/${id}.md`, edited ? `${older}My own line.\n` : older);
+	await ui.vaultSwap(file, edited ? `${older}My own line.\n` : older);
 	const hash = await hashTemplate(older);
 	await ui.withPlugin(`p.data.templates.entries[${lit(id)}] = { writtenHash: ${lit(hash)}, skippedHashes: [] }; p.data.templates.lastNotifiedVersion = ""`);
+}
+
+/**
+ * Gives the templates the mockup's status mix (TEMPLATE_MIX): the bundled
+ * default at each template's configured path, an older recorded version
+ * for "update", an edited default for "modified", no file for "missing".
+ * The manifest is restored and every file put back or removed afterwards.
+ */
+async function templateMix(ui: Driver): Promise<void> {
+	const before = await ui.eval<string>(`JSON.stringify(app.plugins.plugins.manabi.data.templates)`);
+	ui.onCleanup(() => ui.withPlugin(`p.data.templates = JSON.parse(${lit(before)})`));
+	const rows = await ui.eval<Array<{ id: TemplateId; path: string }>>(`app.plugins.plugins.manabi.services.templates.status().then((rows) => rows.map((r) => ({ id: r.id, path: r.path })))`);
+	await removeCreatedFolders(ui, rows.map((r) => r.path));
+	for (const { id, path } of rows) {
+		const setup = templateSetup(id);
+		if (setup === "older") await olderTemplate(ui, id, false, path);
+		else if (setup === "absent") await vaultAbsent(ui, path);
+		else {
+			const bundled = await ui.eval<string>(`app.plugins.plugins.manabi.services.templates.bundledText(${lit(id)})`);
+			await ui.vaultSwap(path, setup === "edited" ? `${bundled.replace(/\n?$/, "\n")}My own line.\n` : bundled);
+		}
+	}
+}
+
+/** For each parent folder of `files` that does not exist yet: an undo that removes it again if it is empty then. */
+async function removeCreatedFolders(ui: Driver, files: readonly string[]): Promise<void> {
+	const folders = [...new Set(files.map((f) => f.split("/").slice(0, -1).join("/")).filter((f) => f !== ""))];
+	const missing = await ui.eval<string[]>(`${lit(folders)}.filter((f) => !app.vault.getFolderByPath(f))`);
+	for (const folder of missing) {
+		ui.onCleanup(() => ui.eval(`(async () => { const f = app.vault.getFolderByPath(${lit(folder)}); if (f && f.children.length === 0) await app.vault.delete(f); return true; })()`).then(() => undefined));
+	}
+}
+
+/** Removes `rel` if it exists, registering first the undo that writes it back. */
+async function vaultAbsent(ui: Driver, rel: string): Promise<void> {
+	const before = await ui.eval<string | null>(`(async () => { const f = app.vault.getFileByPath(${lit(rel)}); return f ? await app.vault.read(f) : null; })()`);
+	if (before === null) return;
+	ui.onCleanup(() => ui.vaultPut(rel, before).then(() => undefined));
+	await ui.vaultRemove(rel);
 }
 
 /**
@@ -405,9 +447,11 @@ export const SCENARIOS: Record<string, Scenario> = {
 	},
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:templates": async (ui) => {
+		await templateMix(ui);
 		await settingsAt(ui, /^Templates$/);
 		await ui.eval(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
-		await new Promise((r) => setTimeout(r, 800));
+		// The page must show the planned mix, so a wrong state cannot pass as the screenshot.
+		await ui.until(async () => templateMixMismatches(await ui.eval<TemplateRowShown[]>(templateRowsSnippet())), (m) => m.length === 0, "the template status mix (Vocab default, Kanji update, Grammar modified, Book default, Chapter missing)");
 	},
 
 	"modals:picker": async (ui) => {

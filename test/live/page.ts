@@ -749,6 +749,18 @@ export function settingsLayoutSnippet(): string {
 	return { tab: __text(nav), elements: parts.filter(([, el]) => el).map(([role, el]) => describe(role, el)), unreadable };`);
 }
 
+/** Each template row on the settings' Templates page: label, status (`mnb-template-status-<status>`, "" while loading), button. */
+export function templateRowsSnippet(): string {
+	return sync(`const root = __settingsRoot();
+	if (!root) return [];
+	return [...root.querySelectorAll(".setting-item")].filter((r) => r.querySelector(".mnb-template-status")).map((r) => {
+		const chip = r.querySelector(".mnb-template-status");
+		const cls = [...chip.classList].find((c) => c.startsWith("mnb-template-status-"));
+		const button = r.querySelector(".setting-item-control button");
+		return { name: __text(r.querySelector(".setting-item-name")), status: cls ? cls.slice("mnb-template-status-".length) : "", button: button ? __label(button) : "" };
+	});`);
+}
+
 /**
  * Everything that tells where Obsidian put its settings window (for a failed
  * open): the settings object's keys and flags, its elements, the main

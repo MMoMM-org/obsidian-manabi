@@ -50,6 +50,7 @@ import {
 	closeSettingsSnippet,
 	settingsProbeSnippet,
 	settingsLayoutSnippet,
+	templateRowsSnippet,
 	type SettingsLayout,
 	modKeydownSnippet,
 	activateSearchResultSnippet,
@@ -912,5 +913,27 @@ describe("MANABI_TAB_SHOWN", () => {
 		document.body.innerHTML = "";
 		g.app = { workspace: {} };
 		expect(run<boolean>(MANABI_TAB_SHOWN)).toBe(false);
+	});
+});
+
+describe("templateRowsSnippet", () => {
+	it("reads each template row's label, status class and button; a loading row has no status", () => {
+		const root = html(`<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-content">
+			<div class="setting-item"><div class="setting-item-name">Kanji</div><div class="setting-item-control"><span class="mnb-template-status mnb-template-status-update">update available</span><button>Open</button></div></div>
+			<div class="setting-item"><div class="setting-item-name">Chapter</div><div class="setting-item-control"><span class="mnb-template-status mnb-template-status-missing">missing</span><button>Restore</button></div></div>
+			<div class="setting-item"><div class="setting-item-name">Home</div><div class="setting-item-control"><span class="mnb-template-status">…</span></div></div>
+			<div class="setting-item"><div class="setting-item-name">Validate templates</div><div class="setting-item-control"><button>Validate templates</button></div></div>
+		</div></div></div>`);
+		g.app = { workspace: {}, setting: { containerEl: root.querySelector(".modal-container") } };
+		expect(run(templateRowsSnippet())).toEqual([
+			{ name: "Kanji", status: "update", button: "Open" },
+			{ name: "Chapter", status: "missing", button: "Restore" },
+			{ name: "Home", status: "", button: "" },
+		]);
+	});
+
+	it("is empty without settings", () => {
+		g.app = { workspace: {} };
+		expect(run(templateRowsSnippet())).toEqual([]);
 	});
 });
