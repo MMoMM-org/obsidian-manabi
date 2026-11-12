@@ -11,7 +11,7 @@ import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
 import { manabiData } from "../live/fixtures";
 import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, screenshotName, stateKey } from "../live/mockups";
-import { SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
+import { SCENARIOS, TYPE_PICKER_PLACEHOLDER, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
 
 const screens = parseMockupScreens(readFileSync(MOCKUP_HTML, "utf8"));
 
@@ -71,6 +71,11 @@ describe("screenshot coverage", () => {
 
 	it("gives every unreachable state a reason", () => {
 		for (const [key, reason] of Object.entries(UNREACHABLE)) expect(reason.length, key).toBeGreaterThan(20);
+	});
+
+	it("waits for the type picker by the placeholder TypePicker really sets", () => {
+		const source = readFileSync(new URL("../../src/ui/modals/TypePicker.ts", import.meta.url), "utf8");
+		expect(source).toContain(`this.setPlaceholder(${JSON.stringify(TYPE_PICKER_PLACEHOLDER)})`);
 	});
 
 	it("keys states as screen:state", () => {

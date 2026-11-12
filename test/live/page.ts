@@ -18,11 +18,13 @@ export function lit(value: unknown): string {
  * Every document Obsidian may render into, as a self-contained expression:
  * the main window, the focused window (`activeDocument`), the settings'
  * window and every popout. A dialog opened from a window lives in that
- * window's document, which `document` alone does not reach.
+ * window's document, which `document` alone does not reach. Documents of
+ * closed windows are left out.
  */
 export const DOCUMENTS = `(() => {
 	const docs = [document];
-	const add = (d) => { if (d && d.querySelectorAll && !docs.includes(d)) docs.push(d); };
+	// A closed window's document keeps its elements: skip it (Chromium also drops its defaultView).
+	const add = (d) => { if (d && d.querySelectorAll && !docs.includes(d) && d.defaultView && !d.defaultView.closed) docs.push(d); };
 	if (typeof activeDocument !== "undefined") add(activeDocument);
 	const s = typeof app !== "undefined" ? app.setting : null;
 	if (s && s.containerEl) add(s.containerEl.ownerDocument);
@@ -75,7 +77,9 @@ const PRELUDE = String.raw`
 		input.dispatchEvent(new (__win(input).Event)("input", { bubbles: true }));
 	};
 	const __all = (selector) => __docs().flatMap((d) => [...d.querySelectorAll(selector)]);
-	const __topModal = () => { const all = __all(".modal-container .modal"); return all[all.length - 1] || null; };
+	// A dialog: a Modal (.modal) or a SuggestModal, which Obsidian 1.15 renders as a bare .prompt.
+	const __dialogs = () => __all(".modal-container .modal, .modal-container .prompt");
+	const __topModal = () => { const all = __dialogs(); return all[all.length - 1] || null; };
 	const __buttons = (scope) => [...scope.querySelectorAll("button, .mod-cta, [role=button]")].filter(__visible);
 	const __fieldValue = (row) => {
 		const multi = [...row.querySelectorAll(".mnb-rows input")];
@@ -102,18 +106,76 @@ function async(body: string): string {
 // ── Modals, notices, buttons ──────────────────────────────────────────
 
 export interface ModalState {
+	/** "modal" for a Modal, "prompt" for a SuggestModal (no title, no close button in Obsidian 1.15). */
+	kind: "modal" | "prompt";
+	/** `.modal-title`; empty for a prompt. */
 	title: string;
+	/** The prompt input's placeholder; empty for a modal. */
+	placeholder: string;
 	text: string;
 	buttons: string[];
 }
 
-/** Every open modal, bottom to top: title, text, visible button labels. */
+/** Every open modal and prompt, bottom to top: kind, title, placeholder, text, visible button labels. */
 export function modalsSnippet(): string {
-	return sync(`return __all(".modal-container .modal").map((m) => ({
-		title: __text(m.querySelector(".modal-title")),
-		text: __text(m.querySelector(".modal-content") || m),
-		buttons: __buttons(m).map(__label),
-	}));`);
+	return sync(`return __dialogs().map((m) => {
+		const prompt = m.classList.contains("prompt");
+		const input = prompt ? m.querySelector("input") : null;
+		return {
+			kind: prompt ? "prompt" : "modal",
+			title: __text(m.querySelector(".modal-title")),
+			placeholder: input ? input.getAttribute("placeholder") || "" : "",
+			text: __text(prompt ? m.querySelector(".prompt-results") : m.querySelector(".modal-content") || m),
+			buttons: __buttons(m).map(__label),
+		};
+	});`);
+}
+
+/** Every `.modal-container` still in any document, bottom to top, described for an error message. */
+export function openContainersSnippet(): string {
+	return sync(`return __all(".modal-container").map((c) => {
+		const m = c.querySelector(".modal, .prompt");
+		const prompt = !!m && m.classList.contains("prompt");
+		const input = prompt ? m.querySelector("input") : null;
+		const name = __text(m && m.querySelector(".modal-title")) || (input && input.getAttribute("placeholder")) || "";
+		const what = !m ? "container" : prompt ? "prompt" : "modal";
+		return what + (name ? " " + JSON.stringify(name) : "") + " (" + String(c.className) + ")" + (c.ownerDocument === document ? "" : " in another window");
+	});`);
+}
+
+export interface EscapeTarget {
+	/** False when nothing is open. */
+	found: boolean;
+	/** True when the top dialog is in the main window, where a CDP key press reaches it. */
+	main: boolean;
+	/** What got the focus: "input", "prompt", "modal" or "container". */
+	focused: string;
+}
+
+/**
+ * Focuses the top dialog's input (a prompt) or the dialog itself, so an
+ * Escape goes to it. A dialog in another window, which the main window's CDP
+ * key press does not reach, gets a keydown Escape dispatched in its own realm.
+ */
+export function focusTopDialogSnippet(): string {
+	return sync(`const all = __all(".modal-container");
+	const c = all[all.length - 1];
+	if (!c) return { found: false, main: true, focused: "" };
+	const m = c.querySelector(".modal, .prompt");
+	const input = m ? m.querySelector("input") : null;
+	const target = input || m || c;
+	if (!input && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+	target.focus();
+	const main = c.ownerDocument === document;
+	if (!main) target.dispatchEvent(new (__win(target).KeyboardEvent)("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+	return { found: true, main, focused: input ? "input" : !m ? "container" : m.classList.contains("prompt") ? "prompt" : "modal" };`);
+}
+
+/** Clicks the backdrop (`.modal-bg`) of every open container, top first; returns how many it clicked. */
+export function clickBackdropsSnippet(): string {
+	return sync(`const bgs = __all(".modal-container .modal-bg").reverse();
+	bgs.forEach((bg) => bg.click());
+	return bgs.length;`);
 }
 
 /** Texts of the notices on screen. */
@@ -494,7 +556,7 @@ export function workspaceStateSnippet(): string {
 		layoutReady: ws.layoutReady === true,
 		documents: __docs().length,
 		isMobile: { app: app.isMobile === undefined ? null : app.isMobile === true, emulated: (() => { try { return localStorage.getItem("EmulateMobile"); } catch (e) { return null; } })() },
-		modals: __all(".modal-container").map((c) => { const m = c.querySelector(".modal"); return { container: String(c.className), modal: m ? String(m.className) : "", title: __text(m && m.querySelector(".modal-title")) }; }),
+		modals: __all(".modal-container").map((c) => { const m = c.querySelector(".modal, .prompt"); return { container: String(c.className), modal: m ? String(m.className) : "", title: __text(m && m.querySelector(".modal-title")) }; }),
 		settingsOpen: __settingsRoot() !== null,
 		active: leafInfo(ws.activeLeaf),
 		leaves,

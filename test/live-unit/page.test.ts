@@ -22,6 +22,10 @@ import {
 	linkEventsSnippet,
 	lit,
 	modalsSnippet,
+	openContainersSnippet,
+	focusTopDialogSnippet,
+	clickBackdropsSnippet,
+	type EscapeTarget,
 	noticesSnippet,
 	openSettingsSnippet,
 	setFieldSnippet,
@@ -54,6 +58,13 @@ const g = globalThis as Global;
 function run<T>(expression: string): T {
 	// Indirect eval: the snippet sees only globals, as in the Obsidian window.
 	return (0, eval)(expression) as T;
+}
+
+/** The document of another open window (settings, popout); jsdom gives a created document no window, Chromium does. */
+function otherDocument(title: string, view: { closed: boolean } = window): Document {
+	const doc = document.implementation.createHTMLDocument(title);
+	Object.defineProperty(doc, "defaultView", { get: () => view });
+	return doc;
 }
 
 function html(markup: string): HTMLElement {
@@ -207,8 +218,8 @@ describe("clickButtonSnippet / modalsSnippet / noticesSnippet", () => {
 		expect(hits).toBe("top");
 		expect(run<ClickResult>(clickButtonSnippet("modal", "Create"))).toEqual({ clicked: false, labels: ["Not now", "Initialize"] });
 		expect(run<ModalState[]>(modalsSnippet())).toEqual([
-			{ title: "Old", text: "Initialize", buttons: ["Initialize"] },
-			{ title: "Set up Manabi", text: "Manabi can create its folders.Not nowInitialize", buttons: ["Not now", "Initialize"] },
+			{ kind: "modal", title: "Old", placeholder: "", text: "Initialize", buttons: ["Initialize"] },
+			{ kind: "modal", title: "Set up Manabi", placeholder: "", text: "Manabi can create its folders.Not nowInitialize", buttons: ["Not now", "Initialize"] },
 		]);
 	});
 
@@ -217,6 +228,11 @@ describe("clickButtonSnippet / modalsSnippet / noticesSnippet", () => {
 		expect(run<ClickResult>(clickButtonSnippet({ selector: ".setting-item" }, "Change")).clicked).toBe(true);
 		expect(run<ClickResult>(clickButtonSnippet({ selector: ".nothing" }, "Change"))).toEqual({ clicked: false, labels: [] });
 		expect(run<ClickResult>(clickButtonSnippet("modal", "Change"))).toEqual({ clicked: false, labels: [] });
+	});
+
+	it("lists a SuggestModal prompt (no .modal, no title) with its placeholder", () => {
+		html(`<div class="modal-container mod-dim"><div class="modal-bg"></div><div class="prompt"><div class="prompt-input-container"><input class="prompt-input" placeholder="Type to filter…"></div><div class="prompt-results"><div class="suggestion-item">Vocab</div><div class="suggestion-item">Kanji</div></div></div></div>`);
+		expect(run<ModalState[]>(modalsSnippet())).toEqual([{ kind: "prompt", title: "", placeholder: "Type to filter…", text: "VocabKanji", buttons: [] }]);
 	});
 
 	it("reads notice texts", () => {
@@ -400,7 +416,7 @@ describe("settings detection", () => {
 	});
 
 	it("looks into popout windows' documents", () => {
-		const popout = document.implementation.createHTMLDocument("popout");
+		const popout = otherDocument("popout");
 		popout.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
 		g.app = { workspace: { floatingSplit: { children: [{ doc: popout }] } } };
 		expect(run<Element | null>(SETTINGS_ROOT)).toBe(popout.querySelector(".modal-container"));
@@ -535,9 +551,71 @@ describe("settings search snippets", () => {
 
 describe("documents", () => {
 	it("finds dialogs in the settings' own document", () => {
-		const other = document.implementation.createHTMLDocument("settings window");
+		const other = otherDocument("settings window");
 		other.body.innerHTML = `<div class="modal-container"><div class="modal"><div class="modal-title">Change folder</div><button>Save</button></div></div>`;
 		g.app = { workspace: {}, setting: { containerEl: other.body } };
 		expect(run<ModalState[]>(modalsSnippet()).map((m) => m.title)).toEqual(["Change folder"]);
+	});
+});
+
+const PROMPT = `<div class="modal-container mod-dim"><div class="modal-bg"></div><div class="prompt"><input class="prompt-input" placeholder="Type to filter…"><div class="prompt-results"></div></div></div>`;
+const MODAL = `<div class="modal-container"><div class="modal-bg"></div><div class="modal"><div class="modal-title">Set up Manabi</div><div class="modal-content"></div></div></div>`;
+
+describe("closing dialogs (openContainersSnippet / focusTopDialogSnippet / clickBackdropsSnippet)", () => {
+	it("describes every container left, prompts by placeholder and other windows marked", () => {
+		html(MODAL + PROMPT + `<div class="modal-container mod-odd"></div>`);
+		const other = otherDocument("settings window");
+		other.body.innerHTML = MODAL;
+		g.app = { workspace: {}, setting: { containerEl: other.body } };
+		expect(run<string[]>(openContainersSnippet())).toEqual([
+			'modal "Set up Manabi" (modal-container)',
+			'prompt "Type to filter…" (modal-container mod-dim)',
+			"container (modal-container mod-odd)",
+			'modal "Set up Manabi" (modal-container) in another window',
+		]);
+	});
+
+	it("reports nothing to close", () => {
+		expect(run<string[]>(openContainersSnippet())).toEqual([]);
+		expect(run<EscapeTarget>(focusTopDialogSnippet())).toEqual({ found: false, main: true, focused: "" });
+		expect(run<number>(clickBackdropsSnippet())).toBe(0);
+	});
+
+	it("focuses the top prompt's input, so a CDP Escape reaches the SuggestModal", () => {
+		html(MODAL + PROMPT);
+		expect(run<EscapeTarget>(focusTopDialogSnippet())).toEqual({ found: true, main: true, focused: "input" });
+		expect(document.activeElement).toBe(document.querySelector(".prompt-input"));
+	});
+
+	it("focuses a modal without input itself", () => {
+		html(MODAL);
+		expect(run<EscapeTarget>(focusTopDialogSnippet())).toMatchObject({ found: true, focused: "modal" });
+		expect(document.activeElement).toBe(document.querySelector(".modal"));
+	});
+
+	it("dispatches Escape itself in another window, which a CDP key press does not reach", () => {
+		const other = otherDocument("settings window");
+		other.body.innerHTML = PROMPT;
+		g.app = { workspace: {}, setting: { containerEl: other.body } };
+		const keys: string[] = [];
+		other.addEventListener("keydown", (e) => keys.push(e.key));
+		expect(run<EscapeTarget>(focusTopDialogSnippet())).toEqual({ found: true, main: false, focused: "input" });
+		expect(keys).toEqual(["Escape"]);
+	});
+
+	it("clicks every backdrop, top first", () => {
+		html(MODAL + PROMPT);
+		const order: string[] = [];
+		document.querySelectorAll(".modal-bg").forEach((bg, i) => bg.addEventListener("click", () => order.push(i === 0 ? "modal" : "prompt")));
+		expect(run<number>(clickBackdropsSnippet())).toBe(2);
+		expect(order).toEqual(["prompt", "modal"]);
+	});
+
+	it("skips the document of a closed window (it keeps its elements)", () => {
+		const closed = otherDocument("closed settings window", { closed: true });
+		closed.body.innerHTML = MODAL;
+		g.app = { workspace: {}, setting: { containerEl: closed.body } };
+		expect(run<string[]>(openContainersSnippet())).toEqual([]);
+		expect(run<ModalState[]>(modalsSnippet())).toEqual([]);
 	});
 });

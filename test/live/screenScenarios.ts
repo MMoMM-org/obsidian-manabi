@@ -18,6 +18,9 @@ import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
 import { SETTINGS_ROOT, lit } from "./page";
 
+/** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
+export const TYPE_PICKER_PLACEHOLDER = "Type to filter\u2026";
+
 /** Brings Obsidian into one mockup state; every change it makes registers its undo with `ui.onCleanup` right away. */
 export type Scenario = (ui: Driver) => Promise<void>;
 
@@ -383,7 +386,8 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 	"modals:picker": async (ui) => {
 		await ui.command("manabi:new-any");
-		await ui.untilModal("New note");
+		// Obsidian 1.15 does not render a SuggestModal's title: find the type picker by its placeholder.
+		await ui.untilPrompt(TYPE_PICKER_PLACEHOLDER);
 	},
 	"modals:setup": async (ui) => {
 		await ui.eval(`(() => { app.plugins.plugins.manabi.services.initializer.onSetup(); return true; })()`);

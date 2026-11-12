@@ -12,7 +12,11 @@ import { CleanupStack, type Cleanup } from "./cleanups";
 import type { LiveSession } from "./harness";
 import {
 	centerOfSnippet,
+	clickBackdropsSnippet,
 	clickButtonSnippet,
+	focusTopDialogSnippet,
+	openContainersSnippet,
+	type EscapeTarget,
 	formStateSnippet,
 	lit,
 	modalsSnippet,
@@ -39,6 +43,9 @@ import { waitFor } from "./wait";
 export const UI_TIMEOUT_MS = 10_000;
 /** One poll of a wait: a renderer that does not answer within this is reported, not waited on. */
 const PROBE_TIMEOUT_MS = 5_000;
+
+/** How long one close step (Escape, backdrop click) may take before the next one is tried. */
+const CLOSE_STEP_MS = 1_000;
 
 /** CDP modifier bits. */
 export const MODIFIER = { alt: 1, ctrl: 2, meta: 4, shift: 8 } as const;
@@ -178,6 +185,18 @@ export class Driver {
 		return hit;
 	}
 
+	/**
+	 * Waits for a SuggestModal by its input placeholder: Obsidian 1.15 renders
+	 * it as a bare `.prompt` without the title `setTitle` gave it.
+	 */
+	async untilPrompt(placeholder: string, timeoutMs = UI_TIMEOUT_MS): Promise<ModalState> {
+		const matches = (m: ModalState) => m.kind === "prompt" && m.placeholder === placeholder;
+		const modals = await this.until(() => this.modals(), (all) => all.some(matches), `a prompt with the placeholder ${JSON.stringify(placeholder)}`, timeoutMs);
+		const hit = modals.find(matches);
+		if (hit === undefined) throw new Error(`prompt ${JSON.stringify(placeholder)} vanished`);
+		return hit;
+	}
+
 	untilForm(accept: (form: FormState) => boolean, what: string, timeoutMs = UI_TIMEOUT_MS): Promise<FormState> {
 		return this.until(() => this.form(), (f) => f.open && accept(f), what, timeoutMs);
 	}
@@ -202,7 +221,13 @@ export class Driver {
 		if (!result.ok) throw new Error(`Could not set "${label}": ${result.how}`);
 	}
 
-	/** Closes every modal (close button, else Escape), every Manabi form and every notice. */
+	/**
+	 * Closes every modal and prompt, every Manabi form, the settings and every
+	 * notice: close buttons first, then Escape on the top dialog (focused, in
+	 * whichever window it is), then a click on the backdrops. Throws naming
+	 * what is still open, so a leaked dialog fails once instead of covering
+	 * every later step.
+	 */
 	async closeAll(): Promise<void> {
 		await this.eval(`(() => {
 			for (const d of ${DOCUMENTS}) d.querySelectorAll(".modal-container .modal-close-button, .suggestion-container").forEach((b) => (b.classList.contains("suggestion-container") ? b.remove() : b.click()));
@@ -211,7 +236,27 @@ export class Driver {
 			return true;
 		})()`);
 		await this.closeSettings();
-		for (let i = 0; i < 3 && (await this.modals()).length > 0; i++) await this.cdp.pressKey(ESCAPE);
+		for (let i = 0; i < 3 && (await this.openContainers()).length > 0; i++) await this.escapeTopDialog();
+		if ((await this.openContainers()).length > 0) {
+			await this.eval<number>(clickBackdropsSnippet());
+			await this.until(() => this.openContainers(), (left) => left.length === 0, "dialogs to close after a backdrop click", CLOSE_STEP_MS).catch(() => undefined);
+		}
+		const left = await this.openContainers();
+		if (left.length > 0) throw new Error(`closeAll: still open after close buttons, Escape and a backdrop click: ${left.join("; ")}`);
+	}
+
+	/** Every `.modal-container` in any window, described. */
+	openContainers(): Promise<string[]> {
+		return this.eval<string[]>(openContainersSnippet(), PROBE_TIMEOUT_MS);
+	}
+
+	/** Escape to the top dialog (a CDP key in the main window; the snippet dispatches it in another), then a short wait for it to go. */
+	private async escapeTopDialog(): Promise<void> {
+		const before = (await this.openContainers()).length;
+		const target = await this.eval<EscapeTarget>(focusTopDialogSnippet(), PROBE_TIMEOUT_MS);
+		if (!target.found) return;
+		if (target.main) await this.cdp.pressKey(ESCAPE);
+		await this.until(() => this.openContainers(), (left) => left.length < before, "the top dialog to close on Escape", CLOSE_STEP_MS).catch(() => undefined);
 	}
 
 	// ── Notes ──────────────────────────────────────────────────────────
