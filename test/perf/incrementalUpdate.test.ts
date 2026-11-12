@@ -68,7 +68,7 @@ describe.sequential("incremental note update at 20k notes", () => {
 	}
 
 	it("updates the index and patches the linker trie for one note in < 5 ms (median and p99)", () => {
-		expect(notes.length).toBeGreaterThan(NOTES / 2);
+		expect(notes).toHaveLength(NOTES);
 
 		const timings: number[] = [];
 		for (let n = 0; n < WARM_UP + UPDATES; n++) {

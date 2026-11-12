@@ -18,3 +18,29 @@
 ## Syntax-node dump (2026-11-11, T6.4)
 - Dev-only command "Dump syntax nodes of the active editor" (`manabi:dump-syntax-nodes`, `src/services/linker-dev.ts`): exists only in the dev build (`npm run dev`, `__MANABI_DEV__` define from `esbuild.shared.mjs` `devDefine`; vitest defines it true). Open a note in `test/Manabi`, run it from the command palette, read the `console.debug` list (developer console, Verbose level): each node name once with count, sample range/text and whether `EXCLUDED_NODE_PATTERNS` excludes it.
 - Verification of the node names against Obsidian 1.13.1 (and adding new ones to `EXCLUDED_NODE_PATTERNS`) is pending T7.3 (live harness T7.2).
+
+## Perf benchmarks (2026-11-12, T7.4)
+- Budgets (SDD Quality Requirements / Performance) and where they are measured:
+  - index build 20k: longest slice ≤ 16 ms, total < 1.5 s, zero `vault.read` → `test/perf/vaultIndexService.test.ts`
+  - one-note update (index + trie patch) < 5 ms → `test/perf/incrementalUpdate.test.ts`, `test/perf/indexStore.test.ts`
+  - 500-change burst → one event, one render per affected view (deterministic, in `npm test`) → `test/services/VaultIndexService.test.ts`, `test/ui/views/burst.test.ts`
+  - side panel open < 100 ms at 20k, lists ≤ 100 rows → `test/perf/sidePanel.test.ts`
+  - linker viewport ≤ 4 ms, trie < 20 MB at 100k keys, patch < 5 ms → `test/perf/linker.test.ts`
+  - summaries ≤ 400 B → `test/perf/indexStore.test.ts`
+  - live: no main-thread frame > 50 ms on 5k notes → `test/live/perf.smoke.test.ts` (`npm run test:live`; skipped until T7.2's `test/live/harness.ts` exports `liveAvailable`, `buildVault`, `launchObsidian` → `{ cdp.evaluate, close }`)
+- `makeVault` tags vocab `manabi/vocab/<type>` (`vocabTag`), so all generated notes classify; the 20k benches assert all 20k are indexed.
+- Runs only on the user's go on a quiet machine (`~/Kouzou/standards/performance-testing.md`). A miss is a warning; a miss repeated on a quiet machine is raised with the user, never made a gate.
+
+### Results (pending user-approved run)
+| Date | Machine / conditions | Mode | Budget | Measured | Limit | OK/MISS |
+|------|----------------------|------|--------|----------|-------|---------|
+| — | — | `test:perf` | index build longest slice (median) | — | 16 ms | — |
+| — | — | `test:perf` | index build total (median) | — | 1500 ms | — |
+| — | — | `test:perf` | incremental update median / p99 | — | 5 ms | — |
+| — | — | `test:perf` | store update median / p99 | — | 5 ms | — |
+| — | — | `test:perf` | note summary size | — | 400 B | — |
+| — | — | `test:perf` | side panel open (chapter / vocab) | — | 100 ms | — |
+| — | — | `test:perf` | linker viewport scan / live preview viewport | — | 4 ms | — |
+| — | — | `test:perf` | linker trie heap | — | 20 MB | — |
+| — | — | `test:perf` | linker patch | — | 5 ms | — |
+| — | — | `test:live` | live longest frame per phase (5k notes) | — | 50 ms | — |

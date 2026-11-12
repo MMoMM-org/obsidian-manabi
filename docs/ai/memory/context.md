@@ -16,7 +16,6 @@
 
 ## Open items
 - T7.1 wiring done. Settings changes: `saveSettings()` → `ribbon.sync()` + `services.settingsChanged(false)` (home `onInitStateChange` when `initState` changed; `linker.reconfigure()` only when `linker`/`folders` changed); `onExternalSettingsChange` re-migrates and always reconfigures. A runtime Virtual Linker toggle is still only seen on the next linker/folders save, external change or reload. First run is skipped while data is read-only (newer schema).
-- Before T7.4: `test/helpers/makeVault.ts` tags vocab `manabi/vocab`, which classify rejects (only ~13k of 20k notes get a kind); fix in T7.4.
 - Guide link (home welcome) = bare repo URL `https://github.com/MMoMM-org/obsidian-manabi` (already allowlisted); unverifiable while the repo is private — check at publish.
 - tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
 - GitHub repo `MMoMM-org/obsidian-manabi` is **private** until phase 6.
