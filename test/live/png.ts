@@ -20,7 +20,10 @@ export interface DecodedPng {
 
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-/** Mean brightness (0–255) a capture must stay under for dark and above for light (wrong dark frames measured 240–255, real dark ones well under 110; light has room for dimmed dialogs). */
+/**
+ * Mean brightness (0–255) a capture must stay under for dark and above for
+ * light. Each shot's value is in manifest.json (`shots`), to watch the margin.
+ */
 export const IMAGE_THEME = { darkBelow: 110, lightAbove: 140 } as const;
 
 interface Header {
@@ -64,7 +67,7 @@ function unfilterRow(filter: number, row: Buffer, prev: Buffer, bpp: number): vo
 		const a = x >= bpp ? (row[x - bpp] ?? 0) : 0;
 		const b = prev[x] ?? 0;
 		const c = x >= bpp ? (prev[x - bpp] ?? 0) : 0;
-		const predictor = filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : filter === 4 ? paeth(a, b, c) : 0;
+		const predictor = filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : filter === 4 ? paeth(a, b, c) : 0; // 0: None (checked by the caller)
 		row[x] = ((row[x] ?? 0) + predictor) & 255;
 	}
 }
@@ -74,31 +77,41 @@ export function decodePng(png: Buffer): DecodedPng {
 	const { width, height, channels } = header;
 	const raw = inflateSync(data);
 	const stride = width * channels;
+	const expected = height * (stride + 1);
+	if (raw.length < expected) throw new Error(`Truncated PNG data: ${raw.length} of ${expected} bytes`);
 	const pixels = Buffer.alloc(stride * height);
 	let prev = Buffer.alloc(stride);
 	for (let y = 0; y < height; y++) {
 		const start = y * (stride + 1);
 		const row = Buffer.from(raw.subarray(start + 1, start + 1 + stride));
-		unfilterRow(raw[start] ?? 0, row, prev, channels);
+		const filter = raw[start] ?? 0;
+		if (filter > 4) throw new Error(`Bad PNG filter ${filter} in row ${y}`);
+		unfilterRow(filter, row, prev, channels);
 		row.copy(pixels, y * stride);
 		prev = row;
 	}
 	return { width, height, channels, pixels };
 }
 
-/** Mean of (R + G + B) / 3 over about `samples` evenly spread pixels, 0–255. */
+/**
+ * Mean of (R + G + B) / 3 over a grid of about `samples` pixels, 0–255:
+ * columns and rows spread evenly over the image and centred in their cells,
+ * so a flat index step cannot alias with the width and sample a few columns only.
+ */
 export function meanBrightness(img: DecodedPng, samples = 20_000): number {
-	const count = img.width * img.height;
-	if (count === 0) return 0;
-	const step = Math.max(1, Math.floor(count / samples));
+	const { width, height } = img;
+	if (width === 0 || height === 0) return 0;
+	const cols = Math.min(width, Math.max(1, Math.round(Math.sqrt((samples * width) / height))));
+	const rows = Math.min(height, Math.max(1, Math.ceil(samples / cols)));
 	let sum = 0;
-	let n = 0;
-	for (let i = 0; i < count; i += step) {
-		const at = i * img.channels;
-		sum += ((img.pixels[at] ?? 0) + (img.pixels[at + 1] ?? 0) + (img.pixels[at + 2] ?? 0)) / 3;
-		n++;
+	for (let j = 0; j < rows; j++) {
+		const y = Math.floor(((j + 0.5) * height) / rows);
+		for (let i = 0; i < cols; i++) {
+			const at = (y * width + Math.floor(((i + 0.5) * width) / cols)) * img.channels;
+			sum += ((img.pixels[at] ?? 0) + (img.pixels[at + 1] ?? 0) + (img.pixels[at + 2] ?? 0)) / 3;
+		}
 	}
-	return sum / n;
+	return sum / (rows * cols);
 }
 
 /** Why an image of mean brightness `mean` does not show `theme`, or null when it does. */

@@ -29,6 +29,9 @@ export interface DeviceMetrics {
 	mobile: boolean;
 }
 
+/** Opens a CDP socket to a target's debugger URL. */
+export type SocketFactory = (url: string, timeoutMs: number) => Promise<CdpTransport>;
+
 /** Page targets that may hold an Obsidian window: debuggable and not DevTools itself. */
 export function captureCandidates(targets: readonly CdpTarget[]): CdpTarget[] {
 	return targets.filter((t) => t.type === "page" && t.webSocketDebuggerUrl !== undefined && !t.url.startsWith("devtools://"));
@@ -47,7 +50,7 @@ export function markToken(): string {
 export async function connectMarkedTarget(
 	port: number,
 	token: string,
-	connect: (url: string, timeoutMs: number) => Promise<CdpTransport> = connectWebSocket,
+	connect: SocketFactory = connectWebSocket,
 ): Promise<{ client: CdpClient; targets: CdpTarget[] } | { client: null; targets: CdpTarget[] }> {
 	const targets = await listTargets(port);
 	for (const target of captureCandidates(targets)) {
@@ -67,7 +70,7 @@ const describeTargets = (targets: readonly CdpTarget[]): string => targets.map((
 /** The window a capture is taken from: the main one, or the settings' own window over a second CDP client. */
 export class CaptureWindow {
 	private constructor(
-		private readonly ui: Driver,
+		private readonly ui: Pick<Driver, "eval">,
 		private readonly client: CdpClient,
 		/** True when the client is ours (another window) and must be closed. */
 		private readonly owned: boolean,
@@ -79,13 +82,14 @@ export class CaptureWindow {
 
 	/**
 	 * Marks and finds the window showing the state; fails clearly when it is
-	 * another window that no CDP target holds. `maxHeight` caps `fit`.
+	 * another window that no CDP target holds. `maxHeight` caps `fit`;
+	 * `connect` is the socket factory (a fake transport in the unit tests).
 	 */
-	static async open(ui: Driver, metrics: DeviceMetrics, maxHeight: number): Promise<CaptureWindow> {
+	static async open(ui: Pick<Driver, "eval" | "cdp" | "session">, metrics: DeviceMetrics, maxHeight: number, connect: SocketFactory = connectWebSocket): Promise<CaptureWindow> {
 		const token = markToken();
 		const mark = await ui.eval<MarkResult>(markWindowSnippet(token, "capture"), PROBE_MS);
 		if (mark.where !== "other") return new CaptureWindow(ui, ui.cdp, false, mark, metrics, maxHeight);
-		const found = await connectMarkedTarget(ui.session.port, token);
+		const found = await connectMarkedTarget(ui.session.port, token, connect);
 		if (found.client === null) {
 			await ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
 			throw new Error(`The state is shown in another window ("${mark.title}"), but no CDP page target holds it; not capturing the main window instead. Targets: ${describeTargets(found.targets)}`);

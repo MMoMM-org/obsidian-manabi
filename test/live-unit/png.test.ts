@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { IMAGE_THEME, decodePng, imageThemeMismatch, meanBrightness, type DecodedPng } from "../live/png";
-import { encodePng, gradient, solid, type Pixel } from "./pngFixture";
+import { encodePng, gradient, rawPng, solid, type Pixel } from "./pngFixture";
 
 const pixelAt = (img: DecodedPng, x: number, y: number): number[] => [...img.pixels.subarray((y * img.width + x) * img.channels, (y * img.width + x + 1) * img.channels)];
 
@@ -22,6 +22,16 @@ describe("decodePng", () => {
 		const img = decodePng(encodePng(rows, { alpha: true, filters: [4, 3, 2, 1] }));
 		expect(img.channels).toBe(4);
 		expect(pixelAt(img, 4, 5)).toEqual(rows[5]?.[4]);
+	});
+
+	it("rejects an unknown row filter", () => {
+		const raw = Buffer.concat([Buffer.from([7, 1, 2, 3]), Buffer.from([0, 4, 5, 6])]);
+		expect(() => decodePng(rawPng(1, 2, raw))).toThrow(/Bad PNG filter 7 in row 0/);
+	});
+
+	it("rejects image data shorter than the header promises", () => {
+		const raw = Buffer.from([0, 1, 2, 3, 0, 4]);
+		expect(() => decodePng(rawPng(1, 2, raw))).toThrow(/Truncated PNG data: 6 of 8 bytes/);
 	});
 
 	it("rejects data that is not a PNG", () => {
@@ -47,6 +57,19 @@ describe("meanBrightness", () => {
 		expect(meanBrightness(decodePng(encodePng(solid(40, 30, 0))))).toBe(0);
 		expect(meanBrightness(decodePng(encodePng(solid(40, 30, 255))))).toBe(255);
 		expect(meanBrightness(decodePng(encodePng(solid(40, 30, 128))))).toBeCloseTo(128);
+	});
+
+	it("samples a grid, so a stripe in one column cannot dominate (no aliasing of the step with the width)", () => {
+		// 50 × 200 with 200 samples: a flat step of 50 would hit column 0 only.
+		const rows = Array.from({ length: 200 }, () => Array.from({ length: 50 }, (_, x): Pixel => (x === 0 ? [0, 0, 0] : [255, 255, 255])));
+		expect(meanBrightness(decodePng(encodePng(rows)), 200)).toBeGreaterThan(220);
+	});
+
+	it("samples alternating columns evenly", () => {
+		const rows = Array.from({ length: 200 }, () => Array.from({ length: 50 }, (_, x): Pixel => (x % 2 === 0 ? [255, 255, 255] : [0, 0, 0])));
+		const mean = meanBrightness(decodePng(encodePng(rows)), 200);
+		expect(mean).toBeGreaterThan(90);
+		expect(mean).toBeLessThan(165);
 	});
 
 	it("averages a half-dark, half-light image to about the middle", () => {

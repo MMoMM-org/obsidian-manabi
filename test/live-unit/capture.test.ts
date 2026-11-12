@@ -1,12 +1,17 @@
 /**
  * Finding the window to capture (plan T7.3): the CDP page targets that may
- * hold an Obsidian window, and the mark tokens they are matched by.
+ * hold an Obsidian window, the mark tokens they are matched by, growing and
+ * resetting the captured window's viewport, and the image theme check.
  */
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { SHOT_ATTEMPTS, captureCandidates, connectMarkedTarget, markToken, verifiedShot } from "../live/capture";
+import { CaptureWindow, SHOT_ATTEMPTS, captureCandidates, connectMarkedTarget, markToken, verifiedShot } from "../live/capture";
+import { CdpClient } from "../live/cdp";
+import type { LiveSession } from "../live/harness";
+import { CAPTURE_MARK, scrollOverflowSnippet, twoFramesSnippet, unmarkWindowSnippet, type ScrollOverflow } from "../live/page";
+import { VIEWPORT_CAP } from "../live/viewport";
 import { encodePng, solid } from "./pngFixture";
 import type { CdpTarget, CdpTransport } from "../live/cdp";
 import { takeGuardViolations } from "../helpers/guards";
@@ -148,5 +153,114 @@ describe("verifiedShot", () => {
 	it("checks light captures too", async () => {
 		await expect(verifiedShot("light", steps([DARK_PNG]))).rejects.toThrow(/too dark for light/);
 		await expect(verifiedShot("light", steps([LIGHT_PNG]))).resolves.toMatchObject({ attempt: 1 });
+	});
+});
+
+describe("CaptureWindow", () => {
+	const METRICS = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false };
+	let server: Server | null = null;
+
+	afterEach(() => new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve())));
+
+	/** A CDP page that records metric overrides, answers the mark probe with `mark()`, and fails overrides while `failEmulation` is set. */
+	function fakePage(mark: () => string | null = () => null) {
+		const heights: number[] = [];
+		const state = { failEmulation: false, closed: false };
+		let onMessage: (text: string) => void = () => undefined;
+		const transport: CdpTransport = {
+			send(text) {
+				const { id, method, params } = JSON.parse(text) as { id: number; method: string; params?: { height?: number } };
+				let body: Record<string, unknown> = { result: {} };
+				if (method === "Emulation.setDeviceMetricsOverride") {
+					if (state.failEmulation) body = { error: { message: "target closed" } };
+					else heights.push(params?.height ?? -1);
+				} else if (method === "Runtime.evaluate") body = { result: { result: { type: "string", value: mark() } } };
+				queueMicrotask(() => onMessage(JSON.stringify({ id, ...body })));
+			},
+			onMessage(cb) {
+				onMessage = cb;
+			},
+			onClose() {},
+			close() {
+				state.closed = true;
+			},
+		};
+		return { transport, heights, state };
+	}
+
+	/**
+	 * A Driver stand-in: answers the mark snippet with `where` (keeping the
+	 * token), each overflow probe with the next scripted one, frames at once,
+	 * and logs unmarks.
+	 */
+	function stubUi(where: "main" | "other", probes: ScrollOverflow[], port = 0) {
+		const page = fakePage();
+		const log: string[] = [];
+		let token = "";
+		let next = 0;
+		const ui = {
+			cdp: new CdpClient(page.transport),
+			session: { port } as LiveSession,
+			eval: <T>(expression: string): Promise<T> => {
+				const marked = new RegExp(`setAttribute\\(${JSON.stringify(CAPTURE_MARK)}, "([^"]+)"\\)`).exec(expression);
+				if (marked !== null) {
+					token = marked[1] ?? "";
+					return Promise.resolve({ where, title: where === "other" ? "Settings" : "" } as T);
+				}
+				if (expression === scrollOverflowSnippet()) {
+					const probe = probes[Math.min(next++, probes.length - 1)];
+					return Promise.resolve(probe as T);
+				}
+				if (expression === twoFramesSnippet()) return Promise.resolve(true as T);
+				if (expression === unmarkWindowSnippet()) log.push("unmark");
+				return Promise.resolve(true as T);
+			},
+		};
+		return { ui, page, log, token: () => token };
+	}
+
+	const probe = (viewport: number, ...overflows: number[]): ScrollOverflow => ({ viewport, scrollers: overflows.map((overflow) => ({ el: "div.view-content", overflow })) });
+
+	it("grows the main window to fit the scrollers, measures again, and resets to the base on close", async () => {
+		const { ui, page, log } = stubUi("main", [probe(800, 540), probe(1340, 60), probe(1400)]);
+		const shot = await CaptureWindow.open(ui, METRICS, VIEWPORT_CAP.desktop);
+		await expect(shot.fit()).resolves.toEqual({ height: 1400, capped: false });
+		expect(page.heights).toEqual([1340, 1400]);
+		await shot.close();
+		expect(page.heights).toEqual([1340, 1400, 800]);
+		expect(log).toEqual(["unmark"]);
+		expect(page.state.closed).toBe(false); // the driver's own client stays open
+	});
+
+	it("does not resize when nothing overflows", async () => {
+		const { ui, page } = stubUi("main", [probe(800)]);
+		const shot = await CaptureWindow.open(ui, METRICS, VIEWPORT_CAP.desktop);
+		await expect(shot.fit()).resolves.toEqual({ height: 800, capped: false });
+		expect(page.heights).toEqual([]);
+	});
+
+	it("stops at the cap and says so", async () => {
+		const { ui, page } = stubUi("main", [probe(800, 500_000), probe(VIEWPORT_CAP.desktop, 496_000)]);
+		const shot = await CaptureWindow.open(ui, METRICS, VIEWPORT_CAP.desktop);
+		await expect(shot.fit()).resolves.toEqual({ height: VIEWPORT_CAP.desktop, capped: true });
+		expect(page.heights).toEqual([VIEWPORT_CAP.desktop]);
+	});
+
+	it("sizes the settings' own window over its own client, and on close unmarks and closes that client even when the reset fails", async () => {
+		server = createServer((_req, res) => {
+			res.writeHead(200, { "content-type": "application/json" });
+			res.end(JSON.stringify([target({ id: "settings", webSocketDebuggerUrl: "ws://fake/settings" })]));
+		});
+		const port = await new Promise<number>((resolve) => server?.listen(0, "127.0.0.1", () => resolve((server?.address() as AddressInfo).port)));
+		const stub = stubUi("other", [probe(800, 300), probe(1100)], port);
+		const settings = fakePage(() => stub.token());
+		const shot = await CaptureWindow.open(stub.ui, METRICS, VIEWPORT_CAP.desktop, () => Promise.resolve(settings.transport));
+		await shot.fit();
+		expect(settings.heights).toEqual([800, 1100]);
+		expect(stub.page.heights).toEqual([]);
+		settings.state.failEmulation = true;
+		await shot.close();
+		expect(settings.state.closed).toBe(true);
+		expect(stub.log).toEqual(["unmark"]);
 	});
 });

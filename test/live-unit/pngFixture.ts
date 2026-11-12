@@ -55,3 +55,13 @@ export function encodePng(rows: Pixel[][], { alpha = false, filters = [0] }: { a
 export const gradient = (w: number, h: number): Pixel[][] => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x): Pixel => [(x * 37 + y * 11) & 255, (x * 5 + y * 71) & 255, (x * y * 13) & 255, (x + y * 3) & 255]));
 export const solid = (w: number, h: number, v: number): Pixel[][] => Array.from({ length: h }, () => Array.from({ length: w }, (): Pixel => [v, v, v]));
 
+
+/** An RGB PNG of `width` × `height` whose IDAT holds exactly `raw` (filter bytes included), for malformed data. */
+export function rawPng(width: number, height: number, raw: Buffer): Buffer {
+	const ihdr = Buffer.alloc(13);
+	ihdr.writeUInt32BE(width, 0);
+	ihdr.writeUInt32BE(height, 4);
+	ihdr[8] = 8;
+	ihdr[9] = 2;
+	return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
