@@ -19,7 +19,7 @@
 - Dev-only command "Dump syntax nodes of the active editor" (`manabi:dump-syntax-nodes`, `src/services/linker-dev.ts`): exists only in the dev build (`npm run dev`, `__MANABI_DEV__` define from `esbuild.shared.mjs` `devDefine`; vitest defines it true). Open a note in `test/Manabi`, run it from the command palette, read the `console.debug` list (developer console, Verbose level): each node name once with count, sample range/text and whether `EXCLUDED_NODE_PATTERNS` excludes it.
 - Verification of the node names against Obsidian 1.15.0 (minAppVersion; and adding new ones to `EXCLUDED_NODE_PATTERNS`) is pending T7.3 (live harness T7.2).
 - Traceability (T7.6): `STRICT_BY_DEFAULT` in `test/traceability/lib.ts` is the one-line flip (T7.7); `TRACEABILITY_STRICT=1`/`0` overrides. Manual ACs (`MANUAL_ACS`) count only via `test/manual/results.md`. CI runs it as a named step with `TRACEABILITY_STRICT: "0"` plus `npm run test:coverage` instead of `npm test`.
-- `test/docs/configuration.test.ts` fails when a settings key (definitions or stored leaf) is missing from `docs/configuration.md` in backticks — document new settings there.
+- `test/docs/configuration.test.ts` fails when a settings key (definitions or stored leaf) is missing from `docs/configuration.md` in backticks — document new settings there. Any test that reads a file under `docs/` needs a `!/docs/...` re-include in `stryker.config.mjs` `ignorePatterns`, or the Stryker dry run fails with ENOENT (T7.6).
 
 ## Perf benchmarks (2026-11-12, T7.4)
 - Budgets (SDD Quality Requirements / Performance) and where they are measured:
