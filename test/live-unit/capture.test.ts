@@ -11,7 +11,7 @@ import { CaptureWindow, SHOT_ATTEMPTS, captureCandidates, connectMarkedTarget, m
 import { CdpClient } from "../live/cdp";
 import type { LiveSession } from "../live/harness";
 import { CAPTURE_MARK, scrollOverflowSnippet, twoFramesSnippet, unmarkWindowSnippet, type ScrollOverflow } from "../live/page";
-import { VIEWPORT_CAP } from "../live/viewport";
+import { CONTENT_MARGIN_PX, viewportCap } from "../live/viewport";
 import { encodePng, solid } from "./pngFixture";
 import type { CdpTarget, CdpTransport } from "../live/cdp";
 import { takeGuardViolations } from "../helpers/guards";
@@ -212,6 +212,11 @@ describe("CaptureWindow", () => {
 					return Promise.resolve(probe as T);
 				}
 				if (expression === twoFramesSnippet()) return Promise.resolve(true as T);
+				const scrolled = /el\.scrollTop = (\d+);/.exec(expression);
+				if (scrolled !== null) {
+					log.push(`scroll ${scrolled[1] ?? ""}`);
+					return Promise.resolve((expression.includes('"9"') ? null : Number(scrolled[1])) as T);
+				}
 				if (expression === unmarkWindowSnippet()) log.push("unmark");
 				return Promise.resolve(true as T);
 			},
@@ -219,11 +224,16 @@ describe("CaptureWindow", () => {
 		return { ui, page, log, token: () => token };
 	}
 
-	const probe = (viewport: number, ...overflows: number[]): ScrollOverflow => ({ viewport, scrollers: overflows.map((overflow) => ({ el: "div.view-content", overflow })) });
+	/** A measurement whose scrollers (40 px less than the viewport) overflow by `overflows` px. */
+	const probe = (viewport: number, ...overflows: number[]): ScrollOverflow => ({
+		viewport,
+		scrollers: overflows.map((overflow, index) => ({ el: "div.view-content", index, content: viewport - 40 + overflow - CONTENT_MARGIN_PX, client: viewport - 40, scrollable: true })),
+	});
+	const CAP = viewportCap(METRICS);
 
 	it("grows the main window to fit the scrollers, measures again, and resets to the base on close", async () => {
 		const { ui, page, log } = stubUi("main", [probe(800, 540), probe(1340, 60), probe(1400)]);
-		const shot = await CaptureWindow.open(ui, METRICS, VIEWPORT_CAP.desktop);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
 		await expect(shot.fit()).resolves.toEqual({ height: 1400, capped: false });
 		expect(page.heights).toEqual([1340, 1400]);
 		await shot.close();
@@ -234,16 +244,38 @@ describe("CaptureWindow", () => {
 
 	it("does not resize when nothing overflows", async () => {
 		const { ui, page } = stubUi("main", [probe(800)]);
-		const shot = await CaptureWindow.open(ui, METRICS, VIEWPORT_CAP.desktop);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
 		await expect(shot.fit()).resolves.toEqual({ height: 800, capped: false });
 		expect(page.heights).toEqual([]);
 	});
 
 	it("stops at the cap and says so", async () => {
-		const { ui, page } = stubUi("main", [probe(800, 500_000), probe(VIEWPORT_CAP.desktop, 496_000)]);
-		const shot = await CaptureWindow.open(ui, METRICS, VIEWPORT_CAP.desktop);
-		await expect(shot.fit()).resolves.toEqual({ height: VIEWPORT_CAP.desktop, capped: true });
-		expect(page.heights).toEqual([VIEWPORT_CAP.desktop]);
+		const { ui, page } = stubUi("main", [probe(800, 500_000), probe(CAP, 496_000)]);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
+		await expect(shot.fit()).resolves.toEqual({ height: CAP, capped: true });
+		expect(page.heights).toEqual([CAP]);
+	});
+
+	it("plans no tiles when the content shows after fitting", async () => {
+		const { ui } = stubUi("main", [probe(1400, 0)]);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
+		await expect(shot.tilePlan()).resolves.toBeNull();
+	});
+
+	it("plans tiles over the scroller the cap cut, and scrolls it for each tile", async () => {
+		const { ui, log } = stubUi("main", [probe(CAP, 20_000)]);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
+		const plan = await shot.tilePlan();
+		const client = CAP - 40;
+		expect(plan).toEqual({ index: 0, el: "div.view-content", offsets: [0, client, 20_000] });
+		await shot.scrollTo(0, client);
+		expect(log).toEqual([`scroll ${client}`]);
+	});
+
+	it("fails a tile whose scroller is gone", async () => {
+		const { ui } = stubUi("main", [probe(800)]);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
+		await expect(shot.scrollTo(9, 100)).rejects.toThrow(/scroller to capture in tiles \(#9\) is gone/);
 	});
 
 	it("sizes the settings' own window over its own client, and on close unmarks and closes that client even when the reset fails", async () => {
@@ -254,7 +286,7 @@ describe("CaptureWindow", () => {
 		const port = await new Promise<number>((resolve) => server?.listen(0, "127.0.0.1", () => resolve((server?.address() as AddressInfo).port)));
 		const stub = stubUi("other", [probe(800, 300), probe(1100)], port);
 		const settings = fakePage(() => stub.token());
-		const shot = await CaptureWindow.open(stub.ui, METRICS, VIEWPORT_CAP.desktop, () => Promise.resolve(settings.transport));
+		const shot = await CaptureWindow.open(stub.ui, METRICS, CAP, () => Promise.resolve(settings.transport));
 		await shot.fit();
 		expect(settings.heights).toEqual([800, 1100]);
 		expect(stub.page.heights).toEqual([]);

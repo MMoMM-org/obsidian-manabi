@@ -71,6 +71,12 @@ export const THEMES: readonly Theme[] = ["light", "dark"];
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** The file of tile `part` (1-based) of a capture: the capture's own name for part 1, then `<name>-p2.png`, `-p3`, …. */
+export function tileName(name: string, part: number): string {
+	if (!Number.isInteger(part) || part < 1) throw new Error(`Not a tile number: ${part}`);
+	return part === 1 ? name : name.replace(/\.png$/, `-p${part}.png`);
+}
+
 /** `<screen>-<state>-<desktop|mobile>-<light|dark>.png`, ids as in the mockup registry. */
 export function screenshotName(screen: string, state: string, device: Device, theme: Theme): string {
 	for (const id of [screen, state]) if (!ID.test(id)) throw new Error(`Not a mockup id: ${JSON.stringify(id)}`);

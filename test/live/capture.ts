@@ -13,10 +13,10 @@
 import { CdpClient, connectWebSocket, listTargets, type CdpTarget, type CdpTransport } from "./cdp";
 import type { Driver } from "./driver";
 import type { Theme } from "./mockups";
-import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, scrollOverflowSnippet, themeProbeSnippet, twoFramesSnippet, unmarkWindowSnippet, type MarkResult, type ScrollOverflow } from "./page";
+import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, scrollOverflowSnippet, scrollScrollerSnippet, themeProbeSnippet, twoFramesSnippet, unmarkWindowSnippet, type MarkResult, type ScrollOverflow } from "./page";
 import { decodePng, imageThemeMismatch, meanBrightness } from "./png";
 import { THEME_WAIT, nextThemeStep, themeMismatch, type ThemeProbe, type ThemeWait } from "./theme";
-import { fitViewportHeight } from "./viewport";
+import { fitViewportHeight, overflowOf, pickTileScroller, tileOffsets } from "./viewport";
 
 const PROBE_MS = 3_000;
 /** Settle time after a viewport resize, before measuring again. */
@@ -105,16 +105,17 @@ export class CaptureWindow {
 	}
 
 	/**
-	 * Grows the viewport so the state's scrollers show in full, up to the cap:
-	 * measures, resizes, waits a painted frame, measures once more (the layout
-	 * changes with the size, e.g. CodeMirror renders more lines). Returns the
-	 * final height and whether the cap cut it.
+	 * Grows the viewport so the content of the state's scrollers shows in
+	 * full, up to the cap: measures, resizes, waits a painted frame, measures
+	 * once more (the layout changes with the size, e.g. CodeMirror renders
+	 * more lines) and stops when the content fits. Returns the final height
+	 * and whether the cap cut it.
 	 */
 	async fit(): Promise<{ height: number; capped: boolean }> {
 		let fitted = { height: this.metrics.height, capped: false };
 		for (let pass = 0; pass < 2; pass++) {
 			const probe = await this.ui.eval<ScrollOverflow>(scrollOverflowSnippet(), PROBE_MS);
-			const next = fitViewportHeight(probe.viewport, probe.scrollers.map((s) => s.overflow), { base: this.metrics.height, cap: this.maxHeight });
+			const next = fitViewportHeight(probe.viewport, probe.scrollers.map((s) => overflowOf(s)), { base: this.metrics.height, cap: this.maxHeight });
 			if (next.height === probe.viewport) return next;
 			await this.resize(next.height);
 			await this.frames();
@@ -122,6 +123,24 @@ export class CaptureWindow {
 			fitted = next;
 		}
 		return fitted;
+	}
+
+	/**
+	 * After `fit`: the scroller whose content still does not show, with the
+	 * scroll positions of the tiles that show all of it; null when all shows.
+	 * Throws when content is cut off and nothing there scrolls.
+	 */
+	async tilePlan(): Promise<{ index: number; el: string; offsets: number[] } | null> {
+		const probe = await this.ui.eval<ScrollOverflow>(scrollOverflowSnippet(), PROBE_MS);
+		const pick = pickTileScroller(probe.scrollers);
+		return pick === null ? null : { index: pick.index, el: pick.el, offsets: tileOffsets(pick) };
+	}
+
+	/** Scrolls the measured scroller `index` to `top` and waits a painted frame; throws when it is gone. */
+	async scrollTo(index: number, top: number): Promise<void> {
+		const at = await this.ui.eval<number | null>(scrollScrollerSnippet(index, top), PROBE_MS);
+		if (at === null) throw new Error(`The scroller to capture in tiles (#${index}) is gone`);
+		await this.frames();
 	}
 
 	/** Two animation frames of the captured window (a frame painted after the last change). */

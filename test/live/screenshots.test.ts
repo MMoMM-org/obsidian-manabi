@@ -23,9 +23,9 @@ import { CaptureWindow, ensureTheme, verifiedShot } from "./capture";
 import { runScenario } from "./cleanups";
 import { Driver, PHONE, emulatePhone } from "./driver";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, liveScreenshots, type LiveSession } from "./harness";
-import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason, type Device } from "./mockups";
-import { SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./screenScenarios";
-import { VIEWPORT_CAP } from "./viewport";
+import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, tileName, unreachableReason, type Device, type Theme } from "./mockups";
+import { CAPTURE_FIT, SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./screenScenarios";
+import { viewportCap } from "./viewport";
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
 const DESKTOP = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false } as const;
@@ -36,8 +36,10 @@ interface Capture {
 	key: string;
 	device: Device;
 	files: string[];
-	/** Viewport height the state was captured at (grown to fit its scrollers) and whether the cap cut it. */
+	/** Viewport height the state was captured at (grown to fit its content) and whether the cap cut it. */
 	viewport: { height: number; capped: boolean } | null;
+	/** Parts per theme: 1, or the number of tiles a too-long scroller was captured in (`-p2.png`, …). */
+	tiles: number;
 	/** Mean brightness (0–255) of each file and the attempt that passed the theme check. */
 	shots: Array<{ file: string; brightness: number; attempt: number }>;
 	/** Setup or capture error, and failed undo steps ("cleanup failed: …"). */
@@ -46,11 +48,59 @@ interface Capture {
 
 const METRICS: Record<Device, typeof DESKTOP | typeof PHONE> = { desktop: DESKTOP, mobile: PHONE };
 
+type Taken = Pick<Capture, "files" | "shots" | "viewport" | "tiles">;
+let themeApi = "";
+
+/**
+ * Captures one state from the window that shows it (desktop settings have
+ * their own), grown to show its content in full (unless CAPTURE_FIT says
+ * "none"), in tiles where even the capture limit is too short, in both
+ * themes. Each image is checked to show its theme. Fills `record` as it
+ * goes, so a failure still reports what was written.
+ */
+async function captureState(ui: Driver, device: Device, key: string, nameOf: (theme: Theme) => string, record: Taken): Promise<void> {
+	const shot = await CaptureWindow.open(ui, METRICS[device], viewportCap(METRICS[device]));
+	try {
+		const fit = CAPTURE_FIT[key] !== "none";
+		record.viewport = fit ? await shot.fit() : { height: METRICS[device].height, capped: false };
+		const plan = fit ? await shot.tilePlan() : null;
+		record.tiles = plan?.offsets.length ?? 1;
+		if (record.viewport.capped || record.tiles > 1) console.log(`[live] ${key}/${device}: viewport ${record.viewport.height} px${record.viewport.capped ? " (capped)" : ""}, tiled into ${record.tiles} parts${plan ? ` by scrolling ${plan.el}` : ""}`);
+		for (const theme of THEMES) {
+			for (const [i, top] of (plan?.offsets ?? [0]).entries()) {
+				if (plan) await shot.scrollTo(plan.index, top);
+				await shootVerified(ui, shot, theme, tileName(nameOf(theme), i + 1), record);
+			}
+		}
+		if (plan) await shot.scrollTo(plan.index, 0);
+	} finally {
+		await shot.close();
+		await ensureTheme(ui, "light").catch(() => undefined);
+	}
+}
+
+/** One image that shows `theme` (retaken when it does not), written as `name`. */
+async function shootVerified(ui: Driver, shot: CaptureWindow, theme: Theme, name: string, record: Taken): Promise<void> {
+	const taken = await verifiedShot(theme, {
+		prepare: async () => {
+			themeApi = await ensureTheme(ui, theme);
+			await new Promise((r) => setTimeout(r, SETTLE_MS));
+			await shot.frames();
+		},
+		take: () => shot.screenshot(),
+		retry: () => shot.frames(),
+	}).catch((e: unknown) => {
+		throw new Error(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+	});
+	await writeFile(path.join(OUT, name), taken.png);
+	record.files.push(name);
+	record.shots.push({ file: name, brightness: Math.round(taken.brightness), attempt: taken.attempt });
+}
+
 describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (opt-in: MANABI_LIVE_SCREENSHOTS=1; Obsidian ${liveConfig.label})`, () => {
 	let session: LiveSession;
 	let ui: Driver;
 	const captures: Capture[] = [];
-	let themeApi = "";
 
 	beforeAll(async () => {
 		await mkdir(OUT, { recursive: true });
@@ -95,45 +145,18 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 						if (scenario === undefined) throw new Error(`No scenario for ${key}`);
 						await ui.closeAll();
 						await ui.mouseAway();
-						const files: string[] = [];
-						const shots: Capture["shots"] = [];
-						let viewport: Capture["viewport"] = null;
-						// From the window that shows the state (desktop settings have their own), grown to show its
-						// scrollers in full; each image is checked to show its theme and retaken when it does not.
+						const record: Taken = { files: [], shots: [], viewport: null, tiles: 1 };
 						const capture = async (): Promise<string[]> => {
-							const shot = await CaptureWindow.open(ui, METRICS[device], VIEWPORT_CAP[device]);
-							try {
-								viewport = await shot.fit();
-								for (const theme of THEMES) {
-									const name = screenshotName(screen.id, state.id, device, theme);
-									const taken = await verifiedShot(theme, {
-										prepare: async () => {
-											themeApi = await ensureTheme(ui, theme);
-											await new Promise((r) => setTimeout(r, SETTLE_MS));
-											await shot.frames();
-										},
-										take: () => shot.screenshot(),
-										retry: () => shot.frames(),
-									}).catch((e: unknown) => {
-										throw new Error(`${name}: ${e instanceof Error ? e.message : String(e)}`);
-									});
-									await writeFile(path.join(OUT, name), taken.png);
-									files.push(name);
-									shots.push({ file: name, brightness: Math.round(taken.brightness), attempt: taken.attempt });
-								}
-							} finally {
-								await shot.close();
-								await ensureTheme(ui, "light").catch(() => undefined);
-							}
-							return files;
+							await captureState(ui, device, key, (theme) => screenshotName(screen.id, state.id, device, theme), record);
+							return record.files;
 						};
 						// Captured even after a setup error (the reviewer sees what was left); the undo stack is always drained.
 						const outcome = await runScenario(() => scenario(ui), capture, ui.cleanups);
 						const cleanup = outcome.cleanupErrors.length > 0 ? `cleanup failed: ${outcome.cleanupErrors.join("; ")}` : null;
 						const error = [outcome.error, cleanup].filter((e) => e !== null).join(" | ");
-						captures.push({ key, device, files, viewport, shots, error: error === "" ? null : error });
+						captures.push({ key, device, ...record, error: error === "" ? null : error });
 						if (error !== "") throw new Error(error);
-					}, 60_000);
+					}, 120_000);
 				}
 			}
 		});

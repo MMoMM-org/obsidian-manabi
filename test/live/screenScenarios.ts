@@ -457,6 +457,15 @@ export const SCENARIOS: Record<string, Scenario> = {
 };
 
 /**
+ * States captured at the device's base viewport instead of growing it to
+ * their content: the 500 KB note is long on purpose, and its notice is what
+ * the state shows.
+ */
+export const CAPTURE_FIT: Readonly<Record<string, "none">> = {
+	"notices:toolarge": "none",
+};
+
+/**
  * Mockup states the screenshot run does not reach, with the reason: keyed
  * `screen:state` (every device) or `screen:state@device` (that device only;
  * the state keeps its scenario for the others).

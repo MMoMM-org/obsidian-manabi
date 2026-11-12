@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
 import { manabiData } from "../live/fixtures";
-import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason } from "../live/mockups";
-import { SCENARIOS, TYPE_PICKER_PLACEHOLDER, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
+import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, tileName, unreachableReason } from "../live/mockups";
+import { CAPTURE_FIT, SCENARIOS, TYPE_PICKER_PLACEHOLDER, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
 
 const screens = parseMockupScreens(readFileSync(MOCKUP_HTML, "utf8"));
 
@@ -50,6 +50,17 @@ describe("screenshotName", () => {
 	it("rejects ids that are not mockup ids", () => {
 		expect(() => screenshotName("../x", "a", "desktop", "light")).toThrow(/Not a mockup id/);
 		expect(() => screenshotName("vocab", "Kanji Word", "desktop", "light")).toThrow(/Not a mockup id/);
+	});
+
+	it("names tiles after the capture: part 1 keeps the name, then -p2, -p3", () => {
+		expect(tileName("settings-general-desktop-dark.png", 1)).toBe("settings-general-desktop-dark.png");
+		expect(tileName("settings-general-desktop-dark.png", 2)).toBe("settings-general-desktop-dark-p2.png");
+		expect(tileName("x-mobile-light.png", 12)).toBe("x-mobile-light-p12.png");
+	});
+
+	it("rejects a tile number that is not a positive integer", () => {
+		expect(() => tileName("a.png", 0)).toThrow(/Not a tile number/);
+		expect(() => tileName("a.png", 1.5)).toThrow(/Not a tile number/);
 	});
 
 	it("gives every state, device and theme its own file", () => {
@@ -94,6 +105,11 @@ describe("screenshot coverage", () => {
 			expect(Object.keys(SCENARIOS), key).toContain(key);
 			expect(DEVICES).toContain(device);
 		}
+	});
+
+	it("opts out of fitting only states that have a scenario (the 500 KB note keeps the base viewport)", () => {
+		expect(CAPTURE_FIT["notices:toolarge"]).toBe("none");
+		for (const key of Object.keys(CAPTURE_FIT)) expect(Object.keys(SCENARIOS)).toContain(key);
 	});
 
 	it("gives every unreachable state a reason", () => {

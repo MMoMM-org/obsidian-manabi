@@ -34,6 +34,8 @@ import {
 	CAPTURE_MARK,
 	type MarkResult,
 	scrollOverflowSnippet,
+	scrollScrollerSnippet,
+	SCROLLER_MARK,
 	twoFramesSnippet,
 	type ScrollOverflow,
 	noticesSnippet,
@@ -735,37 +737,69 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 	});
 });
 
-describe("capture fitting (scrollOverflowSnippet / twoFramesSnippet)", () => {
-	/** jsdom has no layout: give an element the scroll and client heights a browser would. */
-	function heights(el: Element | null, scroll: number, client: number): void {
+describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFramesSnippet)", () => {
+	type Box = { top: number; bottom: number };
+	/** jsdom has no layout: give an element the box and sizes a browser would. */
+	function layout(el: Element | null, box: Box, sizes: { scroll?: number; client?: number } = {}): void {
 		if (el === null) throw new Error("no element");
-		Object.defineProperty(el, "scrollHeight", { get: () => scroll });
-		Object.defineProperty(el, "clientHeight", { get: () => client });
+		el.getBoundingClientRect = () => ({ top: box.top, bottom: box.bottom, left: 0, right: 100, width: 100, height: box.bottom - box.top, x: 0, y: box.top, toJSON: () => ({}) });
+		if (sizes.scroll !== undefined) Object.defineProperty(el, "scrollHeight", { get: () => sizes.scroll });
+		if (sizes.client !== undefined) Object.defineProperty(el, "clientHeight", { get: () => sizes.client });
 	}
 
-	it("lists the visible scrollers that run past their box, by how much", () => {
-		const root = html(`<div class="workspace-leaf mod-active"><div class="view-content mnb-form-view">form</div></div><div class="vertical-tab-content">settings</div><div class="modal">fits</div><div class="view-content" hidden>hidden tab</div>`);
-		heights(root.querySelector(".mnb-form-view"), 1340, 760);
-		heights(root.querySelector(".vertical-tab-content"), 2000, 700);
-		heights(root.querySelector(".modal"), 400, 400);
-		heights(root.querySelector("[hidden]"), 9000, 0);
+	it("measures the real content, not the scroll-past-end padding after it", () => {
+		const root = html(`<div class="view-content" style="overflow-y: auto"><div class="markdown-preview-sizer"><p>first</p><p class="last">last line</p><div class="mod-footer"></div></div></div>`);
+		const scroller = root.querySelector(".view-content");
+		layout(scroller, { top: 100, bottom: 860 }, { scroll: 2400, client: 760 });
+		layout(root.querySelector(".markdown-preview-sizer"), { top: 100, bottom: 2500 }); // padded far past the text
+		layout(root.querySelector("p"), { top: 120, bottom: 140 });
+		layout(root.querySelector(".last"), { top: 1300, bottom: 1320 });
+		layout(root.querySelector(".mod-footer"), { top: 1320, bottom: 2400 });
 		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
 		expect(probe.viewport).toBe(window.innerHeight);
+		expect(probe.scrollers).toEqual([{ el: "div.view-content", index: 0, content: 1220, client: 760, scrollable: true }]);
+		expect(scroller?.getAttribute(SCROLLER_MARK)).toBe("0");
+	});
+
+	it("counts media and form controls, measures from the scrolled top, and skips hidden scrollers", () => {
+		const root = html(`<div class="vertical-tab-content" style="overflow-y: scroll"><img><input></div><div class="modal"><span>fits</span></div><div class="view-content" hidden><p>hidden tab</p></div>`);
+		const list = root.querySelector(".vertical-tab-content") as HTMLElement;
+		list.scrollTop = 0;
+		Object.defineProperty(list, "scrollTop", { get: () => 300, set: () => undefined });
+		layout(list, { top: 0, bottom: 700 }, { scroll: 2000, client: 700 });
+		layout(root.querySelector("img"), { top: 100, bottom: 400 });
+		layout(root.querySelector("input"), { top: 1400, bottom: 1430 }); // 1430 below the visible top, scrolled by 300
+		layout(root.querySelector(".modal"), { top: 0, bottom: 400 }, { client: 400 });
+		layout(root.querySelector(".modal span"), { top: 20, bottom: 40 });
+		g.__mnbLaidOut = (el: Element) => !el.closest("[hidden]");
+		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
 		expect(probe.scrollers).toEqual([
-			{ el: "div.view-content.mnb-form-view", overflow: 580 },
-			{ el: "div.vertical-tab-content", overflow: 1300 },
+			{ el: "div.vertical-tab-content", index: 0, content: 1730, client: 700, scrollable: true },
+			{ el: "div.modal", index: 1, content: 40, client: 400, scrollable: false },
 		]);
 	});
 
 	it("measures in the marked window (the settings' own window)", () => {
 		const other = otherDocument("Settings");
-		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-content">list</div></div></div>`;
-		heights(other.querySelector(".vertical-tab-content"), 1500, 600);
+		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-content"><p>list</p></div></div></div>`;
+		layout(other.querySelector(".vertical-tab-content"), { top: 0, bottom: 600 }, { client: 600 });
+		layout(other.querySelector(".mod-settings"), { top: 0, bottom: 600 }, { client: 600 });
+		layout(other.querySelector("p"), { top: 1400, bottom: 1500 });
 		g.app = { workspace: {}, setting: { containerEl: other.querySelector(".modal-container") } };
-		html(`<div class="view-content">main</div>`);
-		heights(document.querySelector(".view-content"), 5000, 100);
+		html(`<div class="view-content"><p>main</p></div>`);
 		run<MarkResult>(markWindowSnippet("t5", "capture"));
-		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers).toEqual([{ el: "div.vertical-tab-content", overflow: 900 }]);
+		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers.map((sc) => [sc.el, sc.content])).toEqual([
+			["div.modal.mod-settings", 1500],
+			["div.vertical-tab-content", 1500],
+		]);
+	});
+
+	it("scrolls the scroller it numbered, and reports one that is gone", () => {
+		html(`<div class="view-content" style="overflow-y: auto"><p>x</p></div>`);
+		run<ScrollOverflow>(scrollOverflowSnippet());
+		expect(run<number | null>(scrollScrollerSnippet(0, 640))).toBe(640);
+		expect(document.querySelector<HTMLElement>(".view-content")?.scrollTop).toBe(640);
+		expect(run<number | null>(scrollScrollerSnippet(5, 10))).toBeNull();
 	});
 
 	it("waits two animation frames", async () => {

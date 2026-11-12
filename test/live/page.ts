@@ -261,22 +261,67 @@ export function unmarkWindowSnippet(): string {
 /** The scrollers whose content a capture should show in full: note views, forms and panels (their view content), dialogs, the settings list. */
 export const SCROLLERS = [".view-content", ".markdown-preview-view", ".cm-scroller", ".modal", ".modal-content", ".prompt-results", ".vertical-tab-content", ".vertical-tab-content-container"] as const;
 
+/** Attribute that numbers the measured scrollers, so a tile can scroll the one it was measured on. */
+export const SCROLLER_MARK = "data-mnb-scroller";
+
+export interface MeasuredScroller {
+	/** tag.classes, for the log. */
+	el: string;
+	/** Its number in {@link SCROLLER_MARK}. */
+	index: number;
+	/** Bottom of its last laid-out text or media, from the top of its scrolled content (CSS px); scroll-past-end padding is not content. */
+	content: number;
+	/** Its visible height (clientHeight). */
+	client: number;
+	/** True when it really scrolls (overflow-y auto/scroll/overlay and more to scroll). */
+	scrollable: boolean;
+}
+
 export interface ScrollOverflow {
 	/** The capture window's viewport height (CSS px). */
 	viewport: number;
-	/** Each visible scroller whose content runs past its box: what it is and by how many px. */
-	scrollers: Array<{ el: string; overflow: number }>;
+	/** Every visible scroller of the capture window. */
+	scrollers: MeasuredScroller[];
 }
 
-/** How far each visible scroller of the capture window runs past its box (for growing the viewport). */
+/**
+ * Measures the visible scrollers of the capture window: how far down their
+ * real content goes (elements with their own text, and media and form
+ * controls; empty boxes such as Obsidian's scroll-past-end padding or
+ * CodeMirror's gutter spacers do not count), their visible height, and
+ * whether they scroll. Numbers them with {@link SCROLLER_MARK}.
+ */
 export function scrollOverflowSnippet(): string {
 	return sync(`const doc = __captureDoc();
 	const view = doc.defaultView || window;
-	const name = __name;
-	const scrollers = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible)
-		.map((el) => ({ el: name(el), overflow: el.scrollHeight - el.clientHeight }))
-		.filter((s) => s.overflow > 1);
+	const MEDIA = ["IMG", "SVG", "CANVAS", "VIDEO", "INPUT", "TEXTAREA", "SELECT", "BUTTON", "HR", "IFRAME"];
+	const ownContent = (d) => MEDIA.includes(d.tagName.toUpperCase()) || [...d.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== "");
+	const contentOf = (el) => {
+		const origin = el.getBoundingClientRect().top + (el.clientTop || 0) - el.scrollTop;
+		let bottom = 0;
+		for (const d of [el, ...el.querySelectorAll("*")]) {
+			if (!ownContent(d)) continue;
+			const r = d.getBoundingClientRect();
+			if (r.width === 0 && r.height === 0) continue;
+			bottom = Math.max(bottom, r.bottom - origin);
+		}
+		return Math.ceil(bottom);
+	};
+	const scrolls = (el) => { let y = ""; try { y = view.getComputedStyle(el).overflowY; } catch (e) { y = ""; } return ["auto", "scroll", "overlay"].includes(y) && el.scrollHeight - el.clientHeight > 1; };
+	doc.querySelectorAll("[" + ${lit(SCROLLER_MARK)} + "]").forEach((el) => el.removeAttribute(${lit(SCROLLER_MARK)}));
+	const scrollers = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible).map((el, index) => {
+		el.setAttribute(${lit(SCROLLER_MARK)}, String(index));
+		return { el: __name(el), index, content: contentOf(el), client: el.clientHeight, scrollable: scrolls(el) };
+	});
 	return { viewport: view.innerHeight, scrollers };`);
+}
+
+/** Scrolls measured scroller `index` of the capture window to `top`; returns where it got to, or null when it is gone. */
+export function scrollScrollerSnippet(index: number, top: number): string {
+	return sync(`const el = __captureDoc().querySelector("[" + ${lit(SCROLLER_MARK)} + "=" + JSON.stringify(${lit(String(index))}) + "]");
+	if (!el) return null;
+	el.scrollTop = ${lit(top)};
+	return el.scrollTop;`);
 }
 
 /** Resolves after two animation frames of the capture window (a painted frame after a change); false when frames do not come within 1 s. */
