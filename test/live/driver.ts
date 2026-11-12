@@ -51,6 +51,8 @@ const PROBE_TIMEOUT_MS = 5_000;
 
 /** How long the settings' own window may take to close before it is closed over CDP. */
 const SETTINGS_WINDOW_CLOSE_MS = 3_000;
+/** `Page.close` answers at once or not at all (the page may go before it replies). */
+const PAGE_CLOSE_MS = 1_000;
 /** How long one close step (Escape, backdrop click) may take before the next one is tried. */
 const CLOSE_STEP_MS = 1_000;
 
@@ -173,23 +175,26 @@ export class Driver {
 	 */
 	async closeSettings(): Promise<void> {
 		const token = markToken();
-		const mark = await this.eval<MarkResult>(markWindowSnippet(token, "settings"), PROBE_TIMEOUT_MS).catch(() => null);
-		await this.eval(closeSettingsSnippet(), 5_000).catch(() => undefined);
-		if (mark?.where !== "other") return;
 		try {
-			await this.closeMarkedWindow(token);
+			const mark = await this.eval<MarkResult>(markWindowSnippet(token, "settings"), PROBE_TIMEOUT_MS).catch(() => null);
+			await this.eval(closeSettingsSnippet(), 5_000).catch(() => undefined);
+			if (mark?.where === "other") await this.closeMarkedWindow(token);
 		} finally {
 			await this.eval(unmarkWindowSnippet(), PROBE_TIMEOUT_MS).catch(() => undefined);
 		}
 	}
 
-	/** Waits for the marked window to close; else closes its CDP page target and waits again (throws when it stays). */
+	/**
+	 * Waits for the marked window to close; else closes its CDP page target
+	 * and waits again (throws when it stays). Settings inside a workspace
+	 * popout (not seen on 1.15) would get that whole popout closed here.
+	 */
 	private async closeMarkedWindow(token: string): Promise<void> {
 		const closed = () => this.until(() => this.eval<boolean>(markedWindowOpenSnippet(), PROBE_TIMEOUT_MS), (open) => !open, "the settings window to close", SETTINGS_WINDOW_CLOSE_MS);
 		if (await closed().then(() => true, () => false)) return;
 		const found = await connectMarkedTarget(this.session.port, token);
 		if (found.client !== null) {
-			await found.client.send("Page.close", undefined, { timeoutMs: PROBE_TIMEOUT_MS }).catch(() => undefined);
+			await found.client.send("Page.close", undefined, { timeoutMs: PAGE_CLOSE_MS }).catch(() => undefined);
 			found.client.close();
 		}
 		await closed();

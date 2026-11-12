@@ -7,7 +7,7 @@
  * the mark. The theme is checked in the captured window before each shot.
  */
 
-import { CdpClient, connectWebSocket, listTargets, type CdpTarget } from "./cdp";
+import { CdpClient, connectWebSocket, listTargets, type CdpTarget, type CdpTransport } from "./cdp";
 import type { Driver } from "./driver";
 import type { Theme } from "./mockups";
 import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, themeProbeSnippet, unmarkWindowSnippet, type MarkResult } from "./page";
@@ -32,11 +32,19 @@ export function markToken(): string {
 	return `mnb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Connects to each candidate page and keeps the one whose `<html>` carries `token`; null when none does. */
-export async function connectMarkedTarget(port: number, token: string): Promise<{ client: CdpClient; targets: CdpTarget[] } | { client: null; targets: CdpTarget[] }> {
+/**
+ * Connects to each candidate page and keeps the one whose `<html>` carries
+ * `token`, closing the others; null when none does. `connect` is the socket
+ * factory (a fake transport in the unit tests).
+ */
+export async function connectMarkedTarget(
+	port: number,
+	token: string,
+	connect: (url: string, timeoutMs: number) => Promise<CdpTransport> = connectWebSocket,
+): Promise<{ client: CdpClient; targets: CdpTarget[] } | { client: null; targets: CdpTarget[] }> {
 	const targets = await listTargets(port);
 	for (const target of captureCandidates(targets)) {
-		const client = await connectWebSocket(target.webSocketDebuggerUrl ?? "", PROBE_MS)
+		const client = await connect(target.webSocketDebuggerUrl ?? "", PROBE_MS)
 			.then((t) => new CdpClient(t, PROBE_MS))
 			.catch(() => null);
 		if (client === null) continue;
@@ -69,7 +77,13 @@ export class CaptureWindow {
 			await ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
 			throw new Error(`The state is shown in another window ("${mark.title}"), but no CDP page target holds it; not capturing the main window instead. Targets: ${describeTargets(found.targets)}`);
 		}
-		await found.client.send("Emulation.setDeviceMetricsOverride", { ...metrics });
+		try {
+			await found.client.send("Emulation.setDeviceMetricsOverride", { ...metrics }, { timeoutMs: PROBE_MS });
+		} catch (e) {
+			found.client.close();
+			await ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
+			throw e;
+		}
 		return new CaptureWindow(ui, found.client, true, mark);
 	}
 
@@ -86,10 +100,12 @@ export class CaptureWindow {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * Switches every window to `theme` and waits (≤ 3 s) until the marked window
+ * Switches every window to `theme` and waits until the marked window
  * shows it by body class and background, stable over two probes; re-applies
  * once if it flips back (a late `changeTheme` of the previous switch).
- * Returns the API used; throws with the last probe when it never settles.
+ * The 3 s budget is checked after each probe, so the wait can overrun it by
+ * one probe and interval. Returns the API used; throws with the last probe
+ * when it never settles.
  */
 export async function ensureTheme(ui: Driver, theme: Theme): Promise<string> {
 	const via = await ui.eval<string>(applyThemeSnippet(theme), PROBE_MS);
