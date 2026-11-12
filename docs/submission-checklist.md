@@ -42,8 +42,8 @@ covers what the scorecard checks that can be verified in the repository.
 
 | Rule | Status |
 |------|--------|
-| CSS browser compatibility (`stylelint-no-unsupported-browser-features`, part of `npm run lint`) | Pass against `browserslist` `chrome 114` |
-| `browserslist` matches the Chromium of the minimum Obsidian version | **Open:** read `process.versions.chrome` in the developer console of Obsidian 1.15.0 during the next live run, set `browserslist` to it and run `npm run lint` again |
+| CSS browser compatibility (`stylelint-no-unsupported-browser-features`, part of `npm run lint`) | Pass against `browserslist` `chrome 150` |
+| `browserslist` matches the Chromium of the minimum Obsidian version | Pass: Obsidian 1.15.0 runs Electron 43.8.4 with Chromium 150.0.7871.250 (live run 2026-11-12, launch line of `npm run test:live`); `browserslist` is `chrome 150`, `npm run lint` passes |
 
 ## Repository and release
 
@@ -59,6 +59,5 @@ covers what the scorecard checks that can be verified in the repository.
 ## Open review items
 
 1. `fundingUrl`: the user confirms that donations are accepted, or removes the field.
-2. `browserslist` `chrome 114` vs the Chromium version of Obsidian 1.15.0: read it in the next live run.
-3. Delete `scripts/api-inspect.template.mjs` (blueprint leftover) before submission.
-4. Community developer scorecard ≥ 90 with no failures: checked at submission (T7.7, user).
+2. Delete `scripts/api-inspect.template.mjs` (blueprint leftover) before submission.
+3. Community developer scorecard ≥ 90 with no failures: checked at submission (T7.7, user).

@@ -27,7 +27,7 @@
 	"keywords": [],
 	"license": "MIT",
 	"browserslist": [
-		"chrome 114"
+		"chrome 150"
 	],
 	"devDependencies": {
 		"@codemirror/language": "6.13.1",
