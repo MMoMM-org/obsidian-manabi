@@ -54,8 +54,10 @@ describe.skipIf(!liveAvailable)(`live folder rename with link update (Obsidian $
 		await ui.until(async () => (await listVault(session.vaultPath)).map((e) => e.path), (p) => p.includes(`${NEW_FOLDER}/学生.md`) && !p.includes("Vocab"), `${NEW_FOLDER}/学生.md on disk, Vocab gone`);
 		const links = await ui.until(() => ui.readDisk(LINKS), (t) => t.includes(NEW_FOLDER), "the links rewritten");
 		expect(links).toBe(`See [[${NEW_FOLDER}/学生]] and [[${NEW_FOLDER}/学生|the student]].\n`);
-		const data = JSON.parse(await readFile(path.join(session.vaultPath, ...DATA_JSON.split("/")), "utf8")) as { settings: { folders: { vocab: string } } };
-		expect(data.settings.folders.vocab).toBe(NEW_FOLDER);
+		// The settings save may land after the move: poll data.json (bounded) before asserting.
+		const readVocabFolder = async (): Promise<string> => (JSON.parse(await readFile(path.join(session.vaultPath, ...DATA_JSON.split("/")), "utf8")) as { settings: { folders: { vocab: string } } }).settings.folders.vocab;
+		const vocab = await ui.until(readVocabFolder, (v) => v === NEW_FOLDER, `data.json folders.vocab = ${NEW_FOLDER}`).catch(() => readVocabFolder());
+		expect(vocab).toBe(NEW_FOLDER);
 		moved = true;
 	});
 
