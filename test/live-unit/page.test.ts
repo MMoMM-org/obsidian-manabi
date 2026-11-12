@@ -267,6 +267,12 @@ describe("autoLinksSnippet", () => {
 		]);
 		expect(run(autoLinksSnippet(".nothing"))).toEqual([]);
 	});
+
+	it("names an excluded ancestor with all its classes, split on whitespace", () => {
+		html(`<div class="view-content"><div class="cm-line">X <span class="tag  mods	sss"><a class="mnb-auto-link" data-href="Vocab/学生">学生</a></span></div></div>`);
+		const [link] = run<Array<{ inside: string }>>(autoLinksSnippet(".view-content"));
+		expect(link?.inside).toBe("span.tag.mods.sss");
+	});
 });
 
 describe("centerOfSnippet", () => {
@@ -468,6 +474,13 @@ describe("settings detection", () => {
 		expect(probe).toMatchObject({ exists: true, flags: { isOpen: false, activeTab: "about" }, containerEl: { tag: "DIV", connected: false, mainDocument: true }, root: null });
 		expect(probe["keys"]).toEqual(["containerEl", "isOpen", "activeTab"]);
 		expect(Array.isArray(probe["bodyChildren"])).toBe(true);
+	});
+
+	it("names elements by all their classes, split on whitespace (not on the letter s)", () => {
+		html(`<div class="modal-container mod-settings  is-shown"><div class="modal mod-settings"></div></div>`);
+		g.app = { workspace: {}, setting: {} };
+		const probe = run<{ root: string | null; bodyChildren: string[] }>(settingsProbeSnippet());
+		expect(probe.root).toBe("div.modal-container.mod-settings.is-shown");
 	});
 });
 

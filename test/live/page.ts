@@ -56,6 +56,9 @@ export const SETTINGS_OPEN = `(${SETTINGS_ROOT} !== null)`;
 /** Shared helpers every snippet starts with. */
 const PRELUDE = String.raw`
 	const __text = (el) => (el ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
+	// tag.class1.class2: in this raw prelude \s stays a regex escape (in a plain template literal it would become "s").
+	// The class attribute, not className: an SVG element's className is an object.
+	const __name = (el) => { const cls = (el.getAttribute("class") || "").trim(); return el.tagName.toLowerCase() + (cls ? "." + cls.split(/\s+/).join(".") : ""); };
 	const __label = (el) => { const c = el.cloneNode(true); c.querySelectorAll("kbd").forEach((k) => k.remove()); return __text(c); };
 	const __shown = (el) => !!el && el.isConnected && !el.closest("[hidden]") && !el.closest("details:not([open]) > :not(summary)");
 	// jsdom lays nothing out: the unit tests replace the layout part through globalThis.__mnbLaidOut.
@@ -269,7 +272,7 @@ export interface ScrollOverflow {
 export function scrollOverflowSnippet(): string {
 	return sync(`const doc = __captureDoc();
 	const view = doc.defaultView || window;
-	const name = (el) => el.tagName.toLowerCase() + (String(el.className) ? "." + String(el.className).trim().split(/\\s+/).join(".") : "");
+	const name = __name;
 	const scrollers = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible)
 		.map((el) => ({ el: name(el), overflow: el.scrollHeight - el.clientHeight }))
 		.filter((s) => s.overflow > 1);
@@ -494,7 +497,7 @@ export function autoLinksSnippet(rootSelector: string): string {
 			text: __text(a),
 			href: a.getAttribute("data-href") || "",
 			marker: block ? (__text(block).split(" ")[0] || "") : "",
-			inside: excluded ? excluded.tagName.toLowerCase() + (excluded.className ? "." + String(excluded.className).trim().split(/\s+/).join(".") : "") : "",
+			inside: excluded ? __name(excluded) : "",
 		});
 	}
 	return out;`);
@@ -586,7 +589,7 @@ export function closeSettingsSnippet(): string {
 export function settingsProbeSnippet(): string {
 	return sync(`const s = app.setting;
 	const info = (el) => (el ? { tag: el.tagName, cls: String(el.className), connected: el.isConnected, mainDocument: el.ownerDocument === document, parent: el.parentElement ? el.parentElement.tagName + "." + String(el.parentElement.className) : null } : null);
-	const name = (el) => el.tagName.toLowerCase() + (String(el.className) ? "." + String(el.className).trim().split(/\s+/).join(".") : "");
+	const name = __name;
 	let remoteWindows = null;
 	try { const remote = typeof window.require === "function" ? window.require("@electron/remote") : null; remoteWindows = remote ? remote.BrowserWindow.getAllWindows().map((w) => w.getTitle()) : null; } catch (e) { remoteWindows = "unavailable: " + e.message; }
 	return {
@@ -846,7 +849,7 @@ export function settingShownSnippet(name: string): string {
 
 /** What the settings search shows: the focused element, the search containers and their text (for a failure message). */
 export function settingsSearchProbeSnippet(): string {
-	return sync(`const name = (el) => { const cls = (el.getAttribute("class") || "").trim(); return el.tagName.toLowerCase() + (cls ? "." + cls.split(/\\s+/).join(".") : ""); };
+	return sync(`const name = __name;
 	const active = __docs().map((d) => d.activeElement).filter(Boolean).map((el) => name(el) + (el.value !== undefined ? " value=" + JSON.stringify(el.value) : ""));
 	return {
 		active,
