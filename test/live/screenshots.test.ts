@@ -19,10 +19,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { CaptureWindow, ensureTheme } from "./capture";
 import { runScenario } from "./cleanups";
-import { Driver, emulatePhone } from "./driver";
+import { Driver, PHONE, emulatePhone } from "./driver";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, liveScreenshots, type LiveSession } from "./harness";
-import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason, type Device, type Theme } from "./mockups";
+import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason, type Device } from "./mockups";
 import { SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./screenScenarios";
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -38,19 +39,7 @@ interface Capture {
 	error: string | null;
 }
 
-/** Switches to Obsidian's default light (moonstone) or dark (obsidian) theme; returns the API that did it. */
-async function setTheme(ui: Driver, theme: Theme): Promise<string> {
-	const dark = theme === "dark";
-	return ui.eval<string>(`(() => {
-		const name = ${dark ? '"obsidian"' : '"moonstone"'};
-		let via = "body classes";
-		if (typeof app.changeTheme === "function") { app.changeTheme(name); via = "app.changeTheme"; }
-		else if (typeof app.setTheme === "function") { app.setTheme(name); via = "app.setTheme"; }
-		document.body.classList.toggle("theme-dark", ${dark});
-		document.body.classList.toggle("theme-light", ${!dark});
-		return via;
-	})()`);
-}
+const METRICS: Record<Device, typeof DESKTOP | typeof PHONE> = { desktop: DESKTOP, mobile: PHONE };
 
 describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (opt-in: MANABI_LIVE_SCREENSHOTS=1; Obsidian ${liveConfig.label})`, () => {
 	let session: LiveSession;
@@ -102,17 +91,20 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 						await ui.closeAll();
 						await ui.mouseAway();
 						const files: string[] = [];
+						// From the window that shows the state (desktop settings have their own), once its theme has settled.
 						const capture = async (): Promise<string[]> => {
+							const shot = await CaptureWindow.open(ui, METRICS[device]);
 							try {
 								for (const theme of THEMES) {
-									themeApi = await setTheme(ui, theme);
+									themeApi = await ensureTheme(ui, theme);
 									await new Promise((r) => setTimeout(r, SETTLE_MS));
 									const name = screenshotName(screen.id, state.id, device, theme);
-									await writeFile(path.join(OUT, name), await ui.cdp.screenshot());
+									await writeFile(path.join(OUT, name), await shot.screenshot());
 									files.push(name);
 								}
 							} finally {
-								await setTheme(ui, "light").catch(() => undefined);
+								await shot.close();
+								await ensureTheme(ui, "light").catch(() => undefined);
 							}
 							return files;
 						};

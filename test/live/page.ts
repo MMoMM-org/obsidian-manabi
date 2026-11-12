@@ -70,6 +70,7 @@ const PRELUDE = String.raw`
 	const __row = (root, id) => (root ? [...root.querySelectorAll(".mnb-row[data-field]")].find((r) => r.getAttribute("data-field") === id) || null : null);
 	const __settingsRoot = () => ${SETTINGS_ROOT};
 	const __docs = () => ${DOCUMENTS};
+	const __popoutDocs = () => (app.workspace && app.workspace.floatingSplit ? app.workspace.floatingSplit.children || [] : []).map((w) => w.doc || (w.win && w.win.document));
 	// Elements of another window (settings, popouts) belong to its own realm: use its setters and event classes.
 	const __win = (el) => (el.ownerDocument && el.ownerDocument.defaultView) || window;
 	const __typeValue = (input, text) => {
@@ -176,6 +177,81 @@ export function clickBackdropsSnippet(): string {
 	return sync(`const bgs = __all(".modal-container .modal-bg").reverse();
 	bgs.forEach((bg) => bg.click());
 	return bgs.length;`);
+}
+
+// ── Themes and the window to capture ──────────────────────────────────
+
+/** Attribute on the `<html>` of the window a screenshot or close is aimed at; matched in each CDP page target. */
+export const CAPTURE_MARK = "data-mnb-capture";
+
+/** Switches to Obsidian's default light (moonstone) or dark (obsidian) theme in every window; returns the API that did it. */
+export function applyThemeSnippet(theme: "light" | "dark"): string {
+	const dark = theme === "dark";
+	return sync(`const name = ${lit(dark ? "obsidian" : "moonstone")};
+	let via = "body classes";
+	if (typeof app.changeTheme === "function") { app.changeTheme(name); via = "app.changeTheme"; }
+	else if (typeof app.setTheme === "function") { app.setTheme(name); via = "app.setTheme"; }
+	for (const d of __docs()) { d.body.classList.toggle("theme-dark", ${lit(dark)}); d.body.classList.toggle("theme-light", ${lit(!dark)}); }
+	return via;`);
+}
+
+/**
+ * The theme the marked window (else the main one) shows: its body classes
+ * and the computed background of the first opaque of `.workspace`, the
+ * settings dialog and body (see ThemeProbe in theme.ts).
+ */
+export function themeProbeSnippet(): string {
+	return sync(`const marked = window.__mnbMarked;
+	const doc = marked && marked.defaultView && !marked.defaultView.closed ? marked : document;
+	const view = doc.defaultView || window;
+	let background = "";
+	for (const el of [doc.querySelector(".workspace"), doc.querySelector(".modal.mod-settings"), doc.body]) {
+		if (!el) continue;
+		let c = "";
+		try { c = view.getComputedStyle(el).backgroundColor || ""; } catch (e) { c = ""; }
+		if (c !== "" && c !== "transparent" && !/^rgba\\(.*,\\s*0\\s*\\)$/.test(c)) { background = c; break; }
+	}
+	return { dark: doc.body.classList.contains("theme-dark"), light: doc.body.classList.contains("theme-light"), background };`);
+}
+
+export interface MarkResult {
+	/** "other" when the window is not the main one (Obsidian 1.15 desktop settings); "none" when there are no settings to mark. */
+	where: "main" | "other" | "none";
+	title: string;
+}
+
+/**
+ * Marks the window to aim at with `token` (on its `<html>`) and remembers
+ * its document: for "settings" the settings' window; for "capture" the
+ * settings' window when it is not the main one, else the window of the top
+ * dialog, else the main window.
+ */
+export function markWindowSnippet(token: string, scope: "capture" | "settings"): string {
+	return sync(`const settings = __settingsRoot();
+	const settingsDoc = settings ? settings.ownerDocument : null;
+	let doc = null;
+	if (${lit(scope)} === "settings") doc = settingsDoc;
+	else if (settingsDoc && settingsDoc !== document) doc = settingsDoc;
+	else { const all = __all(".modal-container"); const top = all[all.length - 1]; doc = top ? top.ownerDocument : document; }
+	for (const d of __docs()) d.documentElement.removeAttribute(${lit(CAPTURE_MARK)});
+	window.__mnbMarked = doc;
+	if (!doc) return { where: "none", title: "" };
+	doc.documentElement.setAttribute(${lit(CAPTURE_MARK)}, ${lit(token)});
+	return { where: doc === document ? "main" : "other", title: String(doc.title || "") };`);
+}
+
+/** True while the marked window is open. */
+export function markedWindowOpenSnippet(): string {
+	return sync(`const d = window.__mnbMarked;
+	return !!(d && d.defaultView && !d.defaultView.closed);`);
+}
+
+/** Removes the mark and forgets the marked document. */
+export function unmarkWindowSnippet(): string {
+	return sync(`const d = window.__mnbMarked;
+	if (d && d.documentElement) d.documentElement.removeAttribute(${lit(CAPTURE_MARK)});
+	window.__mnbMarked = null;
+	return true;`);
 }
 
 /** Texts of the notices on screen. */
@@ -461,8 +537,13 @@ export function captureDebugSnippet(prefix: string, run: string): string {
 
 /** Closes Obsidian's settings if they are open; true when a close was called. */
 export function closeSettingsSnippet(): string {
-	return sync(`if (!app.setting || typeof app.setting.close !== "function" || __settingsRoot() === null) return false;
+	return sync(`const root = __settingsRoot();
+	if (!app.setting || typeof app.setting.close !== "function" || root === null) return false;
+	const doc = root.ownerDocument;
 	app.setting.close();
+	// Obsidian 1.15 desktop shows the settings in a window of their own, which close() can leave open.
+	const win = doc.defaultView;
+	if (doc !== document && win && !win.closed && !__popoutDocs().includes(doc) && typeof win.close === "function") win.close();
 	return true;`);
 }
 

@@ -7,6 +7,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { connectMarkedTarget, markToken } from "./capture";
 import { listTargets } from "./cdp";
 import { CleanupStack, type Cleanup } from "./cleanups";
 import type { LiveSession } from "./harness";
@@ -19,7 +20,11 @@ import {
 	type EscapeTarget,
 	formStateSnippet,
 	lit,
+	markWindowSnippet,
+	markedWindowOpenSnippet,
 	modalsSnippet,
+	unmarkWindowSnippet,
+	type MarkResult,
 	noticesSnippet,
 	openSettingsSnippet,
 	setFieldSnippet,
@@ -44,6 +49,8 @@ export const UI_TIMEOUT_MS = 10_000;
 /** One poll of a wait: a renderer that does not answer within this is reported, not waited on. */
 const PROBE_TIMEOUT_MS = 5_000;
 
+/** How long the settings' own window may take to close before it is closed over CDP. */
+const SETTINGS_WINDOW_CLOSE_MS = 3_000;
 /** How long one close step (Escape, backdrop click) may take before the next one is tried. */
 const CLOSE_STEP_MS = 1_000;
 
@@ -158,9 +165,34 @@ export class Driver {
 		}
 	}
 
-	/** Closes Obsidian's settings if they are open (also after a failed test, so they never stay open). */
+	/**
+	 * Closes Obsidian's settings if they are open (also after a failed test,
+	 * so they never stay open). Settings in a window of their own (1.15
+	 * desktop) must see that window go; else it is closed over CDP, and a
+	 * window that still stays fails here by name.
+	 */
 	async closeSettings(): Promise<void> {
+		const token = markToken();
+		const mark = await this.eval<MarkResult>(markWindowSnippet(token, "settings"), PROBE_TIMEOUT_MS).catch(() => null);
 		await this.eval(closeSettingsSnippet(), 5_000).catch(() => undefined);
+		if (mark?.where !== "other") return;
+		try {
+			await this.closeMarkedWindow(token);
+		} finally {
+			await this.eval(unmarkWindowSnippet(), PROBE_TIMEOUT_MS).catch(() => undefined);
+		}
+	}
+
+	/** Waits for the marked window to close; else closes its CDP page target and waits again (throws when it stays). */
+	private async closeMarkedWindow(token: string): Promise<void> {
+		const closed = () => this.until(() => this.eval<boolean>(markedWindowOpenSnippet(), PROBE_TIMEOUT_MS), (open) => !open, "the settings window to close", SETTINGS_WINDOW_CLOSE_MS);
+		if (await closed().then(() => true, () => false)) return;
+		const found = await connectMarkedTarget(this.session.port, token);
+		if (found.client !== null) {
+			await found.client.send("Page.close", undefined, { timeoutMs: PROBE_TIMEOUT_MS }).catch(() => undefined);
+			found.client.close();
+		}
+		await closed();
 	}
 
 	// ── Modals, notices, forms ─────────────────────────────────────────

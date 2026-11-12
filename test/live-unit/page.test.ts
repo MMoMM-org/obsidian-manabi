@@ -26,6 +26,13 @@ import {
 	focusTopDialogSnippet,
 	clickBackdropsSnippet,
 	type EscapeTarget,
+	applyThemeSnippet,
+	themeProbeSnippet,
+	markWindowSnippet,
+	markedWindowOpenSnippet,
+	unmarkWindowSnippet,
+	CAPTURE_MARK,
+	type MarkResult,
 	noticesSnippet,
 	openSettingsSnippet,
 	setFieldSnippet,
@@ -52,7 +59,7 @@ import {
 	type SettingShown,
 } from "../live/page";
 
-type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean };
+type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean; __mnbMarked?: unknown };
 const g = globalThis as Global;
 
 function run<T>(expression: string): T {
@@ -107,6 +114,9 @@ beforeEach(() => {
 
 afterEach(() => {
 	document.body.innerHTML = "";
+	document.body.className = "";
+	document.documentElement.removeAttribute(CAPTURE_MARK);
+	delete g.__mnbMarked;
 	delete g.app;
 	delete g.__mnbLaidOut;
 });
@@ -422,6 +432,22 @@ describe("settings detection", () => {
 		expect(run<Element | null>(SETTINGS_ROOT)).toBe(popout.querySelector(".modal-container"));
 	});
 
+	it("closes the settings' own window too (Obsidian 1.15 desktop), but never the main one or a workspace popout", () => {
+		const closedWindows: string[] = [];
+		const settingsWindow = { closed: false, close: () => closedWindows.push("settings") };
+		const doc = otherDocument("settings window", settingsWindow);
+		doc.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		g.app = { workspace: {}, setting: { containerEl: doc.querySelector(".modal-container"), close: () => undefined } };
+		expect(run<boolean>(closeSettingsSnippet())).toBe(true);
+		expect(closedWindows).toEqual(["settings"]);
+
+		const popout = otherDocument("popout", { closed: false, close: () => closedWindows.push("popout") } as unknown as { closed: boolean });
+		popout.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		g.app = { workspace: { floatingSplit: { children: [{ doc: popout }] } }, setting: { containerEl: popout.querySelector(".modal-container"), close: () => undefined } };
+		expect(run<boolean>(closeSettingsSnippet())).toBe(true);
+		expect(closedWindows).toEqual(["settings"]);
+	});
+
 	it("closes open settings only", () => {
 		const closed: string[] = [];
 		g.app = { workspace: {}, setting: { close: () => closed.push("close") } };
@@ -617,5 +643,78 @@ describe("closing dialogs (openContainersSnippet / focusTopDialogSnippet / click
 		g.app = { workspace: {}, setting: { containerEl: closed.body } };
 		expect(run<string[]>(openContainersSnippet())).toEqual([]);
 		expect(run<ModalState[]>(modalsSnippet())).toEqual([]);
+	});
+});
+
+describe("themes (applyThemeSnippet / themeProbeSnippet)", () => {
+	it("switches the body classes of every window and reports the API it used", () => {
+		const other = otherDocument("settings window");
+		const calls: string[] = [];
+		g.app = { workspace: {}, setting: { containerEl: other.body }, changeTheme: (name: string) => calls.push(name) };
+		expect(run<string>(applyThemeSnippet("dark"))).toBe("app.changeTheme");
+		expect(calls).toEqual(["obsidian"]);
+		for (const body of [document.body, other.body]) expect([body.classList.contains("theme-dark"), body.classList.contains("theme-light")]).toEqual([true, false]);
+		g.app = { workspace: {} };
+		expect(run<string>(applyThemeSnippet("light"))).toBe("body classes");
+		expect(document.body.classList.contains("theme-light")).toBe(true);
+	});
+
+	it("probes the main window's classes and the first opaque background", () => {
+		html(`<div class="workspace" style="background-color: rgba(0, 0, 0, 0)"></div>`);
+		document.body.className = "theme-dark";
+		document.body.style.backgroundColor = "rgb(30, 30, 30)";
+		expect(run(themeProbeSnippet())).toEqual({ dark: true, light: false, background: "rgb(30, 30, 30)" });
+		document.querySelector<HTMLElement>(".workspace")?.style.setProperty("background-color", "rgb(250, 250, 250)");
+		expect(run(themeProbeSnippet())).toMatchObject({ background: "rgb(250, 250, 250)" });
+		document.body.style.backgroundColor = "";
+	});
+
+	it("probes the marked window when one is marked", () => {
+		const other = otherDocument("settings window");
+		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		other.body.className = "theme-light";
+		g.app = { workspace: {}, setting: { containerEl: other.querySelector(".modal-container") } };
+		document.body.className = "theme-dark";
+		expect(run<MarkResult>(markWindowSnippet("t1", "capture"))).toMatchObject({ where: "other" });
+		expect(run(themeProbeSnippet())).toMatchObject({ dark: false, light: true });
+	});
+});
+
+describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWindowSnippet)", () => {
+	it("marks the main window when settings and dialogs are there", () => {
+		html(`<div class="modal-container"><div class="modal mod-settings"></div></div>`);
+		g.app = { workspace: {} };
+		expect(run<MarkResult>(markWindowSnippet("t1", "capture"))).toEqual({ where: "main", title: document.title });
+		expect(document.documentElement.getAttribute(CAPTURE_MARK)).toBe("t1");
+	});
+
+	it("marks the settings' own window, for the screenshot and the close", () => {
+		const view = { closed: false };
+		const other = otherDocument("Settings", view);
+		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		g.app = { workspace: {}, setting: { containerEl: other.querySelector(".modal-container") } };
+		expect(run<MarkResult>(markWindowSnippet("t2", "settings"))).toEqual({ where: "other", title: "Settings" });
+		expect(other.documentElement.getAttribute(CAPTURE_MARK)).toBe("t2");
+		expect(document.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
+		expect(run<boolean>(markedWindowOpenSnippet())).toBe(true);
+		view.closed = true;
+		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+		expect(run<boolean>(unmarkWindowSnippet())).toBe(true);
+		expect(other.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
+		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+	});
+
+	it("marks a popout that holds the top dialog for a capture", () => {
+		const popout = otherDocument("popout");
+		popout.body.innerHTML = `<div class="modal-container"><div class="modal"></div></div>`;
+		g.app = { workspace: { floatingSplit: { children: [{ doc: popout }] } } };
+		expect(run<MarkResult>(markWindowSnippet("t3", "capture")).where).toBe("other");
+		expect(run<MarkResult>(markWindowSnippet("t3", "settings")).where).toBe("none");
+	});
+
+	it("reports no settings to mark", () => {
+		g.app = { workspace: {} };
+		expect(run<MarkResult>(markWindowSnippet("t4", "settings"))).toEqual({ where: "none", title: "" });
+		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
 	});
 });
