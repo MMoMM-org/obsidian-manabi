@@ -124,11 +124,114 @@ Same mechanics as "Initialize vault" and the template update check, reused:
 
 ### Claude Desktop (no terminal)
 
-A copyable **setup prompt** (button in the settings tab / help): it asks the user to connect a
-filesystem tool to the vault (e.g. the official filesystem MCP server), checks that the skill folders
-exist, reads the `SKILL.md` files and saves a short rule set to the assistant's memory ("for Manabi
-requests, follow the skill; write only proposal files into the inbox"). The prompt is a static text
-file in the plugin; copying it is the only plugin action.
+A copyable **setup prompt** (button in the settings tab / help): it checks which vault tool the
+assistant has — the MiYo Kado tools (`kado-read`, `kado-search`, `kado-write`) or a filesystem tool —
+and asks the user to connect one if neither is there (MiYo Kado or the official filesystem MCP
+server, see below). It then checks that the skill folders exist (with Kado in the visible AI skills
+folder, otherwise in `.claude/skills/`), reads the `SKILL.md` files and saves a short rule set to
+the assistant's memory ("for Manabi requests, follow the skill; write only proposal files into the
+inbox"). The prompt is a static text file in the plugin; copying it is the only plugin action.
+
+### Alternative vault access: MiYo Kado
+
+Added 2026-11-12. The Claude Desktop path above was written for the filesystem MCP server.
+[MiYo Kado](https://github.com/MMoMM-org/miyo-kado) (Obsidian plugin `miyo-kado`, an MCP server on
+`127.0.0.1:23026` with per-key, per-folder permissions) can take its place. It is offered **next to**
+the filesystem server, not instead of it: the user picks one. Checked against Kado 1.4.1.
+
+#### Comparison
+
+| | Filesystem MCP server | MiYo Kado |
+|---|---|---|
+| **What the AI can reach** | Everything below the configured folder, read and write — including `.obsidian/`, the Spaced Repetition data and every other note | Only the folders the key lists, with read / create / update / delete set separately per folder and per data type |
+| **Rule 1 "the AI never writes Manabi notes"** | A request in the skill and the memory rules; nothing stops a write | Enforced: vocab, kanji and book folders read-only, inbox create-only |
+| **Audit** | None | Audit log of every access (paths, operation, decision — no content) |
+| **How writes reach Obsidian** | From outside; Obsidian sees them through its file watcher | Through the Obsidian vault API; the new proposal is in the vault index at once |
+| **Duplicate check (titles, `reading`, `aliases`)** | The AI opens and parses every vocab note | `kado-read` with `operation: "frontmatter"` returns parsed JSON; `kado-search` lists a folder |
+| **Skill location** | `.claude/skills/` works | **`.claude/` is invisible to Kado** — needs a visible skills folder (see below) |
+| **Proposal files (`.json`)** | Written as plain text | **Only via `operation: "file"` with the whole content base64-encoded by the AI** — error-prone for a long vocabulary list; needs a Markdown wrapper (see below) |
+| **Obsidian must be running** | No | **Yes** — Kado is an Obsidian plugin; with Obsidian closed the tools fail |
+| **Extra install** | None besides Node | **The Kado plugin**, plus global scope, an API key and its paths |
+| **Secret in the Desktop config** | None | **The Kado API key, in plain text** in `claude_desktop_config.json` |
+| **Source material outside the vault (photo, PDF)** | Readable if its folder is allowed | **Not reachable** — attach it to the chat instead, or put it into the vault first |
+| **When a permission is missing** | Clear OS error | **`FORBIDDEN` with one fixed message**, by design; the reason shows only in Kado's Permission Test tab |
+| **Node.js needed for Claude Desktop** | Yes (`npx @modelcontextprotocol/server-filesystem`) | Yes (`npx mcp-remote`) |
+| **Coupling** | None | Depends on a second plugin and its version; Kado changes can affect the setup |
+
+In short: Kado turns rule 1 into an enforced permission and keeps the AI away from the review data
+and everything else in the vault. It costs more setup, a running Obsidian, a key on disk, and two
+plugin-side changes.
+
+#### Plugin changes the Kado path needs
+
+1. **Installer target "Claude Desktop via Kado".** Obsidian does not index dot-folders and Kado
+   additionally treats every dot-prefixed path segment as missing, so `.claude/skills/` cannot be
+   read through Kado. This target writes the same skill folders into a visible folder (setting;
+   default to decide in the spec, e.g. `Manabi/AI skills/manabi-<name>/`). Same rules as the other
+   targets (preview, never overwrite, `manabi-skill-version`).
+   *Downside:* the `SKILL.md` and `references/` files show up in search, graph and quick switcher —
+   and must never be picked up as vocab notes or flashcards. Mitigation to verify: adding the folder
+   to Obsidian's *Excluded files* should hide it from those views while it stays in the vault index
+   Kado reads; the Spaced Repetition plugin's own folder exclusions need checking separately.
+   *Downside:* a user who runs both Claude Code and Claude Desktop gets two copies; the installer
+   must update both and report drift between them.
+2. **Proposal files as Markdown.** For Kado, a proposal is written as
+   `manabi-import-<yyyy-mm-dd-hhmm>.proposal.md`: a short heading plus the proposal JSON in one
+   ` ```json ` fenced block. "Manabi: Import proposals" accepts `.json` and `.proposal.md` (exactly
+   one JSON block, same JSON Schema). Skills write `.proposal.md` whenever the access tool is Kado.
+   The `.proposal.md` file must not carry tags or frontmatter that would make it look like a vocab
+   note.
+3. **Settings section "Kado setup".** Generated from the current settings: the folder / permission
+   table below with the real (possibly localised) folder names, and the Claude Desktop snippet with
+   a key placeholder, each with a copy button. Manabi never reads or writes Kado's settings — the
+   user creates the key in Kado.
+4. **Docs page** "Using MiYo Kado instead of the filesystem MCP server" with the steps below.
+
+#### Setting up Kado for Manabi
+
+1. Install and enable MiYo Kado (community plugin `miyo-kado`), keep the default server address
+   `127.0.0.1:23026`.
+2. **Global Security** (access mode *Whitelist*, Kado's default): add the folders Manabi works
+   with — vocabulary, kanji, books / chapters, grammar (if used), the AI skills folder, the inbox.
+   Nothing else; in particular not the folder holding Spaced Repetition data.
+3. **Create an API key**, e.g. "Claude Desktop – Manabi", and give it these paths:
+
+   | Path | Note | Frontmatter | File (binary) |
+   |---|---|---|---|
+   | Vocabulary, kanji, grammar | R | R | – |
+   | Books / chapters | R | R | – |
+   | AI skills folder | R | R | – |
+   | Inbox (or a dedicated proposals folder) | **C** | – | – |
+
+   No update, no delete anywhere; binary files off. Leave search on (duplicate check by title);
+   `kado-open-notes` is not needed. Check the key in Kado's **Permission Test** tab: a read in the
+   vocabulary folder must be allowed, a write there denied, a create in the inbox allowed.
+4. Create-only on the inbox means the AI cannot fix a proposal it already wrote — it writes a new
+   file. That matches "one file per AI run"; the import marks the older one as superseded.
+
+#### Connecting Claude Desktop to Kado
+
+Config file: macOS `~/Library/Application Support/Claude/claude_desktop_config.json`, Windows
+`%APPDATA%\Claude\claude_desktop_config.json`.
+
+```json
+{
+  "mcpServers": {
+    "kado-manabi": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:23026/mcp",
+               "--header", "Authorization:Bearer kado_YOUR_KEY"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop, start Obsidian, then paste the setup prompt. `mcp-remote` bridges Claude
+Desktop's stdio servers to Kado's HTTP endpoint — the same shape as the filesystem server entry
+(`command` + `args`), so the user effort is comparable. Not the "Add custom connector" dialog: it
+has no field for a Bearer header. Kado's own `docs/client-setup.md` currently leads with a
+`"type": "sse"` + `url` entry for Claude Desktop; that form is unverified and has been handed to
+Kado for checking — document `mcp-remote` until it is confirmed.
 
 ## Skill ideas
 
@@ -200,6 +303,10 @@ and how it treats extra lines — must not create junk cards.
 - Which skill targets to support in v1 — Claude Code only, or all three from the start
   (same files, different folders, so the cost is low)?
 - Licence of the skill texts (same as the plugin).
+- Kado target in v1, or after the filesystem path is proven? Default name of the visible AI skills
+  folder, and does *Excluded files* really hide it without hiding it from Kado?
+- Proposal wrapper: is `.proposal.md` the only format (one code path for both access tools), or
+  keep `.json` for the filesystem path?
 
 ## Next step
 
