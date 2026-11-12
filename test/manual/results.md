@@ -1,6 +1,7 @@
 # Manual test results
 
 Device-only acceptance criteria (SDD ADR-14): AC-18.1, AC-18.3 and AC-18.4
+(procedures: [checklist.md](checklist.md); devices this release: macOS and iOS)
 count only through this table, never through automated test titles. The
 traceability gate (`test/traceability.test.ts`, `MANUAL_ACS` in
 `test/traceability/lib.ts`) treats a row as recorded when **Result** starts
@@ -14,8 +15,15 @@ row per device and release; keep earlier rows as history.
 
 | AC | Procedure | Device | Obsidian | Result | Date |
 |----|-----------|--------|----------|--------|------|
-| AC-18.1 | In every form field, compose Japanese with the system IME and press Enter to confirm a candidate; the form must not submit | iOS (physical) | | | |
-| AC-18.1 | Same as above | Android, Gboard (physical) | | | |
-| AC-18.3 | Open each form with the on-screen keyboard up; Create and Cancel stay visible, optional fields are collapsed, touch targets are at least 44 px | iOS (physical) | | | |
-| AC-18.3 | Same as above | Android (physical) | | | |
-| AC-18.4 | Run every feature (create each note type, side panel, views, settings) on mobile | iOS and Android (physical) | | | |
+| AC-18.1 | checklist.md A: compose Japanese in every form field, Enter on a candidate and Cmd+Enter during composition never submit; Cmd+Enter after the commit submits | macOS, Japanese IME | | | |
+| AC-18.1 | checklist.md B: Kana keyboard, confirm candidates in the form fields; the form must not submit | iOS, Japanese Kana keyboard | | | |
+| AC-18.1 | checklist.md B: Romaji keyboard, confirm candidates in the form fields; the form must not submit | iOS, Japanese Romaji keyboard | | | |
+| AC-18.3 | checklist.md C: every form with the on-screen keyboard up; Create and Cancel visible, optional fields collapsed, targets at least 44 px | iOS (physical) | | | |
+| AC-18.4 | checklist.md D: every feature (each note type, edit, sentence, views, side panel, links, settings, templates) on mobile | iOS (physical) | | | |
+
+## Timing (indicators, not gates)
+
+| Measurement | Procedure | Device | Obsidian | Value | Date |
+|-------------|-----------|--------|----------|-------|------|
+| KPI vocab with kanji | checklist.md E: 10 notes incl. review, target ≤ 30 s each (average / slowest) | macOS | | | |
+| Phone feel | checklist.md E: index after start, scrolling a long linked note | iOS | | | |
