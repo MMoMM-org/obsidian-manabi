@@ -14,9 +14,9 @@
  *
  * Trust: TLS to the GitHub hosts plus the obsidianmd repo. Obsidian publishes
  * no hash for an older asar, so none is checked. Every redirect hop is
- * checked before it is followed: https only (plain http only to loopback,
- * for tests), and with the default URLs only the GitHub hosts in
- * DEFAULT_HOSTS. Downloads have timeouts and size caps.
+ * checked before it is followed: https only, and with the default URLs only
+ * the GitHub hosts in DEFAULT_HOSTS. Plain http to loopback is allowed only
+ * when a base URL is overridden (the tests' fake server). Downloads have timeouts and size caps.
  *
  * Overrides (used by the tests): OBSIDIAN_ASAR_CACHE, OBSIDIAN_RELEASES_DOWNLOAD,
  * OBSIDIAN_RELEASES_JSON, OBSIDIAN_FETCH_TIMEOUT_MS, OBSIDIAN_DOWNLOAD_TIMEOUT_MS,
@@ -46,7 +46,11 @@ const MB = 1024 * 1024;
 
 class UsageError extends Error {}
 
-/** Null when `url` may be requested, else why not. `allowedHosts: null` allows any https host. */
+/**
+ * Null when `url` may be requested, else why not. `allowedHosts: null` (a
+ * base URL was overridden) allows any https host and plain http to loopback;
+ * otherwise only https to the listed hosts.
+ */
 export function urlProblem(url, { allowedHosts }) {
 	let parsed;
 	try {
@@ -54,8 +58,10 @@ export function urlProblem(url, { allowedHosts }) {
 	} catch {
 		return `invalid URL: ${url}`;
 	}
-	if (parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname)) return null;
-	if (parsed.protocol !== "https:") return `${url}: only https is allowed (plain http only to loopback)`;
+	if (parsed.protocol === "http:" && allowedHosts === null && LOOPBACK.has(parsed.hostname)) return null;
+	if (parsed.protocol !== "https:") {
+		return `${url}: only https is allowed${allowedHosts === null ? " (plain http only to loopback)" : ""}`;
+	}
 	if (allowedHosts !== null && !allowedHosts.includes(parsed.hostname)) return `${url}: ${parsed.hostname} is not an allowed host (${allowedHosts.join(", ")})`;
 	return null;
 }
@@ -67,8 +73,11 @@ function numberEnv(name, fallback) {
 	return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-/** fetch that checks each URL against the policy before requesting it, following redirects itself. */
-async function fetchChecked(url, { allowedHosts, timeoutMs, what }) {
+/**
+ * fetch that checks each URL against the policy before requesting it,
+ * following redirects itself. `fetchImpl` is injectable for tests.
+ */
+export async function fetchChecked(url, { allowedHosts, timeoutMs, what, fetchImpl = fetch }) {
 	const signal = AbortSignal.timeout(timeoutMs);
 	let current = url;
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -76,7 +85,7 @@ async function fetchChecked(url, { allowedHosts, timeoutMs, what }) {
 		if (problem !== null) throw new Error(hop === 0 ? `Refusing ${what}: ${problem}` : `Refusing redirect for ${what} to ${problem}`);
 		let response;
 		try {
-			response = await fetch(current, { redirect: "manual", signal });
+			response = await fetchImpl(current, { redirect: "manual", signal });
 		} catch (error) {
 			throw timeoutAware(error, what, timeoutMs);
 		}

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_HOSTS, urlProblem } from "../../scripts/fetch-obsidian-asar.mjs";
+import { DEFAULT_HOSTS, fetchChecked, urlProblem } from "../../scripts/fetch-obsidian-asar.mjs";
 
 const SCRIPT = path.resolve(__dirname, "../../scripts/fetch-obsidian-asar.mjs");
 
@@ -292,5 +292,52 @@ describe("urlProblem", () => {
 		expect(urlProblem("http://mirror.example/x", open)).toMatch(/only https/);
 		expect(urlProblem("file:///etc/passwd", open)).toMatch(/only https/);
 		expect(urlProblem("not a url", open)).toMatch(/invalid URL/i);
+	});
+
+	it("rejects loopback http under the default GitHub policy", () => {
+		for (const url of ["http://127.0.0.1/x", "http://localhost/x", "http://[::1]/x"]) {
+			expect(urlProblem(url, strict)).toMatch(/only https/);
+		}
+		expect(urlProblem("http://[::1]/x", open)).toBeNull();
+	});
+});
+
+describe("fetchChecked", () => {
+	const github = "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.13.4/obsidian-1.13.4.asar.gz";
+
+	function fakeFetch(location: string) {
+		const calls: string[] = [];
+		const impl: typeof fetch = async (input) => {
+			const url = String(input);
+			calls.push(url);
+			return new Response(null, { status: 302, headers: { location } });
+		};
+		return { impl, calls };
+	}
+
+	it.each(["http://127.0.0.1/obsidian.asar.gz", "http://localhost:8080/x", "http://[::1]/x"])(
+		"refuses a redirect from GitHub to loopback %s before following it",
+		async (location) => {
+			const fake = fakeFetch(location);
+			await expect(fetchChecked(github, { allowedHosts: DEFAULT_HOSTS, timeoutMs: 1_000, what: "asar", fetchImpl: fake.impl })).rejects.toThrow(
+				/Refusing redirect for asar.*only https/,
+			);
+			expect(fake.calls).toEqual([github]);
+		},
+	);
+
+	it("follows a redirect to an allowed GitHub host", async () => {
+		const target = "https://release-assets.githubusercontent.com/github-production-release-asset/1/x";
+		const calls: string[] = [];
+		const impl: typeof fetch = async (input) => {
+			const url = String(input);
+			calls.push(url);
+			return url === github ? new Response(null, { status: 302, headers: { location: target } }) : new Response("ok", { status: 200 });
+		};
+
+		const { response } = await fetchChecked(github, { allowedHosts: DEFAULT_HOSTS, timeoutMs: 1_000, what: "asar", fetchImpl: impl });
+
+		expect(response.status).toBe(200);
+		expect(calls).toEqual([github, target]);
 	});
 });
