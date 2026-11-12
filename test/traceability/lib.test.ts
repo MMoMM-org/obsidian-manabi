@@ -240,6 +240,25 @@ describe("evaluateManual", () => {
 		expect(result.unrecorded).toEqual([]);
 	});
 
+	it("breaks a same-day tie for one device in favour of the later row", () => {
+		const passThenFail = [row("AC-94.1", "iOS", "pass", "2026-11-07"), row("AC-94.1", "iOS", "fail", "2026-11-07")];
+		const failThenPass = [row("AC-94.2", "iOS", "fail", "2026-11-07"), row("AC-94.2", "iOS", "pass", "2026-11-07")];
+
+		const result = evaluateManual([...passThenFail, ...failThenPass], manual);
+
+		expect(result.failing).toEqual(["AC-94.1 on iOS"]);
+		expect(result.covered).toEqual(new Set(["AC-94.2"]));
+	});
+
+	it("matches devices by exact label, so a renamed device does not supersede an earlier fail", () => {
+		const rows = [row("AC-94.1", "iOS", "fail", "2026-11-07"), row("AC-94.1", "iPhone", "pass", "2026-11-08")];
+
+		const result = evaluateManual(rows, manual);
+
+		expect(result.failing).toEqual(["AC-94.1 on iOS"]);
+		expect(result.covered).toEqual(new Set());
+	});
+
 	it("ignores rows for ids that are not manual", () => {
 		expect(evaluateManual([row("AC-95.1", "iOS", "pass", "2026-11-07")], manual).covered).toEqual(new Set());
 	});

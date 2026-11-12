@@ -12,8 +12,16 @@ import { defaultData } from "../../src/core/settings";
 const ROOT = path.resolve(__dirname, "../..");
 const DEFINITIONS = path.join(ROOT, "src/ui/settings/definitions");
 const CONFIGURATION = path.join(ROOT, "docs/configuration.md");
-/** `key: "tagRoot"`, plus dotted setting paths such as `"icons.ja"` passed to helpers that build the control. */
-const CONTROL_KEY = /\bkey:\s*"(\w+)"|"([a-z]\w*\.\w+)"/g;
+/** Settings sections with nested keys (`icons`, `romaji`, …), from the stored defaults. */
+const SECTIONS = Object.entries(defaultData().settings)
+	.filter(([, value]) => value !== null && typeof value === "object" && !Array.isArray(value))
+	.map(([key]) => key);
+/**
+ * `key: "tagRoot"`, plus dotted setting paths such as `"icons.ja"` passed to
+ * helpers that build the control; only known sections count, so a literal like
+ * `"jp.svg"` never demands a doc entry.
+ */
+const CONTROL_KEY = new RegExp(String.raw`\bkey:\s*"(\w+)"|"((?:${SECTIONS.join("|")})\.\w+)"`, "g");
 
 function definitionKeys(): string[] {
 	const keys = new Set<string>();
@@ -37,6 +45,7 @@ describe("docs/configuration.md", () => {
 
 	it("finds the control keys of the settings definitions", () => {
 		expect(definitionKeys()).toEqual(expect.arrayContaining(["tagRoot", "linker.enabled", "icons.ja"]));
+		expect(SECTIONS).toEqual(expect.arrayContaining(["icons", "romaji", "linker", "flashcards", "translate", "languages"]));
 	});
 
 	it("names every key a settings definition binds a control to", () => {
