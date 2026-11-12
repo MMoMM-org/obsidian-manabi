@@ -33,7 +33,8 @@ import {
 	closeSettingsSnippet,
 	settingsProbeSnippet,
 	modKeydownSnippet,
-	clickSearchResultSnippet,
+	activateSearchResultSnippet,
+	searchKeySnippet,
 	settingShownSnippet,
 	settingsSearchProbeSnippet,
 	type WorkspaceState,
@@ -43,6 +44,7 @@ import {
 	type ModalState,
 	type SetFieldResult,
 	type SearchResultClick,
+	type SearchKeyResult,
 	type SettingShown,
 } from "../live/page";
 
@@ -449,22 +451,68 @@ describe("modKeydownSnippet", () => {
 });
 
 describe("settings search snippets", () => {
-	it("clicks the shortest search result naming the setting through its clickable ancestor", () => {
-		html(`<div class="setting-search-results">
-			<div class="suggestion-item mod-manabi"><span class="title">Romaji-to-kana typing help</span><small>Manabi › Romaji</small></div>
-			<div class="suggestion-item"><span>Other plugin: romaji-to-kana typing help extended with more words</span></div>
-		</div>`);
-		const clicks: string[] = [];
-		document.querySelectorAll(".suggestion-item").forEach((el, i) => el.addEventListener("click", () => clicks.push(String(i))));
-		const result = run<SearchResultClick>(clickSearchResultSnippet("Romaji-to-kana typing help"));
-		expect(result.clicked).toBe(true);
-		expect(clicks).toEqual(["0"]);
-		expect(result.seen[0]).toContain("suggestion-item mod-manabi");
+	/** The 1.15.0 search result markup (host run 4 probe). */
+	const RESULTS = `<div class="setting-search-container"><div class="search-input-container"><input type="search" value="tag"></div></div>
+		<div class="setting-search-results">
+			<div class="setting-search-result-group">
+				<div class="vertical-tab-nav-item setting-search-result-tab tappable"><div class="setting-search-result-tab-text"><div class="setting-search-result-tab-label">Other plugin</div></div></div>
+				<div class="setting-search-result-group-items"><div class="vertical-tab-nav-item setting-search-result-item tappable">Tag root</div></div>
+			</div>
+			<div class="setting-search-result-group">
+				<div class="vertical-tab-nav-item setting-search-result-tab tappable"><div class="setting-search-result-tab-text"><div class="setting-search-result-tab-label">Manabi</div></div></div>
+				<div class="setting-search-result-group-items">
+					<div class="vertical-tab-nav-item setting-search-result-item tappable">Tag root help</div>
+					<div class="vertical-tab-nav-item setting-search-result-item tappable">Tag root</div>
+				</div>
+			</div>
+		</div>`;
+
+	it("chooses the exact hit in the Manabi group with click() or pointer and mouse events", () => {
+		html(RESULTS);
+		Element.prototype.scrollIntoView ??= () => undefined;
+		const items = [...document.querySelectorAll(".setting-search-result-item")];
+		const seen: string[] = [];
+		items.forEach((el, i) => ["pointerdown", "mousedown", "click"].forEach((type) => el.addEventListener(type, () => seen.push(`${i}:${type}`))));
+
+		const click = run<SearchResultClick>(activateSearchResultSnippet("Tag root", "click"));
+		expect(click).toEqual({ clicked: true, seen: ["Manabi › Tag root"], mainDocument: true, center: { x: 0, y: 0 } });
+		expect(seen).toEqual(["2:click"]);
+
+		seen.length = 0;
+		run(activateSearchResultSnippet("tag root", "pointer"));
+		expect(seen).toEqual(["2:pointerdown", "2:mousedown", "2:click"]);
 	});
 
-	it("lists the search containers when nothing names the setting", () => {
-		html(`<div class="search-results">Nothing found</div>`);
-		expect(run<SearchResultClick>(clickSearchResultSnippet("Tag root"))).toEqual({ clicked: false, seen: ["search-results: Nothing found"] });
+	it("falls back to a starts-with hit and lists the hits when none matches", () => {
+		html(RESULTS);
+		Element.prototype.scrollIntoView ??= () => undefined;
+		expect(run<SearchResultClick>(activateSearchResultSnippet("Tag root h", "click")).seen).toEqual(["Manabi › Tag root help"]);
+		expect(run<SearchResultClick>(activateSearchResultSnippet("Romaji", "click"))).toEqual({
+			clicked: false,
+			seen: ["Other plugin › Tag root", "Manabi › Tag root help", "Manabi › Tag root"],
+			mainDocument: false,
+			center: null,
+		});
+	});
+
+	it("sends keys to the search input and reports the hit marked selected", () => {
+		html(RESULTS);
+		const input = document.querySelector<HTMLInputElement>(".setting-search-container input");
+		const items = [...document.querySelectorAll(".setting-search-result-item")];
+		let index = -1;
+		input?.addEventListener("keydown", (e) => {
+			if (e.key !== "ArrowDown") return;
+			items.forEach((el) => el.classList.remove("is-selected"));
+			index++;
+			items[index]?.classList.add("is-selected");
+		});
+		expect(run<SearchKeyResult>(searchKeySnippet("ArrowDown"))).toEqual({ sent: true, selected: "Tag root" });
+		expect(run<SearchKeyResult>(searchKeySnippet("ArrowDown"))).toEqual({ sent: true, selected: "Tag root help" });
+		expect(document.activeElement).toBe(input);
+	});
+
+	it("reports no search input", () => {
+		expect(run<SearchKeyResult>(searchKeySnippet("Enter"))).toEqual({ sent: false, selected: null });
 	});
 
 	it("tells the active settings tab and whether the row is shown", () => {
@@ -480,6 +528,8 @@ describe("settings search snippets", () => {
 		const probe = run<{ active: string[]; containers: Array<{ el: string }> }>(settingsSearchProbeSnippet());
 		expect(probe.active).toEqual(['input value="tag"']);
 		expect(probe.containers.map((c) => c.el)).toEqual(["div.setting-search"]);
+		html(`<svg class="search-icon"></svg>`);
+		expect(run<{ containers: Array<{ el: string }> }>(settingsSearchProbeSnippet()).containers.map((c) => c.el)).toContain("svg.search-icon");
 	});
 });
 

@@ -577,32 +577,81 @@ export function endCompositionSnippet(): string {
 /** Elements that may hold the settings search results (Obsidian has not documented their classes). */
 const RESULT_SCOPE = '[class*="search"], [class*="result"], [class*="suggestion"]';
 
+/** How a settings search hit is chosen; tried in this order until the setting shows. */
+export type ResultActivation = "click" | "pointer";
+
 export interface SearchResultClick {
 	clicked: boolean;
-	/** Text and classes of the element clicked, or of the candidates seen. */
+	/** The hit chosen ("<tab label> › <text>"), or the hits seen when none matched. */
 	seen: string[];
+	/** Whether the hit is in the main window's document (CDP mouse events reach only that one). */
+	mainDocument: boolean;
+	/** Centre of the hit in its window, for a CDP mouse click. */
+	center: { x: number; y: number } | null;
 }
 
+/** The settings search hits (Obsidian 1.15.0: `.setting-search-result-item` inside a group whose `.setting-search-result-tab-label` names the tab). */
+const SEARCH_HITS = String.raw`
+	const __hits = (name) => {
+		const wanted = name.toLowerCase();
+		const hits = [];
+		for (const group of __all(".setting-search-result-group")) {
+			const label = __text(group.querySelector(".setting-search-result-tab-label"));
+			for (const item of group.querySelectorAll(".setting-search-result-item")) hits.push({ item, label, text: __text(item) });
+		}
+		const rank = (h) => (h.label === "Manabi" ? 0 : 10) + (h.text.toLowerCase() === wanted ? 0 : h.text.toLowerCase().startsWith(wanted) ? 1 : 5);
+		return { all: hits, best: hits.filter((h) => h.text.toLowerCase().includes(wanted)).sort((a, b) => rank(a) - rank(b))[0] || null };
+	};
+`;
+
 /**
- * Clicks the settings search result that names `name`: the shortest visible
- * element in a search, result or suggestion container whose text contains
- * it, through its nearest clickable ancestor.
+ * Chooses the settings search hit for `name` (exact text first, then
+ * starts-with, in the Manabi group first): `click` calls `element.click()`,
+ * `pointer` dispatches pointer and mouse down/up and click at its centre in
+ * its own window. Also reports where the hit is, for a CDP mouse click.
  */
-export function clickSearchResultSnippet(name: string): string {
-	return sync(`const wanted = ${lit(name)}.toLowerCase();
-	const scopes = __all(${lit(RESULT_SCOPE)}).filter(__visible);
-	const hits = [];
-	for (const scope of scopes) for (const el of [scope, ...scope.querySelectorAll("*")]) {
-		if (!__visible(el) || el.closest(".setting-item-control")) continue;
-		const text = __text(el);
-		if (text.toLowerCase().includes(wanted)) hits.push({ el, text });
+export function activateSearchResultSnippet(name: string, how: ResultActivation): string {
+	return sync(`${SEARCH_HITS}
+	const { all, best } = __hits(${lit(name)});
+	if (!best) return { clicked: false, seen: all.map((h) => h.label + " › " + h.text), mainDocument: false, center: null };
+	const item = best.item;
+	item.scrollIntoView({ block: "center" });
+	const r = item.getBoundingClientRect();
+	const center = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+	if (${lit(how)} === "click") item.click();
+	else {
+		const W = __win(item);
+		for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+			const Ctor = type.startsWith("pointer") && W.PointerEvent ? W.PointerEvent : W.MouseEvent;
+			item.dispatchEvent(new Ctor(type, { bubbles: true, cancelable: true, clientX: center.x, clientY: center.y, button: 0, buttons: type.endsWith("down") ? 1 : 0 }));
+		}
 	}
-	hits.sort((a, b) => a.text.length - b.text.length);
-	const hit = hits[0];
-	if (!hit) return { clicked: false, seen: scopes.slice(0, 15).map((s) => String(s.className) + ": " + __text(s).slice(0, 120)) };
-	const target = hit.el.closest(".suggestion-item, .tree-item-self, .vertical-tab-nav-item, [class*='result-item'], [class*='search-result'], .setting-item") || hit.el;
-	target.click();
-	return { clicked: true, seen: [String(target.className) + ": " + __text(target).slice(0, 120)] };`);
+	return { clicked: true, seen: [best.label + " › " + best.text], mainDocument: item.ownerDocument === document, center };`);
+}
+
+export interface SearchKeyResult {
+	/** False when no search input was found. */
+	sent: boolean;
+	/** Text of the hit marked selected after the key, or null. */
+	selected: string | null;
+}
+
+/** Classes Obsidian may use to mark the keyboard-selected hit. */
+const SELECTED = /\b(is-selected|is-active|mod-selected|is-focused|has-focus)\b/;
+
+/**
+ * Sends `key` (keydown + keyup) to the settings search input in its own
+ * window, as typing would, and reports which hit is marked selected then.
+ */
+export function searchKeySnippet(key: string): string {
+	return sync(`${SEARCH_HITS}
+	const input = __all(".setting-search-container input, .search-input-container input").filter(__visible)[0];
+	if (!input) return { sent: false, selected: null };
+	input.focus();
+	const W = __win(input);
+	for (const type of ["keydown", "keyup"]) input.dispatchEvent(new W.KeyboardEvent(type, { key: ${lit(key)}, code: ${lit(key)}, bubbles: true, cancelable: true }));
+	const selected = __hits("").all.find((h) => ${SELECTED}.test(String(h.item.getAttribute("class"))));
+	return { sent: true, selected: selected ? selected.text : null };`);
 }
 
 export interface SettingShown {
@@ -623,7 +672,7 @@ export function settingShownSnippet(name: string): string {
 
 /** What the settings search shows: the focused element, the search containers and their text (for a failure message). */
 export function settingsSearchProbeSnippet(): string {
-	return sync(`const name = (el) => el.tagName.toLowerCase() + (String(el.className) ? "." + String(el.className).trim().split(/\\s+/).join(".") : "");
+	return sync(`const name = (el) => { const cls = (el.getAttribute("class") || "").trim(); return el.tagName.toLowerCase() + (cls ? "." + cls.split(/\\s+/).join(".") : ""); };
 	const active = __docs().map((d) => d.activeElement).filter(Boolean).map((el) => name(el) + (el.value !== undefined ? " value=" + JSON.stringify(el.value) : ""));
 	return {
 		active,
