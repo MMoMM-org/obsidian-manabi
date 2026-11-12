@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TestCase, TestModule } from "vitest/node";
-import { LiveLogReporter, liveConsoleFilter, logStamp } from "../live/runLog";
+import { existsSync } from "node:fs";
+import { LiveLogReporter, MAX_LOG_LINE, liveConsoleFilter, logStamp } from "../live/runLog";
 
 let dir: string;
 
@@ -44,6 +45,7 @@ describe("LiveLogReporter", () => {
 		const said: string[] = [];
 		const reporter = new LiveLogReporter({ dir, now: () => new Date("2026-11-12T10:31:05Z"), announce: (l) => void said.push(l) });
 		expect(reporter.file).toBe(path.join(dir, "live-2026-11-12T10-31-05.log"));
+		expect(existsSync(dir), "nothing written before the run starts").toBe(false);
 
 		reporter.onInit();
 		reporter.onTestModuleStart({ moduleId: path.join(process.cwd(), "test/live/form.test.ts") } as TestModule);
@@ -63,5 +65,14 @@ describe("LiveLogReporter", () => {
 		expect(log).toContain("UNHANDLED     boom");
 		expect(log).toContain("# 1 passed, 1 failed, 1 skipped, 1 unhandled errors");
 		expect(said).toEqual([`[live] run log: ${reporter.file}`, `[live] 1 passed, 1 failed, 1 skipped, 1 unhandled errors. Full log: ${reporter.file}`]);
+	});
+
+	it("cuts a console entry over the line cap", async () => {
+		const reporter = new LiveLogReporter({ dir, announce: () => undefined });
+		reporter.onInit();
+		reporter.onUserConsoleLog({ content: "x".repeat(MAX_LOG_LINE + 5), type: "stdout" });
+		const log = await readFile(reporter.file, "utf8");
+		expect(log).toContain(`${"x".repeat(MAX_LOG_LINE)}… [5 more characters cut]`);
+		expect(log).not.toContain("x".repeat(MAX_LOG_LINE + 1));
 	});
 });

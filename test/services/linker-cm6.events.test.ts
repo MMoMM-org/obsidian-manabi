@@ -101,7 +101,6 @@ describe("fallback link events (fallbackEvents: true)", () => {
 		expect(seen).toEqual([]);
 		expect(open).not.toHaveBeenCalled();
 	});
-
 });
 
 describe("native link events (default; verified live on 1.15.0, 2026-11-12)", () => {

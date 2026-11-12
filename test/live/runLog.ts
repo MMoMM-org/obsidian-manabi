@@ -40,16 +40,19 @@ export class LiveLogReporter implements Reporter {
 	private readonly announce: (line: string) => void;
 	private readonly now: () => Date;
 	private readonly counts: Counts = { passed: 0, failed: 0, skipped: 0 };
+	private readonly dir: string;
 
 	constructor(options: RunLogOptions) {
 		this.now = options.now ?? (() => new Date());
 		this.file = path.join(options.dir, `live-${logStamp(this.now())}.log`);
 		this.announce = options.announce ?? ((line) => void process.stdout.write(`${line}\n`));
-		mkdirSync(options.dir, { recursive: true });
-		writeFileSync(this.file, `# Manabi live run ${this.now().toISOString()}\n# node ${process.version}, ${process.platform}\n`);
+		this.dir = options.dir;
 	}
 
+	/** Creates the log when the run starts (loading the config alone writes nothing). */
 	onInit(): void {
+		mkdirSync(this.dir, { recursive: true });
+		writeFileSync(this.file, `# Manabi live run ${this.now().toISOString()}\n# node ${process.version}, ${process.platform}\n`);
 		this.announce(`[live] run log: ${this.file}`);
 	}
 
@@ -58,7 +61,7 @@ export class LiveLogReporter implements Reporter {
 	}
 
 	onUserConsoleLog(log: { content: string; type: string }): void {
-		this.append(`  [${log.type}] ${log.content.replace(/\n$/, "")}`);
+		this.append(`  [${log.type}] ${capLine(log.content.replace(/\n$/, ""))}`);
 	}
 
 	onTestCaseResult(testCase: TestCase): void {
@@ -82,6 +85,13 @@ export class LiveLogReporter implements Reporter {
 	private append(text: string): void {
 		appendFileSync(this.file, `${text}\n`);
 	}
+}
+
+/** Longest console entry kept in the log, so one huge dump cannot swamp it. */
+export const MAX_LOG_LINE = 20_000;
+
+function capLine(text: string): string {
+	return text.length <= MAX_LOG_LINE ? text : `${text.slice(0, MAX_LOG_LINE)}… [${text.length - MAX_LOG_LINE} more characters cut]`;
 }
 
 function indent(text: string): string {
