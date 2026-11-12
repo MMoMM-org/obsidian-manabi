@@ -117,6 +117,31 @@ describe("CdpClient", () => {
 		await expect(cdp.send("A.after")).rejects.toThrow(/closed/);
 	});
 
+	it("rejects at once, without a pending entry or timer, when the transport cannot send", async () => {
+		const fake = fakeTransport(() => ({ result: {} }));
+		const throwing: CdpTransport = {
+			...fake.transport,
+			send() {
+				throw new Error("InvalidStateError: still CONNECTING");
+			},
+		};
+		const cdp = new CdpClient(throwing, 60_000);
+
+		await expect(cdp.send("A.early")).rejects.toThrow(/A\.early: send failed: InvalidStateError: still CONNECTING/);
+		cdp.close();
+		expect(fake.isClosed()).toBe(true);
+	});
+
+	it("keeps the socket's close reason when close() follows", async () => {
+		const fake = fakeTransport(() => undefined);
+		const cdp = new CdpClient(fake.transport);
+		fake.drop("code 1006");
+
+		cdp.close();
+
+		await expect(cdp.send("A.after")).rejects.toThrow(/CDP socket closed: code 1006/);
+	});
+
 	it("close() rejects pending calls and closes the transport", async () => {
 		const fake = fakeTransport(() => undefined);
 		const cdp = new CdpClient(fake.transport);

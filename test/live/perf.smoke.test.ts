@@ -7,10 +7,10 @@
  * (`longtask` where unsupported; both only report entries ≥ 50 ms). A miss is
  * an indicator only (`expectBudget`), like every other perf budget.
  *
- * Skipped until the live harness of T7.2 exists and can launch Obsidian here.
- * T7.2's `test/live/harness.ts` must export (see `LiveHarness` below):
  * Opt-in: also needs `MANABI_LIVE_PERF=1` (harness `livePerf`), so a plain
  * `npm run test:live` never starts a perf run unannounced.
+ *
+ * T7.2's `test/live/harness.ts` must export (see `LiveHarness` below):
  * - `livePerf`: true only with `MANABI_LIVE_PERF=1`.
  * - `liveAvailable`: false where no Obsidian binary / CDP is available (CI,
  *   container); live tests skip on it.

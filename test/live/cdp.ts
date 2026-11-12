@@ -76,7 +76,14 @@ export class CdpClient {
 				reject(new CdpError(`${method} timed out after ${timeoutMs} ms`));
 			}, timeoutMs);
 			this.pending.set(id, { method, resolve: resolve as (value: unknown) => void, reject, timer });
-			this.transport.send(JSON.stringify(params === undefined ? { id, method } : { id, method, params }));
+			try {
+				this.transport.send(JSON.stringify(params === undefined ? { id, method } : { id, method, params }));
+			} catch (error) {
+				// e.g. the socket is not open (yet / any more)
+				clearTimeout(timer);
+				this.pending.delete(id);
+				reject(new CdpError(`${method}: send failed: ${error instanceof Error ? error.message : String(error)}`));
+			}
 		});
 	}
 
@@ -114,7 +121,7 @@ export class CdpClient {
 	}
 
 	close(): void {
-		if (this.closedReason === null) this.fail("CDP client closed");
+		this.fail("CDP client closed");
 		this.transport.close();
 	}
 
@@ -134,8 +141,9 @@ export class CdpClient {
 		else call.resolve(message.result);
 	}
 
+	/** Rejects pending calls; the first reason wins (a later close keeps the socket's reason). */
 	private fail(reason: string): void {
-		this.closedReason = reason;
+		this.closedReason ??= reason;
 		for (const [id, call] of this.pending) {
 			clearTimeout(call.timer);
 			call.reject(new CdpError(`${call.method}: ${reason}`));

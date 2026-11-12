@@ -14,7 +14,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -22,6 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVaultChooser, type CdpTarget } from "./cdp";
 import { resolveLiveConfig, type LiveConfig } from "./config";
+import { createEmergencyCleanup } from "./emergency";
 import { createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
 import { waitFor } from "./wait";
 
@@ -56,19 +57,14 @@ export interface LiveSession {
 
 /** Vaults made by `buildVault`: only these are deleted on close. */
 const ownedVaults = new Set<string>();
-const liveChildren = new Set<ChildProcess>();
-let exitHookInstalled = false;
-
-function killOnExit(child: ChildProcess): void {
-	liveChildren.add(child);
-	child.once("exit", () => liveChildren.delete(child));
-	if (exitHookInstalled) return;
-	exitHookInstalled = true;
-	// Last resort if the test process dies without close(): never leave an Obsidian behind.
-	process.once("exit", () => {
-		for (const c of liveChildren) c.kill("SIGKILL");
-	});
-}
+/**
+ * Last resort if the worker exits or gets Ctrl-C (SIGINT/SIGTERM) before
+ * close(): kill Obsidian and synchronously remove the launch's own temp dirs.
+ * Listeners exist only while a launch is open.
+ */
+const emergency = createEmergencyCleanup(process, (dir) =>
+	rmSync(dir, { recursive: true, force: true }),
+);
 
 /** Writes a temporary vault with `files`, the built plugin installed and enabled. */
 export async function buildVault(files: Record<string, string>): Promise<string> {
@@ -187,13 +183,23 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 	let child: ChildProcess | null = null;
 	let cdp: CdpClient | null = null;
 	let closing: Promise<void> | null = null;
+	const unregister = emergency.register({
+		kill: () => {
+			if (child && !exited(child)) child.kill("SIGKILL");
+		},
+		dirs: ownedVaults.has(vault) ? [profileDir, vault] : [profileDir],
+	});
 
 	const close = (): Promise<void> => {
 		closing ??= (async () => {
-			cdp?.close();
-			if (child) await stopProcess(child);
-			await removeDir(profileDir);
-			if (ownedVaults.delete(vault)) await removeDir(vault);
+			try {
+				cdp?.close();
+				if (child) await stopProcess(child);
+				await removeDir(profileDir);
+				if (ownedVaults.delete(vault)) await removeDir(vault);
+			} finally {
+				unregister();
+			}
 		})();
 		return closing;
 	};
@@ -205,7 +211,6 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		child = started;
-		killOnExit(started);
 		const tail = outputTail(started);
 		const spawnError = new Promise<never>((_, reject) => started.once("error", (e) => reject(new Error(`Cannot start ${config.bin}: ${e.message}`))));
 		spawnError.catch(() => undefined); // only the race below reports it
@@ -232,7 +237,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 		console.debug(`[live] Obsidian ${appVersion} (${config.label}) on ${vault}`);
 		return { cdp: client, vaultPath: vault, profileDir, appVersion, close };
 	} catch (error) {
-		await close();
+		await close().catch((cleanupError: unknown) => console.warn("[live] cleanup after a failed launch failed:", cleanupError));
 		throw error;
 	}
 }
