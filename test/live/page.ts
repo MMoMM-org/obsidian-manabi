@@ -1,0 +1,352 @@
+/**
+ * Page-side snippets of the live end-to-end tests (plan T7.3): JavaScript
+ * expressions evaluated in the Obsidian window over CDP (`cdp.evaluate`).
+ * Each builder returns a self-contained expression; arguments are embedded
+ * as JSON literals only, never spliced as code. The DOM parts are
+ * unit-tested in jsdom (test/live-unit/page.test.ts) with a fake `app`;
+ * jsdom has no layout, so the tests set `globalThis.__mnbLaidOut`.
+ *
+ * Results are plain JSON so a failing test can print what it found.
+ */
+
+/** Embeds a value as a JS literal. */
+export function lit(value: unknown): string {
+	return JSON.stringify(value) ?? "undefined";
+}
+
+/** Shared helpers every snippet starts with. */
+const PRELUDE = String.raw`
+	const __text = (el) => (el ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
+	const __label = (el) => { const c = el.cloneNode(true); c.querySelectorAll("kbd").forEach((k) => k.remove()); return __text(c); };
+	const __shown = (el) => !!el && el.isConnected && !el.closest("[hidden]") && !el.closest("details:not([open]) > :not(summary)");
+	// jsdom lays nothing out: the unit tests replace the layout part through globalThis.__mnbLaidOut.
+	const __laidOut = globalThis.__mnbLaidOut || ((el) => el.getClientRects().length > 0);
+	const __visible = (el) => __shown(el) && __laidOut(el);
+	const __formLeaf = () => {
+		const leaves = app.workspace.getLeavesOfType("manabi-form");
+		const active = app.workspace.activeLeaf;
+		return leaves.find((l) => l === active) || leaves[leaves.length - 1] || null;
+	};
+	const __formRoot = () => { const leaf = __formLeaf(); return leaf && leaf.view && leaf.view.contentEl ? leaf.view.contentEl : null; };
+	const __row = (root, id) => (root ? [...root.querySelectorAll(".mnb-row[data-field]")].find((r) => r.getAttribute("data-field") === id) || null : null);
+	const __topModal = () => { const all = [...document.querySelectorAll(".modal-container .modal")]; return all[all.length - 1] || null; };
+	const __buttons = (scope) => [...scope.querySelectorAll("button, .mod-cta, [role=button]")].filter(__visible);
+	const __fieldValue = (row) => {
+		const multi = [...row.querySelectorAll(".mnb-rows input")];
+		if (multi.length > 0) return multi.map((i) => i.value);
+		const checked = row.querySelector("[role=radio][aria-checked=true]");
+		if (checked) return checked.getAttribute("data-value");
+		const box = row.querySelector("input[type=checkbox]");
+		if (box) return box.checked;
+		const input = row.querySelector("input, textarea, select");
+		if (input) return input.value;
+		const ro = row.querySelector(".mnb-readonly");
+		return ro ? __text(ro) : null;
+	};
+`;
+
+function sync(body: string): string {
+	return `(() => {${PRELUDE}\n${body}\n})()`;
+}
+
+function async(body: string): string {
+	return `(async () => {${PRELUDE}\n${body}\n})()`;
+}
+
+// ── Modals, notices, buttons ──────────────────────────────────────────
+
+export interface ModalState {
+	title: string;
+	text: string;
+	buttons: string[];
+}
+
+/** Every open modal, bottom to top: title, text, visible button labels. */
+export function modalsSnippet(): string {
+	return sync(`return [...document.querySelectorAll(".modal-container .modal")].map((m) => ({
+		title: __text(m.querySelector(".modal-title")),
+		text: __text(m.querySelector(".modal-content") || m),
+		buttons: __buttons(m).map(__label),
+	}));`);
+}
+
+/** Texts of the notices on screen. */
+export function noticesSnippet(): string {
+	return sync(`return [...document.querySelectorAll(".notice")].map(__text);`);
+}
+
+export interface ClickResult {
+	clicked: boolean;
+	/** The visible button labels in scope, for the failure message. */
+	labels: string[];
+}
+
+export type Scope = "modal" | "form" | { selector: string };
+
+function scopeExpr(scope: Scope): string {
+	if (scope === "modal") return "__topModal()";
+	if (scope === "form") return "__formRoot()";
+	return `(() => { const all = [...document.querySelectorAll(${lit(scope.selector)})].filter(__visible); return all[all.length - 1] || null; })()`;
+}
+
+/** Clicks the visible button whose label (without its shortcut hint) is `label`, in the top modal, the active form or a selector. */
+export function clickButtonSnippet(scope: Scope, label: string): string {
+	return sync(`const root = ${scopeExpr(scope)};
+	if (!root) return { clicked: false, labels: [] };
+	const buttons = __buttons(root);
+	const hit = buttons.find((b) => __label(b) === ${lit(label)});
+	if (hit) hit.click();
+	return { clicked: !!hit, labels: buttons.map(__label) };`);
+}
+
+// ── Forms ─────────────────────────────────────────────────────────────
+
+export interface FormField {
+	value: unknown;
+	visible: boolean;
+	label: string;
+	/** Error and note texts under the field. */
+	messages: string[];
+	badges: string[];
+}
+
+export interface FormState {
+	open: boolean;
+	heading: string;
+	fields: Record<string, FormField>;
+	/** Labels of the kanji companion toggles, with their state. */
+	kanji: Array<{ label: string; checked: boolean }>;
+	banners: Array<{ text: string; buttons: string[] }>;
+	actions: string[];
+	submitDisabled: boolean | null;
+	/** `data-field` of the focused element's row, or its tag name. */
+	focused: string | null;
+	/** Where the note will be saved ("Saved as …"). */
+	saved: string;
+	moreOpen: boolean | null;
+}
+
+/** The active (else the newest) Manabi form: fields, banners, buttons, focus. */
+export function formStateSnippet(): string {
+	return sync(`const root = __formRoot();
+	if (!root) return { open: false, heading: "", fields: {}, kanji: [], banners: [], actions: [], submitDisabled: null, focused: null, saved: "", moreOpen: null };
+	const fields = {};
+	for (const row of root.querySelectorAll(".mnb-row[data-field]")) {
+		const id = row.getAttribute("data-field");
+		if (id === "kanji-notes" || id === "update-card") continue;
+		fields[id] = {
+			value: __fieldValue(row),
+			visible: __visible(row),
+			label: __text(row.querySelector(".mnb-label")),
+			messages: [...row.querySelectorAll(".mnb-error, .mnb-note, .mnb-hint")].map(__text).filter(Boolean),
+			badges: [...row.querySelectorAll(".mnb-badge")].map(__text),
+		};
+	}
+	const kanji = [...root.querySelectorAll(".mnb-kanji-list label")].filter(__visible).map((l) => ({ label: __text(l), checked: !!(l.querySelector("input") || {}).checked }));
+	const banners = [...root.querySelectorAll(".mnb-banner")].filter(__visible).map((b) => ({ text: __text(b.querySelector("p") || b), buttons: __buttons(b).map(__label) }));
+	const bar = root.querySelector(".mnb-form-actions");
+	const submit = bar ? bar.querySelector(".mod-cta") : null;
+	const active = document.activeElement;
+	const focusedRow = active && root.contains(active) ? active.closest("[data-field]") : null;
+	const more = root.querySelector("details.mnb-more");
+	return {
+		open: true,
+		heading: __text(root.querySelector(".mnb-form h1")),
+		fields,
+		kanji,
+		banners,
+		actions: bar ? __buttons(bar).map(__label) : [],
+		submitDisabled: submit ? submit.disabled : null,
+		focused: focusedRow ? focusedRow.getAttribute("data-field") : active && root.contains(active) ? active.tagName.toLowerCase() : null,
+		saved: __text(root.querySelector(".mnb-saved")),
+		moreOpen: more ? more.open : null,
+	};`);
+}
+
+export interface SetFieldResult {
+	ok: boolean;
+	/** What was changed: text, segmented, checkbox, select; or why not. */
+	how: string;
+}
+
+/**
+ * Sets a form field like a user would: types into a text input (input
+ * event), presses a segmented button, ticks a checkbox or picks a select
+ * option. `index` picks one input of a multi-row field.
+ */
+export function setFieldSnippet(fieldId: string, value: string | boolean, index = 0): string {
+	return sync(`const root = __formRoot();
+	const row = __row(root, ${lit(fieldId)});
+	if (!row) return { ok: false, how: "no field " + ${lit(fieldId)} + (root ? "; fields: " + [...root.querySelectorAll(".mnb-row[data-field]")].map((r) => r.getAttribute("data-field")).join(", ") : "; no form open") };
+	const value = ${lit(value)};
+	const radio = [...row.querySelectorAll("[role=radio]")];
+	if (radio.length > 0) {
+		const hit = radio.find((b) => b.getAttribute("data-value") === value || __label(b) === value);
+		if (!hit) return { ok: false, how: "no option " + value + "; options: " + radio.map((b) => b.getAttribute("data-value")).join(", ") };
+		hit.click();
+		return { ok: true, how: "segmented" };
+	}
+	const box = row.querySelector("input[type=checkbox]");
+	if (box && typeof value === "boolean") {
+		if (box.checked !== value) box.click();
+		return { ok: true, how: "checkbox" };
+	}
+	const select = row.querySelector("select");
+	if (select) {
+		select.value = String(value);
+		select.dispatchEvent(new Event("change", { bubbles: true }));
+		return { ok: true, how: "select" };
+	}
+	const inputs = [...row.querySelectorAll("input:not([type=checkbox]), textarea")];
+	const input = inputs[${lit(index)}];
+	if (!input) return { ok: false, how: "no text input " + ${lit(index)} + " in " + ${lit(fieldId)} };
+	input.focus();
+	const proto = input.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+	Object.getOwnPropertyDescriptor(proto, "value").set.call(input, String(value));
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+	return { ok: true, how: "text" };`);
+}
+
+/** Ticks or clears a toggle of the active form found by its label text (kanji companions, "Also update flashcard line"). */
+export function setLabeledCheckSnippet(label: string, checked: boolean): string {
+	return sync(`const root = __formRoot();
+	const labels = root ? [...root.querySelectorAll("label.mnb-check")] : [];
+	const hit = labels.find((l) => __text(l) === ${lit(label)});
+	if (!hit) return { ok: false, how: "no toggle " + ${lit(label)} + "; toggles: " + labels.map(__text).join(" | ") };
+	const box = hit.querySelector("input[type=checkbox]") || document.getElementById(hit.getAttribute("for"));
+	if (box.checked !== ${lit(checked)}) box.click();
+	return { ok: true, how: "checkbox" };`);
+}
+
+/** Focuses the first text input of a form field; true when it has focus. */
+export function focusFieldSnippet(fieldId: string): string {
+	return sync(`const root = __formRoot();
+	const row = __row(root, ${lit(fieldId)});
+	const input = row ? row.querySelector("input:not([type=checkbox]), textarea") : null;
+	if (!input) return false;
+	input.focus();
+	return document.activeElement === input;`);
+}
+
+// ── Layout ────────────────────────────────────────────────────────────
+
+export interface Box {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** Bounding boxes of the visible elements matching `selector` inside the active form (mobile layout checks). */
+export function formBoxesSnippet(selector: string): string {
+	return sync(`const root = __formRoot();
+	if (!root) return [];
+	return [...root.querySelectorAll(${lit(selector)})].filter(__visible).map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });`);
+}
+
+/** The centre of the `index`-th visible match of `selector` in the window, scrolled into view; null when none. */
+export function centerOfSnippet(selector: string, index = 0): string {
+	return sync(`const el = [...document.querySelectorAll(${lit(selector)})].filter(__visible)[${lit(index)}];
+	if (!el) return null;
+	el.scrollIntoView({ block: "center" });
+	const r = el.getBoundingClientRect();
+	return { x: r.x + r.width / 2, y: r.y + r.height / 2 };`);
+}
+
+// ── Automatic links ───────────────────────────────────────────────────
+
+export interface AutoLinkSeen {
+	text: string;
+	href: string;
+	/** First word of the line or block holding the link (the fixture's ASCII marker). */
+	marker: string;
+	/** The closest excluded ancestor (code, link, math, tag, embed, properties), or "". */
+	inside: string;
+}
+
+/** Ancestors an automatic link must never sit in (AC-10.3). */
+export const EXCLUDED_ANCESTORS = "code, pre, .math, mjx-container, .tag, .internal-embed, .metadata-container, .frontmatter, .cm-hmd-codeblock, .HyperMD-codeblock";
+
+/**
+ * Every automatic link (`a.mnb-auto-link`) under the matches of `rootSelector`
+ * in the window, with the marker of its line or block and any excluded ancestor.
+ */
+export function autoLinksSnippet(rootSelector: string): string {
+	return sync(`const roots = [...document.querySelectorAll(${lit(rootSelector)})].filter(__visible);
+	const out = [];
+	for (const root of roots) for (const a of root.querySelectorAll("a.mnb-auto-link")) {
+		const block = a.closest(".cm-line, p, li, pre, td, th, h1, h2, h3, h4, h5, h6, blockquote, .math-block, .metadata-container");
+		const excluded = a.parentElement ? a.parentElement.closest(${lit(EXCLUDED_ANCESTORS)} + ", a") : null;
+		out.push({
+			text: __text(a),
+			href: a.getAttribute("data-href") || "",
+			marker: block ? (__text(block).split(" ")[0] || "") : "",
+			inside: excluded ? excluded.tagName.toLowerCase() + (excluded.className ? "." + String(excluded.className).trim().split(/\s+/).join(".") : "") : "",
+		});
+	}
+	return out;`);
+}
+
+/** Text of each `.cm-line` of the active editor (for failure messages). */
+export function editorLinesSnippet(): string {
+	return sync(`const view = app.workspace.activeLeaf && app.workspace.activeLeaf.view;
+	const root = view && view.containerEl;
+	return root ? [...root.querySelectorAll(".cm-content .cm-line")].map(__text) : [];`);
+}
+
+// ── Workspace probes ──────────────────────────────────────────────────
+
+/**
+ * Wraps `app.workspace.trigger` and `openLinkText` once to count hover-link
+ * events by source and link opens (native vs Manabi's fallback handlers).
+ * Read and reset the counts with {@link linkEventsSnippet}.
+ */
+export function installLinkProbeSnippet(): string {
+	return sync(`const ws = app.workspace;
+	if (!ws.__mnbProbe) {
+		const probe = { hover: {}, opens: [] };
+		const trigger = ws.trigger;
+		ws.trigger = function (name, ...args) {
+			if (name === "hover-link") { const src = (args[0] && args[0].source) || "?"; probe.hover[src] = (probe.hover[src] || 0) + 1; }
+			return trigger.call(this, name, ...args);
+		};
+		const open = ws.openLinkText;
+		ws.openLinkText = function (linktext, sourcePath, ...rest) {
+			probe.opens.push({ linktext, stack: (new Error().stack || "").split("\\n").slice(2, 6).map((s) => s.trim()).join(" < ") });
+			return open.call(this, linktext, sourcePath, ...rest);
+		};
+		ws.__mnbProbe = probe;
+	}
+	return true;`);
+}
+
+export interface LinkEvents {
+	/** hover-link triggers by source ("manabi" = Manabi's fallback handler; "editor"/"preview" = Obsidian's own). */
+	hover: Record<string, number>;
+	opens: Array<{ linktext: string; stack: string }>;
+}
+
+/** The probe's counts since the last read; resets them. */
+export function linkEventsSnippet(): string {
+	return sync(`const probe = app.workspace.__mnbProbe;
+	if (!probe) return { hover: {}, opens: [] };
+	const out = { hover: { ...probe.hover }, opens: [...probe.opens] };
+	probe.hover = {};
+	probe.opens = [];
+	return out;`);
+}
+
+/**
+ * Captures `console.debug` calls whose first argument starts with `prefix`
+ * while `run` (an expression) runs; resolves to their arguments (JSON-safe).
+ */
+export function captureDebugSnippet(prefix: string, run: string): string {
+	return async(`const seen = [];
+	const original = console.debug;
+	console.debug = function (...args) {
+		if (typeof args[0] === "string" && args[0].startsWith(${lit(prefix)})) seen.push(JSON.parse(JSON.stringify(args)));
+		return original.apply(this, args);
+	};
+	try { await (${run}); } finally { console.debug = original; }
+	return seen;`);
+}

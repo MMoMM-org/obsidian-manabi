@@ -1,0 +1,268 @@
+// @vitest-environment jsdom
+/**
+ * Page-side snippets of the live tests (plan T7.3), run against a DOM shaped
+ * like Manabi's form, modals and rendered notes, with a fake `app`. jsdom has
+ * no layout, so `__mnbLaidOut` treats every connected element as laid out.
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	autoLinksSnippet,
+	captureDebugSnippet,
+	centerOfSnippet,
+	clickButtonSnippet,
+	focusFieldSnippet,
+	formStateSnippet,
+	installLinkProbeSnippet,
+	linkEventsSnippet,
+	lit,
+	modalsSnippet,
+	noticesSnippet,
+	setFieldSnippet,
+	setLabeledCheckSnippet,
+	type ClickResult,
+	type FormState,
+	type LinkEvents,
+	type ModalState,
+	type SetFieldResult,
+} from "../live/page";
+
+type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean };
+const g = globalThis as Global;
+
+function run<T>(expression: string): T {
+	// Indirect eval: the snippet sees only globals, as in the Obsidian window.
+	return (0, eval)(expression) as T;
+}
+
+function html(markup: string): HTMLElement {
+	const el = document.createElement("div");
+	el.innerHTML = markup;
+	document.body.append(el);
+	return el;
+}
+
+const FORM = `
+<div class="mnb-form">
+  <h1>New vocab<small>新しい語彙</small></h1>
+  <div class="mnb-banners"><div class="mnb-banner mod-warning"><p>A vocab note 食べる exists.</p><button>Open existing</button><button class="mod-warning">Create anyway</button></div></div>
+  <div class="mnb-group mnb-group-main">
+    <div class="mnb-row mnb-row-segmented" data-field="type"><div class="mnb-label">Type</div><div class="mnb-control"><div class="mnb-segmented">
+      <button role="radio" data-value="verb" aria-checked="false">Verb</button><button role="radio" data-value="noun" aria-checked="true">Noun</button></div></div></div>
+    <div class="mnb-row mnb-row-text" data-field="title"><label class="mnb-label">Word</label><div class="mnb-control"><div class="mnb-input-line"><input type="text" value="食べる"><span class="mnb-badges"></span></div><div class="mnb-error">Title is required</div></div></div>
+    <div class="mnb-row mnb-row-text" data-field="romaji"><label class="mnb-label">Romaji</label><div class="mnb-control"><div class="mnb-input-line"><input type="text" value="taberu"><span class="mnb-badges"><span class="mnb-badge mod-auto">automatic</span></span></div></div></div>
+    <div class="mnb-row mnb-row-multi" data-field="on_reading_rows"><div class="mnb-label">On'yomi</div><div class="mnb-control"><div class="mnb-rows"><input value="ショク"><input value="ジキ"></div></div></div>
+    <div class="mnb-row" data-field="reading" hidden><label class="mnb-label">Reading</label><div class="mnb-control"><input type="text" value=""></div></div>
+    <div class="mnb-row" data-field="kanji-notes"><div class="mnb-label">Kanji notes</div><div class="mnb-control"><div class="mnb-kanji-list">
+      <label class="mnb-check mnb-target" for="k1"><input type="checkbox" id="k1">Create kanji note 食</label></div></div></div>
+  </div>
+  <details class="mnb-more"><summary>More</summary><div class="mnb-group mnb-group-advanced">
+    <div class="mnb-row mnb-row-toggle" data-field="add_flashcard"><div class="mnb-label">Add flashcard line</div><div class="mnb-control"><label class="mnb-check"><input type="checkbox" checked></label></div></div>
+  </div></details>
+  <div class="mnb-saved">Saved as <code>Vocab/食べる.md</code></div>
+</div>
+<div class="mnb-form-actions"><button class="mnb-target">Cancel</button><button class="mod-cta mnb-target">Create<kbd>⌘↵</kbd></button></div>`;
+
+let formRoot: HTMLElement;
+
+beforeEach(() => {
+	g.__mnbLaidOut = () => true;
+	formRoot = html(FORM);
+	formRoot.classList.add("mnb-form-view");
+	const leaf = { view: { contentEl: formRoot } };
+	g.app = { workspace: { getLeavesOfType: (type: string) => (type === "manabi-form" ? [leaf] : []), activeLeaf: leaf } };
+});
+
+afterEach(() => {
+	document.body.innerHTML = "";
+	delete g.app;
+	delete g.__mnbLaidOut;
+});
+
+describe("lit", () => {
+	it("embeds values as JSON literals, so quotes and code in arguments stay data", () => {
+		const evil = `"); alert("x`;
+		expect(run<string>(lit(evil))).toBe(evil);
+		expect(lit({ a: [1, "b"] })).toBe('{"a":[1,"b"]}');
+		expect(lit(undefined)).toBe("undefined");
+	});
+});
+
+describe("formStateSnippet", () => {
+	it("reads heading, field values by type, hidden rows, badges, messages, banners, kanji toggles and actions", () => {
+		const state = run<FormState>(formStateSnippet());
+		expect(state.open).toBe(true);
+		expect(state.heading).toBe("New vocab新しい語彙");
+		expect(state.fields["type"]).toMatchObject({ value: "noun", visible: true, label: "Type" });
+		expect(state.fields["title"]).toMatchObject({ value: "食べる", messages: ["Title is required"] });
+		expect(state.fields["romaji"]?.badges).toEqual(["automatic"]);
+		expect(state.fields["on_reading_rows"]?.value).toEqual(["ショク", "ジキ"]);
+		expect(state.fields["reading"]?.visible).toBe(false);
+		expect(state.fields["add_flashcard"]).toMatchObject({ value: true, visible: false });
+		expect(state.fields["kanji-notes"]).toBeUndefined();
+		expect(state.kanji).toEqual([{ label: "Create kanji note 食", checked: false }]);
+		expect(state.banners).toEqual([{ text: "A vocab note 食べる exists.", buttons: ["Open existing", "Create anyway"] }]);
+		expect(state.actions).toEqual(["Cancel", "Create"]);
+		expect(state.submitDisabled).toBe(false);
+		expect(state.saved).toBe("Saved as Vocab/食べる.md");
+		expect(state.moreOpen).toBe(false);
+	});
+
+	it("names the focused field", () => {
+		formRoot.querySelector<HTMLInputElement>('[data-field="romaji"] input')?.focus();
+		expect(run<FormState>(formStateSnippet()).focused).toBe("romaji");
+	});
+
+	it("reports no form when no form leaf is open", () => {
+		g.app = { workspace: { getLeavesOfType: () => [], activeLeaf: null } };
+		expect(run<FormState>(formStateSnippet())).toMatchObject({ open: false, fields: {} });
+	});
+});
+
+describe("setFieldSnippet / setLabeledCheckSnippet / focusFieldSnippet", () => {
+	it("types into a text field with an input event", () => {
+		const input = formRoot.querySelector<HTMLInputElement>('[data-field="title"] input');
+		const events: string[] = [];
+		input?.addEventListener("input", () => events.push(input.value));
+		expect(run<SetFieldResult>(setFieldSnippet("title", "学生"))).toEqual({ ok: true, how: "text" });
+		expect(events).toEqual(["学生"]);
+		expect(document.activeElement).toBe(input);
+	});
+
+	it("presses a segmented option by value or label", () => {
+		const verb = formRoot.querySelector<HTMLButtonElement>('[data-value="verb"]');
+		let clicks = 0;
+		verb?.addEventListener("click", () => clicks++);
+		expect(run<SetFieldResult>(setFieldSnippet("type", "verb")).ok).toBe(true);
+		expect(run<SetFieldResult>(setFieldSnippet("type", "Verb")).ok).toBe(true);
+		expect(clicks).toBe(2);
+		expect(run<SetFieldResult>(setFieldSnippet("type", "pronoun"))).toEqual({ ok: false, how: "no option pronoun; options: verb, noun" });
+	});
+
+	it("sets one row of a multi-row field and clears a checkbox only when it differs", () => {
+		run(setFieldSnippet("on_reading_rows", "ショッ", 1));
+		expect(formRoot.querySelectorAll<HTMLInputElement>(".mnb-rows input")[1]?.value).toBe("ショッ");
+		const box = formRoot.querySelector<HTMLInputElement>('[data-field="add_flashcard"] input');
+		run(setFieldSnippet("add_flashcard", true));
+		expect(box?.checked).toBe(true);
+		run(setFieldSnippet("add_flashcard", false));
+		expect(box?.checked).toBe(false);
+	});
+
+	it("explains a missing field with the fields there are", () => {
+		const result = run<SetFieldResult>(setFieldSnippet("meaning_fr", "x"));
+		expect(result.ok).toBe(false);
+		expect(result.how).toContain("no field meaning_fr; fields: type, title, romaji");
+	});
+
+	it("ticks a kanji companion by its label", () => {
+		expect(run<SetFieldResult>(setLabeledCheckSnippet("Create kanji note 食", true)).ok).toBe(true);
+		expect(formRoot.querySelector<HTMLInputElement>("#k1")?.checked).toBe(true);
+		expect(run<SetFieldResult>(setLabeledCheckSnippet("Create kanji note 飲", true)).how).toContain("toggles: Create kanji note 食");
+	});
+
+	it("focuses a field's input", () => {
+		expect(run<boolean>(focusFieldSnippet("romaji"))).toBe(true);
+		expect(run<boolean>(focusFieldSnippet("nope"))).toBe(false);
+	});
+});
+
+describe("clickButtonSnippet / modalsSnippet / noticesSnippet", () => {
+	it("clicks a form button by its label without the shortcut hint", () => {
+		let created = 0;
+		formRoot.querySelector(".mod-cta")?.addEventListener("click", () => created++);
+		expect(run<ClickResult>(clickButtonSnippet("form", "Create"))).toEqual({ clicked: true, labels: ["Open existing", "Create anyway", "Verb", "Noun", "Cancel", "Create"] });
+		expect(created).toBe(1);
+	});
+
+	it("clicks in the top modal and lists the labels when the label is missing", () => {
+		html(`<div class="modal-container"><div class="modal"><div class="modal-title">Old</div><div class="modal-content"><button>Initialize</button></div></div></div>
+			<div class="modal-container"><div class="modal"><div class="modal-title">Set up Manabi</div><div class="modal-content"><p>Manabi can create its folders.</p><button>Not now</button><button class="mod-cta">Initialize</button></div></div></div>`);
+		const [first, top] = [...document.querySelectorAll(".modal-content button")].filter((b) => b.textContent === "Initialize");
+		let hits = "";
+		first?.addEventListener("click", () => (hits += "old"));
+		top?.addEventListener("click", () => (hits += "top"));
+		expect(run<ClickResult>(clickButtonSnippet("modal", "Initialize")).clicked).toBe(true);
+		expect(hits).toBe("top");
+		expect(run<ClickResult>(clickButtonSnippet("modal", "Create"))).toEqual({ clicked: false, labels: ["Not now", "Initialize"] });
+		expect(run<ModalState[]>(modalsSnippet())).toEqual([
+			{ title: "Old", text: "Initialize", buttons: ["Initialize"] },
+			{ title: "Set up Manabi", text: "Manabi can create its folders.Not nowInitialize", buttons: ["Not now", "Initialize"] },
+		]);
+	});
+
+	it("clicks inside a selector scope and reports no scope", () => {
+		html(`<div class="setting-item"><button>Change</button></div>`);
+		expect(run<ClickResult>(clickButtonSnippet({ selector: ".setting-item" }, "Change")).clicked).toBe(true);
+		expect(run<ClickResult>(clickButtonSnippet({ selector: ".nothing" }, "Change"))).toEqual({ clicked: false, labels: [] });
+		expect(run<ClickResult>(clickButtonSnippet("modal", "Change"))).toEqual({ clicked: false, labels: [] });
+	});
+
+	it("reads notice texts", () => {
+		html(`<div class="notice-container"><div class="notice">Created 食べる and 1 kanji note: 食.</div></div>`);
+		expect(run<string[]>(noticesSnippet())).toEqual(["Created 食べる and 1 kanji note: 食."]);
+	});
+});
+
+describe("autoLinksSnippet", () => {
+	it("lists automatic links with their line marker and flags excluded ancestors", () => {
+		html(`<div class="view-content"><div class="cm-content">
+			<div class="cm-line">PLAIN <a class="internal-link mnb-auto-link" data-href="Vocab/学生">学生</a>です。</div>
+			<div class="cm-line">INLINECODE <code><a class="internal-link mnb-auto-link" data-href="Vocab/学生">学生</a></code></div>
+			<div class="cm-line">WIKILINK <a class="internal-link">学生</a></div>
+		</div></div>`);
+		expect(run(autoLinksSnippet(".view-content"))).toEqual([
+			{ text: "学生", href: "Vocab/学生", marker: "PLAIN", inside: "" },
+			{ text: "学生", href: "Vocab/学生", marker: "INLINECODE", inside: "code" },
+		]);
+		expect(run(autoLinksSnippet(".nothing"))).toEqual([]);
+	});
+});
+
+describe("centerOfSnippet", () => {
+	it("returns null for no match and a point for a match", () => {
+		html(`<a class="x">link</a>`);
+		Element.prototype.scrollIntoView ??= () => undefined;
+		expect(run(centerOfSnippet(".none"))).toBeNull();
+		expect(run(centerOfSnippet(".x"))).toEqual({ x: 0, y: 0 });
+	});
+});
+
+describe("link probe", () => {
+	it("counts hover-link triggers by source and link opens, then resets", () => {
+		const opened: string[] = [];
+		const workspace = {
+			trigger: (_name: string, ..._args: unknown[]) => undefined,
+			openLinkText: (link: string, _source: string) => void opened.push(link),
+		};
+		g.app = { workspace };
+		run(installLinkProbeSnippet());
+		run(installLinkProbeSnippet()); // idempotent: wraps once
+		workspace.trigger("hover-link", { source: "manabi" });
+		workspace.trigger("hover-link", { source: "preview" });
+		workspace.trigger("hover-link", { source: "manabi" });
+		workspace.trigger("layout-change");
+		workspace.openLinkText("Vocab/学生", "Sample.md");
+		const events = run<LinkEvents>(linkEventsSnippet());
+		expect(events.hover).toEqual({ manabi: 2, preview: 1 });
+		expect(events.opens.map((o) => o.linktext)).toEqual(["Vocab/学生"]);
+		expect(opened).toEqual(["Vocab/学生"]);
+		expect(run<LinkEvents>(linkEventsSnippet())).toEqual({ hover: {}, opens: [] });
+	});
+
+	it("reads empty counts before the probe is installed", () => {
+		g.app = { workspace: {} };
+		expect(run<LinkEvents>(linkEventsSnippet())).toEqual({ hover: {}, opens: [] });
+	});
+});
+
+describe("captureDebugSnippet", () => {
+	it("collects console.debug calls with the prefix while the expression runs, then restores console.debug", async () => {
+		const original = console.debug;
+		const seen = await run<Promise<unknown[]>>(
+			captureDebugSnippet("[manabi]", `(async () => { console.debug("[manabi] syntax nodes", [{ name: "hmd-codeblock" }]); console.debug("other"); })()`),
+		);
+		expect(seen).toEqual([["[manabi] syntax nodes", [{ name: "hmd-codeblock" }]]]);
+		expect(console.debug).toBe(original);
+	});
+});
