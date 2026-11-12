@@ -9,8 +9,8 @@ import { asarVersionOf, compareVersions, versionProblem } from "../live/version"
 
 describe("compareVersions", () => {
 	it.each([
-		["1.13.1", "1.13.1", 0],
-		["1.10.6", "1.13.1", -1],
+		["1.13.4", "1.13.4", 0],
+		["1.10.6", "1.13.4", -1],
 		["1.13.10", "1.13.9", 1],
 		["2.0.0", "1.99.99", 1],
 		["1.13", "1.13.0", 0],
@@ -30,16 +30,16 @@ describe("asarVersionOf", () => {
 });
 
 describe("versionProblem", () => {
-	const base = { minAppVersion: "1.13.1", expectVersion: null, asarVersion: null };
+	const base = { minAppVersion: "1.13.4", expectVersion: null, asarVersion: null };
 
 	it("accepts a version at or above minAppVersion", () => {
-		expect(versionProblem({ ...base, appVersion: "1.13.1" })).toBeNull();
+		expect(versionProblem({ ...base, appVersion: "1.13.4" })).toBeNull();
 		expect(versionProblem({ ...base, appVersion: "1.15.0" })).toBeNull();
 	});
 
 	it("rejects a version below minAppVersion, naming OBSIDIAN_ASAR and the fetch script", () => {
 		const problem = versionProblem({ ...base, appVersion: "1.10.6" });
-		expect(problem).toMatch(/Obsidian 1\.10\.6 is below the plugin's minAppVersion 1\.13\.1/);
+		expect(problem).toMatch(/Obsidian 1\.10\.6 is below the plugin's minAppVersion 1\.13\.4/);
 		expect(problem).toMatch(/OBSIDIAN_ASAR/);
 		expect(problem).toMatch(/scripts\/fetch-obsidian-asar\.mjs/);
 	});

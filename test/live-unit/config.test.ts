@@ -25,12 +25,12 @@ describe("resolveLiveConfig", () => {
 	it("takes the binary, expected version and label from the environment", () => {
 		const seen: string[] = [];
 		const config = resolveLiveConfig(
-			{ OBSIDIAN_BIN: "/Apps/Obsidian-1.13.1.app/Contents/MacOS/Obsidian", OBSIDIAN_EXPECT_VERSION: "1.13.1" },
+			{ OBSIDIAN_BIN: "/Apps/Obsidian-1.13.4.app/Contents/MacOS/Obsidian", OBSIDIAN_EXPECT_VERSION: "1.13.4" },
 			(p) => (seen.push(p), true),
 			"/repo",
 		);
-		expect(config).toMatchObject({ bin: "/Apps/Obsidian-1.13.1.app/Contents/MacOS/Obsidian", expectVersion: "1.13.1", label: "1.13.1", available: true });
-		expect(seen).toEqual(["/Apps/Obsidian-1.13.1.app/Contents/MacOS/Obsidian"]);
+		expect(config).toMatchObject({ bin: "/Apps/Obsidian-1.13.4.app/Contents/MacOS/Obsidian", expectVersion: "1.13.4", label: "1.13.4", available: true });
+		expect(seen).toEqual(["/Apps/Obsidian-1.13.4.app/Contents/MacOS/Obsidian"]);
 		expect(resolveLiveConfig({ OBSIDIAN_VERSION_LABEL: "latest" }, everythingExists, "/repo").label).toBe("latest");
 	});
 

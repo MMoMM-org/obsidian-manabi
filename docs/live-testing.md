@@ -52,7 +52,7 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 
 ## Choosing the Obsidian version
 
-A fresh profile runs the app version **bundled with the installer** you launch, not the version your everyday Obsidian has downloaded. For example, a 1.10.6 installer runs 1.10.6 even if your daily Obsidian shows 1.15. The harness checks the running version against the plugin's `minAppVersion` (from `build/manifest.json`, currently 1.13.1). It fails fast below that version, because live results there would be meaningless.
+A fresh profile runs the app version **bundled with the installer** you launch, not the version your everyday Obsidian has downloaded. For example, a 1.10.6 installer runs 1.10.6 even if your daily Obsidian shows 1.15. The harness checks the running version against the plugin's `minAppVersion` (from `build/manifest.json`, currently 1.13.4). It fails fast below that version, because live results there would be meaningless.
 
 To run a specific app version without installing anything, fetch its app asar and pass it as `OBSIDIAN_ASAR`:
 
@@ -67,14 +67,14 @@ Trust rests on TLS and the obsidianmd/obsidian-releases repo. Obsidian publishes
 
 The harness copies the asar into the temporary profile under its own name, `obsidian-<x.y.z>.asar`. That is the name Obsidian's loader looks for in its user data folder, so the installer runs that version instead of its bundled one. This is the same approach wdio-obsidian-service uses. App updates stay off (`updateDisabled`), so the version cannot change during a run. Your real profile is never read or written.
 
-**There is no public 1.13.1.** No 1.13.1 release exists on GitHub (it was an insider build). The oldest public version at or above `minAppVersion` is **1.13.4**, so use it as the minimum-version run.
+`minAppVersion` is **1.13.4**: the oldest public release with the declarative settings API. 1.13.1 was an insider build and has no public asar (decision 2026-11-12).
 
 Run the self-test on the minimum version and on the latest:
 
 ```bash
 npm run build
 
-# minimum public version >= minAppVersion
+# minimum supported version (manifest minAppVersion)
 OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs 1.13.4) OBSIDIAN_EXPECT_VERSION=1.13.4 \
   npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
 
@@ -82,8 +82,6 @@ OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs 1.13.4) OBSIDIAN_EXPECT_VER
 OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs latest) OBSIDIAN_VERSION_LABEL=latest \
   npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
 ```
-
-If you have the 1.13.1 insider asar yourself, name it `obsidian-1.13.1.asar` and pass that path as `OBSIDIAN_ASAR`.
 
 The installer must be new enough to load the app version you pass. `desktop-releases.json` lists the minimum installer for the latest release (currently 1.1.9). If the installer ignores the asar, the launch fails with "OBSIDIAN_ASAR is obsidian-x.y.z.asar but Obsidian runs …". In that case, install a newer installer (dmg) from the releases page and point `OBSIDIAN_BIN` at it.
 
