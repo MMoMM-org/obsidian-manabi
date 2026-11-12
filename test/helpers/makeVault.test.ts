@@ -7,6 +7,8 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
+import { defaultData } from "../../src/core/settings";
+import { classifier } from "../../src/kinds/registry";
 import { generateVaultFiles, makeVault } from "./makeVault";
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -43,8 +45,18 @@ describe("generateVaultFiles", () => {
 		for (const file of files) {
 			expect(file.path.endsWith(".md")).toBe(true);
 			const tags = frontmatterOf(file.content)["tags"] as string[];
-			expect(tags.some((t) => /^manabi\/(vocab|kanji|grammar)$/.test(t))).toBe(true);
+			expect(tags.some((t) => /^manabi\/(vocab\/(verb|noun|adjective|adverb|other)|kanji|grammar)$/.test(t))).toBe(true);
 		}
+	});
+
+	it("tags every note of a 20k vault so it classifies to its kind under the default settings", () => {
+		const classify = classifier(defaultData().settings);
+		const files = generateVaultFiles({ seed: 7, notes: 20_000 });
+
+		const kinds = files.map((f) => classify({ path: f.path, tags: frontmatterOf(f.content)["tags"] as string[] }));
+
+		expect(kinds.filter((k) => k === null)).toHaveLength(0);
+		expect(new Set(kinds)).toEqual(new Set(["vocab", "kanji", "grammar"]));
 	});
 
 	it("uses NFC paths by default", () => {

@@ -3,10 +3,12 @@
  *
  * `nfd: true` decomposes every path (the macOS-on-disk spelling) so NFC/NFD
  * handling is tested with generated names — NFD names are never committed
- * (SDD Implementation Gotchas).
+ * (SDD Implementation Gotchas). Kind tags are the schema's (`vocabTag` with a
+ * random vocab type, `kindTag` otherwise), so every note classifies.
  */
 
 import { stringify } from "yaml";
+import { DEFAULT_TAG_ROOT, VOCAB_TYPES, kindTag, vocabTag } from "../../src/core/schema";
 import { FakeVault } from "./fakeVault";
 
 export type GeneratedKind = "vocab" | "kanji" | "grammar";
@@ -71,7 +73,8 @@ export function generateVaultFiles(options: MakeVaultOptions = {}): GeneratedFil
 		if (used.has(`${kind}/${title}`)) title = `${title} ${i}`;
 		used.add(`${kind}/${title}`);
 
-		const frontmatter = { tags: [`manabi/${kind}`], reading, aliases: [reading] };
+		const tag = kind === "vocab" ? vocabTag(DEFAULT_TAG_ROOT, pick(random, VOCAB_TYPES)) : kindTag(DEFAULT_TAG_ROOT, kind);
+		const frontmatter = { tags: [tag], reading, aliases: [reading] };
 		const link = files.length > 0 ? `\nSee [[${pick(random, files).path.split("/").slice(-1)[0]?.replace(/\.md$/, "")}]].\n` : "\n";
 		const path = `${FOLDERS[kind]}/${title}.md`;
 		files.push({
