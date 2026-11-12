@@ -1,7 +1,7 @@
 /**
  * Viewport fitting of the screenshot run (plan T7.3): forms, notes, the
- * settings list, the side panel and dialogs scroll below 800 px (desktop) or
- * 844 px (phone). Before a capture the viewport grows by how far the real
+ * settings list, the side panel and dialogs scroll below the base viewport
+ * (1200 px desktop, 844 px phone). Before a capture the viewport grows by how far the real
  * content runs past its scroller (the bottom of its last laid-out text or
  * media, not scrollHeight: Obsidian's scroll-past-end padding grows with the
  * viewport), up to Chromium's capture limit; content beyond that is captured

@@ -22,6 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVaultChooser, type CdpTarget } from "./cdp";
 import { resolveLiveConfig, type LiveConfig } from "./config";
+import { sizeWindow } from "./window";
 import { createEmergencyCleanup } from "./emergency";
 import { createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
 import { logStamp } from "./runLog";
@@ -269,6 +270,8 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 			timeoutMs: TIMEOUTS.plugin,
 			what: `plugin "${PLUGIN_ID}" to load (check the build in ${config.pluginDir} and the console of the Obsidian window)`,
 		});
+		// The visible window at the size of the desktop captures (MANABI_LIVE_WINDOW).
+		await sizeWindow(client, config.window).catch((e: unknown) => console.warn(`[live] window: sizing failed: ${e instanceof Error ? e.message : String(e)}`));
 		const runtime = await client.evaluate<{ electron: string; chrome: string }>(
 			`(() => { const v = typeof process !== "undefined" && process.versions ? process.versions : {}; const ua = /Chrome\\/([\\d.]+)/.exec(navigator.userAgent); return { electron: v.electron || "unknown", chrome: v.chrome || (ua ? ua[1] : "unknown") }; })()`,
 		);

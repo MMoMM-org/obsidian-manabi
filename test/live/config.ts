@@ -7,6 +7,26 @@ import path from "node:path";
 
 export const DEFAULT_OBSIDIAN_BIN = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 
+export interface WindowSize {
+	width: number;
+	height: number;
+}
+
+/** Obsidian's desktop window in the live runs (CSS px at ratio 1): the user's main screen. */
+export const DEFAULT_WINDOW: WindowSize = { width: 1920, height: 1200 };
+
+const WINDOW_LIMITS = { min: { width: 640, height: 480 }, max: 16_000 } as const;
+
+/** `WIDTHxHEIGHT` (x, X or ×; spaces allowed) as a window size; throws naming `MANABI_LIVE_WINDOW` otherwise. */
+export function parseWindowSize(value: string): WindowSize {
+	const m = /^\s*(\d+)\s*[xX×]\s*(\d+)\s*$/.exec(value);
+	if (m === null) throw new Error(`MANABI_LIVE_WINDOW must be WIDTHxHEIGHT in CSS px, e.g. 1920x1200; got ${JSON.stringify(value)}`);
+	const size = { width: Number(m[1]), height: Number(m[2]) };
+	const { min, max } = WINDOW_LIMITS;
+	if (size.width < min.width || size.height < min.height || size.width > max || size.height > max) throw new Error(`MANABI_LIVE_WINDOW must be between ${min.width}x${min.height} and ${max}x${max}; got ${value.trim()}`);
+	return size;
+}
+
 export interface LiveConfig {
 	/** Obsidian executable (`OBSIDIAN_BIN`). */
 	bin: string;
@@ -26,11 +46,15 @@ export interface LiveConfig {
 	liveDev: boolean;
 	/** `MANABI_LIVE_SCREENSHOTS=1`: the mockup screenshot run (ADR-15) captures into test/live/screenshots/. */
 	liveScreenshots: boolean;
+	/** `MANABI_LIVE_WINDOW=WIDTHxHEIGHT`: the Obsidian window and the desktop capture viewport (default {@link DEFAULT_WINDOW}). */
+	window: WindowSize;
 }
 
 type Env = Record<string, string | undefined>;
 
 const nonEmpty = (value: string | undefined): string | null => (value === undefined || value === "" ? null : value);
+
+const windowFrom = (value: string | null): WindowSize => (value === null ? DEFAULT_WINDOW : parseWindowSize(value));
 
 export function resolveLiveConfig(env: Env, exists: (file: string) => boolean, repoRoot: string): LiveConfig {
 	const bin = nonEmpty(env["OBSIDIAN_BIN"]) ?? DEFAULT_OBSIDIAN_BIN;
@@ -47,5 +71,6 @@ export function resolveLiveConfig(env: Env, exists: (file: string) => boolean, r
 		asarPath,
 		liveDev,
 		liveScreenshots: env["MANABI_LIVE_SCREENSHOTS"] === "1",
+		window: windowFrom(nonEmpty(env["MANABI_LIVE_WINDOW"])),
 	};
 }

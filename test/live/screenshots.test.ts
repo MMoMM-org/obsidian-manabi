@@ -3,7 +3,8 @@
  * review with docs/XDD/specs/001-manabi-core/mockups/index.html (SDD ADR-15;
  * plan T7.3, also the deferred T5.7 manual smoke). Each reachable state of
  * the mockup registry (`SCREENS`) is set up by its scenario
- * (test/live/screenScenarios.ts) and captured on desktop (1280 × 800) and the
+ * (test/live/screenScenarios.ts) and captured on desktop (1920 × 1200, or
+ * `MANABI_LIVE_WINDOW`) and the
  * emulated phone layout (`app.emulateMobile(true)`, 390 × 844), in the light
  * and the dark theme, as
  * test/live/screenshots/<screen>-<state>-<desktop|mobile>-<light|dark>.png.
@@ -28,7 +29,8 @@ import { CAPTURE_FIT, SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./scr
 import { viewportCap } from "./viewport";
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
-const DESKTOP = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false } as const;
+/** The desktop capture viewport: the size the harness gives Obsidian's window (`MANABI_LIVE_WINDOW`, default 1920 × 1200). */
+const DESKTOP = { ...liveConfig.window, deviceScaleFactor: 1, mobile: false } as const;
 const SETTLE_MS = 400;
 const screens = parseMockupScreens(readFileSync(MOCKUP_HTML, "utf8"));
 

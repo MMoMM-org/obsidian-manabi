@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { DEFAULT_OBSIDIAN_BIN, resolveLiveConfig } from "../live/config";
+import { DEFAULT_OBSIDIAN_BIN, DEFAULT_WINDOW, parseWindowSize, resolveLiveConfig } from "../live/config";
 import { waitFor } from "../live/wait";
 
 const nothingExists = () => false;
@@ -94,5 +94,30 @@ describe("waitFor", () => {
 		};
 		await expect(waitFor(probe, { timeoutMs: 1000, intervalMs: 1, what: "x" })).rejects.toThrow(/exited with code 1/);
 		expect(calls).toBe(1);
+	});
+});
+
+describe("parseWindowSize / MANABI_LIVE_WINDOW", () => {
+	it("defaults to 1920 × 1200, the user's main screen", () => {
+		expect(DEFAULT_WINDOW).toEqual({ width: 1920, height: 1200 });
+		expect(resolveLiveConfig({}, everythingExists, "/repo").window).toEqual(DEFAULT_WINDOW);
+		expect(resolveLiveConfig({ MANABI_LIVE_WINDOW: "" }, everythingExists, "/repo").window).toEqual(DEFAULT_WINDOW);
+	});
+
+	it("reads WIDTHxHEIGHT, also with × or spaces", () => {
+		expect(parseWindowSize("1440x900")).toEqual({ width: 1440, height: 900 });
+		expect(parseWindowSize(" 2560 × 1440 ")).toEqual({ width: 2560, height: 1440 });
+		expect(parseWindowSize("1280X800")).toEqual({ width: 1280, height: 800 });
+		expect(resolveLiveConfig({ MANABI_LIVE_WINDOW: "1600x1000" }, everythingExists, "/repo").window).toEqual({ width: 1600, height: 1000 });
+	});
+
+	it("rejects anything else with the expected form", () => {
+		for (const bad of ["1920", "1920x", "x1200", "big", "1920x1200x2", "-1920x1200", "1920.5x1200"]) expect(() => parseWindowSize(bad), bad).toThrow(/MANABI_LIVE_WINDOW .*WIDTHxHEIGHT/);
+	});
+
+	it("rejects sizes too small for Obsidian's desktop layout or past the capture limit", () => {
+		expect(() => parseWindowSize("320x480")).toThrow(/between 640x480 and 16000x16000/);
+		expect(() => parseWindowSize("0x1200")).toThrow(/between/);
+		expect(() => parseWindowSize("20000x1200")).toThrow(/between/);
 	});
 });
