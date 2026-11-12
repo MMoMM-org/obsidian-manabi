@@ -120,8 +120,14 @@ describe("pickTileScroller", () => {
 		expect(pickTileScroller([sc(0, 801, 800, false)])).toBeNull(); // within the rounding slack
 	});
 
-	it("reports overflowing content that no scroller can scroll", () => {
-		expect(() => pickTileScroller([sc(0, 30_000, 16_000, false)])).toThrow(/overflows by 14000 px, but no scroller there can scroll/);
+	it("reports overflowing content that no scroller can scroll, naming the element", () => {
+		expect(() => pickTileScroller([{ ...sc(0, 30_000, 16_000, false), el: "div.modal" }])).toThrow(/^div\.modal overflows by 14000 px, but no scroller there can scroll/);
+		expect(() => pickTileScroller([sc(0, 30_000, 16_000, false)])).toThrow(/^The content overflows by 14000 px/);
+	});
+
+	it("does not call content cut off in a box that does not clip it (overflow visible): it shows past the box", () => {
+		expect(pickTileScroller([{ ...sc(0, 1623, 1200, false), clips: false }])).toBeNull();
+		expect(() => pickTileScroller([{ ...sc(0, 1623, 1200, false), clips: true }])).toThrow(/overflows by 423 px/);
 	});
 
 	it("lists other cut-off scrollers, but not the picked one's ancestors or descendants", () => {

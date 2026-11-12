@@ -72,6 +72,10 @@ export interface TileCandidate extends ScrollerExtent {
 	index: number;
 	scrollable: boolean;
 	parent: number | null;
+	/** False when the box does not clip its content (overflow visible): content past it still shows. Unknown counts as clipping. */
+	clips?: boolean;
+	/** tag.classes, for the error message. */
+	el?: string;
 }
 
 /** Content past the box by more than the rounding slack; the growth margin does not count here. */
@@ -90,13 +94,17 @@ function related<T extends TileCandidate>(a: T, b: T, all: readonly T[]): boolea
 /**
  * The scroller to capture in tiles after the viewport was fitted: the
  * scrollable one with the most content cut off, and the other cut-off
- * scrollers not nested with it (for the log); null when all shows. Throws
- * when content is cut off but nothing there can scroll.
+ * scrollers not nested with it (for the log); null when all shows. A box
+ * that does not clip (overflow visible) cuts nothing off. Throws, naming
+ * the element, when content is cut off but nothing there can scroll.
  */
 export function pickTileScroller<T extends TileCandidate>(scrollers: readonly T[]): { scroller: T; others: T[] } | null {
-	const over = scrollers.filter((s) => cutOff(s) > 0).sort((a, b) => cutOff(b) - cutOff(a));
+	const over = scrollers.filter((s) => s.clips !== false && cutOff(s) > 0).sort((a, b) => cutOff(b) - cutOff(a));
 	if (over.length === 0) return null;
 	const scroller = over.find((s) => s.scrollable);
-	if (scroller === undefined) throw new Error(`The content overflows by ${cutOff(over[0] as T)} px, but no scroller there can scroll; it would be cut off`);
+	if (scroller === undefined) {
+		const worst = over[0] as T;
+		throw new Error(`${worst.el ?? "The content"} overflows by ${cutOff(worst)} px, but no scroller there can scroll; it would be cut off`);
+	}
 	return { scroller, others: over.filter((s) => !related(s, scroller, scrollers)) };
 }

@@ -231,7 +231,7 @@ describe("CaptureWindow", () => {
 	/** A measurement whose scrollers (40 px less than the viewport) overflow by `overflows` px. */
 	const probe = (viewport: number, ...overflows: number[]): ScrollOverflow => ({
 		viewport,
-		scrollers: overflows.map((overflow, index) => ({ el: "div.view-content", index, content: overflow > 0 ? viewport - 40 + overflow - CONTENT_MARGIN_PX : viewport - 40, client: viewport - 40, scrollable: true, parent: null })),
+		scrollers: overflows.map((overflow, index) => ({ el: "div.view-content", index, content: overflow > 0 ? viewport - 40 + overflow - CONTENT_MARGIN_PX : viewport - 40, client: viewport - 40, scrollable: true, clips: true, parent: null })),
 	});
 	const CAP = viewportCap(METRICS);
 

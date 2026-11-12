@@ -291,6 +291,8 @@ export interface MeasuredScroller {
 	client: number;
 	/** True when it really scrolls (overflow-y auto/scroll/overlay and more to scroll). */
 	scrollable: boolean;
+	/** True when it clips its content (overflow-y not visible); content past a non-clipping box still shows. */
+	clips: boolean;
 	/** Index of the nearest measured scroller around it, or null. */
 	parent: number | null;
 }
@@ -311,7 +313,9 @@ export interface ScrollOverflow {
  * CodeMirror's structure) do not count, nor content that is hidden,
  * transparent or beside the scroller's box (a page slid out sideways: on
  * Obsidian 1.15 desktop the main settings list stays laid out next to a
- * sub-page such as Templates). For CodeMirror and Reading view the
+ * sub-page such as Templates); content inside an inner clipping box (a
+ * scrolling diff pane) counts only down to that box. For CodeMirror and
+ * Reading view the
  * sizer's height without its bottom padding also counts, so lines not
  * rendered yet (virtualised) are included. Numbers the scrollers with
  * {@link SCROLLER_MARK} after measuring.
@@ -334,8 +338,21 @@ export function scrollOverflowSnippet(): string {
 		for (let a = d; a; a = a.parentElement) { const cs = style(a); if (cs && (cs.visibility === "hidden" || cs.opacity === "0")) return false; }
 		return true;
 	};
+	const overflowY = (a) => { const cs = style(a); return cs ? cs.overflowY || cs.overflow || "visible" : "visible"; };
+	const clipping = (a) => overflowY(a) !== "visible";
+	// The bottom of d as it shows inside el: cut at every clipping box between them (an inner scrolling pane such as a diff).
+	const clippedBottom = (d, el, r, clips) => {
+		let bottom = r.bottom;
+		for (let a = d.parentElement; a && a !== el; a = a.parentElement) {
+			if (!clips.has(a)) clips.set(a, clipping(a) ? a.getBoundingClientRect() : null);
+			const box = clips.get(a);
+			if (box) bottom = Math.min(bottom, box.bottom);
+		}
+		return bottom;
+	};
 	const walk = (el, origin) => {
 		const box = el.getBoundingClientRect();
+		const clips = new Map();
 		let bottom = 0;
 		for (const d of [el, ...el.querySelectorAll("*")]) {
 			const r = d.getBoundingClientRect();
@@ -343,7 +360,7 @@ export function scrollOverflowSnippet(): string {
 			// Beside the scroller's box (a page slid out sideways, e.g. the main settings list behind a sub-page) is not shown.
 			if (r.right <= box.left || r.left >= box.right) continue;
 			if (!shown(d)) continue;
-			bottom = Math.max(bottom, r.bottom - origin);
+			bottom = Math.max(bottom, clippedBottom(d, el, r, clips) - origin);
 		}
 		return bottom;
 	};
@@ -354,12 +371,12 @@ export function scrollOverflowSnippet(): string {
 		return sizer ? sizer.getBoundingClientRect().bottom - origin - padBottom(sizer) : 0;
 	};
 	const contentOf = (el) => { const origin = el.getBoundingClientRect().top + (el.clientTop || 0) - el.scrollTop; return Math.ceil(Math.max(walk(el, origin), sized(el, origin))); };
-	const scrolls = (el) => { const cs = style(el); return !!cs && ["auto", "scroll", "overlay"].includes(cs.overflowY) && el.scrollHeight - el.clientHeight > 1; };
+	const scrolls = (el) => ["auto", "scroll", "overlay"].includes(overflowY(el)) && el.scrollHeight - el.clientHeight > 1;
 	const els = [...doc.querySelectorAll(${lit(SCROLLERS.join(", "))})].filter(__visible);
 	const scrollers = els.map((el, index) => {
 		let parent = null;
 		for (let p = el.parentElement; p && parent === null; p = p.parentElement) { const i = els.indexOf(p); if (i >= 0) parent = i; }
-		return { el: __name(el), index, content: contentOf(el), client: el.clientHeight, scrollable: scrolls(el), parent };
+		return { el: __name(el), index, content: contentOf(el), client: el.clientHeight, scrollable: scrolls(el), clips: clipping(el), parent };
 	});
 	doc.querySelectorAll("[" + ${lit(SCROLLER_MARK)} + "]").forEach((el) => el.removeAttribute(${lit(SCROLLER_MARK)}));
 	els.forEach((el, index) => el.setAttribute(${lit(SCROLLER_MARK)}, String(index)));

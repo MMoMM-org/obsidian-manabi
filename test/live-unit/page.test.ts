@@ -770,6 +770,28 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers[0]?.content).toBe(720);
 	});
 
+	it("clips content to an inner scrolling pane: the Template updates dialog's diff does not run past the modal", () => {
+		const root = html(`<div class="modal" style="overflow: auto"><div class="modal-content"><p class="head">Kanji</p><div class="mnb-diff mnb-diff-scroll" style="overflow: auto"><div class="line first">a</div><div class="line last">z</div></div><button>Update</button></div></div>`);
+		const rect = (el: Element | null, top: number, bottom: number): void => {
+			if (el === null) throw new Error("no element");
+			el.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 600, width: 600, height: bottom - top, x: 0, y: top, toJSON: () => ({}) });
+		};
+		const modal = root.querySelector(".modal");
+		rect(modal, 100, 600);
+		Object.defineProperty(modal, "clientHeight", { get: () => 500 });
+		rect(root.querySelector(".modal-content"), 100, 600);
+		rect(root.querySelector(".head"), 120, 140);
+		rect(root.querySelector(".mnb-diff"), 150, 390); // max-height 240
+		rect(root.querySelector(".line.first"), 150, 170);
+		rect(root.querySelector(".line.last"), 990, 1010); // far down inside the diff's own scroll area
+		rect(root.querySelector("button"), 400, 430);
+		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
+		expect(probe.scrollers.map((sc) => [sc.el, sc.content, sc.clips])).toEqual([
+			["div.modal", 330, true],
+			["div.modal-content", 330, false],
+		]);
+	});
+
 	it("measures the real content, not the scroll-past-end padding after it", () => {
 		const root = html(`<div class="view-content" style="overflow-y: auto"><div class="markdown-preview-sizer"><p>first</p><p class="last">last line</p><div class="mod-footer"></div></div></div>`);
 		const scroller = root.querySelector(".view-content");
@@ -780,7 +802,7 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		layout(root.querySelector(".mod-footer"), { top: 1320, bottom: 2400 });
 		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
 		expect(probe.viewport).toBe(window.innerHeight);
-		expect(probe.scrollers).toEqual([{ el: "div.view-content", index: 0, content: 1220, client: 760, scrollable: true, parent: null }]);
+		expect(probe.scrollers).toEqual([{ el: "div.view-content", index: 0, content: 1220, client: 760, scrollable: true, clips: true, parent: null }]);
 		expect(scroller?.getAttribute(SCROLLER_MARK)).toBe("0");
 	});
 
@@ -797,8 +819,8 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		g.__mnbLaidOut = (el: Element) => !el.closest("[hidden]");
 		const probe = run<ScrollOverflow>(scrollOverflowSnippet());
 		expect(probe.scrollers).toEqual([
-			{ el: "div.vertical-tab-content", index: 0, content: 1730, client: 700, scrollable: true, parent: null },
-			{ el: "div.modal", index: 1, content: 40, client: 400, scrollable: false, parent: null },
+			{ el: "div.vertical-tab-content", index: 0, content: 1730, client: 700, scrollable: true, clips: true, parent: null },
+			{ el: "div.modal", index: 1, content: 40, client: 400, scrollable: false, clips: false, parent: null },
 		]);
 	});
 
