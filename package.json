@@ -15,6 +15,7 @@
 		"test:mutation": "stryker run stryker.config.mjs",
 		"test:mutation:core": "stryker run stryker.core.config.mjs",
 		"test:mutation:modules": "stryker run stryker.modules.config.mjs",
+		"test:mutation:kinds": "stryker run stryker.kinds.config.mjs",
 		"test:perf": "vitest run --mode perf --passWithNoTests",
 		"test:perf:strict": "PERF_STRICT=1 vitest run --mode perf --passWithNoTests",
 		"lint": "eslint src/ --max-warnings 0 && stylelint styles.css",
