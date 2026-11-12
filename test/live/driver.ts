@@ -1,0 +1,265 @@
+/**
+ * Session-level helpers of the live end-to-end tests (plan T7.3): run a
+ * command, drive forms and modals, open notes in a mode, send real mouse and
+ * key input over CDP, read the vault on disk. Every wait polls with a small
+ * timeout and fails with what it expected and the last state it saw.
+ */
+
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { LiveSession } from "./harness";
+import {
+	centerOfSnippet,
+	clickButtonSnippet,
+	formStateSnippet,
+	lit,
+	modalsSnippet,
+	noticesSnippet,
+	setFieldSnippet,
+	setLabeledCheckSnippet,
+	type ClickResult,
+	type FormState,
+	type ModalState,
+	type Scope,
+	type SetFieldResult,
+} from "./page";
+import { waitFor } from "./wait";
+
+/** Default wait for UI reactions (form refresh, index update, modal step). */
+export const UI_TIMEOUT_MS = 10_000;
+
+/** CDP modifier bits. */
+export const MODIFIER = { alt: 1, ctrl: 2, meta: 4, shift: 8 } as const;
+
+/** Mod = Cmd on macOS, Ctrl elsewhere (Obsidian's `Mod`). */
+export const MOD = process.platform === "darwin" ? MODIFIER.meta : MODIFIER.ctrl;
+
+export const ENTER = { key: "Enter", code: "Enter", keyCode: 13, text: "\r" } as const;
+export const ESCAPE = { key: "Escape", code: "Escape", keyCode: 27 } as const;
+
+export type NoteMode = "live" | "source" | "preview";
+
+const MODE_STATE: Record<NoteMode, Record<string, unknown>> = {
+	live: { mode: "source", source: false },
+	source: { mode: "source", source: true },
+	preview: { mode: "preview" },
+};
+
+const show = (value: unknown): string => JSON.stringify(value, null, 1)?.slice(0, 4000) ?? String(value);
+
+export class Driver {
+	constructor(readonly session: LiveSession) {}
+
+	get cdp(): LiveSession["cdp"] {
+		return this.session.cdp;
+	}
+
+	get vaultPath(): string {
+		return this.session.vaultPath;
+	}
+
+	eval<T>(expression: string, timeoutMs = UI_TIMEOUT_MS * 3): Promise<T> {
+		return this.cdp.evaluate<T>(expression, { timeoutMs });
+	}
+
+	/**
+	 * Polls `probe` until `accept` holds; the timeout error names `what` and
+	 * shows the last value seen (or the probe's last error).
+	 */
+	async until<T>(probe: () => Promise<T>, accept: (value: T) => boolean, what: string, timeoutMs = UI_TIMEOUT_MS): Promise<T> {
+		let last: unknown = "(never read)";
+		try {
+			return await waitFor(
+				async () => {
+					try {
+						const value = await probe();
+						last = value;
+						return accept(value) ? { value } : null;
+					} catch (e) {
+						last = `error: ${e instanceof Error ? e.message : String(e)}`;
+						return null;
+					}
+				},
+				{ timeoutMs, intervalMs: 150, what },
+			).then((hit) => hit.value);
+		} catch (e) {
+			throw new Error(`${e instanceof Error ? e.message : String(e)}\nLast seen: ${show(last)}`);
+		}
+	}
+
+	/** Polls a page expression until it is truthy. */
+	untilTrue(expression: string, what: string, timeoutMs = UI_TIMEOUT_MS): Promise<unknown> {
+		return this.until(() => this.eval<unknown>(expression), Boolean, what, timeoutMs);
+	}
+
+	// ── Commands and plugin ────────────────────────────────────────────
+
+	async command(id: string): Promise<void> {
+		const ran = await this.eval<boolean>(`app.commands.executeCommandById(${lit(id)})`);
+		if (ran !== true) {
+			const ids = await this.eval<string[]>(`Object.keys(app.commands.commands).filter((id) => id.startsWith("manabi:"))`);
+			throw new Error(`Command ${id} did not run (missing, or unavailable here). Manabi commands: ${ids.join(", ")}`);
+		}
+	}
+
+	/** Disables and enables Manabi: a plugin reload as after an Obsidian restart, without a new window. */
+	async reloadPlugin(): Promise<void> {
+		await this.eval(`app.plugins.disablePlugin("manabi").then(() => app.plugins.enablePlugin("manabi"))`);
+		await this.untilTrue(`app.plugins.plugins.manabi?.services != null`, "Manabi loaded again");
+	}
+
+	/** Resolves once the vault index is ready (index state "ready"). */
+	indexReady(): Promise<unknown> {
+		return this.untilTrue(`(async () => { const s = app.plugins.plugins.manabi?.services; if (!s) return false; await s.index.whenReady(); return s.index.state === "ready"; })()`, "the Manabi index to be ready");
+	}
+
+	// ── Modals, notices, forms ─────────────────────────────────────────
+
+	modals(): Promise<ModalState[]> {
+		return this.eval<ModalState[]>(modalsSnippet());
+	}
+
+	notices(): Promise<string[]> {
+		return this.eval<string[]>(noticesSnippet());
+	}
+
+	form(): Promise<FormState> {
+		return this.eval<FormState>(formStateSnippet());
+	}
+
+	async untilModal(title: string | RegExp, timeoutMs = UI_TIMEOUT_MS): Promise<ModalState> {
+		const matches = (m: ModalState) => (typeof title === "string" ? m.title === title : title.test(m.title));
+		const modals = await this.until(() => this.modals(), (all) => all.some(matches), `a modal titled ${String(title)}`, timeoutMs);
+		const hit = modals.find(matches);
+		if (hit === undefined) throw new Error(`modal ${String(title)} vanished`);
+		return hit;
+	}
+
+	untilForm(accept: (form: FormState) => boolean, what: string, timeoutMs = UI_TIMEOUT_MS): Promise<FormState> {
+		return this.until(() => this.form(), (f) => f.open && accept(f), what, timeoutMs);
+	}
+
+	async click(scope: Scope, label: string): Promise<void> {
+		const result = await this.eval<ClickResult>(clickButtonSnippet(scope, label));
+		if (!result.clicked) throw new Error(`No visible button "${label}" in ${typeof scope === "string" ? scope : scope.selector}; buttons there: ${result.labels.join(" | ") || "(none)"}`);
+	}
+
+	/** Waits for the button, then clicks it (buttons appear after a step or refresh). */
+	async clickWhenShown(scope: Scope, label: string, timeoutMs = UI_TIMEOUT_MS): Promise<void> {
+		await this.until(() => this.eval<ClickResult>(clickButtonSnippet(scope, label)), (r) => r.clicked, `button "${label}" to click`, timeoutMs);
+	}
+
+	async setField(fieldId: string, value: string | boolean, index = 0): Promise<void> {
+		const result = await this.eval<SetFieldResult>(setFieldSnippet(fieldId, value, index));
+		if (!result.ok) throw new Error(`Could not set form field ${fieldId}: ${result.how}`);
+	}
+
+	async setCheck(label: string, checked: boolean): Promise<void> {
+		const result = await this.eval<SetFieldResult>(setLabeledCheckSnippet(label, checked));
+		if (!result.ok) throw new Error(`Could not set "${label}": ${result.how}`);
+	}
+
+	/** Closes every modal (close button, else Escape), every Manabi form and every notice. */
+	async closeAll(): Promise<void> {
+		await this.eval(`(() => {
+			document.querySelectorAll(".modal-container .modal-close-button").forEach((b) => b.click());
+			for (const leaf of app.workspace.getLeavesOfType("manabi-form")) leaf.detach();
+			document.querySelectorAll(".notice").forEach((n) => n.remove());
+			return true;
+		})()`);
+		for (let i = 0; i < 3 && (await this.modals()).length > 0; i++) await this.cdp.pressKey(ESCAPE);
+	}
+
+	// ── Notes ──────────────────────────────────────────────────────────
+
+	/** Opens a note in the active main leaf (or a new tab) in Live Preview, source mode or Reading view. */
+	async open(notePath: string, mode: NoteMode = "live", newTab = false): Promise<void> {
+		const opened = await this.eval<string>(`(async () => {
+			const file = app.vault.getFileByPath(${lit(notePath)});
+			if (!file) return "missing";
+			const leaf = app.workspace.getLeaf(${lit(newTab ? "tab" : false)});
+			await leaf.openFile(file, { active: true, state: ${lit(MODE_STATE[mode])} });
+			app.workspace.setActiveLeaf(leaf, { focus: true });
+			return "ok";
+		})()`);
+		if (opened !== "ok") throw new Error(`Cannot open ${notePath}: not in the vault`);
+		const want = mode === "preview" ? "preview" : "source";
+		await this.untilTrue(
+			`(() => { const v = app.workspace.activeLeaf?.view; return v?.file?.path === ${lit(notePath)} && v.getMode?.() === ${lit(want)}; })()`,
+			`${notePath} open in ${mode}`,
+		);
+	}
+
+	/** The active view's file path, or null. */
+	activeFile(): Promise<string | null> {
+		return this.eval<string | null>(`app.workspace.activeLeaf?.view?.file?.path ?? null`);
+	}
+
+	// ── Disk ───────────────────────────────────────────────────────────
+
+	diskPath(rel: string): string {
+		return path.join(this.vaultPath, ...rel.split("/"));
+	}
+
+	readDisk(rel: string): Promise<string> {
+		return readFile(this.diskPath(rel), "utf8");
+	}
+
+	/** Writes a file behind Obsidian's back (external edit); Obsidian sees it through its file watcher. */
+	async writeDisk(rel: string, content: string): Promise<void> {
+		await mkdir(path.dirname(this.diskPath(rel)), { recursive: true });
+		await writeFile(this.diskPath(rel), content);
+	}
+
+	/** Waits until `rel` exists on disk and returns its text. */
+	untilDisk(rel: string, timeoutMs = UI_TIMEOUT_MS): Promise<string> {
+		return this.until(() => this.readDisk(rel), (t) => typeof t === "string", `${rel} on disk`, timeoutMs);
+	}
+
+	// ── Input ──────────────────────────────────────────────────────────
+
+	async mouse(type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, modifiers = 0): Promise<void> {
+		await this.cdp.send("Input.dispatchMouseEvent", { type, x, y, modifiers, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: type === "mouseMoved" ? 0 : 1 });
+	}
+
+	/** Centre of the `index`-th visible match of `selector`; fails with the selector when none. */
+	async centerOf(selector: string, index = 0): Promise<{ x: number; y: number }> {
+		const point = await this.eval<{ x: number; y: number } | null>(centerOfSnippet(selector, index));
+		if (point === null) throw new Error(`No visible element ${selector} (#${index}) to point at`);
+		return point;
+	}
+
+	async hover(selector: string, modifiers = 0, index = 0): Promise<void> {
+		const { x, y } = await this.centerOf(selector, index);
+		await this.mouse("mouseMoved", x - 30, y, modifiers);
+		await this.mouse("mouseMoved", x, y, modifiers);
+	}
+
+	async clickAt(selector: string, modifiers = 0, index = 0): Promise<void> {
+		const { x, y } = await this.centerOf(selector, index);
+		await this.mouse("mouseMoved", x, y, modifiers);
+		await this.mouse("mousePressed", x, y, modifiers);
+		await this.mouse("mouseReleased", x, y, modifiers);
+	}
+
+	/** Moves the mouse to a corner, so hover popovers close. */
+	async mouseAway(): Promise<void> {
+		await this.mouse("mouseMoved", 2, 2);
+	}
+}
+
+// ── Mobile layout ──────────────────────────────────────────────────────
+
+/** Phone viewport for the emulated mobile layout (a current iPhone). */
+export const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } as const;
+
+/** Switches Obsidian to its mobile layout on a phone-sized viewport and waits until Manabi is back after the reload. */
+export async function emulatePhone(ui: Driver): Promise<void> {
+	await ui.cdp.send("Emulation.setDeviceMetricsOverride", PHONE);
+	await ui.eval(`(() => { app.emulateMobile(true); return true; })()`).catch(() => undefined);
+	await ui.untilTrue(
+		`typeof app !== "undefined" && app.isMobile === true && app.workspace.layoutReady && app.plugins.plugins.manabi?.services != null && document.body.classList.contains("is-mobile")`,
+		"the mobile layout with Manabi loaded",
+		45_000,
+	);
+}
