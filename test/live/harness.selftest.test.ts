@@ -57,7 +57,12 @@ describe.skipIf(!liveAvailable)(`live harness self-test (Obsidian ${liveConfig.l
 
 	it("writes through the vault API and the file is on disk", async () => {
 		const content = "written over CDP — 日本語\n";
-		await session.cdp.evaluate(`app.vault.create("Live/selftest.md", ${JSON.stringify(content)}).then(() => true)`);
+		// vault.create does not create parent folders (ENOENT on the host run, 2026-11-12).
+		await session.cdp.evaluate(`(async () => {
+			if (app.vault.getFolderByPath("Live") === null) await app.vault.createFolder("Live");
+			await app.vault.create("Live/selftest.md", ${JSON.stringify(content)});
+			return true;
+		})()`);
 		expect(await readFile(path.join(session.vaultPath, "Live", "selftest.md"), "utf8")).toBe(content);
 	});
 
