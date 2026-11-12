@@ -36,6 +36,10 @@ export const liveConfig: LiveConfig = resolveLiveConfig(process.env, existsSync,
 export const liveAvailable: boolean = liveConfig.available;
 /** The live perf smoke also needs `MANABI_LIVE_PERF=1` (perf runs only on the user's explicit go). */
 export const livePerf: boolean = liveConfig.livePerf;
+/** Dev-build checks (syntax-node dump) also need `MANABI_LIVE_DEV=1` and `npm run build:dev`. */
+export const liveDev: boolean = liveConfig.liveDev;
+/** The mockup screenshot run also needs `MANABI_LIVE_SCREENSHOTS=1`. */
+export const liveScreenshots: boolean = liveConfig.liveScreenshots;
 
 /** Time limits of one launch; generous because a cold Electron start on a busy Mac can take a while. */
 export const TIMEOUTS = {

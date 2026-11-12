@@ -56,6 +56,21 @@ describe("resolveLiveConfig", () => {
 			expect(resolveLiveConfig({ MANABI_LIVE_PERF: value }, everythingExists, "/repo").livePerf).toBe(false);
 		}
 	});
+
+	it("runs the dev-build checks only with MANABI_LIVE_DEV=1, on the one-shot dev build by default", () => {
+		expect(resolveLiveConfig({ MANABI_LIVE_DEV: "1" }, everythingExists, "/repo")).toMatchObject({ liveDev: true, pluginDir: "/repo/build-dev" });
+		expect(resolveLiveConfig({ MANABI_LIVE_DEV: "1", MANABI_PLUGIN_DIR: "/mine" }, everythingExists, "/repo").pluginDir).toBe("/mine");
+		for (const value of ["", "0", "true", undefined]) {
+			expect(resolveLiveConfig({ MANABI_LIVE_DEV: value }, everythingExists, "/repo")).toMatchObject({ liveDev: false, pluginDir: "/repo/build" });
+		}
+	});
+
+	it("captures the mockup screenshots only with MANABI_LIVE_SCREENSHOTS=1", () => {
+		expect(resolveLiveConfig({ MANABI_LIVE_SCREENSHOTS: "1" }, everythingExists, "/repo").liveScreenshots).toBe(true);
+		for (const value of ["", "0", "yes", undefined]) {
+			expect(resolveLiveConfig({ MANABI_LIVE_SCREENSHOTS: value }, everythingExists, "/repo").liveScreenshots).toBe(false);
+		}
+	});
 });
 
 describe("waitFor", () => {

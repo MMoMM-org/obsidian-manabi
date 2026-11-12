@@ -15,8 +15,15 @@ if you want to view the source, please visit the github repository of this plugi
 */
 `;
 
-const prod = process.argv[2] === "production";
-const outdir = prod ? "build" : ".";
+const mode = process.argv[2];
+const prod = mode === "production";
+/**
+ * `dev-once` (`npm run build:dev`): one dev build (`__MANABI_DEV__` true, no
+ * watch) into build-dev/ with manifest and styles, for the opt-in live dev
+ * checks (MANABI_LIVE_DEV=1, docs/live-testing.md). It leaves the test vault alone.
+ */
+const devOnce = mode === "dev-once";
+const outdir = prod ? "build" : devOnce ? "build-dev" : ".";
 
 /**
  * Stamp the source manifest with a dev-suffixed version for the test vault
@@ -53,11 +60,12 @@ const copyAssets = {
 	name: "copy-assets",
 	setup(build) {
 		build.onEnd(() => {
-			if (prod) {
-				mkdirSync("build", { recursive: true });
-				copyFileSync("manifest.json", "build/manifest.json");
-				copyFileSync("styles.css", "build/styles.css");
+			if (prod || devOnce) {
+				mkdirSync(outdir, { recursive: true });
+				copyFileSync("manifest.json", `${outdir}/manifest.json`);
+				copyFileSync("styles.css", `${outdir}/styles.css`);
 			}
+			if (devOnce) return;
 
 			const VAULT_DIR = "test/Manabi/.obsidian";
 			const VAULT_PLUGIN_DIR = `${VAULT_DIR}/plugins/manabi`;
@@ -100,7 +108,7 @@ const context = await esbuild.context({
 	plugins: [copyAssets],
 });
 
-if (prod) {
+if (prod || devOnce) {
 	await context.rebuild();
 	process.exit(0);
 } else {

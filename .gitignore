@@ -10,6 +10,7 @@ node_modules
 # Build output — uploaded to GitHub releases, not committed
 main.js
 /build/
+/build-dev/
 # Exception: hot-reload plugin ships with the test vault
 !test/*/.obsidian/plugins/hot-reload/main.js
 
@@ -59,3 +60,7 @@ _archive/
 
 # Obsidian app asars for live tests (scripts/fetch-obsidian-asar.mjs)
 /.obsidian-cache/
+
+# Live test output: mockup screenshots (review only, ADR-15) and dev dumps
+test/live/screenshots/
+test/live/output/

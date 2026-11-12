@@ -22,6 +22,10 @@ export interface LiveConfig {
 	livePerf: boolean;
 	/** `OBSIDIAN_ASAR`: app asar copied into the temp profile so the installer runs that version. */
 	asarPath: string | null;
+	/** `MANABI_LIVE_DEV=1`: the dev-build checks run (syntax-node dump); the plugin defaults to `build-dev/` (`npm run build:dev`). */
+	liveDev: boolean;
+	/** `MANABI_LIVE_SCREENSHOTS=1`: the mockup screenshot run (ADR-15) captures into test/live/screenshots/. */
+	liveScreenshots: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -32,13 +36,16 @@ export function resolveLiveConfig(env: Env, exists: (file: string) => boolean, r
 	const bin = nonEmpty(env["OBSIDIAN_BIN"]) ?? DEFAULT_OBSIDIAN_BIN;
 	const expectVersion = nonEmpty(env["OBSIDIAN_EXPECT_VERSION"]);
 	const asarPath = nonEmpty(env["OBSIDIAN_ASAR"]);
+	const liveDev = env["MANABI_LIVE_DEV"] === "1";
 	return {
 		bin,
 		available: env["MANABI_LIVE"] !== "0" && exists(bin),
 		expectVersion,
 		label: nonEmpty(env["OBSIDIAN_VERSION_LABEL"]) ?? expectVersion ?? (asarPath ? `asar ${path.basename(asarPath)}` : "default"),
-		pluginDir: nonEmpty(env["MANABI_PLUGIN_DIR"]) ?? path.join(repoRoot, "build"),
+		pluginDir: nonEmpty(env["MANABI_PLUGIN_DIR"]) ?? path.join(repoRoot, liveDev ? "build-dev" : "build"),
 		livePerf: env["MANABI_LIVE_PERF"] === "1",
 		asarPath,
+		liveDev,
+		liveScreenshots: env["MANABI_LIVE_SCREENSHOTS"] === "1",
 	};
 }
