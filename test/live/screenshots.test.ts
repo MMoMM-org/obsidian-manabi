@@ -1,0 +1,127 @@
+/**
+ * Live: every mockup screen and state in real Obsidian, for the side-by-side
+ * review with docs/XDD/specs/001-manabi-core/mockups/index.html (SDD ADR-15;
+ * plan T7.3, also the deferred T5.7 manual smoke). Each reachable state of
+ * the mockup registry (`SCREENS`) is set up by its scenario
+ * (test/live/screenScenarios.ts) and captured on desktop (1280 × 800) and the
+ * emulated phone layout (`app.emulateMobile(true)`, 390 × 844), in the light
+ * and the dark theme, as
+ * test/live/screenshots/<screen>-<state>-<desktop|mobile>-<light|dark>.png.
+ * States that cannot be reached without contrived setup are listed as
+ * skipped tests with their reason. The PNGs and manifest.json are for review
+ * only and gitignored.
+ *
+ * Opt-in (about 60 states × 4 captures): `npm run build && MANABI_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.live.config.ts test/live/screenshots.test.ts`
+ */
+
+import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, it } from "vitest";
+import { Driver, emulatePhone } from "./driver";
+import { buildVault, launchObsidian, liveAvailable, liveConfig, liveScreenshots, type LiveSession } from "./harness";
+import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, screenshotName, stateKey, type Device, type Theme } from "./mockups";
+import { SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./screenScenarios";
+
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+const DESKTOP = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false } as const;
+const SETTLE_MS = 400;
+const screens = parseMockupScreens(readFileSync(MOCKUP_HTML, "utf8"));
+
+interface Capture {
+	key: string;
+	device: Device;
+	files: string[];
+	error: string | null;
+}
+
+/** Switches to Obsidian's default light (moonstone) or dark (obsidian) theme; returns the API that did it. */
+async function setTheme(ui: Driver, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	return ui.eval<string>(`(() => {
+		const name = ${dark ? '"obsidian"' : '"moonstone"'};
+		let via = "body classes";
+		if (typeof app.changeTheme === "function") { app.changeTheme(name); via = "app.changeTheme"; }
+		else if (typeof app.setTheme === "function") { app.setTheme(name); via = "app.setTheme"; }
+		document.body.classList.toggle("theme-dark", ${dark});
+		document.body.classList.toggle("theme-light", ${!dark});
+		return via;
+	})()`);
+}
+
+describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (opt-in: MANABI_LIVE_SCREENSHOTS=1; Obsidian ${liveConfig.label})`, () => {
+	let session: LiveSession;
+	let ui: Driver;
+	const captures: Capture[] = [];
+	let themeApi = "";
+
+	beforeAll(async () => {
+		await mkdir(OUT, { recursive: true });
+		session = await launchObsidian(await buildVault(screenshotVaultFiles()));
+		ui = new Driver(session);
+		await ui.cdp.send("Emulation.setDeviceMetricsOverride", DESKTOP);
+		await ui.indexReady();
+	}, 120_000);
+
+	afterAll(async () => {
+		const unreachable = Object.entries(UNREACHABLE).map(([key, reason]) => ({ key, reason }));
+		await writeFile(path.join(OUT, "manifest.json"), `${JSON.stringify({ obsidian: session?.appVersion, themeApi, captures, unreachable }, null, "\t")}\n`);
+		const failed = captures.filter((c) => c.error !== null);
+		console.log(`[live] SCREENSHOTS ${captures.length} states captured into ${OUT}; ${failed.length} with setup errors: ${failed.map((c) => `${c.key}/${c.device}`).join(", ") || "none"}`);
+		await session?.close();
+	});
+
+	for (const device of DEVICES) {
+		describe(device, () => {
+			beforeAll(async () => {
+				if (device === "mobile") {
+					await ui.closeAll();
+					await emulatePhone(ui);
+					await ui.indexReady();
+				}
+			}, 90_000);
+
+			for (const screen of screens) {
+				for (const state of screen.states) {
+					const key = stateKey(screen.id, state.id);
+					const title = `${screen.name} · ${state.label} (${key}; ${state.covers.join(", ")})`;
+					const reason = UNREACHABLE[key];
+					if (reason !== undefined) {
+						it.skip(`${title}: unreachable — ${reason}`, () => undefined);
+						continue;
+					}
+					it(title, async () => {
+						const scenario = SCENARIOS[key];
+						if (scenario === undefined) throw new Error(`No scenario for ${key}`);
+						await ui.closeAll();
+						await ui.mouseAway();
+						let error: unknown = null;
+						let cleanup: (() => Promise<void>) | void = undefined;
+						try {
+							cleanup = await scenario(ui);
+						} catch (e) {
+							error = e;
+						}
+						const files: string[] = [];
+						try {
+							for (const theme of THEMES) {
+								themeApi = await setTheme(ui, theme);
+								await new Promise((r) => setTimeout(r, SETTLE_MS));
+								const name = screenshotName(screen.id, state.id, device, theme);
+								await writeFile(path.join(OUT, name), await ui.cdp.screenshot());
+								files.push(name);
+							}
+						} finally {
+							await setTheme(ui, "light").catch(() => undefined);
+							if (cleanup) await cleanup().catch((e: unknown) => console.warn(`[live] cleanup of ${key} failed:`, e));
+							captures.push({ key, device, files, error: error === null ? null : String(error instanceof Error ? error.message : error) });
+						}
+						// Captured anyway, so the reviewer sees what the failed setup left on screen.
+						if (error !== null) throw error instanceof Error ? error : new Error(String(error));
+					}, 60_000);
+				}
+			}
+		});
+	}
+});

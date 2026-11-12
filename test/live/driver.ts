@@ -211,6 +211,41 @@ export class Driver {
 		await writeFile(this.diskPath(rel), content);
 	}
 
+	/**
+	 * Creates or replaces a note through the vault API (folders created as
+	 * needed); returns the previous text, or null when it was new.
+	 */
+	vaultPut(rel: string, text: string): Promise<string | null> {
+		return this.eval<string | null>(`(async () => {
+			const path = ${lit(rel)};
+			const existing = app.vault.getFileByPath(path);
+			if (existing) { const before = await app.vault.read(existing); await app.vault.modify(existing, ${lit(text)}); return before; }
+			const folder = path.split("/").slice(0, -1).join("/");
+			if (folder !== "" && !app.vault.getFolderByPath(folder)) await app.vault.createFolder(folder);
+			await app.vault.create(path, ${lit(text)});
+			return null;
+		})()`);
+	}
+
+	/** Deletes a note through the vault API; nothing when it does not exist. */
+	async vaultRemove(rel: string): Promise<void> {
+		await this.eval(`(async () => { const f = app.vault.getFileByPath(${lit(rel)}); if (f) await app.vault.delete(f); return true; })()`);
+	}
+
+	/** Puts `text` at `rel` and returns the undo: the previous text back, or the note removed. */
+	async vaultSwap(rel: string, text: string): Promise<() => Promise<void>> {
+		const before = await this.vaultPut(rel, text);
+		return async () => {
+			if (before === null) await this.vaultRemove(rel);
+			else await this.vaultPut(rel, before);
+		};
+	}
+
+	/** Runs `body` with `p` = the Manabi plugin, then saves its settings (as the settings tab does). */
+	async withPlugin(body: string): Promise<void> {
+		await this.eval(`(async () => { const p = app.plugins.plugins.manabi; ${body}; await p.saveSettings(); return true; })()`);
+	}
+
 	/** Waits until `rel` exists on disk and returns its text. */
 	untilDisk(rel: string, timeoutMs = UI_TIMEOUT_MS): Promise<string> {
 		return this.until(() => this.readDisk(rel), (t) => typeof t === "string", `${rel} on disk`, timeoutMs);
