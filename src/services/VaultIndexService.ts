@@ -142,11 +142,20 @@ export class VaultIndexService extends Component implements VaultIndex {
 
 	private onStartSignal(signal: "resolved" | "layout"): void {
 		if (signal === "resolved") this.resolved = true;
-		else this.layoutReady = true;
+		else {
+			this.layoutReady = true;
+			// `resolved` can come before onload (an empty or small vault: live 1.15.0) and not again;
+			// a cache entry for every note means the cache is warm anyway.
+			this.resolved ||= this.cacheIsWarm();
+		}
 		if (this.started || this.cancelled || !this.resolved || !this.layoutReady) return;
 		this.started = true;
 		this.registerUpdates();
 		this.build(this.app.vault.getMarkdownFiles());
+	}
+
+	private cacheIsWarm(): boolean {
+		return this.app.vault.getMarkdownFiles().every((file) => this.app.metadataCache.getFileCache(file) !== null);
 	}
 
 	// ── Build ───────────────────────────────────────────────────────────

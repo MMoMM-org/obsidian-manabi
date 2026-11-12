@@ -86,17 +86,38 @@ describe("VaultIndexService build start", () => {
 		expect(index.state).toBe("ready");
 	});
 
-	it("does not start on layout-ready alone while starting up", async () => {
+	it("does not start on layout-ready alone while a note has no cache yet", async () => {
 		const app = makeApp({ files: kanjiNotes(2), layoutReady: false });
+		app.metadataCache._withhold("Kanji/k001.md");
 		const index = service(app);
 
 		app.workspace._setLayoutReady();
 		await vi.runAllTimersAsync();
 		expect(count(index)).toBe(0);
 
+		app.metadataCache._release("Kanji/k001.md");
 		app.metadataCache._triggerResolved();
 		await built(index);
 		expect(count(index)).toBe(2);
+	});
+
+	it("starts on layout-ready without resolved when every note is cached already (resolved came before load)", async () => {
+		const app = makeApp({ files: kanjiNotes(2), layoutReady: false });
+		const index = service(app);
+
+		app.workspace._setLayoutReady();
+		await built(index);
+		expect(count(index)).toBe(2);
+		expect(index.state).toBe("ready");
+	});
+
+	it("is ready at layout-ready in an empty vault, where Obsidian sends no resolved after load (live 1.15.0)", async () => {
+		const app = makeApp({ files: {}, layoutReady: false });
+		const index = service(app);
+
+		app.workspace._setLayoutReady();
+		await built(index);
+		expect(index.state).toBe("ready");
 	});
 
 	it("starts at once when the layout was already ready at load (plugin enabled later)", async () => {
