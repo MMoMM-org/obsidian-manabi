@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
 import { manabiData } from "../live/fixtures";
-import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, screenshotName, stateKey } from "../live/mockups";
+import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason } from "../live/mockups";
 import { SCENARIOS, TYPE_PICKER_PLACEHOLDER, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
 
 const screens = parseMockupScreens(readFileSync(MOCKUP_HTML, "utf8"));
@@ -59,18 +59,51 @@ describe("screenshotName", () => {
 	});
 });
 
+describe("unreachable keys", () => {
+	it("reads screen:state and screen:state@device", () => {
+		expect(parseUnreachableKey("linker:hover@mobile")).toEqual({ key: "linker:hover", device: "mobile" });
+		expect(parseUnreachableKey("vocab:index")).toEqual({ key: "vocab:index", device: null });
+	});
+
+	it("rejects an unknown device", () => {
+		expect(() => parseUnreachableKey("linker:hover@tablet")).toThrow(/Unknown device "tablet"/);
+	});
+
+	it("prefers the device-scoped reason over the plain one", () => {
+		const table = { "a:b": "everywhere", "a:b@mobile": "phone only" };
+		expect(unreachableReason(table, "a:b", "mobile")).toBe("phone only");
+		expect(unreachableReason(table, "a:b", "desktop")).toBe("everywhere");
+		expect(unreachableReason(table, "c:d", "desktop")).toBeUndefined();
+	});
+});
+
 describe("screenshot coverage", () => {
 	const keys = allStateKeys(screens);
 
 	it("reaches or explains every mockup state, exactly once", () => {
 		const scenario = Object.keys(SCENARIOS);
-		const unreachable = Object.keys(UNREACHABLE);
+		const unreachable = Object.keys(UNREACHABLE).filter((k) => parseUnreachableKey(k).device === null);
 		expect(scenario.filter((k) => unreachable.includes(k)), "both reached and unreachable").toEqual([]);
 		expect([...scenario, ...unreachable].sort()).toEqual([...keys].sort());
 	});
 
+	it("scopes a device-only skip to a state that has a scenario for the other devices", () => {
+		const scoped = Object.keys(UNREACHABLE).map(parseUnreachableKey).filter((k) => k.device !== null);
+		expect(scoped.map((k) => `${k.key}@${k.device ?? ""}`)).toContain("linker:hover@mobile");
+		for (const { key, device } of scoped) {
+			expect(Object.keys(SCENARIOS), key).toContain(key);
+			expect(DEVICES).toContain(device);
+		}
+	});
+
 	it("gives every unreachable state a reason", () => {
 		for (const [key, reason] of Object.entries(UNREACHABLE)) expect(reason.length, key).toBeGreaterThan(20);
+	});
+
+	it("skips linker:hover on the phone only (no hover there)", () => {
+		expect(unreachableReason(UNREACHABLE, "linker:hover", "mobile")).toMatch(/^Phones have no hover/);
+		expect(unreachableReason(UNREACHABLE, "linker:hover", "desktop")).toBeUndefined();
+		expect(unreachableReason(UNREACHABLE, "vocab:index", "mobile")).toBe(UNREACHABLE["vocab:index"]);
 	});
 
 	it("waits for the type picker by the placeholder TypePicker really sets", () => {

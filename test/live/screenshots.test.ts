@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { runScenario } from "./cleanups";
 import { Driver, emulatePhone } from "./driver";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, liveScreenshots, type LiveSession } from "./harness";
-import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, screenshotName, stateKey, type Device, type Theme } from "./mockups";
+import { DEVICES, MOCKUP_HTML, THEMES, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, unreachableReason, type Device, type Theme } from "./mockups";
 import { SCENARIOS, UNREACHABLE, screenshotVaultFiles } from "./screenScenarios";
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -67,7 +67,10 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 	}, 120_000);
 
 	afterAll(async () => {
-		const unreachable = Object.entries(UNREACHABLE).map(([key, reason]) => ({ key, reason }));
+		const unreachable = Object.entries(UNREACHABLE).map(([entry, reason]) => {
+			const { key, device } = parseUnreachableKey(entry);
+			return { key, devices: device === null ? DEVICES : [device], reason };
+		});
 		await writeFile(path.join(OUT, "manifest.json"), `${JSON.stringify({ obsidian: session?.appVersion, themeApi, captures, unreachable }, null, "\t")}\n`);
 		const failed = captures.filter((c) => c.error !== null);
 		console.log(`[live] SCREENSHOTS ${captures.length} states captured into ${OUT}; ${failed.length} with setup or cleanup errors: ${failed.map((c) => `${c.key}/${c.device}`).join(", ") || "none"}`);
@@ -88,7 +91,7 @@ describe.skipIf(!liveAvailable || !liveScreenshots)(`live mockup screenshots (op
 				for (const state of screen.states) {
 					const key = stateKey(screen.id, state.id);
 					const title = `${screen.name} · ${state.label} (${key}; ${state.covers.join(", ")})`;
-					const reason = UNREACHABLE[key];
+					const reason = unreachableReason(UNREACHABLE, key, device);
 					if (reason !== undefined) {
 						it.skip(`${title}: unreachable — ${reason}`, () => undefined);
 						continue;

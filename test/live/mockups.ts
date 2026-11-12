@@ -76,3 +76,20 @@ export function screenshotName(screen: string, state: string, device: Device, th
 	for (const id of [screen, state]) if (!ID.test(id)) throw new Error(`Not a mockup id: ${JSON.stringify(id)}`);
 	return `${screen}-${state}-${device}-${theme}.png`;
 }
+
+/**
+ * A key of the unreachable table: `screen:state` for every device, or
+ * `screen:state@device` for one device only (e.g. no hover on a phone).
+ */
+export function parseUnreachableKey(entry: string): { key: string; device: Device | null } {
+	const at = entry.lastIndexOf("@");
+	if (at < 0) return { key: entry, device: null };
+	const device = entry.slice(at + 1);
+	if (!(DEVICES as readonly string[]).includes(device)) throw new Error(`Unknown device "${device}" in unreachable key ${entry}`);
+	return { key: entry.slice(0, at), device: device as Device };
+}
+
+/** Why `key` is skipped on `device`: its device-scoped entry first, then the plain one; undefined when it is captured. */
+export function unreachableReason(table: Readonly<Record<string, string>>, key: string, device: Device): string | undefined {
+	return table[`${key}@${device}`] ?? table[key];
+}

@@ -456,10 +456,15 @@ export const SCENARIOS: Record<string, Scenario> = {
 	},
 };
 
-/** Mockup states the screenshot run does not reach, with the reason. */
+/**
+ * Mockup states the screenshot run does not reach, with the reason: keyed
+ * `screen:state` (every device) or `screen:state@device` (that device only;
+ * the state keeps its scenario for the others).
+ */
 export const UNREACHABLE: Record<string, string> = {
 	"vocab:index":
 		"The index starts building in onload (the layout is ready) and is done within milliseconds on the screenshot vault; holding it would need patching window.setTimeout or workspace.layoutReady app-wide. Manual capture / mockup-only review.",
 	"chapter:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
 	"panel:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
+	"linker:hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers AC-10.4.",
 };
