@@ -27,7 +27,7 @@
   - side panel open < 100 ms at 20k, lists ≤ 100 rows → `test/perf/sidePanel.test.ts`
   - linker viewport ≤ 4 ms, trie < 20 MB at 100k keys, patch < 5 ms → `test/perf/linker.test.ts`
   - summaries ≤ 400 B → `test/perf/indexStore.test.ts`
-  - live: no main-thread frame > 50 ms on 5k notes → `test/live/perf.smoke.test.ts` (`npm run build && npm run test:live` on the macOS host; skips without Obsidian)
+  - live: no main-thread frame > 50 ms on 5k notes → `test/live/perf.smoke.test.ts` (`npm run build && MANABI_LIVE_PERF=1 npm run test:live` on the macOS host, only on the user's go; a plain `test:live` and any run without Obsidian skip it)
 - Live harness (T7.2): `test/live/harness.ts` (+ `cdp.ts`, `vault.ts`, `config.ts`, `wait.ts`), docs `docs/live-testing.md`. Temp `--user-data-dir` profile whose `obsidian.json` lists only the temp vault (`open: true`, `updateDisabled`); restricted mode lifted via `localStorage["enable-plugin-" + app.appId]` + reload; the user's profile is never touched. The version is the launched bundle's own (fresh profile): `OBSIDIAN_BIN` per bundle, `OBSIDIAN_EXPECT_VERSION=1.13.1` asserts it. Harness logic is unit-tested in `test/live-unit/` (pure project); the unit projects' network guard replaces global `WebSocket`, so the real-socket test is `test/live/cdp.socket.test.ts` (fake DevTools endpoint, runs in `test:live`).
 - `makeVault` tags vocab `manabi/vocab/<type>` (`vocabTag`), so all generated notes classify; the 20k benches assert all 20k are indexed.
 - Runs only on the user's go on a quiet machine (`~/Kouzou/standards/performance-testing.md`). A miss is a warning; a miss repeated on a quiet machine is raised with the user, never made a gate.

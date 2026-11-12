@@ -32,6 +32,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 
 export const liveConfig: LiveConfig = resolveLiveConfig(process.env, existsSync, REPO_ROOT);
 export const liveAvailable: boolean = liveConfig.available;
+/** The live perf smoke also needs `MANABI_LIVE_PERF=1` (perf runs only on the user's explicit go). */
+export const livePerf: boolean = liveConfig.livePerf;
 
 /** Time limits of one launch; generous because a cold Electron start on a busy Mac can take a while. */
 export const TIMEOUTS = {

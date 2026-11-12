@@ -9,6 +9,9 @@
  *
  * Skipped until the live harness of T7.2 exists and can launch Obsidian here.
  * T7.2's `test/live/harness.ts` must export (see `LiveHarness` below):
+ * Opt-in: also needs `MANABI_LIVE_PERF=1` (harness `livePerf`), so a plain
+ * `npm run test:live` never starts a perf run unannounced.
+ * - `livePerf`: true only with `MANABI_LIVE_PERF=1`.
  * - `liveAvailable`: false where no Obsidian binary / CDP is available (CI,
  *   container); live tests skip on it.
  * - `buildVault(files)`: writes a temporary vault with these files (vault-relative
@@ -31,6 +34,7 @@ interface LiveSession {
 
 interface LiveHarness {
 	liveAvailable: boolean;
+	livePerf: boolean;
 	buildVault(files: Record<string, string>): Promise<string>;
 	launchObsidian(vaultPath: string): Promise<LiveSession>;
 }
@@ -59,6 +63,7 @@ const LONG_NOTE_LINES = 2_000;
 const HARNESS_MODULE = "./harness";
 const harness = (await import(/* @vite-ignore */ HARNESS_MODULE).catch(() => null)) as LiveHarness | null;
 const liveAvailable = harness?.liveAvailable === true;
+const livePerf = harness?.livePerf === true;
 
 /** The generated vault plus one long note whose lines are made of the vault's titles, so the linker finds links. */
 function smokeVault(): Record<string, string> {
@@ -142,7 +147,7 @@ const SMOKE_SCRIPT = `(async () => {
 	};
 })()`;
 
-describe.skipIf(!liveAvailable)("live perf smoke on 5k notes", () => {
+describe.skipIf(!liveAvailable || !livePerf)("live perf smoke on 5k notes (opt-in: MANABI_LIVE_PERF=1)", () => {
 	let session: LiveSession;
 
 	beforeAll(async () => {

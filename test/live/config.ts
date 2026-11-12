@@ -18,6 +18,8 @@ export interface LiveConfig {
 	label: string;
 	/** Folder holding the built main.js, manifest.json, styles.css (`MANABI_PLUGIN_DIR`, default `build/`). */
 	pluginDir: string;
+	/** `MANABI_LIVE_PERF=1`: the live perf smoke runs. Off by default — perf runs only on the user's explicit go. */
+	livePerf: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -33,5 +35,6 @@ export function resolveLiveConfig(env: Env, exists: (file: string) => boolean, r
 		expectVersion,
 		label: nonEmpty(env["OBSIDIAN_VERSION_LABEL"]) ?? expectVersion ?? "default",
 		pluginDir: nonEmpty(env["MANABI_PLUGIN_DIR"]) ?? path.join(repoRoot, "build"),
+		livePerf: env["MANABI_LIVE_PERF"] === "1",
 	};
 }

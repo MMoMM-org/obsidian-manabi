@@ -14,7 +14,7 @@ const everythingExists = () => true;
 describe("resolveLiveConfig", () => {
 	it("defaults to the macOS app and the production build", () => {
 		const config = resolveLiveConfig({}, everythingExists, "/repo");
-		expect(config).toMatchObject({ bin: DEFAULT_OBSIDIAN_BIN, available: true, pluginDir: "/repo/build", expectVersion: null, label: "default" });
+		expect(config).toMatchObject({ bin: DEFAULT_OBSIDIAN_BIN, available: true, pluginDir: "/repo/build", expectVersion: null, label: "default", livePerf: false });
 		expect(DEFAULT_OBSIDIAN_BIN).toBe("/Applications/Obsidian.app/Contents/MacOS/Obsidian");
 	});
 
@@ -42,6 +42,13 @@ describe("resolveLiveConfig", () => {
 	it("can be switched off with MANABI_LIVE=0 and pointed at another plugin build", () => {
 		expect(resolveLiveConfig({ MANABI_LIVE: "0" }, everythingExists, "/repo").available).toBe(false);
 		expect(resolveLiveConfig({ MANABI_PLUGIN_DIR: "/elsewhere" }, everythingExists, "/repo").pluginDir).toBe("/elsewhere");
+	});
+
+	it("enables the live perf smoke only with MANABI_LIVE_PERF=1", () => {
+		expect(resolveLiveConfig({ MANABI_LIVE_PERF: "1" }, everythingExists, "/repo").livePerf).toBe(true);
+		for (const value of ["", "0", "true", undefined]) {
+			expect(resolveLiveConfig({ MANABI_LIVE_PERF: value }, everythingExists, "/repo").livePerf).toBe(false);
+		}
 	});
 });
 

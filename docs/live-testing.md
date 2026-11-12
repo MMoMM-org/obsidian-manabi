@@ -23,8 +23,14 @@ What the run includes:
 | File | What it checks |
 |------|----------------|
 | `test/live/harness.selftest.test.ts` | The vault opens with Manabi loaded. A Manabi command runs via `app.commands.executeCommandById`, and the result is read from disk. Cleanup is checked. |
-| `test/live/perf.smoke.test.ts` | Long frames on a 5k-note vault. This is an indicator, not a gate, and it takes minutes. Run it only on a quiet machine. |
+| `test/live/perf.smoke.test.ts` | Long frames on a 5k-note vault. This is an indicator, not a gate, and it takes minutes. It is skipped unless `MANABI_LIVE_PERF=1` is set (see below). |
 | `test/live/cdp.socket.test.ts` | The CDP client over a real WebSocket, against a fake endpoint. |
+
+The perf smoke never runs as part of a plain `npm run test:live`. Perf runs need the user's explicit go and a quiet machine. To run it on purpose:
+
+```bash
+npm run build && MANABI_LIVE_PERF=1 npm run test:live
+```
 
 To run only the self-test:
 
@@ -41,6 +47,7 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 | `OBSIDIAN_VERSION_LABEL` | the expected version, else `default` | A label shown in test names and logs. |
 | `MANABI_PLUGIN_DIR` | `build/` | The folder the plugin files are copied from. |
 | `MANABI_LIVE` | unset | Set to `0` to skip live tests even when Obsidian is installed. |
+| `MANABI_LIVE_PERF` | unset | Set to `1` to also run the 5k-note perf smoke. Any other value skips it. |
 
 ## Running on 1.13.1 and the latest version
 
@@ -78,6 +85,7 @@ Each launch works only on temporary files. Your real Obsidian profile and vaults
 ## Harness API (`test/live/harness.ts`)
 
 - `liveAvailable`: `false` when the binary is missing or `MANABI_LIVE=0`. Live suites use `describe.skipIf(!liveAvailable)`.
+- `livePerf`: `true` only with `MANABI_LIVE_PERF=1`. Perf suites skip unless both `liveAvailable` and `livePerf` are true.
 - `liveConfig`: the resolved settings (`bin`, `expectVersion`, `label`, `pluginDir`).
 - `buildVault(files: Record<string, string>): Promise<string>`: vault-relative paths mapped to content. Returns the real path of the temp vault.
 - `launchObsidian(vaultPath): Promise<LiveSession>`: resolves once the workspace layout is ready, community plugins are on and Manabi is loaded.
