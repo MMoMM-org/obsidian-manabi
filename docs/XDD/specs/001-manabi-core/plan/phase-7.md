@@ -20,7 +20,7 @@ phase: 7
 
 **Key Decisions**:
 - ADR-14: live tests drive real Obsidian over CDP; manual records for device-only ACs; traceability strict at release.
-- ADR-10: verify on Obsidian 1.13.4 and the latest release.
+- ADR-10: verify on Obsidian 1.15.0 and the latest release.
 
 **Dependencies**:
 - Phases 5 and 6.
@@ -40,11 +40,11 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   4. Validate: mock integration tests (`_runCleanup`, listener counts)
   5. Success: no writes without user action `[ref: PRD/AC-1.7]`; first-run behaviour wired `[ref: PRD/AC-1.1]` `[ref: PRD/AC-1.2]`; home offers "Initialize vault" until set up `[ref: PRD/AC-14.3]`
 
-- [ ] **T7.2 Live test harness** `[activity: test-strategy]`
+- [x] **T7.2 Live test harness** `[activity: test-strategy]`
 
   1. Prime: `[ref: SDD/ADR-14]`; `vitest.live.config.ts`; `[ref: research.md/§6.3 Live test list]`
   2. Test: harness self-test launches Obsidian with `--remote-debugging-port` on a temp vault built from fixtures, installs the built plugin, runs `app.commands.executeCommandById` via CDP and reads results from disk
-  3. Implement: `test/live/harness.ts`, fixture vault builder, `docs/live-testing.md` (how to run locally on 1.13.4 and latest)
+  3. Implement: `test/live/harness.ts`, fixture vault builder, `docs/live-testing.md` (how to run locally on 1.15.0 and latest)
   4. Validate: `npm run test:live` runs the self-test locally
   5. Success: real-Obsidian checks are automatable `[ref: SDD/ADR-14]`
 
@@ -53,8 +53,8 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   1. Prime: `[ref: research.md/§6.3 Live test list]`; `[ref: PRD/Feature 2, 10, 17, 18]`
   2. Test: fresh vault shows the setup dialog once with no writes; init + idempotent re-run; vocab with kanji created through the real form (frontmatter, tags, `linker-include`, kanji companion); form tab survives opening other notes; edit conflict via external write; linker decorations in Live Preview and Reading view, not in code/links/properties/cursor line, hover preview and click open; folder rename with link update; view refresh after another note changes; NFD folder on disk found; settings search finds Manabi settings; `emulateMobile(true)` form layout; IME via CDP `Input.imeSetComposition` + Enter does not submit
   3. Implement: `test/live/*.test.ts`; `test/live/screenshots.test.ts` captures every mockup screen/state in real Obsidian (desktop + `emulateMobile`, light + dark) into `test/live/screenshots/` for a side-by-side review with `mockups/index.html` (ADR-15)
-  4. Validate: live suite green on Obsidian 1.13.4 and latest
-  5. Success: screenshots match the approved mockups (user review) `[ref: SDD/ADR-15]`; also fulfils the deferred T5.7 manual smoke (every mockup screen and state of v4.2, desktop + `emulateMobile`, light + dark) and the deferred T6.4/T6.5 live checks (run the dev syntax-node command on a note with frontmatter, code, links, math, comments, tags, embeds on 1.13.4 and latest; record verified names in `docs/ai/memory/tools.md` and `EXCLUDED_NODE_PATTERNS`; hover/click in Live Preview and Reading view, native vs fallback events); differences are fixed or the mockup is updated and re-approved; `[ref: PRD/AC-2.2]` `[ref: PRD/AC-10.1]` `[ref: PRD/AC-10.4]` `[ref: PRD/AC-17.5]`; secondary coverage for `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]`
+  4. Validate: live suite green on Obsidian 1.15.0 (minimum = latest at release time; decision 2026-11-12)
+  5. Success: screenshots match the approved mockups (user review) `[ref: SDD/ADR-15]`; also fulfils the deferred T5.7 manual smoke (every mockup screen and state of v4.2, desktop + `emulateMobile`, light + dark) and the deferred T6.4/T6.5 live checks (run the dev syntax-node command on a note with frontmatter, code, links, math, comments, tags, embeds on 1.15.0 and latest; record verified names in `docs/ai/memory/tools.md` and `EXCLUDED_NODE_PATTERNS`; hover/click in Live Preview and Reading view, native vs fallback events); differences are fixed or the mockup is updated and re-approved; `[ref: PRD/AC-2.2]` `[ref: PRD/AC-10.1]` `[ref: PRD/AC-10.4]` `[ref: PRD/AC-17.5]`; secondary coverage for `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]`
 
 - [ ] **T7.4 Performance benchmark** `[activity: optimize-performance]` `[parallel: true]`
 
