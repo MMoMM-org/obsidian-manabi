@@ -1,0 +1,70 @@
+/**
+ * Live harness configuration from the environment (SDD ADR-14, plan T7.2):
+ * which Obsidian binary runs, which version it must report, and when live
+ * tests skip.
+ */
+
+import { describe, expect, it } from "vitest";
+import { DEFAULT_OBSIDIAN_BIN, resolveLiveConfig } from "../live/config";
+import { waitFor } from "../live/wait";
+
+const nothingExists = () => false;
+const everythingExists = () => true;
+
+describe("resolveLiveConfig", () => {
+	it("defaults to the macOS app and the production build", () => {
+		const config = resolveLiveConfig({}, everythingExists, "/repo");
+		expect(config).toMatchObject({ bin: DEFAULT_OBSIDIAN_BIN, available: true, pluginDir: "/repo/build", expectVersion: null, label: "default" });
+		expect(DEFAULT_OBSIDIAN_BIN).toBe("/Applications/Obsidian.app/Contents/MacOS/Obsidian");
+	});
+
+	it("is unavailable when the binary does not exist (container, CI)", () => {
+		expect(resolveLiveConfig({}, nothingExists, "/repo").available).toBe(false);
+	});
+
+	it("takes the binary, expected version and label from the environment", () => {
+		const seen: string[] = [];
+		const config = resolveLiveConfig(
+			{ OBSIDIAN_BIN: "/Apps/Obsidian-1.13.1.app/Contents/MacOS/Obsidian", OBSIDIAN_EXPECT_VERSION: "1.13.1" },
+			(p) => (seen.push(p), true),
+			"/repo",
+		);
+		expect(config).toMatchObject({ bin: "/Apps/Obsidian-1.13.1.app/Contents/MacOS/Obsidian", expectVersion: "1.13.1", label: "1.13.1", available: true });
+		expect(seen).toEqual(["/Apps/Obsidian-1.13.1.app/Contents/MacOS/Obsidian"]);
+		expect(resolveLiveConfig({ OBSIDIAN_VERSION_LABEL: "latest" }, everythingExists, "/repo").label).toBe("latest");
+	});
+
+	it("treats empty variables as unset", () => {
+		const config = resolveLiveConfig({ OBSIDIAN_BIN: "", OBSIDIAN_EXPECT_VERSION: "" }, everythingExists, "/repo");
+		expect(config).toMatchObject({ bin: DEFAULT_OBSIDIAN_BIN, expectVersion: null });
+	});
+
+	it("can be switched off with MANABI_LIVE=0 and pointed at another plugin build", () => {
+		expect(resolveLiveConfig({ MANABI_LIVE: "0" }, everythingExists, "/repo").available).toBe(false);
+		expect(resolveLiveConfig({ MANABI_PLUGIN_DIR: "/elsewhere" }, everythingExists, "/repo").pluginDir).toBe("/elsewhere");
+	});
+});
+
+describe("waitFor", () => {
+	it("resolves the first truthy probe result", async () => {
+		let calls = 0;
+		await expect(waitFor(async () => (++calls >= 3 ? "ready" : null), { timeoutMs: 1000, intervalMs: 1, what: "x" })).resolves.toBe("ready");
+		expect(calls).toBe(3);
+	});
+
+	it("times out naming what it waited for", async () => {
+		await expect(waitFor(async () => false, { timeoutMs: 20, intervalMs: 5, what: "workspace layout" })).rejects.toThrow(
+			/Timed out after 20 ms waiting for workspace layout/,
+		);
+	});
+
+	it("stops at once when the probe throws", async () => {
+		let calls = 0;
+		const probe = async () => {
+			calls++;
+			throw new Error("Obsidian exited with code 1");
+		};
+		await expect(waitFor(probe, { timeoutMs: 1000, intervalMs: 1, what: "x" })).rejects.toThrow(/exited with code 1/);
+		expect(calls).toBe(1);
+	});
+});
