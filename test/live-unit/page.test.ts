@@ -28,6 +28,11 @@ import {
 	setLabeledCheckSnippet,
 	typeInModalSnippet,
 	workspaceStateSnippet,
+	SETTINGS_OPEN,
+	SETTINGS_ROOT,
+	closeSettingsSnippet,
+	settingsProbeSnippet,
+	modKeydownSnippet,
 	type WorkspaceState,
 	type ClickResult,
 	type FormState,
@@ -352,6 +357,7 @@ describe("input event log", () => {
 		await Promise.resolve();
 		expect(run<InputEventSeen[]>(inputEventsSnippet())).toEqual([
 			{ type: "compositionstart", detail: "" },
+			{ type: "document-keydown", detail: "Enter meta=true ctrl=false target=input" },
 			{ type: "keydown", detail: "Enter composing=false keyCode=0 meta=true ctrl=false prevented=true" },
 			{ type: "compositionend", detail: "食べる" },
 		]);
@@ -361,5 +367,67 @@ describe("input event log", () => {
 		delete (window as { __mnbInputLog?: unknown }).__mnbInputLog;
 		expect(run<boolean>(recordInputEventsSnippet("type"))).toBe(false);
 		expect(run<InputEventSeen[]>(inputEventsSnippet())).toEqual([]);
+	});
+});
+
+describe("settings detection", () => {
+	it("finds the settings by the settings object's container, a .mod-settings modal or the vertical tab layout", () => {
+		g.app = { workspace: {} };
+		expect(run<boolean>(SETTINGS_OPEN)).toBe(false);
+
+		const container = html(`<div class="modal-container"><div class="modal mod-settings"><div class="vertical-tab-content"></div></div></div>`);
+		expect(run<Element | null>(SETTINGS_ROOT)).toBe(container.querySelector(".modal-container"));
+		container.remove();
+
+		const tabs = html(`<div class="workspace-leaf"><div class="vertical-tab-content-container"></div></div>`);
+		expect(run<Element | null>(SETTINGS_ROOT)).toBe(tabs.querySelector(".workspace-leaf"));
+		tabs.remove();
+
+		const own = document.createElement("section");
+		document.body.append(own);
+		g.app = { workspace: {}, setting: { containerEl: own } };
+		expect(run<Element | null>(SETTINGS_ROOT)).toBe(own);
+		expect(run<boolean>(SETTINGS_OPEN)).toBe(true);
+	});
+
+	it("looks into popout windows' documents", () => {
+		const popout = document.implementation.createHTMLDocument("popout");
+		popout.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		g.app = { workspace: { floatingSplit: { children: [{ doc: popout }] } } };
+		expect(run<Element | null>(SETTINGS_ROOT)).toBe(popout.querySelector(".modal-container"));
+	});
+
+	it("closes open settings only", () => {
+		const closed: string[] = [];
+		g.app = { workspace: {}, setting: { close: () => closed.push("close") } };
+		expect(run<boolean>(closeSettingsSnippet())).toBe(false);
+		html(`<div class="modal-container"><div class="modal mod-settings"></div></div>`);
+		expect(run<boolean>(closeSettingsSnippet())).toBe(true);
+		expect(closed).toEqual(["close"]);
+	});
+
+	it("probes the settings object and the document for a failure message", () => {
+		const settings = document.createElement("div");
+		settings.className = "modal-container";
+		g.app = { workspace: {}, setting: { containerEl: settings, isOpen: false, activeTab: "about" } };
+		const probe = run<Record<string, unknown>>(settingsProbeSnippet());
+		expect(probe).toMatchObject({ exists: true, flags: { isOpen: false, activeTab: "about" }, containerEl: { tag: "DIV", connected: false, mainDocument: true }, root: null });
+		expect(probe["keys"]).toEqual(["containerEl", "isOpen", "activeTab"]);
+		expect(Array.isArray(probe["bodyChildren"])).toBe(true);
+	});
+});
+
+describe("modKeydownSnippet", () => {
+	it("dispatches Cmd or Ctrl + key on the focused element and reports whether a handler took it", () => {
+		const input = formRoot.querySelector<HTMLInputElement>('[data-field="title"] input');
+		const seen: string[] = [];
+		input?.addEventListener("keydown", (e) => {
+			seen.push(`${e.key} meta=${e.metaKey} ctrl=${e.ctrlKey}`);
+			if (e.metaKey) e.preventDefault();
+		});
+		input?.focus();
+		expect(run<boolean>(modKeydownSnippet("Enter", true))).toBe(true);
+		expect(run<boolean>(modKeydownSnippet("Enter", false))).toBe(false);
+		expect(seen).toEqual(["Enter meta=true ctrl=false", "Enter meta=false ctrl=true"]);
 	});
 });

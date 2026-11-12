@@ -50,6 +50,10 @@ export interface KeyPress {
 	modifiers?: number;
 }
 
+const MODIFIER_ALT = 1;
+const MODIFIER_CTRL = 2;
+const MODIFIER_META = 4;
+
 /** Long enough for the 5k-note perf smoke's single evaluate (its test timeout is 180 s). */
 export const DEFAULT_CALL_TIMEOUT_MS = 170_000;
 
@@ -113,10 +117,17 @@ export class CdpClient {
 		return this.send("Input.insertText", { text });
 	}
 
+	/**
+	 * keyDown + keyUp. With Ctrl, Meta or Alt held it is a shortcut: sent as
+	 * `rawKeyDown` without text, as Chromium's own shortcut events are, so no
+	 * character is inserted and the page gets a plain keydown.
+	 */
 	async pressKey(key: KeyPress): Promise<void> {
 		const base = { key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode };
 		const modifiers = key.modifiers ?? 0;
-		await this.send("Input.dispatchKeyEvent", { type: "keyDown", ...base, ...(key.text === undefined ? {} : { text: key.text }), modifiers });
+		const shortcut = (modifiers & (MODIFIER_ALT | MODIFIER_CTRL | MODIFIER_META)) !== 0;
+		const down = shortcut ? { type: "rawKeyDown" } : { type: "keyDown", ...(key.text === undefined ? {} : { text: key.text }) };
+		await this.send("Input.dispatchKeyEvent", { ...down, ...base, modifiers });
 		await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...base, modifiers });
 	}
 

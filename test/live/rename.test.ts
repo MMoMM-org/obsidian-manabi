@@ -8,7 +8,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { listVault } from "./disk";
 import { Driver } from "./driver";
 import { DATA_JSON, dataFile, vocabNote } from "./fixtures";
@@ -33,6 +33,10 @@ describe.skipIf(!liveAvailable)(`live folder rename with link update (Obsidian $
 		ui = new Driver(session);
 		await ui.indexReady();
 	}, 120_000);
+
+	afterEach(async () => {
+		await ui?.closeAll();
+	});
 
 	afterAll(async () => {
 		await session?.close();

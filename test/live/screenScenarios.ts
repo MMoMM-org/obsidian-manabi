@@ -16,7 +16,7 @@ import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
 import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
-import { lit } from "./page";
+import { SETTINGS_ROOT, lit } from "./page";
 
 /** Brings Obsidian into one mockup state; every change it makes registers its undo with `ui.onCleanup` right away. */
 export type Scenario = (ui: Driver) => Promise<void>;
@@ -86,7 +86,7 @@ async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
 	if (rowName === undefined) return;
 	await ui.eval(`(() => {
 		const re = new RegExp(${lit(rowName.source)}, ${lit(rowName.flags)});
-		const row = [...app.setting.containerEl.querySelectorAll(".setting-item")].find((r) => re.test(r.querySelector(".setting-item-name")?.textContent ?? ""));
+		const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => re.test(r.querySelector(".setting-item-name")?.textContent ?? ""));
 		row?.scrollIntoView({ block: "center" });
 		return !!row;
 	})()`);
@@ -377,7 +377,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:templates": async (ui) => {
 		await settingsAt(ui, /^Templates$/);
-		await ui.eval(`(() => { const row = [...app.setting.containerEl.querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
+		await ui.eval(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
 		await new Promise((r) => setTimeout(r, 800));
 	},
 

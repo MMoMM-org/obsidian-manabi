@@ -14,6 +14,29 @@ export function lit(value: unknown): string {
 	return JSON.stringify(value) ?? "undefined";
 }
 
+/**
+ * The root element of Obsidian's settings while they are open, else null, as
+ * a self-contained expression. Tried in order: the settings object's own
+ * elements (in whatever document they live: the main window or a popout),
+ * then a `.mod-settings` modal or the vertical tab layout in the main window
+ * and every popout window.
+ */
+export const SETTINGS_ROOT = `(() => {
+	const s = typeof app !== "undefined" ? app.setting : null;
+	for (const el of [s && s.containerEl, s && s.modalEl, s && s.contentEl]) if (el && el.isConnected && el.querySelector) return el.closest(".modal-container") || el;
+	const docs = [document];
+	const floating = typeof app !== "undefined" && app.workspace && app.workspace.floatingSplit ? app.workspace.floatingSplit.children || [] : [];
+	for (const w of floating) { const d = w.doc || (w.win && w.win.document); if (d && !docs.includes(d)) docs.push(d); }
+	for (const d of docs) {
+		const hit = d.querySelector(".modal.mod-settings") || d.querySelector(".vertical-tab-content-container") || d.querySelector(".vertical-tab-content");
+		if (hit) return hit.closest(".modal-container, .workspace-leaf, body") || hit;
+	}
+	return null;
+})()`;
+
+/** True while Obsidian's settings are open (see {@link SETTINGS_ROOT}). */
+export const SETTINGS_OPEN = `(${SETTINGS_ROOT} !== null)`;
+
 /** Shared helpers every snippet starts with. */
 const PRELUDE = String.raw`
 	const __text = (el) => (el ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
@@ -29,6 +52,7 @@ const PRELUDE = String.raw`
 	};
 	const __formRoot = () => { const leaf = __formLeaf(); return leaf && leaf.view && leaf.view.contentEl ? leaf.view.contentEl : null; };
 	const __row = (root, id) => (root ? [...root.querySelectorAll(".mnb-row[data-field]")].find((r) => r.getAttribute("data-field") === id) || null : null);
+	const __settingsRoot = () => ${SETTINGS_ROOT};
 	const __topModal = () => { const all = [...document.querySelectorAll(".modal-container .modal")]; return all[all.length - 1] || null; };
 	const __buttons = (scope) => [...scope.querySelectorAll("button, .mod-cta, [role=button]")].filter(__visible);
 	const __fieldValue = (row) => {
@@ -353,6 +377,41 @@ export function captureDebugSnippet(prefix: string, run: string): string {
 
 // ── Settings ──────────────────────────────────────────────────────────
 
+/** Closes Obsidian's settings if they are open; true when a close was called. */
+export function closeSettingsSnippet(): string {
+	return sync(`if (!app.setting || typeof app.setting.close !== "function" || __settingsRoot() === null) return false;
+	app.setting.close();
+	return true;`);
+}
+
+/**
+ * Everything that tells where Obsidian put its settings window (for a failed
+ * open): the settings object's keys and flags, its elements, the main
+ * window's body children, elements with "setting" in their class, popouts.
+ */
+export function settingsProbeSnippet(): string {
+	return sync(`const s = app.setting;
+	const info = (el) => (el ? { tag: el.tagName, cls: String(el.className), connected: el.isConnected, mainDocument: el.ownerDocument === document, parent: el.parentElement ? el.parentElement.tagName + "." + String(el.parentElement.className) : null } : null);
+	const name = (el) => el.tagName.toLowerCase() + (String(el.className) ? "." + String(el.className).trim().split(/\s+/).join(".") : "");
+	let remoteWindows = null;
+	try { const remote = typeof window.require === "function" ? window.require("@electron/remote") : null; remoteWindows = remote ? remote.BrowserWindow.getAllWindows().map((w) => w.getTitle()) : null; } catch (e) { remoteWindows = "unavailable: " + e.message; }
+	return {
+		exists: !!s,
+		keys: s ? Object.keys(s).slice(0, 60) : [],
+		methods: s ? Object.getOwnPropertyNames(Object.getPrototypeOf(s)).slice(0, 60) : [],
+		flags: s ? Object.fromEntries(Object.entries(s).filter(([, v]) => ["boolean", "string", "number"].includes(typeof v))) : {},
+		containerEl: info(s && s.containerEl),
+		modalEl: info(s && s.modalEl),
+		contentEl: info(s && s.contentEl),
+		root: (() => { const r = __settingsRoot(); return r ? name(r) : null; })(),
+		bodyChildren: [...document.body.children].map(name),
+		settingClassed: [...document.querySelectorAll('[class*="setting"]')].slice(0, 20).map(name),
+		verticalTabContent: !!document.querySelector(".vertical-tab-content"),
+		popouts: app.workspace.floatingSplit ? (app.workspace.floatingSplit.children || []).length : null,
+		remoteWindows,
+	};`);
+}
+
 /** Opens Obsidian's settings, at Manabi's tab or at the first tab. */
 export function openSettingsSnippet(tab: "manabi" | "first"): string {
 	return sync(`app.setting.open();
@@ -365,7 +424,7 @@ export function openSettingsSnippet(tab: "manabi" | "first"): string {
  * or clickable icon, else the row itself (rows with a dialog action).
  */
 export function clickSettingRowSnippet(name: string): string {
-	return sync(`const scope = (app.setting && app.setting.containerEl && app.setting.containerEl.isConnected) ? app.setting.containerEl : document;
+	return sync(`const scope = __settingsRoot() || document;
 	const rows = [...scope.querySelectorAll(".setting-item")].filter(__visible);
 	const row = rows.find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});
 	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean) };
@@ -374,9 +433,9 @@ export function clickSettingRowSnippet(name: string): string {
 	return { clicked: true, labels: [target === row ? "(row)" : __label(target)] };`);
 }
 
-/** Types `text` into the first visible input matching `selector` in the top modal (input event, as typing does). */
-export function typeInModalSnippet(selector: string, text: string): string {
-	return sync(`const modal = __topModal();
+/** Types `text` into the first visible input matching `selector` in the top modal, or in the settings (input event, as typing does). */
+export function typeInModalSnippet(selector: string, text: string, scope: "modal" | "settings" = "modal"): string {
+	return sync(`const modal = ${scope === "settings" ? "__settingsRoot()" : "__topModal()"};
 	const input = modal ? [...modal.querySelectorAll(${lit(selector)})].filter(__visible)[0] : null;
 	if (!input) return false;
 	input.focus();
@@ -411,7 +470,7 @@ export function workspaceStateSnippet(): string {
 	return {
 		layoutReady: ws.layoutReady === true,
 		modals: [...document.querySelectorAll(".modal-container")].map((c) => { const m = c.querySelector(".modal"); return { container: String(c.className), modal: m ? String(m.className) : "", title: __text(m && m.querySelector(".modal-title")) }; }),
-		settingsOpen: !!(app.setting && app.setting.containerEl && app.setting.containerEl.isConnected),
+		settingsOpen: __settingsRoot() !== null,
 		active: leafInfo(ws.activeLeaf),
 		leaves,
 		notices: [...document.querySelectorAll(".notice")].map(__text),
@@ -420,8 +479,6 @@ export function workspaceStateSnippet(): string {
 	};`);
 }
 
-/** True once Obsidian's settings dialog is open (its container is in the document). */
-export const SETTINGS_OPEN = `!!(app.setting && app.setting.containerEl && app.setting.containerEl.isConnected)`;
 
 // ── Input event log ───────────────────────────────────────────────────
 
@@ -441,6 +498,14 @@ export function recordInputEventsSnippet(fieldId: string): string {
 	if (!input) return false;
 	const log = [];
 	window.__mnbInputLog = log;
+	// Every keydown that reaches the page at all, wherever it is targeted (a shortcut swallowed before it shows up as missing here).
+	if (!window.__mnbDocKeys) {
+		window.__mnbDocKeys = true;
+		document.addEventListener("keydown", (e) => {
+			const detail = e.key + " meta=" + e.metaKey + " ctrl=" + e.ctrlKey + " target=" + (e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "?");
+			queueMicrotask(() => { if (window.__mnbInputLog) window.__mnbInputLog.push({ type: "document-keydown", detail }); });
+		}, true);
+	}
 	for (const type of ["compositionstart", "compositionupdate", "compositionend", "keydown", "input"]) {
 		input.addEventListener(type, (e) => {
 			const detail = type === "keydown" ? e.key + " composing=" + e.isComposing + " keyCode=" + e.keyCode + " meta=" + e.metaKey + " ctrl=" + e.ctrlKey : String(e.data ?? "");
@@ -448,6 +513,19 @@ export function recordInputEventsSnippet(fieldId: string): string {
 		}, true);
 	}
 	return true;`);
+}
+
+/**
+ * Dispatches a keydown for `key` with Cmd (macOS) or Ctrl held on the
+ * focused element, as the browser does for a shortcut, for when CDP cannot
+ * deliver it (macOS keeps Cmd shortcuts for the app menu). Returns whether
+ * the event was cancelled (a handler acted on it).
+ */
+export function modKeydownSnippet(key: string, mac: boolean): string {
+	return sync(`const target = document.activeElement || document.body;
+	const event = new KeyboardEvent("keydown", { key: ${lit(key)}, code: ${lit(key)}, metaKey: ${lit(mac)}, ctrlKey: ${lit(!mac)}, bubbles: true, cancelable: true });
+	target.dispatchEvent(event);
+	return event.defaultPrevented;`);
 }
 
 /** The events recorded since {@link recordInputEventsSnippet}. */

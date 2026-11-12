@@ -176,6 +176,21 @@ describe("CdpClient", () => {
 			["Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 0 }],
 		]);
 	});
+
+	it("pressKey() sends a shortcut (Ctrl, Meta or Alt held) as rawKeyDown without text, so no character is typed", async () => {
+		const fake = fakeTransport(() => ({ result: {} }));
+		const cdp = new CdpClient(fake.transport);
+
+		await cdp.pressKey({ key: "Enter", code: "Enter", keyCode: 13, text: "\r", modifiers: 4 });
+		await cdp.pressKey({ key: "Enter", code: "Enter", keyCode: 13, text: "\r", modifiers: 8 });
+
+		expect(fake.sent.map((m) => [m.method, m.params])).toEqual([
+			["Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 4 }],
+			["Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 4 }],
+			["Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", modifiers: 8 }],
+			["Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 8 }],
+		]);
+	});
 });
 
 const target = (over: Partial<CdpTarget>): CdpTarget => ({

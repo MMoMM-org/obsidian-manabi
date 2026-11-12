@@ -7,6 +7,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { listTargets } from "./cdp";
 import { CleanupStack, type Cleanup } from "./cleanups";
 import type { LiveSession } from "./harness";
 import {
@@ -25,6 +26,9 @@ import {
 	type Scope,
 	type SetFieldResult,
 	SETTINGS_OPEN,
+	SETTINGS_ROOT,
+	closeSettingsSnippet,
+	settingsProbeSnippet,
 	workspaceStateSnippet,
 	type WorkspaceState,
 } from "./page";
@@ -136,8 +140,19 @@ export class Driver {
 	/** Opens Obsidian's settings (at Manabi's tab or the first one) and waits until the dialog is in the document. */
 	async openSettings(tab: "manabi" | "first"): Promise<void> {
 		await this.eval(openSettingsSnippet(tab));
-		await this.untilTrue(SETTINGS_OPEN, "the settings dialog");
-		if (tab === "manabi") await this.untilTrue(`app.setting.containerEl.querySelector(".setting-item") !== null`, "Manabi's settings rows");
+		try {
+			await this.untilTrue(SETTINGS_OPEN, "the settings dialog");
+			if (tab === "manabi") await this.untilTrue(`(${SETTINGS_ROOT})?.querySelector(".setting-item") != null`, "Manabi's settings rows");
+		} catch (e) {
+			const probe = await this.eval<unknown>(settingsProbeSnippet(), 5_000).catch((x: unknown) => `probe failed: ${String(x)}`);
+			const targets = await listTargets(this.session.port).catch(() => []);
+			throw new Error(`${e instanceof Error ? e.message : String(e)}\nSettings probe: ${show(probe)}\nCDP targets: ${show(targets.map((t) => ({ type: t.type, title: t.title, url: t.url })))}`);
+		}
+	}
+
+	/** Closes Obsidian's settings if they are open (also after a failed test, so they never stay open). */
+	async closeSettings(): Promise<void> {
+		await this.eval(closeSettingsSnippet(), 5_000).catch(() => undefined);
 	}
 
 	// ── Modals, notices, forms ─────────────────────────────────────────
@@ -194,6 +209,7 @@ export class Driver {
 			document.querySelectorAll(".notice").forEach((n) => n.remove());
 			return true;
 		})()`);
+		await this.closeSettings();
 		for (let i = 0; i < 3 && (await this.modals()).length > 0; i++) await this.cdp.pressKey(ESCAPE);
 	}
 
@@ -324,9 +340,11 @@ export async function emulatePhone(ui: Driver): Promise<void> {
 	await ui.cdp.send("Emulation.setDeviceMetricsOverride", PHONE);
 	// Deferred, so the evaluation returns before the window reloads.
 	await ui.eval(`(() => { setTimeout(() => app.emulateMobile(true), 50); return true; })()`, 5_000).catch(() => undefined);
+	// After the reload: the mobile body class, the layout and Manabi with its index (app.isMobile is not a public flag).
 	await ui.untilTrue(
-		`typeof app !== "undefined" && app.isMobile === true && app.workspace.layoutReady && app.plugins.plugins.manabi?.services != null && document.body.classList.contains("is-mobile")`,
-		"the mobile layout with Manabi loaded",
+		`typeof app !== "undefined" && document.body.classList.contains("is-mobile") && app.workspace.layoutReady && app.plugins.plugins.manabi?.services?.index?.state === "ready"`,
+		"the mobile layout with Manabi loaded and indexed",
 		45_000,
 	);
+	console.log(`[live] after emulateMobile: ${show(await ui.diagnose())}`);
 }

@@ -9,10 +9,10 @@
 import { stringify } from "yaml";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { listVault, parseNote, tagsOf } from "./disk";
-import { Driver, ENTER, MOD } from "./driver";
+import { Driver, ENTER, MOD, MODIFIER } from "./driver";
 import { LIVE_FOLDERS, dataFile, note } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
-import { endCompositionSnippet, inputEventsSnippet, recordInputEventsSnippet, type InputEventSeen } from "./page";
+import { endCompositionSnippet, inputEventsSnippet, modKeydownSnippet, recordInputEventsSnippet, type InputEventSeen } from "./page";
 
 const OTHER = "Notes/Other.md";
 const WORD = "食べる";
@@ -137,11 +137,27 @@ describe.skipIf(!liveAvailable)(`live forms (Obsidian ${liveConfig.label})`, () 
 			await ui.untilForm((f) => f.focused === "title", "focus in the title field");
 			expect(await ui.eval<boolean>(recordInputEventsSnippet("title")), "event log on the title input").toBe(true);
 			const events = () => ui.eval<InputEventSeen[]>(inputEventsSnippet());
+			const modHeld = MOD === MODIFIER.meta ? "meta=true" : "ctrl=true";
+			/**
+			 * Mod+Enter over CDP; when no keydown with the modifier reached the page
+			 * (macOS keeps Cmd shortcuts for the app menu), the same keydown is
+			 * dispatched on the focused field, which is what the form's guard reads.
+			 */
+			const modEnter = async (when: string): Promise<void> => {
+				const seenBefore = (await events()).length;
+				await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
+				await new Promise((r) => setTimeout(r, 200));
+				const arrived = (await events()).slice(seenBefore).some((e) => e.type === "document-keydown" && e.detail.startsWith("Enter ") && e.detail.includes(modHeld));
+				if (arrived) return void console.log(`[live] IME: Mod+Enter ${when} arrived over CDP`);
+				const handled = await ui.eval<boolean>(modKeydownSnippet("Enter", MOD === MODIFIER.meta));
+				console.log(`[live] IME: Mod+Enter ${when} did not reach the page over CDP; dispatched it on the field (handled: ${String(handled)})`);
+			};
 
 			await ui.cdp.imeSetComposition("のむ");
 			await ui.untilForm((f) => f.fields["title"]?.value === "のむ", "the composition in the title field");
+			// Mod+Enter first: a plain Enter commits the composition in Chromium.
+			await modEnter("while composing");
 			await ui.cdp.pressKey(ENTER);
-			await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
 			await new Promise((r) => setTimeout(r, 500));
 			const composing = await ui.form();
 			const seen = JSON.stringify(await events());
@@ -158,7 +174,7 @@ describe.skipIf(!liveAvailable)(`live forms (Obsidian ${liveConfig.label})`, () 
 				console.log("[live] IME: Input.insertText fired no compositionend; dispatched one as the IME commit");
 				await new Promise((r) => setTimeout(r, 100));
 			}
-			await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
+			await modEnter("after the commit");
 			await ui.untilDisk(`${LIVE_FOLDERS.vocab}/のむ.md`).catch(async (e: unknown) => {
 				const files = (await listVault(session.vaultPath)).map((x) => x.path);
 				throw new Error(`${e instanceof Error ? e.message : String(e)}\nVault: ${JSON.stringify(files)}\nForm: ${JSON.stringify(await ui.form())}\nEvents: ${JSON.stringify(await events())}`);

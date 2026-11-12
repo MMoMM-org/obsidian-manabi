@@ -25,6 +25,12 @@ The live files run one after another, one Obsidian at a time.
 
 A failed wait prints what it expected, the last value it saw and the window state: open modals, the settings dialog, the active and all leaves, notices, body classes and the index state.
 
+A failing `beforeAll` or `afterAll` makes vitest report that file's tests as skipped; the log names it as `SUITE ERROR … (its tests are reported as skipped)` with the stack, and the summary counts it. The launch line also names Electron and Chromium of the running app (`process.versions`), for the browserslist target.
+
+Settings opened by a test are closed after it (`app.setting.close()`), also when it failed. A failed settings open adds a settings probe (the settings object's keys and elements, body children, popouts) and the CDP target list.
+
+Cmd+Enter over CDP: macOS can keep Cmd shortcuts for the app menu, so the keydown never reaches the page. The IME test then dispatches the same keydown on the focused field (what the form's keyboard guard reads) and logs `[live] IME: Mod+Enter … did not reach the page over CDP`. A plain Enter during the composition always goes through CDP.
+
 When no Obsidian binary is found (Linux container, CI), every live test is skipped and the run exits 0. The CDP client's socket test (`test/live/cdp.socket.test.ts`) still runs, because it uses a fake DevTools endpoint.
 
 What the run includes:
