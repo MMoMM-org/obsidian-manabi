@@ -82,6 +82,33 @@ describe("writeProfile", () => {
 			vaults: { "0123456789abcdef": { path: "/tmp/v", ts: 1700000000000, open: true } },
 		});
 		expect((await stat(profile)).isDirectory()).toBe(true);
+		expect(await readdir(profile)).toEqual(["obsidian.json"]);
+	});
+
+	it("copies OBSIDIAN_ASAR into the profile under the loader's file name", async () => {
+		const profile = path.join(scratch, "profile");
+		await mkdir(profile);
+		const asar = path.join(scratch, "obsidian-1.13.4.asar");
+		await writeFile(asar, "app bundle");
+
+		await writeProfile(profile, { vaultPath: "/tmp/v", vaultId: "0123456789abcdef", asarPath: asar });
+
+		expect((await readdir(profile)).sort()).toEqual(["obsidian-1.13.4.asar", "obsidian.json"]);
+		expect(await readFile(path.join(profile, "obsidian-1.13.4.asar"), "utf8")).toBe("app bundle");
+		expect(JSON.parse(await readFile(path.join(profile, "obsidian.json"), "utf8"))).toMatchObject({ updateDisabled: true });
+		expect(await readFile(asar, "utf8")).toBe("app bundle");
+	});
+
+	it("rejects an asar whose name carries no version, and a missing asar", async () => {
+		const profile = path.join(scratch, "profile");
+		await mkdir(profile);
+		const unnamed = path.join(scratch, "app.asar");
+		await writeFile(unnamed, "x");
+
+		await expect(writeProfile(profile, { vaultPath: "/tmp/v", vaultId: "0123456789abcdef", asarPath: unnamed })).rejects.toThrow(/obsidian-<x\.y\.z>\.asar/);
+		await expect(
+			writeProfile(profile, { vaultPath: "/tmp/v", vaultId: "0123456789abcdef", asarPath: path.join(scratch, "obsidian-9.9.9.asar") }),
+		).rejects.toThrow(/OBSIDIAN_ASAR not found/);
 	});
 });
 

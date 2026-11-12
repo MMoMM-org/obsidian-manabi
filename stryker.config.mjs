@@ -25,6 +25,7 @@ export default {
 		// Local MCP config, unreadable inside the Claude Code host sandbox (EPERM on copy).
 		"/.mcp.json",
 		"/build/",
+		"/.obsidian-cache/",
 		"/coverage/",
 		"/reports/",
 		"/docs/**",

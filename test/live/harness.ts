@@ -15,7 +15,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,6 +24,7 @@ import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVau
 import { resolveLiveConfig, type LiveConfig } from "./config";
 import { createEmergencyCleanup } from "./emergency";
 import { createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
+import { asarVersionOf, versionProblem } from "./version";
 import { waitFor } from "./wait";
 
 export { CdpClient } from "./cdp";
@@ -122,6 +123,14 @@ async function stopProcess(child: ChildProcess): Promise<void> {
 
 const removeDir = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
+/** minAppVersion of the plugin build under test. */
+async function readMinAppVersion(pluginDir: string): Promise<string> {
+	const file = path.join(pluginDir, "manifest.json");
+	const manifest = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as { minAppVersion?: unknown };
+	if (typeof manifest.minAppVersion !== "string") throw new Error(`No minAppVersion in ${file}. Run \`npm run build\` first.`);
+	return manifest.minAppVersion;
+}
+
 /** `evaluate` that answers null while the page reloads or has no `app` yet. */
 async function tryEvaluate<T>(cdp: CdpClient, expression: string): Promise<T | null> {
 	try {
@@ -205,7 +214,9 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 	};
 
 	try {
-		await writeProfile(profileDir, { vaultPath: vault, vaultId: newVaultId() });
+		const minAppVersion = await readMinAppVersion(config.pluginDir);
+		const asarVersion = config.asarPath === null ? null : asarVersionOf(config.asarPath);
+		await writeProfile(profileDir, { vaultPath: vault, vaultId: newVaultId(), asarPath: config.asarPath });
 		const port = await freePort();
 		const started = spawn(config.bin, [`--user-data-dir=${profileDir}`, `--remote-debugging-port=${port}`], {
 			stdio: ["ignore", "pipe", "pipe"],
@@ -225,9 +236,8 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 
 		const userAgent = await client.evaluate<string>("navigator.userAgent");
 		const appVersion = /obsidian\/([\d.]+)/i.exec(userAgent)?.[1] ?? "unknown";
-		if (config.expectVersion !== null && appVersion !== config.expectVersion) {
-			throw new Error(`Expected Obsidian ${config.expectVersion} (OBSIDIAN_EXPECT_VERSION) but ${config.bin} runs ${appVersion}`);
-		}
+		const problem = versionProblem({ appVersion, minAppVersion, expectVersion: config.expectVersion, asarVersion });
+		if (problem !== null) throw new Error(`${problem} (installer: ${config.bin})`);
 
 		await enableCommunityPlugins(client);
 		await waitFor(() => tryEvaluate<boolean>(client, PLUGIN_LOADED), {

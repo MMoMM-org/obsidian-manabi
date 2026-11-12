@@ -5,13 +5,17 @@
  * The profile is a temporary Electron `--user-data-dir` whose `obsidian.json`
  * lists only the temporary vault, as open. Obsidian then opens that vault on
  * start, runs as its own instance next to a running Obsidian, and never reads
- * or writes the user's real profile or vault list.
+ * or writes the user's real profile or vault list. An app asar
+ * (`OBSIDIAN_ASAR`, `obsidian-<x.y.z>.asar`) copied into the profile makes
+ * the installer run that app version instead of its bundled one.
  */
 
 import { randomBytes } from "node:crypto";
+import { constants } from "node:fs";
 import { copyFile, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { asarVersionOf } from "./version";
 
 export const PLUGIN_ID = "manabi";
 const REQUIRED_PLUGIN_FILES = ["main.js", "manifest.json"];
@@ -89,10 +93,23 @@ export interface ProfileOptions {
 	vaultPath: string;
 	vaultId: string;
 	now?: number;
+	/** App asar to run instead of the installer's bundled app (file name `obsidian-<x.y.z>.asar`). */
+	asarPath?: string | null;
 }
 
-/** Writes the profile's vault registry: only this vault, open; app updates off. */
+/**
+ * Writes the profile's vault registry (only this vault, open; app updates off,
+ * so Obsidian neither downloads nor swaps the app during a run) and copies the
+ * app asar, if any, under its own name: the loader looks for
+ * `obsidian-<x.y.z>.asar` in the user data dir.
+ */
 export async function writeProfile(profileDir: string, options: ProfileOptions): Promise<void> {
+	if (options.asarPath) {
+		asarVersionOf(options.asarPath);
+		if (!(await exists(options.asarPath))) throw new Error(`OBSIDIAN_ASAR not found: ${options.asarPath}`);
+		// A clone where the file system supports it (APFS), else a plain copy.
+		await copyFile(options.asarPath, path.join(profileDir, path.basename(options.asarPath)), constants.COPYFILE_FICLONE);
+	}
 	const registry = {
 		updateDisabled: true,
 		vaults: { [options.vaultId]: { path: options.vaultPath, ts: options.now ?? Date.now(), open: true } },

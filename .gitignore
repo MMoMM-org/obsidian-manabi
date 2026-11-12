@@ -56,3 +56,6 @@ _archive/
 /claude-docker-home/
 /begin-code.sh
 /generated-images/
+
+# Obsidian app asars for live tests (scripts/fetch-obsidian-asar.mjs)
+/.obsidian-cache/

@@ -43,34 +43,49 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `OBSIDIAN_BIN` | `/Applications/Obsidian.app/Contents/MacOS/Obsidian` | The Obsidian executable to launch. |
-| `OBSIDIAN_EXPECT_VERSION` | unset | The launch fails unless Obsidian reports this version, for example `1.13.1`. |
-| `OBSIDIAN_VERSION_LABEL` | the expected version, else `default` | A label shown in test names and logs. |
+| `OBSIDIAN_ASAR` | unset | Path to an unpacked `obsidian-<x.y.z>.asar` (see `scripts/fetch-obsidian-asar.mjs`). It is copied into the temp profile so the installer runs that app version. |
+| `OBSIDIAN_EXPECT_VERSION` | unset | The launch fails unless Obsidian reports this version, for example `1.13.4`. |
+| `OBSIDIAN_VERSION_LABEL` | the expected version, else `asar <file>`, else `default` | A label shown in test names and logs. |
 | `MANABI_PLUGIN_DIR` | `build/` | The folder the plugin files are copied from. |
 | `MANABI_LIVE` | unset | Set to `0` to skip live tests even when Obsidian is installed. |
 | `MANABI_LIVE_PERF` | unset | Set to `1` to also run the 5k-note perf smoke. Any other value skips it. |
 
-## Running on 1.13.1 and the latest version
+## Choosing the Obsidian version
 
-The harness starts each run with a fresh profile, so Obsidian runs the app version **bundled with the installer you launch**. Any newer version your everyday Obsidian has downloaded is not used. App updates are also switched off in the temporary profile. To test two versions, install two app bundles side by side:
+A fresh profile runs the app version **bundled with the installer** you launch, not the version your everyday Obsidian has downloaded. For example, a 1.10.6 installer runs 1.10.6 even if your daily Obsidian shows 1.15. The harness checks the running version against the plugin's `minAppVersion` (from `build/manifest.json`, currently 1.13.1). It fails fast below that version, because live results there would be meaningless.
 
-1. Download the installers (`Obsidian-1.13.1.dmg` and the latest `Obsidian-<x.y.z>.dmg`) from <https://github.com/obsidianmd/obsidian-releases/releases>.
-2. Drag the 1.13.1 app to `/Applications` and rename it `Obsidian-1.13.1.app`. If no installer exists for exactly 1.13.1, use the oldest public installer that is at least 1.13.1 and record the version you actually used.
-3. On the first start of each bundle, macOS may ask you to confirm opening it. Open it once by hand and quit.
-4. Run against each version:
+To run a specific app version without installing anything, fetch its app asar and pass it as `OBSIDIAN_ASAR`:
+
+```bash
+node scripts/fetch-obsidian-asar.mjs 1.13.4   # prints .obsidian-cache/obsidian-1.13.4.asar
+node scripts/fetch-obsidian-asar.mjs latest   # resolves the latest public version
+```
+
+The script downloads `obsidian-<x.y.z>.asar.gz` from the [obsidian-releases GitHub releases](https://github.com/obsidianmd/obsidian-releases/releases) and unpacks it into `.obsidian-cache/`, which is gitignored. It prints only the path on stdout and reuses a cached file without downloading again. `latest` is read from that repo's `desktop-releases.json`.
+
+The harness copies the asar into the temporary profile under its own name, `obsidian-<x.y.z>.asar`. That is the name Obsidian's loader looks for in its user data folder, so the installer runs that version instead of its bundled one. This is the same approach wdio-obsidian-service uses. App updates stay off (`updateDisabled`), so the version cannot change during a run. Your real profile is never read or written.
+
+**There is no public 1.13.1.** No 1.13.1 release exists on GitHub (it was an insider build). The oldest public version at or above `minAppVersion` is **1.13.4**, so use it as the minimum-version run.
+
+Run the self-test on the minimum version and on the latest:
 
 ```bash
 npm run build
 
-# minimum supported version (manifest minAppVersion)
-OBSIDIAN_BIN=/Applications/Obsidian-1.13.1.app/Contents/MacOS/Obsidian \
-OBSIDIAN_EXPECT_VERSION=1.13.1 npm run test:live
+# minimum public version >= minAppVersion
+OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs 1.13.4) OBSIDIAN_EXPECT_VERSION=1.13.4 \
+  npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
 
-# latest
-OBSIDIAN_BIN=/Applications/Obsidian.app/Contents/MacOS/Obsidian \
-OBSIDIAN_VERSION_LABEL=latest npm run test:live
+# latest public version
+OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs latest) OBSIDIAN_VERSION_LABEL=latest \
+  npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
 ```
 
-The version Obsidian reports is logged as `[live] Obsidian <version> (<label>) on <vault>` and is available as `session.appVersion`. Use `OBSIDIAN_EXPECT_VERSION` so a run cannot silently use the wrong bundle.
+If you have the 1.13.1 insider asar yourself, name it `obsidian-1.13.1.asar` and pass that path as `OBSIDIAN_ASAR`.
+
+The installer must be new enough to load the app version you pass. `desktop-releases.json` lists the minimum installer for the latest release (currently 1.1.9). If the installer ignores the asar, the launch fails with "OBSIDIAN_ASAR is obsidian-x.y.z.asar but Obsidian runs …". In that case, install a newer installer (dmg) from the releases page and point `OBSIDIAN_BIN` at it.
+
+The version Obsidian reports is logged as `[live] Obsidian <version> (<label>) on <vault>` and is available as `session.appVersion`.
 
 ## How the harness isolates your Obsidian
 
@@ -103,7 +118,9 @@ Each launch works only on temporary files. Your real Obsidian profile and vaults
 - **"Obsidian not available at …":** the binary path is wrong. Set `OBSIDIAN_BIN` to the executable inside the app bundle (`…/Obsidian.app/Contents/MacOS/Obsidian`), not to the `.app` folder.
 - **"Obsidian exited during start":** the error includes the last lines of Obsidian's output. Start the bundle once by hand to clear the macOS first-open prompt.
 - **"Timed out … waiting for the vault window's CDP target", with "vault chooser" in the message:** Obsidian ignored the temp profile's vault registry and showed its vault chooser. The `obsidian.json` format may have changed in that version. Check `writeProfile` in `test/live/vault.ts`.
-- **"Expected Obsidian 1.13.1 … but … runs x.y.z":** `OBSIDIAN_BIN` points at a different bundle than you intended.
+- **"Expected Obsidian x.y.z … but it runs a.b.c":** `OBSIDIAN_ASAR` or `OBSIDIAN_BIN` points at a different version than you intended.
+- **"Obsidian a.b.c is below the plugin's minAppVersion …":** the installer's bundled app is too old. Pass a newer app with `OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs latest)`.
+- **"No public asar for Obsidian x.y.z":** that version has no GitHub release (an insider build, or a typo). Pick a version from the releases page.
 - **"Timed out … waiting for plugin "manabi" to load":** the plugin failed to load. Its `minAppVersion` may be above the app version, or `onload` may have thrown. Run with a longer pause, or reproduce by opening `test/Manabi` by hand and checking the developer console.
 - **WebSocket connection refused with HTTP 403:** Chromium rejects DevTools connections that send an `Origin` header. Node's WebSocket sends none. If a Node version starts sending one, add `--remote-allow-origins=http://127.0.0.1` to the spawn arguments in `test/live/harness.ts`.
 - **Obsidian or temp folders left behind after a crash:** quit any stray Obsidian started with `--user-data-dir=…manabi-live-profile-…`. Then delete `$TMPDIR/manabi-live-*`.

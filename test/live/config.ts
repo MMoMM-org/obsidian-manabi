@@ -20,6 +20,8 @@ export interface LiveConfig {
 	pluginDir: string;
 	/** `MANABI_LIVE_PERF=1`: the live perf smoke runs. Off by default — perf runs only on the user's explicit go. */
 	livePerf: boolean;
+	/** `OBSIDIAN_ASAR`: app asar copied into the temp profile so the installer runs that version. */
+	asarPath: string | null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -29,12 +31,14 @@ const nonEmpty = (value: string | undefined): string | null => (value === undefi
 export function resolveLiveConfig(env: Env, exists: (file: string) => boolean, repoRoot: string): LiveConfig {
 	const bin = nonEmpty(env["OBSIDIAN_BIN"]) ?? DEFAULT_OBSIDIAN_BIN;
 	const expectVersion = nonEmpty(env["OBSIDIAN_EXPECT_VERSION"]);
+	const asarPath = nonEmpty(env["OBSIDIAN_ASAR"]);
 	return {
 		bin,
 		available: env["MANABI_LIVE"] !== "0" && exists(bin),
 		expectVersion,
-		label: nonEmpty(env["OBSIDIAN_VERSION_LABEL"]) ?? expectVersion ?? "default",
+		label: nonEmpty(env["OBSIDIAN_VERSION_LABEL"]) ?? expectVersion ?? (asarPath ? `asar ${path.basename(asarPath)}` : "default"),
 		pluginDir: nonEmpty(env["MANABI_PLUGIN_DIR"]) ?? path.join(repoRoot, "build"),
 		livePerf: env["MANABI_LIVE_PERF"] === "1",
+		asarPath,
 	};
 }

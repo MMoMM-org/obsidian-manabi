@@ -36,7 +36,13 @@ describe("resolveLiveConfig", () => {
 
 	it("treats empty variables as unset", () => {
 		const config = resolveLiveConfig({ OBSIDIAN_BIN: "", OBSIDIAN_EXPECT_VERSION: "" }, everythingExists, "/repo");
-		expect(config).toMatchObject({ bin: DEFAULT_OBSIDIAN_BIN, expectVersion: null });
+		expect(config).toMatchObject({ bin: DEFAULT_OBSIDIAN_BIN, expectVersion: null, asarPath: null });
+	});
+
+	it("takes the app asar from OBSIDIAN_ASAR and labels the run with its version", () => {
+		const config = resolveLiveConfig({ OBSIDIAN_ASAR: "/cache/obsidian-1.13.4.asar" }, everythingExists, "/repo");
+		expect(config).toMatchObject({ asarPath: "/cache/obsidian-1.13.4.asar", label: "asar obsidian-1.13.4.asar" });
+		expect(resolveLiveConfig({}, everythingExists, "/repo").asarPath).toBeNull();
 	});
 
 	it("can be switched off with MANABI_LIVE=0 and pointed at another plugin build", () => {
