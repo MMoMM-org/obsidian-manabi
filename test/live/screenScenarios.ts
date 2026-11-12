@@ -10,6 +10,8 @@
  * undoes its vault or settings changes, so the next device pass starts the same.
  */
 
+import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
+import { hashTemplate } from "../../src/core/template/hash";
 import { Driver, MOD } from "./driver";
 import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
 import { lit } from "./page";
@@ -105,6 +107,70 @@ async function removeCreated(ui: Driver, paths: string[]): Promise<void> {
 	for (const p of paths) await ui.vaultRemove(p);
 }
 
+/**
+ * Marks a plugin as enabled for Manabi's PluginShim (`enabledPlugins`) and,
+ * with `plugin`, puts a stand-in object under `app.plugins.plugins[id]` (a
+ * JS expression); the cleanup removes both. Nothing is installed on disk.
+ */
+async function stubPlugin(ui: Driver, id: string, plugin: string | null = null): Promise<Cleanup> {
+	await ui.eval(`(() => {
+		app.plugins.enabledPlugins.add(${lit(id)});
+		if (${lit(plugin !== null)}) app.plugins.plugins[${lit(id)}] = ${plugin ?? "null"};
+		return true;
+	})()`);
+	return async () => {
+		await ui.eval(`(() => { app.plugins.enabledPlugins.delete(${lit(id)}); if (${lit(plugin !== null)}) delete app.plugins.plugins[${lit(id)}]; return true; })()`);
+	};
+}
+
+/** Virtual Linker counts as enabled (AC-10.6); the linker is rebuilt for it, and again by the cleanup. */
+async function virtualLinkerOn(ui: Driver): Promise<Cleanup> {
+	const remove = await stubPlugin(ui, VIRTUAL_LINKER_ID);
+	await ui.eval(`app.plugins.plugins.manabi.services.linker.reconfigure().then(() => true)`);
+	return async () => {
+		await remove();
+		await ui.withPlugin(`p.settings.linker.enabled = null; await p.services.linker.reconfigure()`);
+	};
+}
+
+/** A Translate stand-in whose `translate` never answers (`pending`) or rejects (`failing`), as `plugins.translate.api` (TranslateAdapter). */
+function translateStub(mode: "pending" | "failing"): string {
+	const answer = mode === "pending" ? "new Promise(() => undefined)" : 'Promise.reject(new Error("quota exceeded"))';
+	return `{ api: { canTranslate: true, translate: () => ${answer} } }`;
+}
+
+/**
+ * Makes the template `id` look written by an older plugin version: the vault
+ * file is the bundled default plus a line, recorded as written (`writtenHash`);
+ * `edited` adds a user line on top, so it counts as modified. Returns the cleanup.
+ */
+async function olderTemplate(ui: Driver, id: string, edited: boolean): Promise<Cleanup> {
+	const bundled = await ui.eval<string>(`app.plugins.plugins.manabi.services.templates.bundledText(${lit(id)})`);
+	const older = `${bundled.replace(/\n?$/, "\n")}Older default line.\n`;
+	const restoreFile = await ui.vaultSwap(`${LIVE_FOLDERS.templates}/${id}.md`, edited ? `${older}My own line.\n` : older);
+	const before = await ui.eval<string>(`JSON.stringify(app.plugins.plugins.manabi.data.templates)`);
+	const hash = await hashTemplate(older);
+	await ui.withPlugin(`p.data.templates.entries[${lit(id)}] = { writtenHash: ${lit(hash)}, skippedHashes: [] }; p.data.templates.lastNotifiedVersion = ""`);
+	return async () => {
+		await restoreFile();
+		await ui.withPlugin(`p.data.templates = JSON.parse(${lit(before)})`);
+	};
+}
+
+/** Replaces `app.vault.create` (fails from the `failFrom`-th call on) and `fileManager.trashFile` (always fails) until the cleanup. */
+async function failingWrites(ui: Driver, failFrom: number): Promise<Cleanup> {
+	await ui.eval(`(() => {
+		const vault = app.vault, fm = app.fileManager;
+		window.__mnbWrites = { create: vault.create, trash: fm.trashFile, calls: 0 };
+		vault.create = function (...args) { window.__mnbWrites.calls++; if (window.__mnbWrites.calls >= ${lit(failFrom)}) return Promise.reject(new Error("disk full (simulated)")); return window.__mnbWrites.create.apply(this, args); };
+		fm.trashFile = () => Promise.reject(new Error("file in use (simulated)"));
+		return true;
+	})()`);
+	return async () => {
+		await ui.eval(`(() => { const w = window.__mnbWrites; if (w) { app.vault.create = w.create; app.fileManager.trashFile = w.trash; delete window.__mnbWrites; } return true; })()`);
+	};
+}
+
 // ── Scenarios ─────────────────────────────────────────────────────────
 
 export const SCENARIOS: Record<string, Scenario> = {
@@ -120,6 +186,30 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"vocab:edited": (ui) => form(ui, "new-vocab", [["title", "たべもの"], ["romaji", "tabemono (food)"]]),
 	"vocab:duplicate": (ui) => form(ui, "new-vocab", [["title", "学生"], ["reading", "がくせい"]]),
 	"vocab:invalid": (ui) => form(ui, "new-vocab", [["title", "食べる/飲む?"]]),
+	"vocab:pending": async (ui) => {
+		const remove = await stubPlugin(ui, "translate", translateStub("pending"));
+		await form(ui, "new-vocab", [["title", "ねこ"]]);
+		await new Promise((r) => setTimeout(r, 1_000));
+		return remove;
+	},
+	"vocab:unavailable": async (ui) => {
+		const remove = await stubPlugin(ui, "translate", translateStub("failing"));
+		await form(ui, "new-vocab", [["title", "ねこ"]]);
+		await ui.untilForm((f) => JSON.stringify(f.fields).includes("Translation unavailable"), "the translation-unavailable hint");
+		return remove;
+	},
+	"vocab:failed": async (ui) => {
+		await ui.eval(`app.vault.adapter.write("Blocked", "a file where the vocab folder should be").then(() => true)`);
+		await ui.untilTrue(`app.vault.getAbstractFileByPath("Blocked") !== null`, "the blocking file in the vault");
+		await ui.withPlugin(`p.settings.folders.vocab = "Blocked"`);
+		await form(ui, "new-vocab", [["title", "のみもの"]]);
+		await ui.click("form", "Create");
+		await ui.untilForm((f) => f.banners.some((b) => b.text.includes("blocks the folder")), "the blocked-folder banner");
+		return async () => {
+			await ui.withPlugin(`p.settings.folders.vocab = ${lit(LIVE_FOLDERS.vocab)}`);
+			await ui.eval(`app.vault.adapter.remove("Blocked").then(() => true)`);
+		};
+	},
 	"vocab:template": async (ui) => {
 		const restore = await ui.vaultSwap(`${LIVE_FOLDERS.templates}/vocab.md`, BROKEN_TEMPLATE);
 		await form(ui, "new-vocab", [["title", "のみもの"]]);
@@ -212,6 +302,18 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"bnote:empty": (ui) => viewNote(ui, EMPTY_BOOK[0]),
 
 	"home:filled": (ui) => viewNote(ui, HOME[0]),
+	"home:welcome": async (ui) => {
+		// The index reads the tag root once at load: under another root no note is a Manabi note.
+		await ui.withPlugin(`p.settings.tagRoot = "nothing-here"`);
+		await ui.reloadPlugin();
+		await ui.indexReady();
+		await viewNote(ui, HOME[0]);
+		return async () => {
+			await ui.withPlugin(`p.settings.tagRoot = "manabi"`);
+			await ui.reloadPlugin();
+			await ui.indexReady();
+		};
+	},
 	"home:uninit": async (ui) => {
 		await ui.withPlugin(`p.data.initState = "dismissed"`);
 		await viewNote(ui, HOME[0]);
@@ -231,12 +333,30 @@ export const SCENARIOS: Record<string, Scenario> = {
 		return () => ui.mouseAway();
 	},
 
+	"linker:vlinker": async (ui) => {
+		const off = await virtualLinkerOn(ui);
+		await ui.open(SAMPLE[0], "live");
+		await new Promise((r) => setTimeout(r, 800));
+		return off;
+	},
+
 	"panel:chapter": (ui) => sidePanel(ui, CHAPTER_1[0]),
 	"panel:vocab": (ui) => sidePanel(ui, KAKU[0]),
 	"panel:other": (ui) => sidePanel(ui, OTHER[0]),
 
 	"settings:general": (ui) => settingsAt(ui),
 	"settings:notranslate": (ui) => settingsAt(ui, /translat/i),
+	"settings:vlinker": async (ui) => {
+		const off = await virtualLinkerOn(ui);
+		await settingsAt(ui, /^Automatic links$/);
+		return off;
+	},
+	"settings:vlinker-on": async (ui) => {
+		const off = await virtualLinkerOn(ui);
+		await ui.withPlugin(`p.settings.linker.enabled = true`);
+		await settingsAt(ui, /^Automatic links$/);
+		return off;
+	},
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:templates": async (ui) => {
 		await settingsAt(ui, /^Templates$/);
@@ -268,6 +388,30 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.untilModal(/^(Manabi is (partly )?set up|Nothing to do)$/);
 	},
 
+	"modals:update": async (ui) => {
+		const restore = await olderTemplate(ui, "kanji", false);
+		await ui.command("manabi:check-template-updates");
+		await ui.untilModal("Template updates");
+		return restore;
+	},
+	"modals:update-mod": async (ui) => {
+		const restore = await olderTemplate(ui, "grammar", true);
+		await ui.command("manabi:check-template-updates");
+		await ui.untilModal("Template updates");
+		return restore;
+	},
+	"modals:rollback": async (ui) => {
+		const restore = await failingWrites(ui, 2);
+		await form(ui, "new-vocab", [["type", "verb"], ["title", "食べる"], ["reading", "たべる"]]);
+		await ui.setCheck("Create kanji note 食", true);
+		await ui.click("form", "Create");
+		await ui.untilModal("Note not created");
+		return async () => {
+			await restore();
+			await removeCreated(ui, [`${LIVE_FOLDERS.kanji}/食.md`, `${LIVE_FOLDERS.vocab}/食べる.md`]);
+		};
+	},
+
 	"notices:first": async (ui) => {
 		await ui.withPlugin(`p.data.initState = "never"`);
 		await ui.eval(`app.plugins.plugins.manabi.services.checkFirstRun().then(() => true)`);
@@ -291,6 +435,12 @@ export const SCENARIOS: Record<string, Scenario> = {
 			await removeCreated(ui, [`${LIVE_FOLDERS.vocab}/のみもの.md`]);
 		};
 	},
+	"notices:updates": async (ui) => {
+		const restore = await olderTemplate(ui, "kanji", false);
+		await ui.eval(`app.plugins.plugins.manabi.services.templates.notifyUpdatesOnce().then(() => true)`);
+		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("newer templates")), "the template-updates notice");
+		return restore;
+	},
 	"notices:toolarge": async (ui) => {
 		const restore = await ui.vaultSwap(LARGE_NOTE, largeNote());
 		await ui.open(LARGE_NOTE, "live");
@@ -301,18 +451,8 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 /** Mockup states the screenshot run does not reach, with the reason. */
 export const UNREACHABLE: Record<string, string> = {
-	"vocab:pending": "Needs the Translate plugin installed and answering slowly; the harness installs only Manabi (covered by the form unit tests).",
-	"vocab:unavailable": "Needs the Translate plugin installed and failing; without the plugin the meaning fields show no translation state.",
-	"vocab:failed": "Needs a vault write that fails (disk full, permissions); not reproducible on a healthy temp vault.",
-	"vocab:index": "The index of a small vault is ready within milliseconds after load; holding the loading state needs a contrived slow vault.",
-	"chapter:loading": "Same as vocab:index: the index-loading state lasts only milliseconds on the screenshot vault.",
-	"panel:loading": "Same as vocab:index: the index-loading state lasts only milliseconds on the screenshot vault.",
-	"home:welcome": "Needs a vault without any Manabi note; the shared screenshot vault has notes for every other view.",
-	"linker:vlinker": "Needs the Virtual Linker plugin installed and enabled; the harness installs only Manabi.",
-	"settings:vlinker": "Needs the Virtual Linker plugin installed and enabled.",
-	"settings:vlinker-on": "Needs the Virtual Linker plugin installed and enabled.",
-	"modals:update": "Needs a template written by an older plugin version (a manifest hash of an older default).",
-	"modals:update-mod": "Needs a template written by an older plugin version and then edited.",
-	"modals:rollback": "Needs a write that fails after the first created file (the rollback path).",
-	"notices:updates": "Needs templates written by an older plugin version (the once-per-version notice).",
+	"vocab:index":
+		"The index starts building in onload (the layout is ready) and is done within milliseconds on the screenshot vault; holding it would need patching window.setTimeout or workspace.layoutReady app-wide. Manual capture / mockup-only review.",
+	"chapter:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
+	"panel:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
 };
