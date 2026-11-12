@@ -8,7 +8,7 @@ import { SettingsTab, type SettingsTabDeps } from "../../../src/ui/settings/Sett
 import { openSettingTab, type App } from "../../__mocks__/obsidian";
 import { makeApp, type MakeAppOptions } from "../../helpers/makeApp";
 
-export const MANIFEST = { id: "manabi", name: "Manabi", version: "1.0.0", author: "Marcus Breiden", minAppVersion: "1.13.4", description: "d" };
+export const MANIFEST = { id: "manabi", name: "Manabi", version: "1.0.0", author: "Marcus Breiden", minAppVersion: "1.15.0", description: "d" };
 
 export interface Harness {
 	app: App;

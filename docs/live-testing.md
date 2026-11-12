@@ -44,7 +44,7 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 |----------|---------|--------|
 | `OBSIDIAN_BIN` | `/Applications/Obsidian.app/Contents/MacOS/Obsidian` | The Obsidian executable to launch. |
 | `OBSIDIAN_ASAR` | unset | Path to an unpacked `obsidian-<x.y.z>.asar` (see `scripts/fetch-obsidian-asar.mjs`). It is copied into the temp profile so the installer runs that app version. |
-| `OBSIDIAN_EXPECT_VERSION` | unset | The launch fails unless Obsidian reports this version, for example `1.13.4`. |
+| `OBSIDIAN_EXPECT_VERSION` | unset | The launch fails unless Obsidian reports this version, for example `1.15.0`. |
 | `OBSIDIAN_VERSION_LABEL` | the expected version, else `asar <file>`, else `default` | A label shown in test names and logs. |
 | `MANABI_PLUGIN_DIR` | `build/` | The folder the plugin files are copied from. |
 | `MANABI_LIVE` | unset | Set to `0` to skip live tests even when Obsidian is installed. |
@@ -52,40 +52,37 @@ npm run build && npx vitest run --config vitest.live.config.ts test/live/harness
 
 ## Choosing the Obsidian version
 
-A fresh profile runs the app version **bundled with the installer** you launch, not the version your everyday Obsidian has downloaded. For example, a 1.10.6 installer runs 1.10.6 even if your daily Obsidian shows 1.15. The harness checks the running version against the plugin's `minAppVersion` (from `build/manifest.json`, currently 1.13.4). It fails fast below that version, because live results there would be meaningless.
+`minAppVersion` is **1.15.0**, and that is the version the live tests run on: the minimum supported version is the tested version (decision 2026-11-12).
 
-To run a specific app version without installing anything, fetch its app asar and pass it as `OBSIDIAN_ASAR`:
+A fresh profile runs the app version **bundled with the installer** you launch, not the version your everyday Obsidian has downloaded. For example, a 1.10.6 installer runs 1.10.6 even if your daily Obsidian shows 1.15. The harness checks the running version against the plugin's `minAppVersion` (from `build/manifest.json`). It fails fast below that version, because live results there would be meaningless.
 
-```bash
-node scripts/fetch-obsidian-asar.mjs 1.13.4   # prints .obsidian-cache/obsidian-1.13.4.asar
-node scripts/fetch-obsidian-asar.mjs latest   # resolves the latest public version
-```
-
-The script downloads `obsidian-<x.y.z>.asar.gz` from the [obsidian-releases GitHub releases](https://github.com/obsidianmd/obsidian-releases/releases) and unpacks it into `.obsidian-cache/`, which is gitignored. It prints only the path on stdout and reuses a cached file without downloading again. `latest` is read from that repo's `desktop-releases.json`.
-
-Trust rests on TLS and the obsidianmd/obsidian-releases repo. Obsidian publishes no hash for older app versions, so the script checks none. It checks every redirect hop before following it: https only, and only to the GitHub hosts `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` and `raw.githubusercontent.com`. It gives up after a timeout (30 s for the JSON, 10 min for the asar) or past a size cap (1 MB of JSON, 500 MB compressed, 1 GB unpacked). A partial file is always removed.
-
-The harness copies the asar into the temporary profile under its own name, `obsidian-<x.y.z>.asar`. That is the name Obsidian's loader looks for in its user data folder, so the installer runs that version instead of its bundled one. This is the same approach wdio-obsidian-service uses. App updates stay off (`updateDisabled`), so the version cannot change during a run. Your real profile is never read or written.
-
-`minAppVersion` is **1.13.4**: the oldest public release with the declarative settings API. 1.13.1 was an insider build and has no public asar (decision 2026-11-12).
-
-Run the self-test on the minimum version and on the latest:
+**Default run: an installer that bundles 1.15.0 or newer.** Download the current dmg from the [obsidian-releases GitHub releases](https://github.com/obsidianmd/obsidian-releases/releases) if your installed app is older:
 
 ```bash
 npm run build
-
-# minimum supported version (manifest minAppVersion)
-OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs 1.13.4) OBSIDIAN_EXPECT_VERSION=1.13.4 \
+OBSIDIAN_EXPECT_VERSION=1.15.0 \
   npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
+```
 
-# latest public version
+**Older installer: run the latest app over it with `OBSIDIAN_ASAR`.** Fetch the app asar and pass its path:
+
+```bash
+npm run build
 OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs latest) OBSIDIAN_VERSION_LABEL=latest \
   npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
 ```
 
-The installer must be new enough to load the app version you pass. `desktop-releases.json` lists the minimum installer for the latest release (currently 1.1.9). If the installer ignores the asar, the launch fails with "OBSIDIAN_ASAR is obsidian-x.y.z.asar but Obsidian runs …". In that case, install a newer installer (dmg) from the releases page and point `OBSIDIAN_BIN` at it.
+`node scripts/fetch-obsidian-asar.mjs <x.y.z|latest>` downloads `obsidian-<x.y.z>.asar.gz` from the GitHub releases and unpacks it into `.obsidian-cache/`, which is gitignored. It prints only the path on stdout and reuses a cached file without downloading again. `latest` is read from that repo's `desktop-releases.json`.
+
+Trust rests on TLS and the obsidianmd/obsidian-releases repo. Obsidian publishes no hash for older app versions, so the script checks none. It checks every redirect hop before following it: https only, and only to the GitHub hosts `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` and `raw.githubusercontent.com`. It gives up after a timeout (30 s for the JSON, 10 min for the asar) or past a size cap (1 MB of JSON, 500 MB compressed, 1 GB unpacked). A partial file is always removed.
+
+The harness copies the asar into the temporary profile under its own name, `obsidian-<x.y.z>.asar`. That is the name Obsidian's loader looks for in its user data folder, and it is the same approach wdio-obsidian-service uses. App updates stay off (`updateDisabled`), so the version cannot change during a run. Your real profile is never read or written.
+
+**An asar only upgrades.** The loader uses an asar only when it is newer than the installer's bundled app; an installer that bundles a newer app ignores an older asar. The launch then fails with "OBSIDIAN_ASAR is obsidian-x.y.z.asar but Obsidian runs …". For example, a 1.15.0 installer ignored the 1.13.4 asar on the host run of 2026-11-12. To test an older version, install that version's installer dmg from its GitHub release under another name (for example `/Applications/Obsidian-1.15.0.app`) and point `OBSIDIAN_BIN` at `…/Contents/MacOS/Obsidian`. The installer must also be new enough for the app: `desktop-releases.json` lists the minimum installer for the latest release (currently 1.1.9).
 
 The version Obsidian reports is logged as `[live] Obsidian <version> (<label>) on <vault>` and is available as `session.appVersion`.
+
+History: `minAppVersion` was 1.13.1, then 1.13.4 (1.13.1 was an insider build with no public asar), then 1.15.0, so that the minimum is the version the live tests run on.
 
 ## How the harness isolates your Obsidian
 

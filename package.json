@@ -61,7 +61,7 @@
 		"yaml": "2.9.1"
 	},
 	"peerDependencies": {
-		"obsidian": ">=1.13.4"
+		"obsidian": ">=1.15.0"
 	},
 	"dependencies": {
 		"wanakana": "5.3.1"

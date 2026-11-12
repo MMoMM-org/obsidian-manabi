@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Release metadata — manifest targets Obsidian 1.13.4, the oldest public release with declarative settings (SDD ADR-10; decision 2026-11-12) and
+ * Release metadata — manifest targets Obsidian 1.15.0, the version the live tests run on (SDD ADR-10; decision 2026-11-12) and
  * `versions.json` is only ever written by `version-bump.mjs` (SDD
  * "Deployment View"), never by hand.
  */
@@ -23,9 +23,9 @@ function readJson<T>(file: string): T {
 }
 
 describe("manifest.json", () => {
-	it("targets minAppVersion 1.13.4", () => {
+	it("targets minAppVersion 1.15.0", () => {
 		const manifest = readJson<Manifest>(path.join(REPO_ROOT, "manifest.json"));
-		expect(manifest.minAppVersion).toBe("1.13.4");
+		expect(manifest.minAppVersion).toBe("1.15.0");
 	});
 });
 

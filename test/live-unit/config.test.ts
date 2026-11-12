@@ -25,12 +25,12 @@ describe("resolveLiveConfig", () => {
 	it("takes the binary, expected version and label from the environment", () => {
 		const seen: string[] = [];
 		const config = resolveLiveConfig(
-			{ OBSIDIAN_BIN: "/Apps/Obsidian-1.13.4.app/Contents/MacOS/Obsidian", OBSIDIAN_EXPECT_VERSION: "1.13.4" },
+			{ OBSIDIAN_BIN: "/Apps/Obsidian-1.15.0.app/Contents/MacOS/Obsidian", OBSIDIAN_EXPECT_VERSION: "1.15.0" },
 			(p) => (seen.push(p), true),
 			"/repo",
 		);
-		expect(config).toMatchObject({ bin: "/Apps/Obsidian-1.13.4.app/Contents/MacOS/Obsidian", expectVersion: "1.13.4", label: "1.13.4", available: true });
-		expect(seen).toEqual(["/Apps/Obsidian-1.13.4.app/Contents/MacOS/Obsidian"]);
+		expect(config).toMatchObject({ bin: "/Apps/Obsidian-1.15.0.app/Contents/MacOS/Obsidian", expectVersion: "1.15.0", label: "1.15.0", available: true });
+		expect(seen).toEqual(["/Apps/Obsidian-1.15.0.app/Contents/MacOS/Obsidian"]);
 		expect(resolveLiveConfig({ OBSIDIAN_VERSION_LABEL: "latest" }, everythingExists, "/repo").label).toBe("latest");
 	});
 
@@ -40,8 +40,8 @@ describe("resolveLiveConfig", () => {
 	});
 
 	it("takes the app asar from OBSIDIAN_ASAR and labels the run with its version", () => {
-		const config = resolveLiveConfig({ OBSIDIAN_ASAR: "/cache/obsidian-1.13.4.asar" }, everythingExists, "/repo");
-		expect(config).toMatchObject({ asarPath: "/cache/obsidian-1.13.4.asar", label: "asar obsidian-1.13.4.asar" });
+		const config = resolveLiveConfig({ OBSIDIAN_ASAR: "/cache/obsidian-1.15.0.asar" }, everythingExists, "/repo");
+		expect(config).toMatchObject({ asarPath: "/cache/obsidian-1.15.0.asar", label: "asar obsidian-1.15.0.asar" });
 		expect(resolveLiveConfig({}, everythingExists, "/repo").asarPath).toBeNull();
 	});
 
