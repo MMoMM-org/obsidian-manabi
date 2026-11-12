@@ -16,6 +16,15 @@ npm run build && npm run test:live
 
 `npm run test:live` does not build the plugin. Run `npm run build` first every time, or the test runs your last build. If `build/main.js` is missing, the test fails and tells you to build.
 
+The live files run one after another, one Obsidian at a time.
+
+**Logs.** The terminal shows only the progress, one line per Obsidian launch and the summary. Everything else goes to `test/live/output/` (gitignored):
+
+- `live-<timestamp>.log`: the whole run, with every test result, error stack and console line (`[live] LINK-EVENTS`, `[live] SYNTAX-NODES`, diagnostics). **Send this file back after a run.**
+- `obsidian-<timestamp>-<pid>-<n>.log`: the stdout and stderr of one Obsidian launch. Its path is in the launch line and in launch errors.
+
+A failed wait prints what it expected, the last value it saw and the window state: open modals, the settings dialog, the active and all leaves, notices, body classes and the index state.
+
 When no Obsidian binary is found (Linux container, CI), every live test is skipped and the run exits 0. The CDP client's socket test (`test/live/cdp.socket.test.ts`) still runs, because it uses a fake DevTools endpoint.
 
 What the run includes:
@@ -39,15 +48,15 @@ What the run includes:
 
 Each file builds its own temp vault and Obsidian instance. The page-side helpers (`test/live/page.ts`), fixtures (`fixtures.ts`), disk read-back (`disk.ts`) and the mockup registry (`mockups.ts`, `screenScenarios.ts`) are unit-tested in `test/live-unit/` and run with `npm test`.
 
-### Native vs fallback link events
+### Link events (native hover and click)
 
-`linker.test.ts` hovers (with Cmd/Ctrl) and clicks an automatic link in Live Preview and in Reading view and prints one line per action:
+`linker.test.ts` hovers (with Cmd/Ctrl) and clicks an automatic link in Live Preview and in Reading view and logs one line per action:
 
 ```
-[live] LINK-EVENTS {"view":"live-preview","action":"hover","events":{"hover":{"manabi":1},"opens":[]},"outcome":"preview shown"}
+[live] LINK-EVENTS {"view":"live-preview","action":"hover","events":{"hover":{"preview":1},"opens":[]},"outcome":"preview shown"}
 ```
 
-`hover` counts the workspace `hover-link` triggers by source: `manabi` is Manabi's fallback handler (linker-cm6 `fallbackEvents`), any other source is Obsidian's own delegation. `opens` lists the `openLinkText` calls. The tests require only the visible outcome (one preview, one open); these lines decide whether the fallback stays on.
+`hover` counts the workspace `hover-link` triggers by source, `opens` lists the `openLinkText` calls. Obsidian's own delegation handles the `a.internal-link` widgets (verified on 1.15.0, 2026-11-12), so linker-cm6 `fallbackEvents` is off by default: the tests require exactly one `hover-link` per hover, none from source `manabi`, and one open per click.
 
 ### Syntax-node dump (dev build, opt-in)
 
@@ -69,7 +78,9 @@ OBSIDIAN_EXPECT_VERSION=1.15.0 MANABI_LIVE_SCREENSHOTS=1 \
   npx vitest run --config vitest.live.config.ts test/live/screenshots.test.ts
 ```
 
-Every state of the mockup registry (`SCREENS` in `docs/XDD/specs/001-manabi-core/mockups/index.html`) is set up in real Obsidian and captured on desktop (1280 × 800) and the emulated phone layout (390 × 844), light and dark, as `test/live/screenshots/<screen>-<state>-<desktop|mobile>-<light|dark>.png`, with `manifest.json` (captures, setup errors, unreachable states). The folder is gitignored: the PNGs are for the side-by-side review with the mockups only (ADR-15). States that need contrived setup (Translate or Virtual Linker installed, failing writes, older template versions, the millisecond index-loading state) are skipped tests with their reason (`UNREACHABLE` in `test/live/screenScenarios.ts`). A failed scenario still saves what was on screen and fails its test.
+Every state of the mockup registry (`SCREENS` in `docs/XDD/specs/001-manabi-core/mockups/index.html`) is set up in real Obsidian and captured on desktop (1280 × 800) and the emulated phone layout (390 × 844), light and dark, as `test/live/screenshots/<screen>-<state>-<desktop|mobile>-<light|dark>.png`, with `manifest.json` (captures, setup errors, unreachable states). The folder is gitignored: the PNGs are for the side-by-side review with the mockups only (ADR-15). Scenarios that need another plugin or a failure set it up at run time and undo it afterwards: Translate and Virtual Linker as stand-ins in `app.plugins` (nothing installed), older templates through the data.json template manifest, a failing write by patching `app.vault.create` for that scenario, the empty-vault home by another tag root. A failed scenario still saves what was on screen and fails its test.
+
+The index-loading states (`vocab:index`, `chapter:loading`, `panel:loading`) are skipped tests with their reason (`UNREACHABLE` in `test/live/screenScenarios.ts`): the index is ready within milliseconds, and holding it would need app-wide patches. Review them against the mockup only, or capture them by hand on a large vault.
 
 The perf smoke never runs as part of a plain `npm run test:live`. Perf runs need the user's explicit go and a quiet machine. To run it on purpose:
 
