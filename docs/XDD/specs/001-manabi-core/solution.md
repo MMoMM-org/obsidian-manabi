@@ -73,7 +73,7 @@ version: "1.0"
 
 ## Constraints
 
-- **CON-1 Platform.** Obsidian community plugin, TypeScript strict (`noUncheckedIndexedAccess`), esbuild CJS bundle, target ES2018/`chrome 114`. `minAppVersion` **1.13.1** (declarative settings, group search, page status). Desktop and mobile (`isDesktopOnly: false`): no Node imports, no regex lookbehind (iOS < 16.4), no `requestIdleCallback` dependency.
+- **CON-1 Platform.** Obsidian community plugin, TypeScript strict (`noUncheckedIndexedAccess`), esbuild CJS bundle, target ES2018/`chrome 114`. `minAppVersion` **1.13.4** (declarative settings, group search, page status). Desktop and mobile (`isDesktopOnly: false`): no Node imports, no regex lookbehind (iOS < 16.4), no `requestIdleCallback` dependency.
 - **CON-2 Review rules.** Must pass `eslint-plugin-obsidianmd` 0.4.1 and community review: no default hotkeys, sentence case, no innerHTML, no inline styles, no view references on the plugin, no `detachLeavesOfType` in `onunload`, Vault API instead of adapter, `normalizePath`, `this.app`, quiet console (warn/error/debug). Only `main.js`, `manifest.json`, `styles.css` ship.
 - **CON-3 Privacy.** Manabi makes **zero** network calls. Translation is delegated to the user's optional Translate plugin. No telemetry. Nothing is written to the vault without a user action.
 - **CON-4 Optional integrations.** Translate, Spaced Repetition, Virtual Linker and banner plugins are never required; `app.plugins` is not in the public typings and is accessed only through one feature-detected shim.
@@ -421,7 +421,7 @@ graph LR
 ├── stryker.modules.config.mjs         # NEW (T2.11): extends stryker.config.mjs; 90 % module gate (romaji, codes, aliases, flashcard, template/engine)
 ├── package.json                       # MODIFY: deps, scripts test:mutation, test:perf, typecheck incl. tsconfig.test.json, lint --max-warnings 0
 ├── docs/live-testing.md               # NEW: how to run the live suite
-├── manifest.json                      # MODIFY: minAppVersion 1.13.1
+├── manifest.json                      # MODIFY: minAppVersion 1.13.4
 └── PRIVACY.md                         # MODIFY: no hosts contacted; Translate delegation
 ```
 
@@ -946,7 +946,7 @@ Update in place re-hashes inside vault.process; mismatch → abort, reclassify.
 
 ### Single Application Deployment
 - **Environment:** inside Obsidian desktop (Electron) and mobile (iOS/Android webview); release assets `main.js`, `manifest.json`, `styles.css` via the existing semantic-release workflow.
-- **Configuration:** `manifest.json` `minAppVersion: 1.13.1`; `versions.json` entry per release; package.json peer `obsidian >=1.13.1`, devDependency `obsidian 1.14.4` pinned; new deps `wanakana 5.3.1` (bundled), devDeps `@codemirror/language`, `@lezer/common` (external at runtime), `yaml`, `fast-check`, `@vitest/coverage-v8` (3.2.x, matching vitest), `@stryker-mutator/core` + `@stryker-mutator/vitest-runner` (tests only). `versions.json` is written by `version-bump.mjs` at release time, never by hand.
+- **Configuration:** `manifest.json` `minAppVersion: 1.13.4`; `versions.json` entry per release; package.json peer `obsidian >=1.13.4`, devDependency `obsidian 1.14.4` pinned; new deps `wanakana 5.3.1` (bundled), devDeps `@codemirror/language`, `@lezer/common` (external at runtime), `yaml`, `fast-check`, `@vitest/coverage-v8` (3.2.x, matching vitest), `@stryker-mutator/core` + `@stryker-mutator/vitest-runner` (tests only). `versions.json` is written by `version-bump.mjs` at release time, never by hand.
 - **Dependencies:** none at runtime besides Obsidian; optional plugins detected at call time.
 - **Performance:** see Quality Requirements.
 
@@ -1092,9 +1092,9 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
   - Trade-offs: draft text lives in `workspace.json` until the form is closed.
   - User confirmed: 2026-11-07
 
-- [x] ADR-10 Settings: `getSettingDefinitions()` only, `minAppVersion` 1.13.1; `HeaderSection` becomes a render item; dotted keys via overridden get/setControlValue.
+- [x] ADR-10 Settings: `getSettingDefinitions()` only, `minAppVersion` 1.13.4; `HeaderSection` becomes a render item; dotted keys via overridden get/setControlValue.
   - Rationale: searchable settings (AC-17.5), group search and page status for the templates page.
-  - Trade-offs: Obsidian < 1.13.1 unsupported.
+  - Trade-offs: Obsidian < 1.13.4 unsupported.
   - User confirmed: 2026-11-07
 
 - [x] ADR-11 Note schema: all Manabi tags under one configurable root (default `manabi`: `R/vocab/<type>`, `R/kanji`, `R/grammar`, `R/collection[/code]`, `R/book[/code]`, `R/chapter[/code]`, `R/exercise`, `R/note[/sub]`); short language-neutral snake_case properties (`reading`, `kanji_form`, `romaji`, `meaning_en`, `meaning_native`, `verb_class`, `forms_*`, `book_code`, `chapter_code`, …); other plugins' tags unchanged; file name = title as typed; schemaVersion + migration for future fields; user-added template properties always kept.
@@ -1311,7 +1311,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 ## Risks and Technical Debt
 
 ### Known Technical Issues
-- Resolved in Phase 1 (T1.1–T1.3): `minAppVersion` 1.13.1; scaffold settings tab is declarative (`display()` removed); vitest imports `.md`; behavioural Obsidian fake in `test/__mocks__/obsidian/` and `test/helpers/`; `@codemirror/language`, `@lezer/common`, `wanakana` installed, `obsidian` pinned as devDependency. Still open: shallow settings merge in `main.ts` (replaced by `core/settings.ts` migrate in T2.2).
+- Resolved in Phase 1 (T1.1–T1.3): `minAppVersion` 1.13.4; scaffold settings tab is declarative (`display()` removed); vitest imports `.md`; behavioural Obsidian fake in `test/__mocks__/obsidian/` and `test/helpers/`; `@codemirror/language`, `@lezer/common`, `wanakana` installed, `obsidian` pinned as devDependency. Still open: shallow settings merge in `main.ts` (replaced by `core/settings.ts` migrate in T2.2).
 - Live harness (`test/live/`) does not exist; `vitest.live.config.ts` has timeouts but no driver.
 - Source data is mixed (`コーヒー.md` has macron romaji `kōhi`; `next_chapter` stored as string): readers coerce, settings never rewrite values.
 

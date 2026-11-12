@@ -60,7 +60,7 @@ Delivers render-only automatic links in Live Preview and Reading view that repla
   2. Test: command registered only in dev builds; dumps node names of the active editor via `console.debug`
   3. Implement: dev-only command; record verified node names in `docs/ai/memory/tools.md` and add them to `EXCLUDED_NODE_PATTERNS` in `core/linker/exclude.ts`
   4. Validate: run in `test/Manabi` on a note with frontmatter, code, links, math, comments, tags, embeds
-  5. Success: exclusion list verified against Obsidian 1.13.1 and latest `[ref: PRD/AC-10.3]`
+  5. Success: exclusion list verified against Obsidian 1.13.4 and latest `[ref: PRD/AC-10.3]`
   - Deferred (decision 2026-11-11): the live run (steps 4–5) and recording verified names move to T7.3 via the T7.2 harness; this task delivered the command and its tests.
 
 - [x] **T6.5 Phase Validation** `[activity: validate]`
