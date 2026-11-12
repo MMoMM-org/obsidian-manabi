@@ -72,7 +72,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   4. Validate: every manual row recorded for this release
   5. Success: `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]` `[ref: PRD/AC-18.4]`
 
-- [ ] **T7.6 Release gates and documentation** `[activity: validate]`
+- [x] **T7.6 Release gates and documentation** `[activity: validate]`
 
   1. Prime: `[ref: SDD/Quality Requirements/Test gates]`; `[ref: PRD/Success Metrics]`; Obsidian community submission rules
   2. Test: traceability strict by default (113/113); coverage thresholds; Stryker core ≥ 85 %, kinds ≥ 80 %; bundle scan; developer scorecard ≥ 90 with no failures
