@@ -17,24 +17,23 @@ Time: about 60–75 minutes in total. Setup takes about 15 minutes, the Mac IME 
 
 ## Setup (once)
 
-1. **Make a separate test vault**, never your study vault. On the Mac create, for example,
-   `~/Documents/Manabi Device Test` and open it in Obsidian.
+1. **Use the repo's dev vault `test/Manabi`**, never your study vault. On the Mac open
+   `test/Manabi` in Obsidian (Open folder as vault) and trust the author.
 2. **Turn on Obsidian Sync** for that vault, as a new remote vault.
    1. Under Settings → Sync, turn on "Installed community plugins" and "Active community plugin
       list".
    2. Turn on "Main settings" and "Appearance" too, so the iPhone gets the same setup.
 3. **Install the plugin build on the Mac:**
-   1. In the repo, run `npm run build`.
-   2. Copy `build/main.js`, `build/manifest.json` and `build/styles.css` into
-      `~/Documents/Manabi Device Test/.obsidian/plugins/manabi/`. Create the folder if it does
-      not exist.
-   3. In Obsidian, go to Settings → Community plugins, turn off restricted mode and turn on
+   1. In the repo, run `npm run build`. It deploys `main.js`, `manifest.json` and `styles.css`
+      into `test/Manabi/.obsidian/plugins/manabi/` (no copying by hand).
+   2. In Obsidian, go to Settings → Community plugins, turn off restricted mode and turn on
       Manabi.
-4. **Initialize the vault:**
-   1. Run the command "Manabi: Initialize vault" and click Create.
-   2. Create about 5 vocab notes with kanji (for example 食べる, 学生, 書く, 読む, 見る), one
-      grammar note, one book with one chapter and one exercise, and one example sentence. Then
-      the views and the side panel have content to show.
+4. **Fill the vault:**
+   1. In the repo, run `npm run vault:seed`: it writes sample vocab, kanji, grammar, book,
+      chapter, collection and home notes into `test/Manabi` and keeps every file that exists
+      (`--dry-run` lists first). Then the views and the side panel have content to show.
+   2. Run the command "Manabi: Initialize vault" and click Create, so the templates exist.
+   3. Add one exercise and one example sentence of your own if they are missing.
 5. **Get the vault onto the iPhone:**
    1. Install Obsidian from the App Store.
    2. Create a new vault, choose Sync, and connect it to the remote vault.
@@ -46,7 +45,7 @@ Time: about 60–75 minutes in total. Setup takes about 15 minutes, the Mac IME 
    - iOS and the device model;
    - macOS.
 
-After a new plugin build, repeat step 3 and let Sync carry it over. On the iPhone, reload the
+After a new plugin build (`npm run build`), let Sync carry it over. On the iPhone, reload the
 plugin: turn it off and on, or restart Obsidian.
 
 ## A. Mac: Japanese IME (AC-18.1), about 10 minutes

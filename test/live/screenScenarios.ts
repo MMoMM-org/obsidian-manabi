@@ -61,7 +61,7 @@ export function screenshotVaultFiles(): Record<string, string> {
 }
 
 /** A note over the 500 KB linker limit, generated at run time. */
-const LARGE_NOTE = "Notes/Large.md";
+export const LARGE_NOTE = "Notes/Large.md";
 const largeNote = (): string => `# Large\n\n${"学生が本を読む。\n".repeat(30_000)}`;
 
 // ── Steps ─────────────────────────────────────────────────────────────

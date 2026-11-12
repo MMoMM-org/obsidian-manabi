@@ -10,6 +10,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { stampDevManifest } from "../../esbuild.shared.mjs";
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
 
@@ -51,5 +52,23 @@ describe("version-bump.mjs", () => {
 		const versions = readJson<Record<string, string>>(path.join(workDir, "versions.json"));
 		expect(manifest.version).toBe("9.8.7");
 		expect(versions).toEqual({ "9.8.7": manifest.minAppVersion });
+	});
+});
+
+describe("stampDevManifest (the manifest deployed into test/Manabi)", () => {
+	const production = JSON.parse(readFileSync(path.join(REPO_ROOT, "manifest.json"), "utf8")) as Manifest & { isDesktopOnly: boolean; minAppVersion: string };
+
+	it("stamps only the version, so the vault plugin stays loadable on iOS (isDesktopOnly false, minAppVersion kept)", () => {
+		const stamped = stampDevManifest(production, new Date("2026-11-12T16:40:59Z")) as typeof production;
+		expect(stamped.version).toBe(`${production.version}-dev.20261112-1640`);
+		expect({ ...stamped, version: production.version }).toEqual(production);
+		expect(stamped.isDesktopOnly).toBe(false);
+		expect(stamped.minAppVersion).toMatch(/^\d+\.\d+\.\d+$/);
+	});
+
+	it("does not change the manifest it is given", () => {
+		const copy = { ...production };
+		stampDevManifest(copy);
+		expect(copy).toEqual(production);
 	});
 });

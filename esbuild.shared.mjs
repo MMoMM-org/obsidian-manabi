@@ -70,3 +70,15 @@ export const pluginBuildOptions = {
 	define: devDefine(false),
 	...assetBuildOptions,
 };
+
+/**
+ * The manifest deployed into the dev vault (test/Manabi): the production
+ * manifest with only the version stamped (`<version>-dev.<YYYYMMDD-HHMM>`,
+ * UTC), so Obsidian sees each build as new. Everything else stays, in
+ * particular `isDesktopOnly: false` and `minAppVersion`, so Obsidian Sync
+ * carries a plugin iOS loads.
+ */
+export function stampDevManifest(manifest, date = new Date()) {
+	const stamp = date.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+	return { ...manifest, version: `${manifest.version}-dev.${stamp}` };
+}

@@ -20,6 +20,40 @@ Minimal Obsidian vault for developing `manabi` against a live Obsidian app.
 5. Leave `npm run dev` running. Each rebuild redeploys into the vault and Hot
    Reload reloads the plugin live — no manual disable/enable.
 
+## Sample notes
+
+```bash
+npm run vault:seed              # the screenshot vault's sample notes into this vault
+npm run vault:seed -- --dry-run # list what would be written
+npm run vault:seed -- --force   # overwrite existing notes too
+```
+
+Writes the synthetic notes of the live screenshot run (vocab, kanji, grammar,
+a book with chapters, a collection, the Manabi home note) into this vault.
+Existing files are kept ("kept: <path>") unless `--force`; Manabi's
+`data.json` is only written when it does not exist, so your plugin settings
+win. The notes are fixtures and may be committed.
+
+## Device tests with Obsidian Sync (iPhone / iPad)
+
+This vault is also the device-test vault (test/manual/checklist.md). It is
+never your study vault.
+
+1. On the Mac, open `test/Manabi` and set up Obsidian Sync for it as a new
+   remote vault. Under Settings → Sync turn on:
+   - "Installed community plugins" and "Active community plugin list" (carries
+     Manabi's `main.js`, `manifest.json`, `styles.css`);
+   - "Main settings" and "Appearance" (the same setup on the device).
+2. `npm run build` (or `npm run dev`) deploys the plugin here; Sync carries
+   it to the device. The deployed manifest keeps `isDesktopOnly: false` and
+   the real `minAppVersion`; only its version gets a `-dev.<stamp>` suffix.
+3. After a new build, reload the plugin on the device (turn Manabi off and on
+   in Settings → Community plugins, or restart Obsidian).
+
+Hot Reload is a desktop helper: on iOS it does nothing and is harmless.
+Device-specific state (`workspace-mobile.json`, Sync's local state) is
+gitignored.
+
 ## What's in here
 
 - `.obsidian/plugins/hot-reload/` — [pjeby/hot-reload](https://github.com/pjeby/hot-reload) v0.3.0, committed so the vault is usable immediately.

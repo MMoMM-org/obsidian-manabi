@@ -1,6 +1,14 @@
+# Sample notes (npm run vault:seed) are synthetic fixtures: not ignored, fine to commit.
+
 # Obsidian workspace state — regenerated on open, not worth committing
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
+
+# Per-device / per-vault state: Obsidian Sync's local state (if it is kept in the vault) and
+# anything an iPhone or iPad writes for itself
+.obsidian/sync.json
+.obsidian/*.sync
+.obsidian/workspaces.json
 .obsidian/appearance.json
 .obsidian/graph.json
 .obsidian/core-plugins.json
