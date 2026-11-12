@@ -350,3 +350,36 @@ export function captureDebugSnippet(prefix: string, run: string): string {
 	try { await (${run}); } finally { console.debug = original; }
 	return seen;`);
 }
+
+// ── Settings ──────────────────────────────────────────────────────────
+
+/** Opens Obsidian's settings, at Manabi's tab or at the first tab. */
+export function openSettingsSnippet(tab: "manabi" | "first"): string {
+	return sync(`app.setting.open();
+	if (${lit(tab)} === "manabi") app.setting.openTabById("manabi");
+	return true;`);
+}
+
+/**
+ * Activates the setting row named `name` in the settings content: its button
+ * or clickable icon, else the row itself (rows with a dialog action).
+ */
+export function clickSettingRowSnippet(name: string): string {
+	return sync(`const rows = [...document.querySelectorAll(".setting-item")].filter(__visible);
+	const row = rows.find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});
+	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean) };
+	const target = row.querySelector(".setting-item-control button, .setting-item-control .clickable-icon, button, .clickable-icon") || row;
+	target.click();
+	return { clicked: true, labels: [target === row ? "(row)" : __label(target)] };`);
+}
+
+/** Types `text` into the first visible input matching `selector` in the top modal (input event, as typing does). */
+export function typeInModalSnippet(selector: string, text: string): string {
+	return sync(`const modal = __topModal();
+	const input = modal ? [...modal.querySelectorAll(${lit(selector)})].filter(__visible)[0] : null;
+	if (!input) return false;
+	input.focus();
+	Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${lit(text)});
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+	return true;`);
+}

@@ -11,6 +11,7 @@ import {
 	captureDebugSnippet,
 	centerOfSnippet,
 	clickButtonSnippet,
+	clickSettingRowSnippet,
 	focusFieldSnippet,
 	formStateSnippet,
 	installLinkProbeSnippet,
@@ -18,8 +19,10 @@ import {
 	lit,
 	modalsSnippet,
 	noticesSnippet,
+	openSettingsSnippet,
 	setFieldSnippet,
 	setLabeledCheckSnippet,
+	typeInModalSnippet,
 	type ClickResult,
 	type FormState,
 	type LinkEvents,
@@ -264,5 +267,37 @@ describe("captureDebugSnippet", () => {
 		);
 		expect(seen).toEqual([["[manabi] syntax nodes", [{ name: "hmd-codeblock" }]]]);
 		expect(console.debug).toBe(original);
+	});
+});
+
+describe("settings snippets", () => {
+	it("activates a setting row by name: its button first, else the row", () => {
+		html(`<div class="setting-item"><div class="setting-item-info"><div class="setting-item-name">Vocab</div></div><div class="setting-item-control"><button>Change</button></div></div>
+			<div class="setting-item mod-clickable"><div class="setting-item-info"><div class="setting-item-name">Kanji</div></div></div>`);
+		const hits: string[] = [];
+		document.querySelector(".setting-item-control button")?.addEventListener("click", () => hits.push("vocab-button"));
+		document.querySelectorAll(".setting-item")[1]?.addEventListener("click", () => hits.push("kanji-row"));
+		expect(run<ClickResult>(clickSettingRowSnippet("Vocab"))).toEqual({ clicked: true, labels: ["Change"] });
+		expect(run<ClickResult>(clickSettingRowSnippet("Kanji"))).toEqual({ clicked: true, labels: ["(row)"] });
+		expect(hits).toEqual(["vocab-button", "kanji-row"]);
+		expect(run<ClickResult>(clickSettingRowSnippet("Grammar"))).toEqual({ clicked: false, labels: ["Vocab", "Kanji"] });
+	});
+
+	it("types into the top modal's input with an input event", () => {
+		html(`<div class="modal-container"><div class="modal"><input type="search"></div></div>`);
+		const input = document.querySelector<HTMLInputElement>(".modal input");
+		const seen: string[] = [];
+		input?.addEventListener("input", () => seen.push(input.value));
+		expect(run<boolean>(typeInModalSnippet("input[type=search]", "romaji-to-kana"))).toBe(true);
+		expect(seen).toEqual(["romaji-to-kana"]);
+		expect(run<boolean>(typeInModalSnippet("textarea", "x"))).toBe(false);
+	});
+
+	it("opens settings at Manabi's tab or the first tab", () => {
+		const calls: string[] = [];
+		g.app = { setting: { open: () => calls.push("open"), openTabById: (id: string) => calls.push(id) } };
+		run(openSettingsSnippet("manabi"));
+		run(openSettingsSnippet("first"));
+		expect(calls).toEqual(["open", "manabi", "open"]);
 	});
 });
