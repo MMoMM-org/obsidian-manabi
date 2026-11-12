@@ -78,12 +78,11 @@ async function sidePanel(ui: Driver, notePath: string): Promise<void> {
 }
 
 async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
-	await ui.eval(`(() => { app.setting.open(); app.setting.openTabById("manabi"); return true; })()`);
-	await ui.untilTrue(`document.querySelector(".modal.mod-settings .setting-item") !== null`, "Manabi's settings");
+	await ui.openSettings("manabi");
 	if (rowName === undefined) return;
 	await ui.eval(`(() => {
 		const re = new RegExp(${lit(rowName.source)}, ${lit(rowName.flags)});
-		const row = [...document.querySelectorAll(".modal.mod-settings .setting-item")].find((r) => re.test(r.querySelector(".setting-item-name")?.textContent ?? ""));
+		const row = [...app.setting.containerEl.querySelectorAll(".setting-item")].find((r) => re.test(r.querySelector(".setting-item-name")?.textContent ?? ""));
 		row?.scrollIntoView({ block: "center" });
 		return !!row;
 	})()`);
@@ -241,7 +240,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:templates": async (ui) => {
 		await settingsAt(ui, /^Templates$/);
-		await ui.eval(`(() => { const row = [...document.querySelectorAll(".modal.mod-settings .setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
+		await ui.eval(`(() => { const row = [...app.setting.containerEl.querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
 		await new Promise((r) => setTimeout(r, 800));
 	},
 

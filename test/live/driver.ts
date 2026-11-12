@@ -15,6 +15,7 @@ import {
 	lit,
 	modalsSnippet,
 	noticesSnippet,
+	openSettingsSnippet,
 	setFieldSnippet,
 	setLabeledCheckSnippet,
 	type ClickResult,
@@ -22,11 +23,16 @@ import {
 	type ModalState,
 	type Scope,
 	type SetFieldResult,
+	SETTINGS_OPEN,
+	workspaceStateSnippet,
+	type WorkspaceState,
 } from "./page";
 import { waitFor } from "./wait";
 
 /** Default wait for UI reactions (form refresh, index update, modal step). */
 export const UI_TIMEOUT_MS = 10_000;
+/** One poll of a wait: a renderer that does not answer within this is reported, not waited on. */
+const PROBE_TIMEOUT_MS = 5_000;
 
 /** CDP modifier bits. */
 export const MODIFIER = { alt: 1, ctrl: 2, meta: 4, shift: 8 } as const;
@@ -62,9 +68,14 @@ export class Driver {
 		return this.cdp.evaluate<T>(expression, { timeoutMs });
 	}
 
+	/** What the window shows (for failure messages); a note instead when the renderer does not answer. */
+	async diagnose(): Promise<WorkspaceState | string> {
+		return this.eval<WorkspaceState>(workspaceStateSnippet(), PROBE_TIMEOUT_MS).catch((e: unknown) => `(no answer from the window: ${e instanceof Error ? e.message : String(e)})`);
+	}
+
 	/**
 	 * Polls `probe` until `accept` holds; the timeout error names `what` and
-	 * shows the last value seen (or the probe's last error).
+	 * shows the last value seen (or the probe's last error) and the window state.
 	 */
 	async until<T>(probe: () => Promise<T>, accept: (value: T) => boolean, what: string, timeoutMs = UI_TIMEOUT_MS): Promise<T> {
 		let last: unknown = "(never read)";
@@ -83,13 +94,13 @@ export class Driver {
 				{ timeoutMs, intervalMs: 150, what },
 			).then((hit) => hit.value);
 		} catch (e) {
-			throw new Error(`${e instanceof Error ? e.message : String(e)}\nLast seen: ${show(last)}`);
+			throw new Error(`${e instanceof Error ? e.message : String(e)}\nLast seen: ${show(last)}\nWindow: ${show(await this.diagnose())}`);
 		}
 	}
 
 	/** Polls a page expression until it is truthy. */
 	untilTrue(expression: string, what: string, timeoutMs = UI_TIMEOUT_MS): Promise<unknown> {
-		return this.until(() => this.eval<unknown>(expression), Boolean, what, timeoutMs);
+		return this.until(() => this.eval<unknown>(expression, PROBE_TIMEOUT_MS), Boolean, what, timeoutMs);
 	}
 
 	// ── Commands and plugin ────────────────────────────────────────────
@@ -108,9 +119,16 @@ export class Driver {
 		await this.untilTrue(`app.plugins.plugins.manabi?.services != null`, "Manabi loaded again");
 	}
 
-	/** Resolves once the vault index is ready (index state "ready"). */
-	indexReady(): Promise<unknown> {
-		return this.untilTrue(`(async () => { const s = app.plugins.plugins.manabi?.services; if (!s) return false; await s.index.whenReady(); return s.index.state === "ready"; })()`, "the Manabi index to be ready");
+	/** Resolves once the vault index is ready (polls its state; never awaits a promise in the page). */
+	indexReady(timeoutMs = 30_000): Promise<unknown> {
+		return this.untilTrue(`app.plugins?.plugins?.manabi?.services?.index?.state === "ready"`, "the Manabi index to be ready", timeoutMs);
+	}
+
+	/** Opens Obsidian's settings (at Manabi's tab or the first one) and waits until the dialog is in the document. */
+	async openSettings(tab: "manabi" | "first"): Promise<void> {
+		await this.eval(openSettingsSnippet(tab));
+		await this.untilTrue(SETTINGS_OPEN, "the settings dialog");
+		if (tab === "manabi") await this.untilTrue(`app.setting.containerEl.querySelector(".setting-item") !== null`, "Manabi's settings rows");
 	}
 
 	// ── Modals, notices, forms ─────────────────────────────────────────
@@ -180,12 +198,15 @@ export class Driver {
 			const leaf = app.workspace.getLeaf(${lit(newTab ? "tab" : false)});
 			await leaf.openFile(file, { active: true, state: ${lit(MODE_STATE[mode])} });
 			app.workspace.setActiveLeaf(leaf, { focus: true });
+			window.__mnbOpenedLeaf = leaf;
 			return "ok";
 		})()`);
 		if (opened !== "ok") throw new Error(`Cannot open ${notePath}: not in the vault`);
 		const want = mode === "preview" ? "preview" : "source";
-		await this.untilTrue(
-			`(() => { const v = app.workspace.activeLeaf?.view; return v?.file?.path === ${lit(notePath)} && v.getMode?.() === ${lit(want)}; })()`,
+		// The leaf it was opened in, not activeLeaf: a form tab or sidebar may hold the focus meanwhile.
+		await this.until(
+			() => this.eval<{ file: string | null; mode: string | null; type: string | null }>(`(() => { const v = window.__mnbOpenedLeaf?.view; return { file: v?.file?.path ?? null, mode: v?.getMode?.() ?? null, type: v?.getViewType?.() ?? null }; })()`, PROBE_TIMEOUT_MS),
+			(v) => v.file === notePath && v.mode === want,
 			`${notePath} open in ${mode}`,
 		);
 	}
@@ -291,7 +312,8 @@ export const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: tr
 /** Switches Obsidian to its mobile layout on a phone-sized viewport and waits until Manabi is back after the reload. */
 export async function emulatePhone(ui: Driver): Promise<void> {
 	await ui.cdp.send("Emulation.setDeviceMetricsOverride", PHONE);
-	await ui.eval(`(() => { app.emulateMobile(true); return true; })()`).catch(() => undefined);
+	// Deferred, so the evaluation returns before the window reloads.
+	await ui.eval(`(() => { setTimeout(() => app.emulateMobile(true), 50); return true; })()`, 5_000).catch(() => undefined);
 	await ui.untilTrue(
 		`typeof app !== "undefined" && app.isMobile === true && app.workspace.layoutReady && app.plugins.plugins.manabi?.services != null && document.body.classList.contains("is-mobile")`,
 		"the mobile layout with Manabi loaded",

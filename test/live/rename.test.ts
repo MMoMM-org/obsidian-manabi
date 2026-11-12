@@ -13,7 +13,7 @@ import { listVault } from "./disk";
 import { Driver } from "./driver";
 import { DATA_JSON, dataFile, vocabNote } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
-import { clickSettingRowSnippet, openSettingsSnippet, typeInModalSnippet, type ClickResult } from "./page";
+import { clickSettingRowSnippet, typeInModalSnippet, type ClickResult } from "./page";
 
 const NEW_FOLDER = "Words/Vocab";
 const [WORD_PATH, WORD_TEXT] = vocabNote({ title: "学生", reading: "がくせい", meaning: "student" });
@@ -23,6 +23,8 @@ const LINKS_TEXT = "See [[Vocab/学生]] and [[Vocab/学生|the student]].\n";
 describe.skipIf(!liveAvailable)(`live folder rename with link update (Obsidian ${liveConfig.label})`, () => {
 	let session: LiveSession;
 	let ui: Driver;
+	/** The second test only means something after the move. */
+	let moved = false;
 
 	beforeAll(async () => {
 		session = await launchObsidian(
@@ -37,7 +39,7 @@ describe.skipIf(!liveAvailable)(`live folder rename with link update (Obsidian $
 	});
 
 	it("AC-20.1: changing the vocab folder offers the rename; accepting moves the folder and updates the links", async () => {
-		await ui.eval(openSettingsSnippet("manabi"));
+		await ui.openSettings("manabi");
 		await ui.until(() => ui.eval<ClickResult>(clickSettingRowSnippet("Vocab")), (r) => r.clicked, 'the "Vocab" folder row in Manabi\'s settings');
 		await ui.untilModal("Change folder");
 		expect(await ui.eval<boolean>(typeInModalSnippet("input[type=text]", NEW_FOLDER))).toBe(true);
@@ -50,9 +52,11 @@ describe.skipIf(!liveAvailable)(`live folder rename with link update (Obsidian $
 		expect(links).toBe(`See [[${NEW_FOLDER}/学生]] and [[${NEW_FOLDER}/学生|the student]].\n`);
 		const data = JSON.parse(await readFile(path.join(session.vaultPath, ...DATA_JSON.split("/")), "utf8")) as { settings: { folders: { vocab: string } } };
 		expect(data.settings.folders.vocab).toBe(NEW_FOLDER);
+		moved = true;
 	});
 
-	it("AC-20.1: the moved note keeps its content", async () => {
+	it("AC-20.1: the moved note keeps its content", async (ctx) => {
+		if (!moved) ctx.skip("the folder was not moved (see the test before)");
 		expect(await ui.readDisk(`${NEW_FOLDER}/学生.md`)).toBe(WORD_TEXT);
 	});
 });

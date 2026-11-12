@@ -9,6 +9,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	autoLinksSnippet,
 	captureDebugSnippet,
+	endCompositionSnippet,
+	inputEventsSnippet,
+	recordInputEventsSnippet,
+	type InputEventSeen,
 	centerOfSnippet,
 	clickButtonSnippet,
 	clickSettingRowSnippet,
@@ -23,6 +27,8 @@ import {
 	setFieldSnippet,
 	setLabeledCheckSnippet,
 	typeInModalSnippet,
+	workspaceStateSnippet,
+	type WorkspaceState,
 	type ClickResult,
 	type FormState,
 	type LinkEvents,
@@ -299,5 +305,61 @@ describe("settings snippets", () => {
 		run(openSettingsSnippet("manabi"));
 		run(openSettingsSnippet("first"));
 		expect(calls).toEqual(["open", "manabi", "open"]);
+	});
+});
+
+describe("workspaceStateSnippet", () => {
+	it("reports modals, settings, the active leaf, all leaves, notices, body classes and the index state", () => {
+		html(`<div class="modal-container mod-dim"><div class="modal mod-settings"><div class="modal-title">Settings</div></div></div><div class="notice">Saved</div>`);
+		document.body.className = "theme-light is-mobile is-phone other";
+		const settings = document.createElement("div");
+		document.body.append(settings);
+		const leaf = { view: { getViewType: () => "markdown", file: { path: "Notes/A.md" }, getMode: () => "preview" } };
+		const form = { view: { getViewType: () => "manabi-form", file: null } };
+		g.app = {
+			workspace: { layoutReady: true, activeLeaf: leaf, iterateAllLeaves: (cb: (l: unknown) => void) => [leaf, form].forEach(cb) },
+			setting: { containerEl: settings },
+			plugins: { plugins: { manabi: { services: { index: { state: "building" } } } } },
+		};
+		expect(run<WorkspaceState>(workspaceStateSnippet())).toEqual({
+			layoutReady: true,
+			modals: [{ container: "modal-container mod-dim", modal: "modal mod-settings", title: "Settings" }],
+			settingsOpen: true,
+			active: { type: "markdown", file: "Notes/A.md", mode: "preview" },
+			leaves: ["markdown:Notes/A.md", "manabi-form:"],
+			notices: ["Saved"],
+			body: ["theme-light", "is-mobile", "is-phone"],
+			indexState: "building",
+		});
+		document.body.className = "";
+	});
+
+	it("works before Manabi or the settings exist", () => {
+		g.app = { workspace: { layoutReady: false, activeLeaf: null }, plugins: { plugins: {} } };
+		expect(run<WorkspaceState>(workspaceStateSnippet())).toMatchObject({ layoutReady: false, settingsOpen: false, active: null, leaves: [], indexState: null });
+	});
+});
+
+describe("input event log", () => {
+	it("records composition, key and input events on a form field in the capture phase", async () => {
+		const input = formRoot.querySelector<HTMLInputElement>('[data-field="title"] input');
+		input?.addEventListener("keydown", (e) => e.preventDefault());
+		expect(run<boolean>(recordInputEventsSnippet("title"))).toBe(true);
+		input?.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
+		input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, cancelable: true }));
+		input?.focus();
+		expect(run<boolean>(endCompositionSnippet())).toBe(true);
+		await Promise.resolve();
+		expect(run<InputEventSeen[]>(inputEventsSnippet())).toEqual([
+			{ type: "compositionstart", detail: "" },
+			{ type: "keydown", detail: "Enter composing=false keyCode=0 meta=true ctrl=false prevented=true" },
+			{ type: "compositionend", detail: "食べる" },
+		]);
+	});
+
+	it("is false for a field without an input and empty before recording", () => {
+		delete (window as { __mnbInputLog?: unknown }).__mnbInputLog;
+		expect(run<boolean>(recordInputEventsSnippet("type"))).toBe(false);
+		expect(run<InputEventSeen[]>(inputEventsSnippet())).toEqual([]);
 	});
 });

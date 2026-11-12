@@ -12,6 +12,7 @@ import { listVault, parseNote, tagsOf } from "./disk";
 import { Driver, ENTER, MOD } from "./driver";
 import { LIVE_FOLDERS, dataFile, note } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
+import { endCompositionSnippet, inputEventsSnippet, recordInputEventsSnippet, type InputEventSeen } from "./page";
 
 const OTHER = "Notes/Other.md";
 const WORD = "食べる";
@@ -134,6 +135,8 @@ describe.skipIf(!liveAvailable)(`live forms (Obsidian ${liveConfig.label})`, () 
 			const before = await vocabFiles();
 			await openVocabForm();
 			await ui.untilForm((f) => f.focused === "title", "focus in the title field");
+			expect(await ui.eval<boolean>(recordInputEventsSnippet("title")), "event log on the title input").toBe(true);
+			const events = () => ui.eval<InputEventSeen[]>(inputEventsSnippet());
 
 			await ui.cdp.imeSetComposition("のむ");
 			await ui.untilForm((f) => f.fields["title"]?.value === "のむ", "the composition in the title field");
@@ -141,15 +144,25 @@ describe.skipIf(!liveAvailable)(`live forms (Obsidian ${liveConfig.label})`, () 
 			await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
 			await new Promise((r) => setTimeout(r, 500));
 			const composing = await ui.form();
-			expect(composing.open, "the form is still open").toBe(true);
-			expect(composing.focused, "focus stays in the title").toBe("title");
-			expect(await vocabFiles(), "no note created while composing").toEqual(before);
+			const seen = JSON.stringify(await events());
+			expect(composing.open, `the form is still open; events ${seen}`).toBe(true);
+			expect(composing.focused, `focus stays in the title; events ${seen}`).toBe("title");
+			expect(await vocabFiles(), `no note created while composing; events ${seen}`).toEqual(before);
 
 			await ui.cdp.insertText("のむ");
 			await ui.untilForm((f) => f.fields["title"]?.value === "のむ", "the committed title");
-			await new Promise((r) => setTimeout(r, 100));
+			await new Promise((r) => setTimeout(r, 200));
+			// CDP's insertText may not end the composition the way a platform IME's commit does.
+			if (!(await events()).some((e) => e.type === "compositionend")) {
+				await ui.eval(endCompositionSnippet());
+				console.log("[live] IME: Input.insertText fired no compositionend; dispatched one as the IME commit");
+				await new Promise((r) => setTimeout(r, 100));
+			}
 			await ui.cdp.pressKey({ ...ENTER, modifiers: MOD });
-			await ui.untilDisk(`${LIVE_FOLDERS.vocab}/のむ.md`);
+			await ui.untilDisk(`${LIVE_FOLDERS.vocab}/のむ.md`).catch(async (e: unknown) => {
+				const files = (await listVault(session.vaultPath)).map((x) => x.path);
+				throw new Error(`${e instanceof Error ? e.message : String(e)}\nVault: ${JSON.stringify(files)}\nForm: ${JSON.stringify(await ui.form())}\nEvents: ${JSON.stringify(await events())}`);
+			});
 		});
 	});
 });

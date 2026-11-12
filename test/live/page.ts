@@ -365,7 +365,8 @@ export function openSettingsSnippet(tab: "manabi" | "first"): string {
  * or clickable icon, else the row itself (rows with a dialog action).
  */
 export function clickSettingRowSnippet(name: string): string {
-	return sync(`const rows = [...document.querySelectorAll(".setting-item")].filter(__visible);
+	return sync(`const scope = (app.setting && app.setting.containerEl && app.setting.containerEl.isConnected) ? app.setting.containerEl : document;
+	const rows = [...scope.querySelectorAll(".setting-item")].filter(__visible);
 	const row = rows.find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});
 	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean) };
 	const target = row.querySelector(".setting-item-control button, .setting-item-control .clickable-icon, button, .clickable-icon") || row;
@@ -381,5 +382,87 @@ export function typeInModalSnippet(selector: string, text: string): string {
 	input.focus();
 	Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${lit(text)});
 	input.dispatchEvent(new Event("input", { bubbles: true }));
+	return true;`);
+}
+
+// ── Diagnostics ───────────────────────────────────────────────────────
+
+export interface WorkspaceState {
+	layoutReady: boolean;
+	/** Each open modal: container and modal classes, title. */
+	modals: Array<{ container: string; modal: string; title: string }>;
+	settingsOpen: boolean;
+	active: { type: string; file: string | null; mode: string | null } | null;
+	/** `type:file` of every leaf. */
+	leaves: string[];
+	notices: string[];
+	/** Theme and platform classes of `body` (is-mobile, is-phone, theme-dark…). */
+	body: string[];
+	indexState: string | null;
+}
+
+/** What the window shows, for a failed wait: modals, active leaf, leaves, notices, body classes, index state. */
+export function workspaceStateSnippet(): string {
+	return sync(`const ws = app.workspace;
+	const leafInfo = (leaf) => { const v = leaf && leaf.view; return v ? { type: v.getViewType(), file: v.file ? v.file.path : null, mode: typeof v.getMode === "function" ? v.getMode() : null } : null; };
+	const leaves = [];
+	if (typeof ws.iterateAllLeaves === "function") ws.iterateAllLeaves((l) => { const i = leafInfo(l); if (i) leaves.push(i.type + ":" + (i.file || "")); });
+	const services = app.plugins && app.plugins.plugins && app.plugins.plugins.manabi ? app.plugins.plugins.manabi.services : null;
+	return {
+		layoutReady: ws.layoutReady === true,
+		modals: [...document.querySelectorAll(".modal-container")].map((c) => { const m = c.querySelector(".modal"); return { container: String(c.className), modal: m ? String(m.className) : "", title: __text(m && m.querySelector(".modal-title")) }; }),
+		settingsOpen: !!(app.setting && app.setting.containerEl && app.setting.containerEl.isConnected),
+		active: leafInfo(ws.activeLeaf),
+		leaves,
+		notices: [...document.querySelectorAll(".notice")].map(__text),
+		body: String(document.body.className).split(/\\s+/).filter((c) => /^(is-|theme-|mod-)/.test(c)),
+		indexState: services && services.index ? services.index.state : null,
+	};`);
+}
+
+/** True once Obsidian's settings dialog is open (its container is in the document). */
+export const SETTINGS_OPEN = `!!(app.setting && app.setting.containerEl && app.setting.containerEl.isConnected)`;
+
+// ── Input event log ───────────────────────────────────────────────────
+
+export interface InputEventSeen {
+	type: string;
+	/** keydown: key, isComposing, keyCode, defaultPrevented; composition and input: data. */
+	detail: string;
+}
+
+/**
+ * Starts recording composition, key and input events on a field of the
+ * active form (capture phase, so the form's own handlers cannot hide them);
+ * read the log with {@link inputEventsSnippet}. False when the field has no input.
+ */
+export function recordInputEventsSnippet(fieldId: string): string {
+	return sync(`const input = (() => { const r = __row(__formRoot(), ${lit(fieldId)}); return r ? r.querySelector("input, textarea") : null; })();
+	if (!input) return false;
+	const log = [];
+	window.__mnbInputLog = log;
+	for (const type of ["compositionstart", "compositionupdate", "compositionend", "keydown", "input"]) {
+		input.addEventListener(type, (e) => {
+			const detail = type === "keydown" ? e.key + " composing=" + e.isComposing + " keyCode=" + e.keyCode + " meta=" + e.metaKey + " ctrl=" + e.ctrlKey : String(e.data ?? "");
+			queueMicrotask(() => log.push({ type, detail: type === "keydown" ? detail + " prevented=" + e.defaultPrevented : detail }));
+		}, true);
+	}
+	return true;`);
+}
+
+/** The events recorded since {@link recordInputEventsSnippet}. */
+export function inputEventsSnippet(): string {
+	return sync(`return window.__mnbInputLog ? [...window.__mnbInputLog] : [];`);
+}
+
+/**
+ * Ends a composition the IME left open: dispatches `compositionend` with the
+ * field's text on the focused input, as a platform IME does on commit. True
+ * when it dispatched one.
+ */
+export function endCompositionSnippet(): string {
+	return sync(`const input = document.activeElement;
+	if (!input || !("value" in input)) return false;
+	input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: input.value }));
 	return true;`);
 }

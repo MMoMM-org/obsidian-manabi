@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Driver } from "./driver";
 import { dataFile } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
-import { lit, openSettingsSnippet, typeInModalSnippet } from "./page";
+import { lit, typeInModalSnippet } from "./page";
 
 /** Search inputs Obsidian has used for the settings search; the first visible one is typed into. */
 const SEARCH_INPUT = 'input[type="search"], .setting-search input, .vertical-tab-header input[type="text"], input[placeholder*="earch"]';
@@ -23,7 +23,7 @@ interface SearchHits {
 }
 
 const HITS = `(() => {
-	const modal = [...document.querySelectorAll(".modal-container .modal")].pop();
+	const modal = app.setting && app.setting.containerEl && app.setting.containerEl.isConnected ? app.setting.containerEl : null;
 	if (!modal) return { names: [], context: "" };
 	const visible = (el) => el.getClientRects().length > 0;
 	const names = [...modal.querySelectorAll(".setting-item-name")].filter(visible).map((n) => n.textContent.trim());
@@ -50,10 +50,9 @@ describe.skipIf(!liveAvailable)(`live settings search (Obsidian ${liveConfig.lab
 		["book folder pattern", "Book folder pattern"],
 	])("AC-17.5: searching %j finds Manabi's %j setting", async (term, name) => {
 		await ui.closeAll();
-		await ui.eval(openSettingsSnippet("first"));
-		await ui.untilTrue(`document.querySelector(".modal.mod-settings") !== null`, "the settings dialog");
+		await ui.openSettings("first");
 		const typed = await ui.until(() => ui.eval<boolean>(typeInModalSnippet(SEARCH_INPUT, term)), Boolean, "a settings search input").catch(async (e: unknown) => {
-			const inputs = await ui.eval<string[]>(`[...document.querySelectorAll(".modal.mod-settings input")].map((i) => i.outerHTML.slice(0, 160))`);
+			const inputs = await ui.eval<string[]>(`[...app.setting.containerEl.querySelectorAll("input")].map((i) => i.outerHTML.slice(0, 160))`);
 			throw new Error(`${e instanceof Error ? e.message : String(e)}\nInputs in the settings dialog: ${JSON.stringify(inputs)}`);
 		});
 		expect(typed).toBe(true);
