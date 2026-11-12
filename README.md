@@ -95,6 +95,8 @@ Try it on a copy of your vault first.
 
 ## Installation
 
+Manabi requires Obsidian 1.15.0 or later (desktop or mobile).
+
 ### Community Plugins (after listing)
 1. Open Obsidian Settings → Community Plugins
 2. Search for "Manabi"
@@ -133,6 +135,9 @@ Obsidian community-plugin bot's CSS browser-compat check locally against the `br
 Open `test/Manabi/` as a vault in Obsidian. `npm run dev` copies the build into its `.obsidian/plugins/manabi/` folder
 on every rebuild, and the bundled Hot-Reload plugin reloads Manabi automatically. Do not edit or symlink the files in
 that folder by hand; the build owns them.
+
+Live tests against a running Obsidian (`npm run test:live`) are described in
+[docs/live-testing.md](docs/live-testing.md).
 
 ### Release gates
 
