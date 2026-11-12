@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CaptureWindow, SHOT_ATTEMPTS, captureCandidates, connectMarkedTarget, markToken, verifiedShot } from "../live/capture";
 import { CdpClient } from "../live/cdp";
 import type { LiveSession } from "../live/harness";
-import { CAPTURE_MARK, scrollOverflowSnippet, twoFramesSnippet, unmarkWindowSnippet, type ScrollOverflow } from "../live/page";
+import { CAPTURE_MARK, runningAnimationsSnippet, scrollOverflowSnippet, twoFramesSnippet, unmarkWindowSnippet, type ScrollOverflow } from "../live/page";
 import { CONTENT_MARGIN_PX, viewportCap } from "../live/viewport";
 import { encodePng, solid } from "./pngFixture";
 import type { CdpTarget, CdpTransport } from "../live/cdp";
@@ -193,7 +193,7 @@ describe("CaptureWindow", () => {
 	 * token), each overflow probe with the next scripted one, frames at once,
 	 * and logs unmarks.
 	 */
-	function stubUi(where: "main" | "other", probes: ScrollOverflow[], port = 0) {
+	function stubUi(where: "main" | "other", probes: ScrollOverflow[], port = 0, animations: number[] = []) {
 		const page = fakePage();
 		const log: string[] = [];
 		let token = "";
@@ -212,6 +212,10 @@ describe("CaptureWindow", () => {
 					return Promise.resolve(probe as T);
 				}
 				if (expression === twoFramesSnippet()) return Promise.resolve(true as T);
+				if (expression === runningAnimationsSnippet()) {
+					log.push("animations");
+					return Promise.resolve((animations.shift() ?? 0) as T);
+				}
 				const scrolled = /el\.scrollTop = (\d+);/.exec(expression);
 				if (scrolled !== null) {
 					log.push(`scroll ${scrolled[1] ?? ""}`);
@@ -235,25 +239,33 @@ describe("CaptureWindow", () => {
 		const { ui, page, log } = stubUi("main", [probe(800, 540), probe(1340, 60), probe(1400)]);
 		const shot = await CaptureWindow.open(ui, METRICS, CAP);
 		await expect(shot.fit()).resolves.toEqual({ height: 1400, capped: false });
-		expect(page.heights).toEqual([1340, 1400]);
+		expect(page.heights).toEqual([800, 1340, 1400]); // base first: every capture starts at the base size
 		await shot.close();
-		expect(page.heights).toEqual([1340, 1400, 800]);
-		expect(log).toEqual(["unmark"]);
+		expect(page.heights).toEqual([800, 1340, 1400, 800]);
+		expect(log).toEqual(["animations", "unmark"]);
 		expect(page.state.closed).toBe(false); // the driver's own client stays open
+	});
+
+	it("measures only after running animations have ended (a settings sub-page slides in)", async () => {
+		const { ui, page, log } = stubUi("main", [probe(800, 200), probe(1000)], 0, [2, 1, 0]);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
+		await expect(shot.fit()).resolves.toEqual({ height: 1000, capped: false });
+		expect(log.filter((l) => l === "animations")).toHaveLength(3);
+		expect(page.heights).toEqual([800, 1000]);
 	});
 
 	it("does not resize when nothing overflows", async () => {
 		const { ui, page } = stubUi("main", [probe(800)]);
 		const shot = await CaptureWindow.open(ui, METRICS, CAP);
 		await expect(shot.fit()).resolves.toEqual({ height: 800, capped: false });
-		expect(page.heights).toEqual([]);
+		expect(page.heights).toEqual([800]);
 	});
 
 	it("stops at the cap and says so", async () => {
 		const { ui, page } = stubUi("main", [probe(800, 500_000), probe(CAP, 496_000)]);
 		const shot = await CaptureWindow.open(ui, METRICS, CAP);
 		await expect(shot.fit()).resolves.toEqual({ height: CAP, capped: true });
-		expect(page.heights).toEqual([CAP]);
+		expect(page.heights).toEqual([800, CAP]);
 	});
 
 	it("plans no tiles when the content shows after fitting", async () => {
@@ -293,6 +305,6 @@ describe("CaptureWindow", () => {
 		settings.state.failEmulation = true;
 		await shot.close();
 		expect(settings.state.closed).toBe(true);
-		expect(stub.log).toEqual(["unmark"]);
+		expect(stub.log).toEqual(["animations", "unmark"]);
 	});
 });

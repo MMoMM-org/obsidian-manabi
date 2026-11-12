@@ -13,12 +13,14 @@
 import { CdpClient, connectWebSocket, listTargets, type CdpTarget, type CdpTransport } from "./cdp";
 import type { Driver } from "./driver";
 import type { Theme } from "./mockups";
-import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, scrollOverflowSnippet, scrollScrollerSnippet, themeProbeSnippet, twoFramesSnippet, unmarkWindowSnippet, type MarkResult, type ScrollOverflow } from "./page";
+import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, runningAnimationsSnippet, scrollOverflowSnippet, scrollScrollerSnippet, themeProbeSnippet, twoFramesSnippet, unmarkWindowSnippet, type MarkResult, type ScrollOverflow } from "./page";
 import { decodePng, imageThemeMismatch, meanBrightness } from "./png";
 import { THEME_WAIT, nextThemeStep, themeMismatch, type ThemeProbe, type ThemeWait } from "./theme";
 import { fitViewportHeight, overflowOf, pickTileScroller, tileOffsets } from "./viewport";
 
 const PROBE_MS = 3_000;
+/** Longest wait for running animations (a settings sub-page sliding in) before measuring. */
+const ANIMATIONS_MS = 2_000;
 /** Settle time after a viewport resize, before measuring again. */
 const FIT_SETTLE_MS = 250;
 
@@ -88,7 +90,11 @@ export class CaptureWindow {
 	static async open(ui: Pick<Driver, "eval" | "cdp" | "session">, metrics: DeviceMetrics, maxHeight: number, connect: SocketFactory = connectWebSocket): Promise<CaptureWindow> {
 		const token = markToken();
 		const mark = await ui.eval<MarkResult>(markWindowSnippet(token, "capture"), PROBE_MS);
-		if (mark.where !== "other") return new CaptureWindow(ui, ui.cdp, false, mark, metrics, maxHeight);
+		if (mark.where !== "other") {
+			// Every capture starts at the base size, whatever an earlier one left.
+			await ui.cdp.send("Emulation.setDeviceMetricsOverride", { ...metrics }, { timeoutMs: PROBE_MS });
+			return new CaptureWindow(ui, ui.cdp, false, mark, metrics, maxHeight);
+		}
 		const found = await connectMarkedTarget(ui.session.port, token, connect);
 		if (found.client === null) {
 			await ui.eval(unmarkWindowSnippet(), PROBE_MS).catch(() => undefined);
@@ -112,6 +118,7 @@ export class CaptureWindow {
 	 * and whether the cap cut it.
 	 */
 	async fit(): Promise<{ height: number; capped: boolean }> {
+		await this.animationsDone();
 		let fitted = { height: this.metrics.height, capped: false };
 		for (let pass = 0; pass < 2; pass++) {
 			const probe = await this.ui.eval<ScrollOverflow>(scrollOverflowSnippet(), PROBE_MS);
@@ -144,6 +151,12 @@ export class CaptureWindow {
 		const at = await this.ui.eval<number | null>(scrollScrollerSnippet(index, top), PROBE_MS);
 		if (at === null) throw new Error(`The scroller to capture in tiles (#${index}) is gone`);
 		await this.frames();
+	}
+
+	/** Waits (at most ANIMATIONS_MS) until no finite animation runs in the captured window, e.g. a settings sub-page sliding in. */
+	private async animationsDone(): Promise<void> {
+		const deadline = Date.now() + ANIMATIONS_MS;
+		while ((await this.ui.eval<number>(runningAnimationsSnippet(), PROBE_MS).catch(() => 0)) > 0 && Date.now() < deadline) await sleep(100);
 	}
 
 	/** Two animation frames of the captured window (a frame painted after the last change). */

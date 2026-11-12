@@ -34,6 +34,7 @@ import {
 	CAPTURE_MARK,
 	type MarkResult,
 	scrollOverflowSnippet,
+	runningAnimationsSnippet,
 	scrollScrollerSnippet,
 	SCROLLER_MARK,
 	twoFramesSnippet,
@@ -751,6 +752,24 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		if (sizes.client !== undefined) Object.defineProperty(el, "clientHeight", { get: () => sizes.client });
 	}
 
+	it("measures only the page shown: not the main list still laid out beside it (sub-page slide), nor hidden or transparent content", () => {
+		// Obsidian 1.15 desktop keeps the main settings list in the DOM while a sub-page (Templates) slides in.
+		const root = html(`<div class="vertical-tab-content" style="overflow-y: auto"><div class="old-page"><div class="setting-item-name">Tag root</div></div><div class="new-page"><div class="setting-item-name">Kanji</div><span class="hidden" style="visibility: hidden">x</span><span class="faded" style="opacity: 0">y</span></div></div>`);
+		const rect = (el: Element | null, left: number, top: number, bottom: number): void => {
+			if (el === null) throw new Error("no element");
+			el.getBoundingClientRect = () => ({ top, bottom, left, right: left + 700, width: 700, height: bottom - top, x: left, y: top, toJSON: () => ({}) });
+		};
+		const scroller = root.querySelector(".vertical-tab-content");
+		rect(scroller, 0, 0, 800);
+		Object.defineProperty(scroller, "clientHeight", { get: () => 800 });
+		Object.defineProperty(scroller, "scrollHeight", { get: () => 4300 });
+		rect(root.querySelector(".old-page .setting-item-name"), -700, 4200, 4263); // slid out to the left
+		rect(root.querySelector(".new-page .setting-item-name"), 0, 700, 720);
+		rect(root.querySelector(".hidden"), 0, 2000, 2020);
+		rect(root.querySelector(".faded"), 0, 3000, 3020);
+		expect(run<ScrollOverflow>(scrollOverflowSnippet()).scrollers[0]?.content).toBe(720);
+	});
+
 	it("measures the real content, not the scroll-past-end padding after it", () => {
 		const root = html(`<div class="view-content" style="overflow-y: auto"><div class="markdown-preview-sizer"><p>first</p><p class="last">last line</p><div class="mod-footer"></div></div></div>`);
 		const scroller = root.querySelector(".view-content");
@@ -842,6 +861,19 @@ describe("capture fitting (scrollOverflowSnippet / scrollScrollerSnippet / twoFr
 		expect(run<number | null>(scrollScrollerSnippet(0, 640))).toBe(640);
 		expect(document.querySelector<HTMLElement>(".view-content")?.scrollTop).toBe(640);
 		expect(run<number | null>(scrollScrollerSnippet(5, 10))).toBeNull();
+	});
+
+	it("counts running finite animations of the capture window (none in jsdom)", () => {
+		expect(run<number>(runningAnimationsSnippet())).toBe(0);
+		const finite = { playState: "running", effect: { getComputedTiming: () => ({ iterations: 1 }) } };
+		const blink = { playState: "running", effect: { getComputedTiming: () => ({ iterations: Number.POSITIVE_INFINITY }) } };
+		const done = { playState: "finished", effect: { getComputedTiming: () => ({ iterations: 1 }) } };
+		Object.defineProperty(document, "getAnimations", { configurable: true, value: () => [finite, blink, done] });
+		try {
+			expect(run<number>(runningAnimationsSnippet())).toBe(1);
+		} finally {
+			delete (document as { getAnimations?: unknown }).getAnimations;
+		}
 	});
 
 	it("waits two animation frames", async () => {

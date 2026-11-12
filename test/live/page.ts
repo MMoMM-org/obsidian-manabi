@@ -308,7 +308,10 @@ export interface ScrollOverflow {
  * nearest measured scroller around each. Content is what has its own text,
  * media, form controls, progress/meter/details, and boxes with a background
  * or border; empty layout boxes (Obsidian's scroll-past-end padding,
- * CodeMirror's structure) do not count. For CodeMirror and Reading view the
+ * CodeMirror's structure) do not count, nor content that is hidden,
+ * transparent or beside the scroller's box (a page slid out sideways: on
+ * Obsidian 1.15 desktop the main settings list stays laid out next to a
+ * sub-page such as Templates). For CodeMirror and Reading view the
  * sizer's height without its bottom padding also counts, so lines not
  * rendered yet (virtualised) are included. Numbers the scrollers with
  * {@link SCROLLER_MARK} after measuring.
@@ -325,11 +328,21 @@ export function scrollOverflowSnippet(): string {
 	const boxed = (d) => { if (d.matches(STRUCTURE)) return false; const cs = style(d); return !!cs && (!transparent(cs.backgroundColor) || ["Top", "Right", "Bottom", "Left"].some((s) => px(cs["border" + s + "Width"]) > 0 && cs["border" + s + "Style"] !== "none")); };
 	const ownText = (d) => [...d.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== "");
 	const isContent = (d, el) => MEDIA.includes(d.tagName.toUpperCase()) || ownText(d) || (d !== el && boxed(d));
+	// Shown: not hidden or transparent (itself or an ancestor). checkVisibility where the browser has it.
+	const shown = (d) => {
+		if (typeof d.checkVisibility === "function") return d.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+		for (let a = d; a; a = a.parentElement) { const cs = style(a); if (cs && (cs.visibility === "hidden" || cs.opacity === "0")) return false; }
+		return true;
+	};
 	const walk = (el, origin) => {
+		const box = el.getBoundingClientRect();
 		let bottom = 0;
 		for (const d of [el, ...el.querySelectorAll("*")]) {
 			const r = d.getBoundingClientRect();
 			if (r.height <= 0 || !isContent(d, el)) continue;
+			// Beside the scroller's box (a page slid out sideways, e.g. the main settings list behind a sub-page) is not shown.
+			if (r.right <= box.left || r.left >= box.right) continue;
+			if (!shown(d)) continue;
 			bottom = Math.max(bottom, r.bottom - origin);
 		}
 		return bottom;
@@ -359,6 +372,13 @@ export function scrollScrollerSnippet(index: number, top: number): string {
 	if (!el) return null;
 	el.scrollTop = ${lit(top)};
 	return el.scrollTop;`);
+}
+
+/** Running animations of the capture window that will end (a sub-page sliding in); endless ones such as a blinking cursor do not count. */
+export function runningAnimationsSnippet(): string {
+	return sync(`const doc = __captureDoc();
+	if (typeof doc.getAnimations !== "function") return 0;
+	return doc.getAnimations().filter((a) => a.playState === "running" && (!a.effect || !a.effect.getComputedTiming || Number.isFinite(a.effect.getComputedTiming().iterations))).length;`);
 }
 
 /** Resolves after two animation frames of the capture window (a painted frame after a change); false when frames do not come within 1 s. */
