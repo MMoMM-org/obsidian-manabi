@@ -7,6 +7,18 @@
 /** Number of PRD acceptance criteria (requirements.md, spec 001). */
 export const EXPECTED_AC_COUNT = 113;
 
+/**
+ * Strict mode when `TRACEABILITY_STRICT` is unset. T7.7 flips this to `true`
+ * once all 113 criteria are covered (live AC-17.5, manual AC-18.x).
+ */
+export const STRICT_BY_DEFAULT = false;
+
+/**
+ * Device-only criteria (SDD ADR-14): covered only by recorded rows in
+ * `test/manual/results.md`, never by automated test titles.
+ */
+export const MANUAL_ACS: readonly string[] = ["AC-18.1", "AC-18.3", "AC-18.4"];
+
 const LINE_BREAK = /\r?\n/;
 const FEATURE_HEADING = /^#### Feature (\d+):/;
 const CRITERION_BULLET = /^ {2}- \[[ xX]\] /;
@@ -31,7 +43,8 @@ const TITLED_CALL = new RegExp(
 	"g",
 );
 
-const RECORDED_RESULT = /^(?:pass|fail)\b/i;
+const PASS_RESULT = /^pass\b/i;
+const FAIL_RESULT = /^fail\b/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Acceptance-criterion ids in document order. */
@@ -105,13 +118,18 @@ export function collectFromTests(sources: readonly string[]): Set<string> {
 	return ids;
 }
 
-/**
- * Ids from `test/manual/results.md` table rows whose Result starts with
- * pass/fail and whose Date is an ISO date; skeleton rows do not count.
- */
-export function collectManual(markdown: string): Set<string> {
-	const ids = new Set<string>();
-	let columns: { ac: number; result: number; date: number } | null = null;
+/** One AC of one row in `test/manual/results.md` (cells trimmed, may be empty). */
+export interface ManualRow {
+	ac: string;
+	device: string;
+	result: string;
+	date: string;
+}
+
+/** Every table row of the manual results, recorded or skeleton, one entry per named id. */
+export function parseManualRows(markdown: string): ManualRow[] {
+	const rows: ManualRow[] = [];
+	let columns: { ac: number; device: number; result: number; date: number } | null = null;
 	for (const line of markdown.split(LINE_BREAK)) {
 		if (!line.trim().startsWith("|")) {
 			columns = null;
@@ -120,15 +138,89 @@ export function collectManual(markdown: string): Set<string> {
 		const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 		if (columns === null) {
 			const names = cells.map((cell) => cell.toLowerCase());
-			columns = { ac: names.indexOf("ac"), result: names.indexOf("result"), date: names.indexOf("date") };
+			columns = {
+				ac: names.indexOf("ac"),
+				device: names.indexOf("device"),
+				result: names.indexOf("result"),
+				date: names.indexOf("date"),
+			};
 			continue;
 		}
+		const device = cells[columns.device] ?? "";
 		const result = cells[columns.result] ?? "";
 		const date = cells[columns.date] ?? "";
-		if (!RECORDED_RESULT.test(result) || !ISO_DATE.test(date)) continue;
-		for (const id of (cells[columns.ac] ?? "").match(AC_ID) ?? []) ids.add(id);
+		for (const ac of (cells[columns.ac] ?? "").match(AC_ID) ?? []) rows.push({ ac, device, result, date });
 	}
-	return ids;
+	return rows;
+}
+
+/** Manual coverage: covered ids plus the device rows that keep an id open. */
+export interface ManualEvaluation {
+	covered: Set<string>;
+	/** `"<id> on <device>"` for rows without a pass/fail result and an ISO date. */
+	unrecorded: string[];
+	/** `"<id> on <device>"` whose latest dated row is a fail. */
+	failing: string[];
+}
+
+function isRecorded(row: ManualRow): boolean {
+	return (PASS_RESULT.test(row.result) || FAIL_RESULT.test(row.result)) && ISO_DATE.test(row.date);
+}
+
+function rowLabel(row: ManualRow): string {
+	return `${row.ac} on ${row.device || "(no device)"}`;
+}
+
+/**
+ * A manual id is covered when it has rows, every row is recorded (pass/fail and
+ * ISO date), and each device's latest dated row is a pass. Rows for other ids
+ * are ignored.
+ */
+export function evaluateManual(rows: readonly ManualRow[], manualIds: readonly string[]): ManualEvaluation {
+	const covered = new Set<string>();
+	const unrecorded: string[] = [];
+	const failing: string[] = [];
+	for (const id of manualIds) {
+		const own = rows.filter((row) => row.ac === id);
+		const open = own.filter((row) => !isRecorded(row));
+		unrecorded.push(...open.map(rowLabel));
+		const latest = new Map<string, ManualRow>();
+		for (const row of own.filter(isRecorded)) {
+			const seen = latest.get(row.device);
+			if (seen === undefined || row.date >= seen.date) latest.set(row.device, row);
+		}
+		const failed = [...latest.values()].filter((row) => !PASS_RESULT.test(row.result));
+		failing.push(...failed.map(rowLabel));
+		if (own.length > 0 && open.length === 0 && failed.length === 0) covered.add(id);
+	}
+	return { covered, unrecorded, failing };
+}
+
+/** Automated ids minus the manual ones, plus the manually covered ids. */
+export function coveredIds(
+	fromTests: ReadonlySet<string>,
+	manualCovered: ReadonlySet<string>,
+	manualIds: readonly string[],
+): Set<string> {
+	const manual = new Set(manualIds);
+	return new Set([...[...fromTests].filter((id) => !manual.has(id)), ...manualCovered]);
+}
+
+function compareIds(a: string, b: string): number {
+	return a.localeCompare(b, "en", { numeric: true });
+}
+
+/** Ids named in tests that the PRD does not define, in natural order. */
+export function unknownIds(fromTests: ReadonlySet<string>, all: readonly string[]): string[] {
+	const known = new Set(all);
+	return [...fromTests].filter((id) => !known.has(id)).sort(compareIds);
+}
+
+/** `TRACEABILITY_STRICT`: `"1"` strict, `"0"` report, anything else the default. */
+export function resolveStrict(env: string | undefined): boolean {
+	if (env === "1") return true;
+	if (env === "0") return false;
+	return STRICT_BY_DEFAULT;
 }
 
 /** `all` minus `covered`, in the order of `all`. */
@@ -154,8 +246,31 @@ export function formatReport(all: readonly string[], uncovered: readonly string[
 	return lines.join("\n");
 }
 
-/** Failure message in strict mode when something is uncovered, else null. */
-export function gateFailure(uncovered: readonly string[], strict: boolean): string | null {
-	if (!strict || uncovered.length === 0) return null;
-	return `${uncovered.length} acceptance criteria lack a test or manual record`;
+/** Gate inputs besides the uncovered list. */
+export interface Findings {
+	unknown: readonly string[];
+	unrecorded: readonly string[];
+	failing: readonly string[];
+}
+
+/** Report lines for unknown ids and open manual rows; empty when clean. */
+export function formatFindings(findings: Findings): string {
+	const lines: string[] = [];
+	if (findings.unknown.length > 0) lines.push(`  Unknown ids in test titles: ${findings.unknown.join(", ")}`);
+	if (findings.unrecorded.length > 0) lines.push(`  Manual rows not recorded: ${findings.unrecorded.join(", ")}`);
+	if (findings.failing.length > 0) lines.push(`  Manual rows failing: ${findings.failing.join(", ")}`);
+	return lines.join("\n");
+}
+
+/** Failure message in strict mode when anything is open, else null. */
+export function gateFailure(findings: Findings & { uncovered: readonly string[] }, strict: boolean): string | null {
+	if (!strict) return null;
+	const reasons: string[] = [];
+	if (findings.uncovered.length > 0) {
+		reasons.push(`${findings.uncovered.length} acceptance criteria lack a test or manual record`);
+	}
+	if (findings.unknown.length > 0) reasons.push(`tests name unknown acceptance criteria: ${findings.unknown.join(", ")}`);
+	if (findings.unrecorded.length > 0) reasons.push(`manual rows not recorded: ${findings.unrecorded.join(", ")}`);
+	if (findings.failing.length > 0) reasons.push(`manual rows failing: ${findings.failing.join(", ")}`);
+	return reasons.length === 0 ? null : reasons.join("; ");
 }

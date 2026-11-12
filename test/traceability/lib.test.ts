@@ -12,13 +12,20 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	EXPECTED_AC_COUNT,
+	MANUAL_ACS,
+	STRICT_BY_DEFAULT,
 	collectFromTests,
-	collectManual,
 	computeUncovered,
+	coveredIds,
+	evaluateManual,
+	formatFindings,
 	formatReport,
 	gateFailure,
 	maskLiterals,
+	parseManualRows,
 	parseRequirements,
+	resolveStrict,
+	unknownIds,
 } from "./lib";
 
 const REQUIREMENTS = path.resolve(__dirname, "../../docs/XDD/specs/001-manabi-core/requirements.md");
@@ -160,41 +167,115 @@ describe("collectFromTests", () => {
 	});
 });
 
-describe("collectManual", () => {
+describe("parseManualRows", () => {
 	const header = [
 		"| AC | Procedure | Device | Obsidian | Result | Date |",
 		"|----|-----------|--------|----------|--------|------|",
 	];
 
-	it("counts rows with a pass or fail result and a date", () => {
+	it("reads every table row, recorded or not, with id, device, result and date", () => {
 		const markdown = [
 			...header,
 			"| AC-94.1 | type with IME | iPhone 15 | 1.14.4 | pass | 2026-11-07 |",
-			"| AC-94.2 | keyboard | Pixel 8 | 1.14.4 | FAIL: covered | 2026-11-08 |",
+			"| AC-94.2 | keyboard |  |  |  |  |",
 		].join("\n");
 
-		expect(collectManual(markdown)).toEqual(new Set(["AC-94.1", "AC-94.2"]));
+		expect(parseManualRows(markdown)).toEqual([
+			{ ac: "AC-94.1", device: "iPhone 15", result: "pass", date: "2026-11-07" },
+			{ ac: "AC-94.2", device: "", result: "", date: "" },
+		]);
 	});
 
-	it("does not count skeleton rows without a recorded result", () => {
-		const markdown = [
-			...header,
-			"| AC-95.1 | type with IME |  |  |  |  |",
-			"| AC-95.2 | keyboard | Pixel 8 | 1.14.4 | pass |  |",
-			"| AC-95.3 | keyboard | Pixel 8 | 1.14.4 | pending | 2026-11-07 |",
-		].join("\n");
+	it("reads CRLF tables and one row per id when a row names several", () => {
+		const markdown = [...header, "| AC-94.3 AC-94.4 | x | iPad | 1.14.4 | pass | 2026-11-07 |"].join("\r\n");
 
-		expect(collectManual(markdown)).toEqual(new Set());
-	});
-
-	it("reads CRLF tables", () => {
-		const markdown = [...header, "| AC-94.3 | x | iPad | 1.14.4 | pass | 2026-11-07 |"].join("\r\n");
-
-		expect(collectManual(markdown)).toEqual(new Set(["AC-94.3"]));
+		expect(parseManualRows(markdown).map((row) => row.ac)).toEqual(["AC-94.3", "AC-94.4"]);
 	});
 
 	it("ignores ids in prose outside the table", () => {
-		expect(collectManual("AC-96.1 pass 2026-11-07\n")).toEqual(new Set());
+		expect(parseManualRows("AC-96.1 pass 2026-11-07\n")).toEqual([]);
+	});
+});
+
+describe("evaluateManual", () => {
+	const manual = ["AC-94.1", "AC-94.2"];
+	const row = (ac: string, device: string, result: string, date: string) => ({ ac, device, result, date });
+
+	it("covers a manual AC when every device row has a dated pass", () => {
+		const rows = [row("AC-94.1", "iOS", "pass", "2026-11-07"), row("AC-94.1", "Android", "Pass: ok", "2026-11-08")];
+
+		expect(evaluateManual(rows, manual)).toEqual({ covered: new Set(["AC-94.1"]), unrecorded: [], failing: [] });
+	});
+
+	it("does not cover an AC without rows", () => {
+		expect(evaluateManual([], manual).covered).toEqual(new Set());
+	});
+
+	it("reports each unrecorded device row and leaves its AC uncovered", () => {
+		const rows = [
+			row("AC-94.1", "iOS", "pass", "2026-11-07"),
+			row("AC-94.1", "Android", "", ""),
+			row("AC-94.2", "iOS", "pass", ""),
+			row("AC-94.2", "Android", "pending", "2026-11-07"),
+		];
+
+		const result = evaluateManual(rows, manual);
+
+		expect(result.covered).toEqual(new Set());
+		expect(result.unrecorded).toEqual(["AC-94.1 on Android", "AC-94.2 on iOS", "AC-94.2 on Android"]);
+	});
+
+	it("names a row without a device", () => {
+		expect(evaluateManual([row("AC-94.1", "", "", "")], manual).unrecorded).toEqual(["AC-94.1 on (no device)"]);
+	});
+
+	it("leaves an AC uncovered while a device's latest dated row is a fail", () => {
+		const rows = [row("AC-94.1", "iOS", "pass", "2026-11-09"), row("AC-94.1", "iOS", "fail: submits", "2026-11-07")];
+		const failing = [row("AC-94.2", "iOS", "pass", "2026-11-07"), row("AC-94.2", "iOS", "FAIL", "2026-11-08")];
+
+		const result = evaluateManual([...rows, ...failing], manual);
+
+		expect(result.covered).toEqual(new Set(["AC-94.1"]));
+		expect(result.failing).toEqual(["AC-94.2 on iOS"]);
+		expect(result.unrecorded).toEqual([]);
+	});
+
+	it("ignores rows for ids that are not manual", () => {
+		expect(evaluateManual([row("AC-95.1", "iOS", "pass", "2026-11-07")], manual).covered).toEqual(new Set());
+	});
+
+	it("names the three device-only criteria of the PRD", () => {
+		expect(MANUAL_ACS).toEqual(["AC-18.1", "AC-18.3", "AC-18.4"]);
+	});
+});
+
+describe("coveredIds", () => {
+	it("counts manual ACs only through manual results, never through automated titles", () => {
+		const fromTests = new Set(["AC-97.1", "AC-97.2"]);
+
+		expect(coveredIds(fromTests, new Set(["AC-97.3"]), ["AC-97.2", "AC-97.3"])).toEqual(new Set(["AC-97.1", "AC-97.3"]));
+	});
+});
+
+describe("unknownIds", () => {
+	it("lists ids named in tests that the PRD does not define, sorted naturally", () => {
+		const all = ["AC-1.1", "AC-1.2"];
+
+		expect(unknownIds(new Set(["AC-1.2", "AC-10.1", "AC-1.9", "AC-1.1"]), all)).toEqual(["AC-1.9", "AC-10.1"]);
+		expect(unknownIds(new Set(["AC-1.1"]), all)).toEqual([]);
+	});
+});
+
+describe("resolveStrict", () => {
+	it("follows the env switch and falls back to the default", () => {
+		expect(resolveStrict("1")).toBe(true);
+		expect(resolveStrict("0")).toBe(false);
+		expect(resolveStrict(undefined)).toBe(STRICT_BY_DEFAULT);
+		expect(resolveStrict("")).toBe(STRICT_BY_DEFAULT);
+	});
+
+	it("stays non-strict by default until the T7.7 flip", () => {
+		expect(STRICT_BY_DEFAULT).toBe(false);
 	});
 });
 
@@ -231,10 +312,51 @@ describe("formatReport", () => {
 	});
 });
 
+describe("formatFindings", () => {
+	it("lists unknown ids and open manual rows, one line each, and nothing when clean", () => {
+		const findings = { unknown: ["AC-99.1"], unrecorded: ["AC-18.1 on iOS", "AC-18.1 on Android"], failing: [] };
+
+		expect(formatFindings(findings).split("\n")).toEqual([
+			"  Unknown ids in test titles: AC-99.1",
+			"  Manual rows not recorded: AC-18.1 on iOS, AC-18.1 on Android",
+		]);
+		expect(formatFindings({ unknown: [], unrecorded: [], failing: ["AC-18.3 on iOS"] })).toBe(
+			"  Manual rows failing: AC-18.3 on iOS",
+		);
+		expect(formatFindings({ unknown: [], unrecorded: [], failing: [] })).toBe("");
+	});
+});
+
 describe("gateFailure", () => {
-	it("fails only in strict mode and only when something is uncovered", () => {
-		expect(gateFailure(["AC-1.1"], false)).toBeNull();
-		expect(gateFailure([], true)).toBeNull();
-		expect(gateFailure(["AC-1.1", "AC-2.3"], true)).toBe("2 acceptance criteria lack a test or manual record");
+	const clean = { uncovered: [], unknown: [], unrecorded: [], failing: [] };
+
+	it("never fails in report mode", () => {
+		const findings = { uncovered: ["AC-1.1"], unknown: ["AC-99.1"], unrecorded: ["AC-18.1 on iOS"], failing: ["AC-18.3 on iOS"] };
+
+		expect(gateFailure(findings, false)).toBeNull();
+	});
+
+	it("passes in strict mode when nothing is open", () => {
+		expect(gateFailure(clean, true)).toBeNull();
+	});
+
+	it("fails in strict mode on uncovered ACs", () => {
+		expect(gateFailure({ ...clean, uncovered: ["AC-1.1", "AC-2.3"] }, true)).toBe(
+			"2 acceptance criteria lack a test or manual record",
+		);
+	});
+
+	it("fails in strict mode on ids that the PRD does not define", () => {
+		expect(gateFailure({ ...clean, unknown: ["AC-99.1"] }, true)).toBe("tests name unknown acceptance criteria: AC-99.1");
+	});
+
+	it("fails in strict mode on unrecorded or failing manual device rows, listing every reason", () => {
+		const findings = { ...clean, uncovered: ["AC-18.1"], unrecorded: ["AC-18.1 on iOS"], failing: ["AC-18.3 on Android"] };
+
+		expect(gateFailure(findings, true)?.split("; ")).toEqual([
+			"1 acceptance criteria lack a test or manual record",
+			"manual rows not recorded: AC-18.1 on iOS",
+			"manual rows failing: AC-18.3 on Android",
+		]);
 	});
 });
