@@ -427,7 +427,7 @@ describe("NoteEditor.save — card line", () => {
 		expect(fmOf(s.app)["tags"]).toContain("ankikaado");
 	});
 
-	describe("the flashcard tag is on the note exactly while its body has the card line (Spaced Repetition reads only tagged notes)", () => {
+	describe("the flashcard tag is added whenever the body has the card line, and never removed (Spaced Repetition reads only tagged notes)", () => {
 		it("adds the tag when the note has the card line but lost the tag", async () => {
 			const s = setup({ files: { [PATH]: vocabNote(TABERU_FM.replace("  - ankikaado\n", "")) } });
 			const res = await openAndSave(s, { romaji: "tabéru" });
@@ -436,11 +436,11 @@ describe("NoteEditor.save — card line", () => {
 			expect(bodyOf(s.app)).toBe(BODY);
 		});
 
-		it("removes the tag when the note has no card line", async () => {
-			const s = setup({ files: { [PATH]: vocabNote(TABERU_FM.replace("description: to eat\n", ""), "\nNo card here.\n") } });
+		it("keeps the tag when the note has no card line of Manabi's (the user's own cards in other formats may need it)", async () => {
+			const s = setup({ files: { [PATH]: vocabNote(TABERU_FM.replace("description: to eat\n", ""), "\nWhat does 食べる mean?\n?\nto eat\n") } });
 			const res = await openAndSave(s, { romaji: "tabéru" });
 			expect(res).toEqual({ ok: true });
-			expect(fmOf(s.app)["tags"]).toEqual(["manabi/vocab/verb", "linker-include", "mine"]);
+			expect(fmOf(s.app)["tags"]).toEqual(["manabi/vocab/verb", "linker-include", "ankikaado", "mine"]);
 		});
 
 		it("keeps the tag after the card line was rewritten and leaves a consistent unchanged save unwritten", async () => {

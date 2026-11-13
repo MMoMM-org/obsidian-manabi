@@ -242,7 +242,7 @@ interface Edit {
 	/** Title at open: the contributed aliases of the note's current values are computed against it. */
 	oldTitle: string;
 	overwrite: boolean;
-	/** The flashcard tag and whether the body has the card line after this save; null: the tag is not managed (flashcards off). */
+	/** The flashcard tag and whether the body has the card line after this save (then the tag is added); null: flashcards off, the tag is not touched. */
 	cardTag: { tag: string; wanted: boolean } | null;
 }
 
@@ -260,12 +260,14 @@ function applyEdit(fm: Frontmatter, edit: Edit): void {
 	setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
 }
 
-/** The flashcard tag on exactly when the card line is in the body (Spaced Repetition reads only tagged notes); kept in place. */
+/**
+ * Adds the flashcard tag when the card line is in the body (Spaced
+ * Repetition reads only tagged notes). Never removes it: the user's own
+ * cards in other formats (multi-line `?`, cloze) may rely on the same tag.
+ */
 function alignCardTag(tags: string[], cardTag: Edit["cardTag"]): string[] {
-	if (cardTag === null) return tags;
-	const has = tags.some((t) => tagKey(t) === tagKey(cardTag.tag));
-	if (cardTag.wanted) return has ? tags : [...tags, cardTag.tag];
-	return tags.filter((t) => tagKey(t) !== tagKey(cardTag.tag));
+	if (cardTag === null || !cardTag.wanted) return tags;
+	return tags.some((t) => tagKey(t) === tagKey(cardTag.tag)) ? tags : [...tags, cardTag.tag];
 }
 
 /** A detached copy for a dry run; values are compared as JSON only. */
