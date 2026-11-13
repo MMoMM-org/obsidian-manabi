@@ -12,7 +12,7 @@ import { isEmptyValue } from "../core/form/store";
 import { PROP } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { BASE_PROPERTY_RULES, type SystemKey } from "../core/template/engine";
-import { WHOLE_NUMBER } from "../core/text";
+import { WHOLE_NUMBER, oneLine } from "../core/text";
 import type { ContextNote, FieldDef, Value } from "../core/types";
 import { inheritedProps, inheritedTags } from "./context";
 import { fieldAliases, splitVariants } from "./shared";
@@ -85,8 +85,13 @@ export function contextSystemKeys(kind: NoteKind, input: ContextKeyInput): Syste
 	return keys;
 }
 
-/** `<front><separator><back>` with the given separators and the direction setting (AC-9.1, AC-9.2); "" without a card. */
+/**
+ * `<front><separator><back>` with the given separators and the direction
+ * setting (AC-9.1, AC-9.2); "" without a card, and "" while the back is
+ * empty: no card line is written until there is a meaning (AC-9.5).
+ */
 export function cardLine(kind: NoteKind, values: Readonly<Record<string, Value | undefined>>, settings: Settings, separators: CardSeparators): string {
 	const card = kind.flashcard?.(values, settings) ?? null;
-	return card === null ? "" : buildCardLine(card, cardSeparator(settings.flashcards.direction, separators));
+	if (card === null || oneLine(card.front) === "" || oneLine(card.back) === "") return "";
+	return buildCardLine(card, cardSeparator(settings.flashcards.direction, separators));
 }

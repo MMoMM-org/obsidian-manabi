@@ -30,6 +30,8 @@ import type { NoteKind, Values } from "./types";
 
 export const VOCAB_TYPE_FIELD = "type";
 export const FLASHCARD_FIELD = "add_flashcard";
+/** The card preview while the back is empty (AC-9.5). */
+export const NO_CARD_YET = "No flashcard line until there is a description; editing the word later adds it.";
 export const CARD_PREVIEW_FIELD = "card_preview";
 /** Companion toggle ids: prefix + the kanji. */
 export const KANJI_NOTE_FIELD_PREFIX = "kanji_note:";
@@ -182,16 +184,31 @@ function formFields(forms: ReadonlyArray<readonly [string, string, string]>, typ
 	}));
 }
 
-/** Rule 4: `<title><separator><description>`; null when unticked, disabled or untitled. */
+/**
+ * Rule 4: `<title><separator><description>`; null when unticked, disabled or
+ * untitled. An empty back is returned as such (the edit form finds the card
+ * by its front); no line is written for it (cardLine, AC-9.5).
+ */
 function card(v: Values, settings: Settings): { front: string; back: string } | null {
 	const front = textValue(v[TITLE_FIELD]);
 	if (!settings.flashcards.enabled || v[FLASHCARD_FIELD] === false || front === "") return null;
 	return { front, back: textValue(v[PROP.description]) };
 }
 
+/** A card line will be written: wanted, titled and with a back. */
+function writesCard(v: Values, settings: Settings): boolean {
+	const c = card(v, settings);
+	return c !== null && c.back !== "";
+}
+
+/** The flashcard tag goes with the card line: none while there is no line. */
+function cardTags(v: Values, settings: Settings): string[] {
+	const tag = settings.flashcards.tag.trim();
+	return tag !== "" && writesCard(v, settings) ? [tag] : [];
+}
+
 function flashcardFields(settings: Settings): FieldDef[] {
-	const { enabled, tag } = settings.flashcards;
-	const cardTag = tag.trim();
+	const { enabled } = settings.flashcards;
 	const toggle: FieldDef = {
 		id: FLASHCARD_FIELD,
 		label: "Add flashcard line",
@@ -200,7 +217,7 @@ function flashcardFields(settings: Settings): FieldDef[] {
 		group: "advanced",
 		visible: () => enabled,
 		derive: { deps: [], sync: () => true },
-		out: { placeholder: FLASHCARD_FIELD, tag: (v) => (enabled && v === true && cardTag !== "" ? [cardTag] : []) },
+		out: { placeholder: FLASHCARD_FIELD },
 	};
 	const preview: FieldDef = {
 		id: CARD_PREVIEW_FIELD,
@@ -211,7 +228,8 @@ function flashcardFields(settings: Settings): FieldDef[] {
 		visible: (s) => enabled && s.values[FLASHCARD_FIELD] !== false,
 		compute: (s, st) => {
 			const c = card(s.values, st);
-			return c === null ? "" : buildCardLine(c, cardSeparator(st.flashcards.direction));
+			if (c === null) return "";
+			return c.back === "" ? NO_CARD_YET : buildCardLine(c, cardSeparator(st.flashcards.direction));
 		},
 	};
 	return [toggle, preview];
@@ -274,7 +292,7 @@ export const vocabKind: KindFactory = (settings): NoteKind => ({
 	icon: "languages",
 	fields: vocabFields(settings),
 	dynamicFields: (s, ix) => kanjiWithoutNote(s, ix).map(kanjiToggle),
-	kindTags: (v, root) => [vocabTag(root, vocabType(v[VOCAB_TYPE_FIELD])), LINKER_INCLUDE_TAG],
+	kindTags: (v, root) => [vocabTag(root, vocabType(v[VOCAB_TYPE_FIELD])), LINKER_INCLUDE_TAG, ...cardTags(v, settings)],
 	folder: { role: "vocab" },
 	filename: (v) => textValue(v[TITLE_FIELD]),
 	context: { inherit: true },

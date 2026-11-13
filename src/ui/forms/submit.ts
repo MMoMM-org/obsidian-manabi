@@ -40,7 +40,6 @@ export interface SubmitDeps {
 	companions: () => KindRequest[];
 	/** The duplicate shown was acknowledged ("Create anyway"). */
 	acknowledged: () => boolean;
-	updateCard: () => boolean;
 	close: () => void;
 	reload: () => void;
 	resubmit: (opts: SubmitOptions) => void;
@@ -147,7 +146,7 @@ function templateBanner(deps: SubmitDeps, error: ManabiError, usedDefault: boole
 async function save(deps: SubmitDeps, overwrite: boolean): Promise<SubmitOutcome> {
 	const opened = deps.setup.opened;
 	if (opened === null) return STAY;
-	const res = await deps.editor.save(opened, deps.values(), { updateCard: deps.updateCard(), overwrite });
+	const res = await deps.editor.save(opened, deps.values(), { overwrite });
 	if (res.ok) return closed(deps);
 	if ("conflict" in res) return { kind: "stay", failure: conflictBanner(deps, res.conflict) };
 	const { error } = res;

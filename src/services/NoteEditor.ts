@@ -13,7 +13,7 @@ import { getAllTags, normalizePath, type Editor, type FileManager, type Metadata
 import type { PluginShim } from "../adapters/PluginShim";
 import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { mergeAliases } from "../core/aliases";
-import { DEFAULT_SEPARATORS, replaceCardLine } from "../core/flashcard";
+import { DEFAULT_SEPARATORS, addCardLine, hasCardLine, replaceCardLine } from "../core/flashcard";
 import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
@@ -53,8 +53,6 @@ export interface OpenedNote extends EditSession {
 export type OpenResult = OpenedNote | { readOnly: "handsoff"; values: FieldValues };
 
 export interface SaveOptions {
-	/** "Also update flashcard line" (AC-11.4). */
-	updateCard: boolean;
 	/** "Overwrite" after a conflict (AC-11.6). */
 	overwrite: boolean;
 }
@@ -259,7 +257,10 @@ export class NoteEditor {
 	 * Order: name check (path-invalid / path-blocked) → cache check (`handsoff`
 	 * incl. inline tags; for a properties-only save also conflict and no-change,
 	 * so nothing is written) → frontmatter (`handsoff` and conflict re-checked
-	 * inside) → rename on a title change → card line when ticked.
+	 * inside) → rename on a title change → card line when the card changed.
+	 * The card line follows the form by itself (AC-11.4): when its front or
+	 * back differs from the note's at open it is rewritten, or added when the
+	 * note has none yet and the back is no longer empty (AC-9.5).
 	 * A failed rename skips the card update: the card front keeps matching the
 	 * file name, so re-opening and saving again still finds the line.
 	 */
@@ -270,13 +271,22 @@ export class NoteEditor {
 		const target = this.renameTarget(file, pass.kind, values);
 		if (target.kind === "refuse") return target.result;
 		const edit = this.edit(session, values, pass, opts.overwrite);
-		const precheck = this.precheck(file, edit, target.kind === "keep" && !opts.updateCard);
+		const line = this.changedCardLine(session, values, pass);
+		const precheck = this.precheck(file, edit, target.kind === "keep" && line === null);
 		if (precheck !== null) return precheck;
 		const frontmatter = await this.writeFrontmatter(file, edit);
 		if (!frontmatter.ok) return frontmatter;
 		const renameError = target.kind === "rename" ? await this.rename(file, target.path) : null;
-		if (renameError !== null) return failed("write-failed", RENAME_FAILED + (opts.updateCard ? " Flashcard line not updated." : ""), renameError.cause);
-		return opts.updateCard ? this.updateCard(file, session, values, pass) : OK;
+		if (renameError !== null) return failed("write-failed", RENAME_FAILED + (line !== null ? " Flashcard line not updated." : ""), renameError.cause);
+		return line !== null ? this.syncCard(file, session, line, pass) : OK;
+	}
+
+	/** The card line to write when the card differs from the one at open and has a back; null: leave the card line alone. */
+	private changedCardLine(session: OpenedNote, values: FieldValues, pass: Pass): string | null {
+		const separators = pass.format.separators;
+		const next = cardLine(pass.kind, values, pass.settings, separators);
+		if (next === "") return null;
+		return next === cardLine(pass.kind, session.values, pass.settings, separators) ? null : next;
 	}
 
 	/** Replaces the selection (or inserts at the cursor) with `lines`, each on its own line (AC-12.2). */
@@ -364,17 +374,20 @@ export class NoteEditor {
 		}
 	}
 
-	/** Rewrites the line found by the card front at open, keeping review data (AC-9.4); a miss is never a second card. */
-	private async updateCard(file: TFile, session: OpenedNote, values: FieldValues, pass: Pass): Promise<SaveResult> {
-		const line = cardLine(pass.kind, values, pass.settings, pass.format.separators);
-		if (line === "") return OK;
+	/**
+	 * Rewrites the line found by the card front at open, keeping review data
+	 * (AC-9.4); adds the line when the note has no card line at all (AC-9.5).
+	 * A card line Manabi cannot match is never joined by a second card.
+	 */
+	private async syncCard(file: TFile, session: OpenedNote, line: string, pass: Pass): Promise<SaveResult> {
 		const { separators } = pass.format;
 		const known = [...new Set([separators.oneWay, separators.bothWays, DEFAULT_SEPARATORS.oneWay, DEFAULT_SEPARATORS.bothWays])];
 		try {
 			await this.deps.app.vault.process(file, (text) => {
 				const result = replaceCardLine(text, session.cardFront, line, known);
-				if (!result.ok) throw new CardMiss(result.reason);
-				return result.value;
+				if (result.ok) return result.value;
+				if (result.reason === "card-not-found" && !hasCardLine(text, known)) return addCardLine(text, line);
+				throw new CardMiss(result.reason);
 			});
 			return OK;
 		} catch (e) {

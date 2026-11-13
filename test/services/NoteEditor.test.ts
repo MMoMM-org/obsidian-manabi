@@ -99,10 +99,10 @@ async function touch(app: App, fn: (fm: Record<string, unknown>) => void, path =
 async function openAndSave(
 	s: Setup,
 	change: Record<string, Value | undefined>,
-	opts: { updateCard?: boolean; overwrite?: boolean } = {},
+	opts: { overwrite?: boolean } = {},
 ): Promise<SaveResult> {
 	const note = opened(await s.editor.open(s.file as never));
-	return s.editor.save(note, { ...note.values, ...change }, { updateCard: opts.updateCard ?? false, overwrite: opts.overwrite ?? false });
+	return s.editor.save(note, { ...note.values, ...change }, { overwrite: opts.overwrite ?? false });
 }
 
 describe("NoteEditor.open", () => {
@@ -144,7 +144,7 @@ describe("NoteEditor.open", () => {
 		const { editor, file } = setup();
 		const note = opened(await editor.open(file as never));
 		expect(note.cardFront).toBe("食べる");
-		expect(note.baseline).toMatchObject({ reading: "たべる", meaning_en: "to eat", forms_masu: "食べます", tags: ["manabi/vocab/verb", "linker-include"] });
+		expect(note.baseline).toMatchObject({ reading: "たべる", meaning_en: "to eat", forms_masu: "食べます", tags: ["manabi/vocab/verb", "linker-include", "ankikaado"] });
 		expect(note.baseline).not.toHaveProperty("custom");
 	});
 
@@ -196,11 +196,12 @@ describe("NoteEditor.save — frontmatter", () => {
 		expect(s.app.vault.writeLog).toEqual([{ op: "process", path: PATH }]);
 	});
 
-	it("save without card update never touches the flashcard line (AC-11.4)", async () => {
+	it("a save that leaves the card as it was never touches the flashcard line (AC-11.4)", async () => {
 		const s = setup();
-		await openAndSave(s, { description: "eat" });
-		expect(bodyOf(s.app)).toContain(`食べる:=:to eat ${REVIEW}`);
-		expect(fmOf(s.app)["description"]).toBe("eat");
+		await openAndSave(s, { romaji: "tabéru" });
+		expect(bodyOf(s.app)).toBe(BODY);
+		expect(fmOf(s.app)["romaji"]).toBe("tabéru");
+		expect(s.app.vault.writeLog.map((w) => w.op)).toEqual(["process"]);
 	});
 
 	it("save removes an emptied omitWhenEmpty property", async () => {
@@ -223,7 +224,7 @@ describe("NoteEditor.save — frontmatter", () => {
 		const editor = new NoteEditor({ app: app as never, kinds: withOrigin, shim: createPluginShim(app as never), settings: () => settingsWith() });
 		const note = opened(await editor.open(app.vault.getFileByPath("n.md") as never));
 		expect(note.baseline).not.toHaveProperty("origin");
-		await editor.save(note, { ...note.values, origin: undefined, description: "d" }, { updateCard: false, overwrite: false });
+		await editor.save(note, { ...note.values, origin: undefined, description: "d" }, { overwrite: false });
 		expect(fmOf(app, "n.md")).toMatchObject({ origin: "book", description: "d" });
 	});
 
@@ -262,7 +263,7 @@ describe("NoteEditor.save — conflict", () => {
 			fm["tags"] = ["manabi/vocab/noun", "linker-include"];
 		});
 		const before = s.app.vault.contentOf(PATH);
-		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { updateCard: true, overwrite: false });
+		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { overwrite: false });
 		expect(res).toEqual({ ok: false, conflict: ["meaning_en", "forms_te", "tags"] });
 		expect(s.app.vault.contentOf(PATH)).toBe(before);
 	});
@@ -273,7 +274,7 @@ describe("NoteEditor.save — conflict", () => {
 		await touch(s.app, (fm) => {
 			fm["meaning_en"] = "to devour";
 		});
-		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { updateCard: false, overwrite: true });
+		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { overwrite: true });
 		expect(res).toEqual({ ok: true });
 		expect(fmOf(s.app)).toMatchObject({ meaning_en: "to eat", description: "eat" });
 	});
@@ -284,9 +285,9 @@ describe("NoteEditor.save — conflict", () => {
 		await touch(s.app, (fm) => {
 			fm["tags"] = ["manabi/vocab/noun", "linker-include", "mine"];
 		});
-		const res = await s.editor.save(note, { ...note.values }, { updateCard: false, overwrite: true });
+		const res = await s.editor.save(note, { ...note.values }, { overwrite: true });
 		expect(res).toEqual({ ok: true });
-		expect(fmOf(s.app)["tags"]).toEqual(["linker-include", "mine", "manabi/vocab/verb"]);
+		expect(fmOf(s.app)["tags"]).toEqual(["linker-include", "mine", "manabi/vocab/verb", "ankikaado"]);
 	});
 
 	it("reload: opening again returns the changed values as the new baseline (AC-11.6)", async () => {
@@ -297,7 +298,7 @@ describe("NoteEditor.save — conflict", () => {
 		});
 		const again = opened(await s.editor.open(s.file as never));
 		expect(again.values["meaning_en"]).toBe("to devour");
-		expect(await s.editor.save(again, { ...again.values, description: "eat" }, { updateCard: false, overwrite: false })).toEqual({ ok: true });
+		expect(await s.editor.save(again, { ...again.values, description: "eat" }, { overwrite: false })).toEqual({ ok: true });
 	});
 
 	it("an unchanged save writes nothing (AC-11.4)", async () => {
@@ -314,7 +315,7 @@ describe("NoteEditor.save — conflict", () => {
 			fm["meaning_en"] = "to devour";
 		});
 		const writes = s.app.vault.writeLog.length;
-		const res = await s.editor.save(note, { ...note.values }, { updateCard: false, overwrite: false });
+		const res = await s.editor.save(note, { ...note.values }, { overwrite: false });
 		expect(res).toEqual({ ok: false, conflict: ["meaning_en"] });
 		expect(s.app.vault.writeLog.slice(writes)).toEqual([]);
 	});
@@ -327,7 +328,7 @@ describe("NoteEditor.save — conflict", () => {
 			fm["aliases"] = ["たべる", "食べます", "hand-written", "another"];
 		});
 		await s.app.vault.process(s.file, (t) => `${t}\nappended\n`);
-		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { updateCard: false, overwrite: false });
+		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { overwrite: false });
 		expect(res).toEqual({ ok: true });
 		expect(fmOf(s.app)).toMatchObject({ custom: "changed", description: "eat" });
 		expect(fmOf(s.app)["aliases"]).toContain("another");
@@ -341,7 +342,7 @@ describe("NoteEditor.save — handsoff", () => {
 		const note = opened(await s.editor.open(s.file as never));
 		await s.app.vault.process(s.file, (t) => `${t}\n#handsoff\n`);
 		const writes = s.app.vault.writeLog.length;
-		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { updateCard: true, overwrite: true });
+		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { overwrite: true });
 		expect(res).toMatchObject({ ok: false, error: { code: "handsoff" } });
 		expect(s.app.vault.writeLog.slice(writes)).toEqual([]);
 		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
@@ -354,7 +355,7 @@ describe("NoteEditor.save — handsoff", () => {
 			fm["tags"] = ["manabi/vocab/verb", "linker-include", "HandsOff"];
 		});
 		const before = s.app.vault.contentOf(PATH);
-		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { updateCard: true, overwrite: true });
+		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { overwrite: true });
 		expect(res).toMatchObject({ ok: false, error: { code: "handsoff" } });
 		expect(s.app.vault.contentOf(PATH)).toBe(before);
 		expect(s.app.vault.getFileByPath("Vocab/喰べる.md")).toBeNull();
@@ -364,7 +365,7 @@ describe("NoteEditor.save — handsoff", () => {
 describe("NoteEditor.save — card line", () => {
 	it("card update rewrites the line with cardFormat separators and keeps <!--SR:…--> review data (AC-9.4)", async () => {
 		const s = setup();
-		const res = await openAndSave(s, { description: "to eat, to have a meal" }, { updateCard: true });
+		const res = await openAndSave(s, { description: "to eat, to have a meal" });
 		expect(res).toEqual({ ok: true });
 		expect(bodyOf(s.app)).toBe(BODY.replace("食べる:=:to eat", "食べる:=:to eat, to have a meal"));
 	});
@@ -372,36 +373,78 @@ describe("NoteEditor.save — card line", () => {
 	it("card update follows Spaced Repetition separators via cardFormat", async () => {
 		const files = { [PATH]: vocabNote(TABERU_FM, `\n食べる:::to eat ${REVIEW}\n`) };
 		const s = setup({ files, plugins: { spacedRepetition: true } });
-		await openAndSave(s, { description: "eat" }, { updateCard: true });
+		await openAndSave(s, { description: "eat" });
 		expect(bodyOf(s.app)).toBe(`\n食べる:::eat ${REVIEW}\n`);
 	});
 
 	it("card update finds a line written with the default separators while Spaced Repetition separators are in use", async () => {
 		const s = setup({ plugins: { spacedRepetition: true } });
-		await openAndSave(s, { description: "eat" }, { updateCard: true });
+		await openAndSave(s, { description: "eat" });
 		expect(bodyOf(s.app)).toContain(`食べる:::eat ${REVIEW}`);
 		expect(bodyOf(s.app)).not.toContain(":=:");
 	});
 
-	it("card line not found maps to card-not-found; properties are saved, body untouched", async () => {
-		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM, "\nNo card here.\n") } });
-		const res = await openAndSave(s, { description: "eat" }, { updateCard: true });
+	it("AC-11.4 a corrected description updates the card line by itself, without any toggle (Eisen → Essen)", async () => {
+		const fm = TABERU_FM.replace("description: to eat", "description: Eisen");
+		const s = setup({ files: { [PATH]: vocabNote(fm, `\n## Flashcard\n食べる:=:Eisen ${REVIEW}\n`) } });
+		const res = await openAndSave(s, { description: "Essen" });
+		expect(res).toEqual({ ok: true });
+		expect(bodyOf(s.app)).toBe(`\n## Flashcard\n食べる:=:Essen ${REVIEW}\n`);
+	});
+
+	it("AC-9.5 fills the empty back of a card line written before there was a description (the device-test note)", async () => {
+		const fm = TABERU_FM.replace("description: to eat\n", "");
+		const s = setup({ files: { [PATH]: vocabNote(fm, "\n## Flashcard\n食べる:=:\n\n") } });
+		const note = opened(await s.editor.open(s.file as never));
+		expect(note.cardFront).toBe("食べる");
+		const res = await s.editor.save(note, { ...note.values, description: "Essen" }, { overwrite: false });
+		expect(res).toEqual({ ok: true });
+		expect(bodyOf(s.app)).toBe("\n## Flashcard\n食べる:=:Essen\n\n");
+	});
+
+	it("AC-9.5 adds the card line and the flashcard tag when the note has none and the description is filled in", async () => {
+		const fm = TABERU_FM.replace("description: to eat\n", "").replace("  - ankikaado\n", "");
+		const s = setup({ files: { [PATH]: vocabNote(fm, "\nNo card here.\n") } });
+		const res = await openAndSave(s, { description: "eat" });
+		expect(res).toEqual({ ok: true });
+		expect(bodyOf(s.app)).toBe("\nNo card here.\n\n## Flashcard\n食べる:=:eat\n");
+		expect(fmOf(s.app)["tags"]).toEqual(["manabi/vocab/verb", "linker-include", "mine", "ankikaado"]);
+	});
+
+	it("AC-9.5 adds the line below an existing Flashcard heading", async () => {
+		const fm = TABERU_FM.replace("description: to eat\n", "");
+		const s = setup({ files: { [PATH]: vocabNote(fm, "\n## Flashcard\n\n## Notes\n") } });
+		await openAndSave(s, { description: "eat" });
+		expect(bodyOf(s.app)).toBe("\n## Flashcard\n食べる:=:eat\n\n## Notes\n");
+	});
+
+	it("leaves the card line alone when the description is emptied (no card is removed, review data kept)", async () => {
+		const s = setup();
+		const res = await openAndSave(s, { description: "" });
+		expect(res).toEqual({ ok: true });
+		expect(bodyOf(s.app)).toBe(BODY);
+	});
+
+	it("a card line for another front maps to card-not-found; properties are saved, no second card", async () => {
+		const body = `\n喰う:=:to devour ${REVIEW}\n`;
+		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM, body) } });
+		const res = await openAndSave(s, { description: "eat" });
 		expect(res).toEqual({ ok: false, error: { code: "card-not-found", message: "Properties saved; flashcard line not updated." } });
-		expect(bodyOf(s.app)).toBe("\nNo card here.\n");
+		expect(bodyOf(s.app)).toBe(body);
 		expect(fmOf(s.app)["description"]).toBe("eat");
 	});
 
 	it("two matching card lines map to card-ambiguous; no second card is written", async () => {
 		const body = `\n食べる:=:to eat\n食べる:::to eat\n`;
 		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM, body) } });
-		const res = await openAndSave(s, { description: "eat" }, { updateCard: true });
+		const res = await openAndSave(s, { description: "eat" });
 		expect(res).toEqual({ ok: false, error: { code: "card-ambiguous", message: "Properties saved; flashcard line not updated." } });
 		expect(bodyOf(s.app)).toBe(body);
 	});
 
 	it("card update with flashcards disabled is a no-op", async () => {
 		const s = setup({ settings: { flashcards: { enabled: false } } });
-		const res = await openAndSave(s, { description: "eat" }, { updateCard: true });
+		const res = await openAndSave(s, { description: "eat" });
 		expect(res).toEqual({ ok: true });
 		expect(bodyOf(s.app)).toBe(BODY);
 	});
@@ -414,12 +457,14 @@ describe("NoteEditor.save — title change", () => {
 		expect(res).toEqual({ ok: true });
 		expect(s.app.vault.getFileByPath(PATH)).toBeNull();
 		expect(s.app.vault.getFileByPath("Vocab/喰べる.md")).not.toBeNull();
-		expect(s.app.vault.writeLog.map((w) => w.op)).toEqual(["process", "rename"]);
+		// The card's front is the title as typed (the file name is sanitised): the card line follows it.
+		expect(bodyOf(s.app, "Vocab/喰べる.md")).toContain(`喰べる?:=:to eat ${REVIEW}`);
+		expect(s.app.vault.writeLog.map((w) => w.op)).toEqual(["process", "rename", "process"]);
 	});
 
 	it("save with a changed title follows it in contributed aliases and the card line", async () => {
 		const s = setup();
-		const res = await openAndSave(s, { title: "たべる", reading: "たべる" }, { updateCard: true });
+		const res = await openAndSave(s, { title: "たべる", reading: "たべる" });
 		expect(res).toEqual({ ok: true });
 		const path = "Vocab/たべる.md";
 		expect(fmOf(s.app, path)["aliases"]).toEqual(["食べます", "hand-written"]);
@@ -435,7 +480,7 @@ describe("NoteEditor.save — title change", () => {
 	])("save refuses a new title that collides with %s, writes nothing and returns path-blocked", async (_label, existing, title) => {
 		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM), [existing]: "taken" } });
 		const before = s.app.vault.contentOf(PATH);
-		const res = await openAndSave(s, { title, description: "eat" }, { updateCard: true });
+		const res = await openAndSave(s, { title, description: "eat" });
 		expect(res).toMatchObject({ ok: false, error: { code: "path-blocked" } });
 		expect(s.app.vault.contentOf(PATH)).toBe(before);
 		expect(s.app.vault.writeLog).toEqual([]);
@@ -445,7 +490,7 @@ describe("NoteEditor.save — title change", () => {
 	it("a rename failure maps to write-failed; properties are saved and the card line is left as it was", async () => {
 		const s = setup();
 		s.app.vault.failNext("rename");
-		const res = await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
+		const res = await openAndSave(s, { title: "喰べる", description: "eat" });
 		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed. Flashcard line not updated." } });
 		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
 		expect(fmOf(s.app)["description"]).toBe("eat");
@@ -455,10 +500,10 @@ describe("NoteEditor.save — title change", () => {
 	it("after a failed rename, re-opening and saving with the card ticked renames and updates the card line", async () => {
 		const s = setup();
 		s.app.vault.failNext("rename");
-		await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
+		await openAndSave(s, { title: "喰べる", description: "eat" });
 		const again = opened(await s.editor.open(s.app.vault.getFileByPath(PATH) as never));
 		expect(again.cardFront).toBe("食べる");
-		const res = await s.editor.save(again, { ...again.values, title: "喰べる" }, { updateCard: true, overwrite: false });
+		const res = await s.editor.save(again, { ...again.values, title: "喰べる" }, { overwrite: false });
 		expect(res).toEqual({ ok: true });
 		expect(bodyOf(s.app, "Vocab/喰べる.md")).toBe(BODY.replace("食べる:=:to eat", "喰べる:=:eat"));
 	});
@@ -466,14 +511,14 @@ describe("NoteEditor.save — title change", () => {
 	it("a rename failure with a missing card line says both", async () => {
 		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM, "\nNo card here.\n") } });
 		s.app.vault.failNext("rename");
-		const res = await openAndSave(s, { title: "喰べる", description: "eat" }, { updateCard: true });
+		const res = await openAndSave(s, { title: "喰べる", description: "eat" });
 		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed. Flashcard line not updated." } });
 		expect(bodyOf(s.app)).toBe("\nNo card here.\n");
 		expect(fmOf(s.app)["description"]).toBe("eat");
 	});
 
-	it("a rename failure without card update says only that", async () => {
-		const s = setup();
+	it("a rename failure without a card change says only that", async () => {
+		const s = setup({ settings: { flashcards: { enabled: false } } });
 		s.app.vault.failNext("rename");
 		const res = await openAndSave(s, { title: "喰べる" });
 		expect(res).toMatchObject({ ok: false, error: { code: "write-failed", message: "Properties saved; the note could not be renamed." } });
@@ -483,7 +528,7 @@ describe("NoteEditor.save — title change", () => {
 	it.each([["", "empty"], ["???", "only forbidden characters"]])("save refuses a title that sanitises to nothing (%j, %s): path-invalid, nothing written", async (title) => {
 		const s = setup();
 		const before = s.app.vault.contentOf(PATH);
-		const res = await openAndSave(s, { title, description: "eat" }, { updateCard: true });
+		const res = await openAndSave(s, { title, description: "eat" });
 		expect(res).toMatchObject({ ok: false, error: { code: "path-invalid" } });
 		expect(s.app.vault.contentOf(PATH)).toBe(before);
 		expect(s.app.vault.writeLog).toEqual([]);
@@ -494,7 +539,7 @@ describe("NoteEditor.save — title change", () => {
 		const note = opened(await s.editor.open(s.file as never));
 		await s.app.vault.delete(s.file);
 		const writes = s.app.vault.writeLog.length;
-		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { updateCard: true, overwrite: false });
+		const res = await s.editor.save(note, { ...note.values, title: "喰べる", description: "eat" }, { overwrite: false });
 		expect(res).toMatchObject({ ok: false, error: { code: "write-failed" } });
 		expect(s.app.vault.writeLog.slice(writes)).toEqual([]);
 		expect(s.app.vault.getFileByPath("Vocab/喰べる.md")).toBeNull();
@@ -504,14 +549,15 @@ describe("NoteEditor.save — title change", () => {
 		const s = setup();
 		const note = opened(await s.editor.open(s.file as never));
 		s.app.vault.failNext("process");
-		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { updateCard: false, overwrite: false });
+		const res = await s.editor.save(note, { ...note.values, description: "eat" }, { overwrite: false });
 		expect(res).toMatchObject({ ok: false, error: { code: "write-failed" } });
 	});
 
 	it("save with an unchanged title does not rename", async () => {
 		const s = setup();
 		await openAndSave(s, { title: " 食べる ", description: "eat" });
-		expect(s.app.vault.writeLog.map((w) => w.op)).toEqual(["process"]);
+		expect(s.app.vault.writeLog.map((w) => w.op)).toEqual(["process", "process"]);
+		expect(s.app.vault.getFileByPath(PATH)).not.toBeNull();
 	});
 });
 

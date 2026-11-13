@@ -64,10 +64,10 @@ describe("parseRequirements", () => {
 		expect(parseRequirements("")).toEqual([]);
 	});
 
-	it("extracts all 113 criteria from the real PRD", () => {
+	it("extracts all 114 criteria from the real PRD", () => {
 		const ids = parseRequirements(readFileSync(REQUIREMENTS, "utf8"));
 
-		expect(EXPECTED_AC_COUNT).toBe(113);
+		expect(EXPECTED_AC_COUNT).toBe(114);
 		expect(ids).toHaveLength(EXPECTED_AC_COUNT);
 		expect(new Set(ids).size).toBe(EXPECTED_AC_COUNT);
 		expect(ids[0]).toBe("AC-1.1");

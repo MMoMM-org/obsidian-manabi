@@ -159,14 +159,30 @@ describe("FormView edit mode", () => {
 		expect(h.query(".mnb-banner.mod-error")?.textContent).toContain("Your input is kept.");
 	});
 
-	it("after a flashcard-line miss the properties are saved, the form closes and a Notice says so", async () => {
-		const env = await formEnv({ files: { [PATH]: NOTE } });
+	it("AC-11.4 has no flashcard toggle: correcting the description updates the card line on Save, review data kept", async () => {
+		const review = "<!--SR:!2026-11-20,3,250-->";
+		const note = `---\n${FM}description: Eisen\n---\n## Flashcard\n食べる:=:Eisen ${review}\n`;
+		const env = await formEnv({ files: { [PATH]: note } });
 		const { h } = await editForm(env);
-		h.type(input(h, "Romaji"), "u");
-		h.click(h.getByLabel("Also update flashcard line"));
+		expect(h.query('[data-field="update-card"]')).toBeNull();
+		expect(h.queryAll("label").map((l) => l.textContent)).not.toContain("Also update flashcard line");
+		input(h, "Description").value = "";
+		h.type(input(h, "Description"), "Essen");
 		h.click(button(h, "Save"));
 		await settle(6);
-		expect(frontmatter(env).romaji).toBe("taberuu");
+		expect(env.app.vault.contentOf(PATH)).toContain(`食べる:=:Essen ${review}`);
+		expect(env.forms()).toEqual([]);
+	});
+
+	it("after a flashcard-line miss the properties are saved, the form closes and a Notice says so", async () => {
+		const note = `---\n${FM}description: to eat\n---\n喰う:=:to devour\n`;
+		const env = await formEnv({ files: { [PATH]: note } });
+		const { h } = await editForm(env);
+		input(h, "Description").value = "";
+		h.type(input(h, "Description"), "eat");
+		h.click(button(h, "Save"));
+		await settle(6);
+		expect(frontmatter(env).description).toBe("eat");
 		expect(notices()).toContain("Properties saved; flashcard line not updated.");
 		expect(env.forms()).toEqual([]);
 	});

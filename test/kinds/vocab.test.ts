@@ -16,6 +16,7 @@ import {
 	FLASHCARD_FIELD,
 	KANJI_NOTE_FIELD_PREFIX,
 	KEEP_FORMS_PROMPT,
+	NO_CARD_YET,
 	UNKNOWN_VERB_CLASS,
 	VERB_FORM_FIELDS,
 	VOCAB_TYPE_FIELD,
@@ -388,13 +389,24 @@ describe("vocab flashcard (Rule 4)", () => {
 		expect(preview.type === "readonly" ? preview.compute(store.state(), settings) : "x").toBe("");
 	});
 
-	it("AC-9.2 adds the flashcard tag while the card is ticked and flashcards are on", () => {
+	it("AC-9.2 adds the flashcard tag with the card line: ticked, flashcards on and a description (AC-9.5)", () => {
 		const custom = settingsWith({ flashcards: { tag: "karte" } });
-		const tagOf = (s: Settings, v: Value) => fieldOf(vocabKind(s), FLASHCARD_FIELD).out?.tag?.(v, "manabi");
-		expect(tagOf(custom, true)).toEqual(["karte"]);
-		expect(tagOf(custom, false)).toEqual([]);
-		expect(tagOf(settingsWith({ flashcards: { enabled: false } }), true)).toEqual([]);
-		expect(tagOf(settingsWith({ flashcards: { tag: " " } }), true)).toEqual([]);
+		const word = { [TITLE_FIELD]: "食べる", type: "verb", [PROP.description]: "to eat" };
+		const tagsOf = (s: Settings, v: Record<string, Value>) => vocabKind(s).kindTags(v, "manabi").filter((t) => !t.startsWith("manabi/") && t !== "linker-include");
+		expect(tagsOf(custom, { ...word, [FLASHCARD_FIELD]: true })).toEqual(["karte"]);
+		expect(tagsOf(custom, { ...word, [FLASHCARD_FIELD]: false })).toEqual([]);
+		expect(tagsOf(custom, { ...word, [PROP.description]: "" })).toEqual([]);
+		expect(tagsOf(settingsWith({ flashcards: { enabled: false } }), word)).toEqual([]);
+		expect(tagsOf(settingsWith({ flashcards: { tag: " " } }), word)).toEqual([]);
+		expect(fieldOf(vocabKind(custom), FLASHCARD_FIELD).out?.tag).toBeUndefined();
+	});
+
+	it("AC-9.5 previews no card while the description is empty, and says the edit form adds it later", () => {
+		const preview = fieldOf(vocabKind(english), CARD_PREVIEW_FIELD);
+		if (preview.type !== "readonly") throw new Error("not readonly");
+		const { store } = form({ values: { [TITLE_FIELD]: "食べる" } });
+		expect(preview.compute(store.state(), english)).toBe(NO_CARD_YET);
+		expect(NO_CARD_YET).toBe("No flashcard line until there is a description; editing the word later adds it.");
 	});
 
 	it("is a create-only toggle", () => {

@@ -517,6 +517,14 @@ describe("NoteCreator linker and flashcards", () => {
 		}
 	});
 
+	it("AC-9.5 writes no card line and no card tag while the description is empty (no junk card)", async () => {
+		const { app, creator } = setup();
+		await creator.create(vocab({ title: "食べる", reading: "たべる", [FLASHCARD_FIELD]: true }), DEFAULTS);
+		expect(body(app, "Pillars/Vocab/食べる.md")).not.toContain("## Flashcard");
+		expect(body(app, "Pillars/Vocab/食べる.md")).not.toContain(":=:");
+		expect(frontmatter(app, "Pillars/Vocab/食べる.md")[PROP.tags]).not.toContain("ankikaado");
+	});
+
 	it.each([
 		["flashcards are disabled", { flashcards: { enabled: false } }, true],
 		["the card is unticked", {}, false],

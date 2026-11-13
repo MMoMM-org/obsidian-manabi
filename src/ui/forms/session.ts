@@ -129,7 +129,6 @@ export class FormSession {
 	private failure: Banner | null = null;
 	private prompt: Prompt | null = null;
 	private titleError: string | null = null;
-	private updateCard = false;
 	private planned: PlannedPath | null = null;
 	private notice: DuplicateNotice | null = null;
 	private indexBroken = false;
@@ -229,7 +228,6 @@ export class FormSession {
 			this.controls.set(field.id, renderField(parent, field, ctx));
 		}
 		const kanji = this.renderKanjiGroup(main);
-		this.renderUpdateCard(main);
 		const saved = form.createDiv({ cls: "mnb-saved" });
 		this.renderActions(root);
 		this.guard = attachInputGuard({ root, owner: this.owner, schedule, onComposing: (c) => this.onComposing(c), onAction: (a, t) => this.onAction(a, t) });
@@ -278,20 +276,6 @@ export class FormSession {
 		control.createDiv({ cls: "mnb-help", text: "Only kanji without a note are listed." });
 		row.hidden = true;
 		return row;
-	}
-
-	private renderUpdateCard(main: HTMLElement): void {
-		if (this.setup.mode !== "edit" || this.setup.kind?.flashcard === undefined || !this.settings.flashcards.enabled) return;
-		const row = main.createDiv({ cls: "mnb-row mnb-row-toggle", attr: { "data-field": "update-card" } });
-		row.createDiv({ cls: "mnb-label", text: "Flashcard" });
-		const control = row.createDiv({ cls: "mnb-control" });
-		const id = `${this.host.nextId()}-update-card`;
-		const label = control.createEl("label", { cls: "mnb-check mnb-target", attr: { for: id } });
-		const box = label.createEl("input", { type: "checkbox", attr: { id } });
-		label.appendText("Also update flashcard line");
-		box.disabled = this.setup.readOnly;
-		control.createDiv({ cls: "mnb-help", text: "Only properties change unless this is ticked. Review data (<!--SR:…-->) is kept." });
-		this.owner.registerDomEvent(box, "change", () => (this.updateCard = box.checked));
 	}
 
 	private renderActions(root: HTMLElement): void {
@@ -570,7 +554,6 @@ export class FormSession {
 			values: () => ({ ...this.store.state().values }),
 			companions: () => (this.setup.kind === null ? [] : this.companions(this.setup.kind)),
 			acknowledged: () => this.notice !== null && this.ackSignature === this.notice.signature,
-			updateCard: () => this.updateCard,
 			close: () => this.host.close(),
 			reload: () => this.host.reload(),
 			resubmit: (opts) => void this.submit(opts),

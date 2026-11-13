@@ -1,6 +1,7 @@
 /** Kanji kind (PRD Feature 4, AC-4.1, AC-4.2, AC-4.4, AC-9.1; SDD "Data Storage Changes", kanji row). */
 
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SEPARATORS } from "../../src/core/flashcard";
 import { createFormStore } from "../../src/core/form/store";
 import { JLPT_LEVELS, LINKER_INCLUDE_TAG, PROP } from "../../src/core/schema";
 import type { Settings } from "../../src/core/settings";
@@ -16,6 +17,7 @@ import {
 	parseReadingRows,
 } from "../../src/kinds/kanji";
 import { TITLE_FIELD } from "../../src/kinds/shared";
+import { cardLine } from "../../src/kinds/systemKeys";
 import type { NoteKind } from "../../src/kinds/types";
 import { chapterContext, emptyIndex, manualClock, portsFor, settingsWith, translatingPorts } from "./fixtures";
 
@@ -285,8 +287,9 @@ describe("duplicate key", () => {
 });
 
 describe("kind tags", () => {
-	it("tags kanji + linker-include + the flashcard tag when the card is on", () => {
-		expect(kanjiKind(english).kindTags({}, "jp")).toEqual(["jp/kanji", LINKER_INCLUDE_TAG, "ankikaado"]);
+	it("tags kanji + linker-include + the flashcard tag when the card line is written (kanji and meaning, AC-9.5)", () => {
+		expect(kanjiKind(english).kindTags({ [TITLE_FIELD]: "食", [PROP.meaningEn]: "eat" }, "jp")).toEqual(["jp/kanji", LINKER_INCLUDE_TAG, "ankikaado"]);
+		expect(kanjiKind(english).kindTags({ [TITLE_FIELD]: "食" }, "jp")).toEqual(["jp/kanji", LINKER_INCLUDE_TAG]);
 	});
 
 	it("drops the flashcard tag when flashcards are off or the card is unticked", () => {
@@ -330,13 +333,14 @@ describe("AC-9.1 flashcard", () => {
 		expect(kanjiKind(none).flashcard?.({ [TITLE_FIELD]: "食", [PROP.meaningEn]: "eat" }, none)).toEqual({ front: "食", back: "eat" });
 	});
 
-	it("is null when flashcards are off, the card is unticked, or there is no kanji or meaning", () => {
+	it("is null when flashcards are off, the card is unticked, or there is no kanji; an empty meaning is an empty back (no line, AC-9.5)", () => {
 		const v = { [TITLE_FIELD]: "食", [PROP.meaningEn]: "eat" };
 		const off = settingsWith({ flashcards: { enabled: false } });
 		expect(kanjiKind(off).flashcard?.(v, off)).toBeNull();
 		expect(kanjiKind(english).flashcard?.({ ...v, [FLASHCARD_FIELD]: false }, english)).toBeNull();
 		expect(kanjiKind(english).flashcard?.({ [PROP.meaningEn]: "eat" }, english)).toBeNull();
-		expect(kanjiKind(english).flashcard?.({ [TITLE_FIELD]: "食", [PROP.meaningEn]: " " }, english)).toBeNull();
+		expect(kanjiKind(english).flashcard?.({ [TITLE_FIELD]: "食", [PROP.meaningEn]: " " }, english)).toEqual({ front: "食", back: "" });
+		expect(cardLine(kanjiKind(english), { [TITLE_FIELD]: "食", [PROP.meaningEn]: " " }, english, DEFAULT_SEPARATORS)).toBe("");
 	});
 
 	it("previews the card line with the direction separator, or a hint without meaning", () => {
@@ -347,7 +351,7 @@ describe("AC-9.1 flashcard", () => {
 		expect(preview.compute(store.state(), english)).toBe("食:=:eat, food");
 		const oneWay = settingsWith({ flashcards: { direction: "one" } });
 		expect(preview.compute(store.state(), oneWay)).toBe("食:::eat, food");
-		expect(preview.compute(emptyState, english)).toBe("Enter the kanji and a meaning to preview the card");
+		expect(preview.compute(emptyState, english)).toBe("Enter the kanji and a meaning to preview the card; no line is written without a meaning");
 		expect(store.flags(preview.id).visible).toBe(true);
 		store.set(FLASHCARD_FIELD, false);
 		expect(store.flags(preview.id).visible).toBe(false);

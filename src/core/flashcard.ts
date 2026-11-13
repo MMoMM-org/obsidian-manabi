@@ -69,3 +69,27 @@ function withSuffix(oldLine: string, newLine: string): string {
 	while (WHITESPACE.test(oldLine.charAt(start - 1))) start--;
 	return newLine + oldLine.slice(start);
 }
+
+const CARD_HEADING = /^##\s+Flashcard\s*$/;
+
+/**
+ * True when some line looks like a card line: text, then one of
+ * `separators`. A note with such a line keeps it: Manabi never adds a
+ * second card next to a line it could not match (AC-9.4).
+ */
+export function hasCardLine(text: string, separators: readonly string[]): boolean {
+	return text.split("\n").some((line) => separators.some((sep) => line.indexOf(sep) > 0));
+}
+
+/**
+ * Adds `line` as the note's card line: right below its "## Flashcard"
+ * heading, else at the end under a new one (the template's layout).
+ */
+export function addCardLine(text: string, line: string): string {
+	if (/[\r\n]/.test(line)) throw new Error("A card line must be one line");
+	const lines = text.split("\n");
+	const heading = lines.findIndex((l) => CARD_HEADING.test(l.replace(/\r$/, "")));
+	if (heading !== -1) return [...lines.slice(0, heading + 1), line, ...lines.slice(heading + 1)].join("\n");
+	const base = text.endsWith("\n") || text === "" ? text : `${text}\n`;
+	return `${base}\n## Flashcard\n${line}\n`;
+}

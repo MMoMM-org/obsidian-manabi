@@ -228,6 +228,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given the Spaced Repetition plugin uses custom separators or a custom flashcard tag, Then Manabi uses those; otherwise it uses `:::` / `:=:` and `ankikaado`.
   - [ ] Given generated notes and default templates, Then they contain no other lines that Spaced Repetition would read as cards (no example separator lines, no stand-alone `?` lines, no highlight clozes).
   - [ ] Given an existing flashcard line carries review data, When Manabi updates the line, Then the review data is kept.
+  - [ ] Given the description (the card's back) is empty, When a vocab or kanji note is created, Then no flashcard line and no flashcard tag are written and the form preview says so; When the description is filled in later in the edit form and saved, Then the flashcard line and tag are added.
 
 #### Feature 10: Linking support
 - **User Story:** As a learner, I want words, conjugated forms and readings in my notes to link to their vocab, kanji or grammar note automatically so that I see connections while reading, without a separate linker plugin.
@@ -248,7 +249,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a vocab note, When the user runs "Edit vocab" or clicks Edit in the vocab card, Then one form shows all main fields with current values.
   - [ ] Given a verb, Then the forms section shows masu, te, ta, nai, ba and volitional; given an adjective, it shows the 9 adjective forms (plain/polite × present/past × affirmative/negative, plus adverb form); every form is labelled with its English expression and its Japanese form name or pattern (e.g. "Polite present · ます形 masu-form", "Present negative, plain · 〜くない"); otherwise no forms section is shown.
   - [ ] Given a form field, Then several variants can be entered, separated by commas.
-  - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line when the user ticked "Also update flashcard line".
+  - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line: when the word or the description changed, the flashcard line follows by itself (no option to tick; review data kept), and a missing line is added once the description is filled in.
   - [ ] Given the user changes the vocab type, Then the type tag changes and a banner inside the form (not a dialog) asks whether to keep forms that no longer apply.
   - [ ] Given the note changed after the form was opened, When the user saves, Then they choose between Overwrite and Reload.
 

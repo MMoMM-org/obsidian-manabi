@@ -3,7 +3,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	DEFAULT_SEPARATORS,
+	addCardLine,
 	buildCardLine,
+	hasCardLine,
 	cardSeparator,
 	replaceCardLine,
 	type CardSeparators,
@@ -182,5 +184,34 @@ describe("replaceCardLine (AC-9.4)", () => {
 
 	it("rejects a replacement that spans several lines", () => {
 		expect(() => replaceCardLine("食べる:::eat", "食べる", "a:::b\nc:::d", SEPS)).toThrow(/one line/);
+	});
+});
+
+describe("hasCardLine", () => {
+	it("finds a line with text before a separator, also one with an empty back", () => {
+		expect(hasCardLine("intro\n食べる:=:\n", SEPS)).toBe(true);
+		expect(hasCardLine(`食べる:::eat ${SR}`, SEPS)).toBe(true);
+	});
+
+	it("does not count a separator at the start of a line or a note without one", () => {
+		expect(hasCardLine(":=: not a card\nplain text", SEPS)).toBe(false);
+		expect(hasCardLine("", SEPS)).toBe(false);
+	});
+});
+
+describe("addCardLine", () => {
+	it("puts the line right below the Flashcard heading", () => {
+		expect(addCardLine("a\n## Flashcard\n\n## Notes\n", "食べる:=:eat")).toBe("a\n## Flashcard\n食べる:=:eat\n\n## Notes\n");
+		expect(addCardLine("a\r\n## Flashcard\r\n", "x:=:y")).toBe("a\r\n## Flashcard\r\nx:=:y\n");
+	});
+
+	it("adds the heading and the line at the end when there is no heading", () => {
+		expect(addCardLine("body\n", "食べる:=:eat")).toBe("body\n\n## Flashcard\n食べる:=:eat\n");
+		expect(addCardLine("body", "食べる:=:eat")).toBe("body\n\n## Flashcard\n食べる:=:eat\n");
+		expect(addCardLine("", "x:=:y")).toBe("\n## Flashcard\nx:=:y\n");
+	});
+
+	it("refuses a line with a line break", () => {
+		expect(() => addCardLine("", "a\nb")).toThrow(/one line/);
 	});
 });

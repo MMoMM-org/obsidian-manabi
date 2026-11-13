@@ -128,3 +128,34 @@ describe("T7.5 finding 1: Use default once when the default template fails too",
 		expect([...(second?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([]);
 	});
 });
+
+describe("T7.5 finding 3: flashcard of a word created without a meaning", () => {
+	const LANG = { languages: { english: true, native: "de", preferNativeDescription: true } } as const;
+
+	it("AC-9.5 creates 食べる without a card line while there is no meaning, and the edit form adds it once the meaning is entered", async () => {
+		const env = await formEnv({ settings: LANG });
+		const view = (await env.open({ mode: "create", kind: "vocab", context: null }))!;
+		const h = env.h(view);
+		h.type(h.getByLabel("Word") as HTMLInputElement, "食べる");
+		h.type(h.getByLabel("Reading") as HTMLInputElement, "たべる");
+		env.clock.advance(400);
+		await settle();
+		expect(h.query('[data-field="card_preview"]')?.textContent).toContain("No flashcard line until there is a description");
+		createButton(h).click();
+		await settle(8);
+		const path = "Vocab/食べる.md";
+		expect(env.app.vault.contentOf(path)).not.toContain(":=:");
+
+		const edit = (await env.open({ mode: "edit", path }))!;
+		await settle();
+		const e = env.h(edit);
+		e.type(e.getByLabel("German") as HTMLInputElement, "Essen");
+		await settle();
+		const save = e.queryAll<HTMLButtonElement>(".mnb-form-actions button").find((b) => b.textContent?.startsWith("Save"));
+		save?.click();
+		await settle(8);
+		const text = env.app.vault.contentOf(path) ?? "";
+		expect(text).toContain("## Flashcard\n食べる:=:Essen\n");
+		expect(text).toMatch(/tags:[\s\S]*- ankikaado/);
+	});
+});

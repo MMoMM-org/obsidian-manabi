@@ -88,7 +88,7 @@ version: "1.0"
 ```yaml
 - doc: docs/XDD/specs/001-manabi-core/requirements.md
   relevance: CRITICAL
-  why: "PRD — 22 features, 113 acceptance criteria (AC-N.k = Feature N, bullet k)"
+  why: "PRD — 22 features, 114 acceptance criteria (AC-N.k = Feature N, bullet k)"
 
 - doc: docs/XDD/specs/001-manabi-core/research.md
   relevance: HIGH
@@ -583,7 +583,9 @@ interface NoteEditor {
   // for indexed vocab notes); `save` takes the `OpenedNote`. A changed title renames the file
   // (collision → path-blocked); order frontmatter → rename → card line. A cache pre-check (inline #handsoff, no-op, conflict)
   // runs before any write and is advisory; the processFrontMatter callback check stays authoritative.
-  save(session: OpenedNote, values: Record<string, Value | undefined>, opts: { updateCard: boolean; overwrite: boolean }):
+  // The card line follows the form: rewritten when its front or back differs from the one at open, added when the note has none
+  // and the back is filled (AC-11.4, AC-9.5).
+  save(session: OpenedNote, values: Record<string, Value | undefined>, opts: { overwrite: boolean }):
     Promise<{ ok: true } | { ok: false; conflict: string[] } | { ok: false; error: ManabiError }>;
   insertSentence(editor: Editor, lines: string[]): void;
 }
@@ -1151,7 +1153,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
 - **Test gates**
   - Coverage (aggregate per glob, no per-file thresholds): `src/core/**` ≥ 95 % lines / 90 % branches (one gate; it includes the index store, linker trie/matcher and form store); `kinds/**` ≥ 90 / 85; services and adapters ≥ 80 / 70; UI ≥ 60 % lines; `main.ts` excluded.
   - Mutation score (Stryker, end-of-phase gate): `core/**` ≥ 85 % (`stryker.core.config.mjs`, `npm run test:mutation:core`); romaji, codes, aliases, flashcard, template engine ≥ 90 % (`stryker.modules.config.mjs`, `npm run test:mutation:modules`); `kinds/**` ≥ 80 %.
-  - Traceability test passes for all 113 ACs.
+  - Traceability test passes for all 114 ACs.
 
 ## Acceptance Criteria
 
@@ -1231,6 +1233,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-9.2 THE SYSTEM SHALL use Spaced Repetition's separators and first flashcard tag when readable, else `:::` / `:=:` / `ankikaado`.
 - [ ] AC-9.3 THE SYSTEM SHALL ship templates and generate notes containing no other line matching SR's single-line, multi-line or cloze patterns.
 - [ ] AC-9.4 WHEN Manabi rewrites a card line, THE SYSTEM SHALL keep its `<!--SR:…-->` suffix unchanged.
+- [ ] AC-9.5 WHILE the card's back (description) is empty, THE SYSTEM SHALL write no card line and no flashcard tag at create and say so in the form preview; WHEN an edit save fills the back of a note without a card line, THE SYSTEM SHALL add the line (below `## Flashcard`, else at the end under a new heading) and the tag. A note with a card line Manabi cannot match never gets a second one.
 
 **F10 Linking [Linker, core/aliases, NoteEditor]**
 - [ ] AC-10.1 WHERE linking is enabled, THE SYSTEM SHALL render titles and aliases of vocab/kanji/grammar notes as links in Live Preview and Reading view without changing the file.
@@ -1247,7 +1250,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-11.1 WHEN "Edit vocab" runs or Edit is clicked in `manabi-vocab`, THE SYSTEM SHALL open the vocab spec in edit mode with current values.
 - [ ] AC-11.2 THE SYSTEM SHALL show 6 verb forms for verbs, 9 adjective forms for adjectives, each labelled with English expression + Japanese form name or pattern (labels as in the mockup), and no forms group otherwise.
 - [ ] AC-11.3 THE SYSTEM SHALL accept comma-separated variants in each form field.
-- [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only the note's frontmatter and, when the title changed, its file name (links updated; a name collision writes nothing), plus the card line only if "Also update flashcard line" is ticked.
+- [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only the note's frontmatter and, when the title changed, its file name (links updated; a name collision writes nothing), plus the card line whenever the card's front or back changed (no toggle; review data kept, AC-9.4; a missing line is added per AC-9.5; an emptied back leaves the line as it is).
 - [ ] AC-11.5 WHEN the vocab type changes, THE SYSTEM SHALL swap the kind tag and ask in a banner inside the form (not a dialog) whether to keep forms that no longer apply.
 - [ ] AC-11.6 IF a managed field changed since the form opened, THEN THE SYSTEM SHALL not write and offer Overwrite / Reload in a banner inside the form.
 

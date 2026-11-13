@@ -200,15 +200,20 @@ function cardBack(v: Values, settings: Settings): string {
 	return nfcText(v[preferred]) || nfcText(v[other]);
 }
 
+/** An empty back is returned as such (the edit form finds the card by its front); no line is written for it (cardLine, AC-9.5). */
 function card(v: Values, settings: Settings): { front: string; back: string } | null {
 	const front = nfcText(v[TITLE_FIELD]);
-	const back = cardBack(v, settings);
-	return front === "" || back === "" ? null : { front, back };
+	return front === "" ? null : { front, back: cardBack(v, settings) };
+}
+
+function writesCard(v: Values, settings: Settings): boolean {
+	const c = card(v, settings);
+	return cardWanted(v, settings) && c !== null && c.back !== "";
 }
 
 function previewLine(v: Values, settings: Settings): string {
 	const c = card(v, settings);
-	if (c === null) return "Enter the kanji and a meaning to preview the card";
+	if (c === null || c.back === "") return "Enter the kanji and a meaning to preview the card; no line is written without a meaning";
 	return `${c.front}${cardSeparator(settings.flashcards.direction)}${c.back}`;
 }
 
@@ -246,7 +251,8 @@ function fields(settings: Settings): FieldDef[] {
 function kindTags(settings: Settings): NoteKind["kindTags"] {
 	return (v, root) => {
 		const tags = [kindTag(root, "kanji"), LINKER_INCLUDE_TAG];
-		if (cardWanted(v, settings)) tags.push(settings.flashcards.tag);
+		// The flashcard tag goes with the card line: none while there is no meaning.
+		if (writesCard(v, settings) && settings.flashcards.tag.trim() !== "") tags.push(settings.flashcards.tag);
 		return tags;
 	};
 }

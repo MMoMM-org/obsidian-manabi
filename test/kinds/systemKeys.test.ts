@@ -34,7 +34,7 @@ describe("propertyValue", () => {
 
 describe("kindSystemKeys", () => {
 	it("puts kind and field tags first, then set properties and contributed aliases", () => {
-		const keys = kindSystemKeys(vocabKind(settings), { title: "食べる", type: "verb", reading: "たべる", add_flashcard: true, romaji: "" }, "manabi");
+		const keys = kindSystemKeys(vocabKind(settings), { title: "食べる", type: "verb", reading: "たべる", add_flashcard: true, description: "to eat", romaji: "" }, "manabi");
 		expect(keys[0]).toEqual({ key: "tags", value: ["manabi/vocab/verb", "linker-include", "ankikaado"] });
 		expect(keys).toContainEqual({ key: "reading", value: "たべる" });
 		expect(keys).toContainEqual({ key: "aliases", value: ["たべる"] });

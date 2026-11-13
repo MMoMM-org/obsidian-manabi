@@ -542,7 +542,7 @@ export function setFieldSnippet(fieldId: string, value: string | boolean, index 
 	return { ok: true, how: "text" };`);
 }
 
-/** Ticks or clears a toggle of the active form found by its label text (kanji companions, "Also update flashcard line"). */
+/** Ticks or clears a toggle of the active form found by its label text (kanji companions). */
 export function setLabeledCheckSnippet(label: string, checked: boolean): string {
 	return sync(`const root = __formRoot();
 	const labels = root ? [...root.querySelectorAll("label.mnb-check")] : [];

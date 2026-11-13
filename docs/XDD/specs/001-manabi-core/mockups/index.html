@@ -504,7 +504,7 @@ a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted c
     if (type === "Verb" && s !== "empty") fields += row("Verb class", '<span class="select">Ichidan (ru-verb)</span>', { sub: '<span class="help">Godan (u-verb) · Ichidan (ru-verb) · Irregular (suru/kuru) · Unknown</span>' });
     if (kanji && s !== "ime") fields += row("Kanji notes", check("Create kanji note <b>食</b>", s === "duplicate" ? false : s === "ok-kanji"), { sub: '<span class="help">Only kanji without a note are listed.</span>' });
     const moreOpen = state.device !== "mobile";
-    const more = `<div class="more"><div class="sum">${moreOpen ? "▾" : "▸"} More (description, flashcard)</div>${moreOpen ? row("Description", inp(s === "kana" ? "Katze" : kanji ? "essen" : "", { badge: kanji || s === "kana" ? auto : "", ph: "native meaning when preferred" })) + row("Flashcard", check("Add flashcard line", true), { sub: `<div class="card-prev">${s === "kana" ? "ねこ:=:Katze" : "食べる:=:essen"}</div>` }) : ""}</div>`;
+    const more = `<div class="more"><div class="sum">${moreOpen ? "▾" : "▸"} More (description, flashcard)</div>${moreOpen ? row("Description", inp(s === "kana" ? "Katze" : kanji ? "essen" : "", { badge: kanji || s === "kana" ? auto : "", ph: "native meaning when preferred" })) + row("Flashcard", check("Add flashcard line", true), { sub: s === "kana" || kanji ? `<div class="card-prev">${s === "kana" ? "ねこ:=:Katze" : "食べる:=:essen"}</div>` : '<span class="help">No flashcard line until there is a description; editing the word later adds it.</span>' }) : ""}</div>`;
     const path = s === "duplicate" ? VOC + "食べる 2.md" : s === "invalid" ? VOC + "食べる飲む.md" : s === "kana" ? VOC + "ねこ.md" : s === "empty" ? VOC + "…" : VOC + "食べる.md";
     const canCreate = !["empty", "invalid", "template", "ime"].includes(s);
     const body = `<div class="form"><h1>New vocab <small>新しい語彙</small></h1>
@@ -534,7 +534,6 @@ a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted c
     body += row("German", f(adj ? "groß" : "essen"));
     body += row(adj ? "Adjective class" : "Verb class", adj ? segc(["i", "na"], "i") : '<span class="select">Ichidan (ru-verb)</span>');
     if (s !== "typechange") body += `<div class="grp-h">${adj ? "Adjective forms (9)" : "Verb forms (6)"} · several variants separated by commas</div><div class="forms-grid">${forms.map(([en, jp, v]) => `<div class="ctl"><span>${en} <small class="jpterm">${jp}</small></span>${f(v)}</div>`).join("")}</div>`;
-    body += row("Flashcard", check("Also update flashcard line", false), { sub: '<span class="help">Only properties change unless this is ticked. Review data (&lt;!--SR:…--&gt;) is kept.</span>' });
     body += `</div>${actions(!ro, { label: "Save" })}`;
     return frame({ tabs: [[title, false], ["Edit vocab", true]], body, active: "taberu" });
   }
@@ -795,7 +794,7 @@ a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted c
       notes: ["Opens as a tab; other notes stay readable and the input is kept (draft survives restart).", "Fields marked automatic can be edited; once edited, suggestions never replace them.", "Mobile: “More” is collapsed, Create/Cancel stay above the keyboard, targets ≥ 44 px."] },
     { g: "Forms (main-area tab)", id: "edit", name: "Edit vocab", file: "src/services/NoteEditor.ts", render: vocabEdit,
       states: [["verb", "Verb forms", ["AC-11.1", "AC-11.2", "AC-11.3", "AC-11.4"]], ["adjective", "Adjective forms", ["AC-11.2"]], ["typechange", "Type change", ["AC-11.5"]], ["conflict", "Changed meanwhile", ["AC-11.6"]], ["rename", "Word changed", ["AC-11.4"]], ["rename-taken", "New name taken", ["AC-11.4"]], ["handsoff", "handsoff note", ["AC-10.9"]]],
-      notes: ["Only properties change unless “Also update flashcard line” is ticked.", "Kanji form can be added later; it becomes an alias for linking."] },
+      notes: ["Only properties and the flashcard line change: the line follows a changed word or description by itself (review data kept); a word without a line gets one once the description is filled in.", "Kanji form can be added later; it becomes an alias for linking."] },
     { g: "Forms (main-area tab)", id: "kanji", name: "New kanji", file: "src/kinds/kanji.ts", render: kanjiForm,
       states: [["valid", "Valid", ["AC-4.2"]], ["invalid", "Not one kanji", ["AC-4.1"]], ["exists", "Already exists", ["AC-4.3"]]], notes: ["Readings are placed before the first heading so they show in link previews."] },
     { g: "Forms (main-area tab)", id: "other", name: "Grammar · collection · note", file: "src/kinds/{grammar,collection,note}.ts", render: otherForms,
