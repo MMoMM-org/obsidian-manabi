@@ -144,7 +144,8 @@ describe("NoteEditor.open", () => {
 		const { editor, file } = setup();
 		const note = opened(await editor.open(file as never));
 		expect(note.cardFront).toBe("食べる");
-		expect(note.baseline).toMatchObject({ reading: "たべる", meaning_en: "to eat", forms_masu: "食べます", tags: ["manabi/vocab/verb", "linker-include", "ankikaado"] });
+		// The flashcard tag is not part of the baseline: it follows the card line in the body.
+		expect(note.baseline).toMatchObject({ reading: "たべる", meaning_en: "to eat", forms_masu: "食べます", tags: ["manabi/vocab/verb", "linker-include"] });
 		expect(note.baseline).not.toHaveProperty("custom");
 	});
 
@@ -418,11 +419,44 @@ describe("NoteEditor.save — card line", () => {
 		expect(bodyOf(s.app)).toBe("\n## Flashcard\n食べる:=:eat\n\n## Notes\n");
 	});
 
-	it("leaves the card line alone when the description is emptied (no card is removed, review data kept)", async () => {
+	it("leaves the card line and the flashcard tag alone when the description is emptied (no card is removed, review data kept)", async () => {
 		const s = setup();
 		const res = await openAndSave(s, { description: "" });
 		expect(res).toEqual({ ok: true });
 		expect(bodyOf(s.app)).toBe(BODY);
+		expect(fmOf(s.app)["tags"]).toContain("ankikaado");
+	});
+
+	describe("the flashcard tag is on the note exactly while its body has the card line (Spaced Repetition reads only tagged notes)", () => {
+		it("adds the tag when the note has the card line but lost the tag", async () => {
+			const s = setup({ files: { [PATH]: vocabNote(TABERU_FM.replace("  - ankikaado\n", "")) } });
+			const res = await openAndSave(s, { romaji: "tabéru" });
+			expect(res).toEqual({ ok: true });
+			expect(fmOf(s.app)["tags"]).toEqual(["manabi/vocab/verb", "linker-include", "mine", "ankikaado"]);
+			expect(bodyOf(s.app)).toBe(BODY);
+		});
+
+		it("removes the tag when the note has no card line", async () => {
+			const s = setup({ files: { [PATH]: vocabNote(TABERU_FM.replace("description: to eat\n", ""), "\nNo card here.\n") } });
+			const res = await openAndSave(s, { romaji: "tabéru" });
+			expect(res).toEqual({ ok: true });
+			expect(fmOf(s.app)["tags"]).toEqual(["manabi/vocab/verb", "linker-include", "mine"]);
+		});
+
+		it("keeps the tag after the card line was rewritten and leaves a consistent unchanged save unwritten", async () => {
+			const s = setup();
+			await openAndSave(s, { description: "eat" });
+			expect(fmOf(s.app)["tags"]).toContain("ankikaado");
+			const writes = s.app.vault.writeLog.length;
+			expect(await openAndSave(s, {})).toEqual({ ok: true });
+			expect(s.app.vault.writeLog.length).toBe(writes);
+		});
+
+		it("does not touch the tag while flashcards are off", async () => {
+			const s = setup({ settings: { flashcards: { enabled: false } }, files: { [PATH]: vocabNote(TABERU_FM, "\nNo card here.\n") } });
+			await openAndSave(s, { romaji: "tabéru" });
+			expect(fmOf(s.app)["tags"]).toContain("ankikaado");
+		});
 	});
 
 	it("a card line for another front maps to card-not-found; properties are saved, no second card", async () => {

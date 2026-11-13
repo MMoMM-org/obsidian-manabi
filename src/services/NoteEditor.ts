@@ -28,7 +28,7 @@ export type FieldValues = Record<string, Value | undefined>;
 
 /** The slice of `App` NoteEditor uses. */
 export interface EditorApp {
-	vault: Pick<Vault, "process" | "getFileByPath">;
+	vault: Pick<Vault, "process" | "getFileByPath" | "read">;
 	metadataCache: Pick<MetadataCache, "getFileCache">;
 	fileManager: Pick<FileManager, "processFrontMatter" | "renameFile">;
 }
@@ -96,6 +96,31 @@ const RENAME_FAILED = "Properties saved; the note could not be renamed.";
 const HANDSOFF_MESSAGE = "This note is tagged handsoff. Manabi never changes it.";
 const TAG_SEPARATOR = /[,\s]+/;
 
+/** The configured separators plus Manabi's defaults: a line written with either is found. */
+function knownSeparators(format: CardFormat): string[] {
+	const { separators } = format;
+	return [...new Set([separators.oneWay, separators.bothWays, DEFAULT_SEPARATORS.oneWay, DEFAULT_SEPARATORS.bothWays])];
+}
+
+/** The flashcard tag Manabi keeps in step with the card line; "" while flashcards are off or the tag is empty. */
+function managedCardTag(pass: Pass): string {
+	return pass.settings.flashcards.enabled ? pass.settings.flashcards.tag.trim() : "";
+}
+
+/** The body as the card step leaves it: the line rewritten or added, or unchanged on a miss or without a change (see syncCard). */
+function cardBody(text: string, front: string | null, line: string | null, known: readonly string[]): string {
+	if (line === null) return text;
+	const result = replaceCardLine(text, front, line, known);
+	if (result.ok) return result.value;
+	return result.reason === "card-not-found" && !hasCardLine(text, known) ? addCardLine(text, line) : text;
+}
+
+/** True when a line starts with `front` and one of the separators (the card line of that front). */
+function hasCardLineFor(text: string, front: string, known: readonly string[]): boolean {
+	const prefixes = known.map((sep) => nfc(front) + sep);
+	return text.split("\n").some((l) => prefixes.some((p) => nfc(l).startsWith(p)));
+}
+
 function failed(code: ManabiError["code"], message: string, cause?: unknown): SaveResult {
 	return { ok: false, error: cause === undefined ? { code, message } : { code, message, detail: errorText(cause) } };
 }
@@ -154,12 +179,17 @@ function readValues(kind: NoteKind, fm: Frontmatter, tags: readonly string[], ti
 	return values;
 }
 
-/** Managed properties as written, the kind-derived tags and the contributed aliases. */
-function snapshot(kind: NoteKind, values: FieldValues, root: string): Snapshot {
+/**
+ * Managed properties as written, the kind-derived tags and the contributed
+ * aliases. The flashcard tag (`cardTag`) is left out: on an edit it follows
+ * the card line in the body, not the form values (see `cardTagWanted`).
+ */
+function snapshot(kind: NoteKind, values: FieldValues, root: string, cardTag = ""): Snapshot {
 	const out: Snapshot = {};
 	for (const { field, property } of managedFields(kind)) out[property] = written(field, property, values[field.id]);
 	const keys = kindSystemKeys(kind, definedValues(values), root);
-	out[PROP.tags] = keys.find((k) => k.key === PROP.tags)?.value ?? [];
+	const tags = listOf(keys.find((k) => k.key === PROP.tags)?.value);
+	out[PROP.tags] = cardTag === "" ? tags : tags.filter((t) => tagKey(t) !== tagKey(cardTag));
 	out[PROP.aliases] = keys.find((k) => k.key === PROP.aliases)?.value ?? [];
 	return out;
 }
@@ -212,20 +242,30 @@ interface Edit {
 	/** Title at open: the contributed aliases of the note's current values are computed against it. */
 	oldTitle: string;
 	overwrite: boolean;
+	/** The flashcard tag and whether the body has the card line after this save; null: the tag is not managed (flashcards off). */
+	cardTag: { tag: string; wanted: boolean } | null;
 }
 
 /** Applies `edit` to `fm`; throws Conflict when managed fields changed since open and `overwrite` is off (ADR-7). */
 function applyEdit(fm: Frontmatter, edit: Edit): void {
 	const { kind, root, baseline, next } = edit;
 	const tags = stringList(fm[PROP.tags]);
-	const current = snapshot(kind, readValues(kind, fm, tags, edit.oldTitle, root), root);
+	const current = snapshot(kind, readValues(kind, fm, tags, edit.oldTitle, root), root, edit.cardTag?.tag ?? "");
 	const changed = conflicts(baseline, current);
 	if (changed.length > 0 && !edit.overwrite) throw new Conflict(changed);
 	writeProperties(fm, kind, next);
 	const staleTags = [...listOf(baseline[PROP.tags]), ...listOf(current[PROP.tags])];
-	setIfChanged(fm, PROP.tags, mergeTags(tags, staleTags, listOf(next[PROP.tags])), tags);
+	setIfChanged(fm, PROP.tags, alignCardTag(mergeTags(tags, staleTags, listOf(next[PROP.tags])), edit.cardTag), tags);
 	const aliases = stringList(fm[PROP.aliases]);
 	setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
+}
+
+/** The flashcard tag on exactly when the card line is in the body (Spaced Repetition reads only tagged notes); kept in place. */
+function alignCardTag(tags: string[], cardTag: Edit["cardTag"]): string[] {
+	if (cardTag === null) return tags;
+	const has = tags.some((t) => tagKey(t) === tagKey(cardTag.tag));
+	if (cardTag.wanted) return has ? tags : [...tags, cardTag.tag];
+	return tags.filter((t) => tagKey(t) !== tagKey(cardTag.tag));
 }
 
 /** A detached copy for a dry run; values are compared as JSON only. */
@@ -250,7 +290,7 @@ export class NoteEditor {
 		const values = readValues(pass.kind, cache.frontmatter ?? {}, tags, file.basename, root);
 		if (tags.some(isHandsoffTag)) return { readOnly: "handsoff", values };
 		const cardFront = pass.kind.flashcard?.(values, pass.settings)?.front.trim() ?? null;
-		return { path: file.path, kind: id, values, baseline: snapshot(pass.kind, values, root), cardFront };
+		return { path: file.path, kind: id, values, baseline: snapshot(pass.kind, values, root, managedCardTag(pass)), cardFront };
 	}
 
 	/**
@@ -270,8 +310,8 @@ export class NoteEditor {
 		if (file === null) return failed("write-failed", `“${session.path}” no longer exists.`);
 		const target = this.renameTarget(file, pass.kind, values);
 		if (target.kind === "refuse") return target.result;
-		const edit = this.edit(session, values, pass, opts.overwrite);
 		const line = this.changedCardLine(session, values, pass);
+		const edit = this.edit(session, values, pass, opts.overwrite, await this.cardTagWanted(file, session, values, line, pass));
 		const precheck = this.precheck(file, edit, target.kind === "keep" && line === null);
 		if (precheck !== null) return precheck;
 		const frontmatter = await this.writeFrontmatter(file, edit);
@@ -331,11 +371,26 @@ export class NoteEditor {
 		}
 	}
 
-	private edit(session: OpenedNote, values: FieldValues, pass: Pass, overwrite: boolean): Edit {
+	private edit(session: OpenedNote, values: FieldValues, pass: Pass, overwrite: boolean, cardTag: Edit["cardTag"]): Edit {
 		const root = pass.settings.tagRoot;
 		const oldTitle = session.values[TITLE_FIELD];
 		const title = typeof oldTitle === "string" ? oldTitle : "";
-		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root), oldTitle: title, overwrite };
+		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root, cardTag?.tag ?? ""), oldTitle: title, overwrite, cardTag };
+	}
+
+	/**
+	 * Whether the body will have the card line after this save: the body as
+	 * the card step will leave it (`cardBody`), searched for the card's front
+	 * (and the front at open). Null while flashcards are off or have no tag.
+	 */
+	private async cardTagWanted(file: TFile, session: OpenedNote, values: FieldValues, line: string | null, pass: Pass): Promise<Edit["cardTag"]> {
+		const tag = managedCardTag(pass);
+		if (tag === "") return null;
+		const known = knownSeparators(pass.format);
+		const body = cardBody(await this.deps.app.vault.read(file), session.cardFront, line, known);
+		const front = pass.kind.flashcard?.(values, pass.settings)?.front.trim() ?? null;
+		const fronts = [front, session.cardFront].filter((f): f is string => f !== null && f !== "");
+		return { tag, wanted: fronts.some((f) => hasCardLineFor(body, f, known)) };
 	}
 
 	/**
@@ -380,8 +435,7 @@ export class NoteEditor {
 	 * A card line Manabi cannot match is never joined by a second card.
 	 */
 	private async syncCard(file: TFile, session: OpenedNote, line: string, pass: Pass): Promise<SaveResult> {
-		const { separators } = pass.format;
-		const known = [...new Set([separators.oneWay, separators.bothWays, DEFAULT_SEPARATORS.oneWay, DEFAULT_SEPARATORS.bothWays])];
+		const known = knownSeparators(pass.format);
 		try {
 			await this.deps.app.vault.process(file, (text) => {
 				const result = replaceCardLine(text, session.cardFront, line, known);
