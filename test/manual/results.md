@@ -15,7 +15,7 @@ row per device and release; keep earlier rows as history.
 
 | AC | Procedure | Device | Obsidian | Result | Date |
 |----|-----------|--------|----------|--------|------|
-| AC-18.1 | checklist.md A: compose Japanese in every form field, Enter on a candidate and Cmd+Enter during composition never submit; Cmd+Enter after the commit submits | macOS, Japanese IME | | | |
+| AC-18.1 | checklist.md A: compose Japanese in every form field, Enter on a candidate and Cmd+Enter during composition never submit; Cmd+Enter after the commit submits | macOS, Japanese IME | | pass: no form submits on a candidate Enter in any field; Cmd+Enter during composition opens the macOS IME dictionary panel and does not submit; Cmd+Enter after the commit submits | 2026-11-13 |
 | AC-18.1 | checklist.md B: Kana keyboard, confirm candidates in the form fields; the form must not submit | iOS, Japanese Kana keyboard | | | |
 | AC-18.1 | checklist.md B: Romaji keyboard, confirm candidates in the form fields; the form must not submit | iOS, Japanese Romaji keyboard | | | |
 | AC-18.3 | checklist.md C: every form with the on-screen keyboard up; Create and Cancel visible, optional fields collapsed, targets at least 44 px | iOS (physical) | | | |
