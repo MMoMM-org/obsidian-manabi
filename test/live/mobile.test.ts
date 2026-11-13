@@ -45,7 +45,7 @@ describe.skipIf(!liveAvailable)(`live form on the emulated phone layout (Obsidia
 			expect(box.y, "action button not above the viewport").toBeGreaterThanOrEqual(0);
 		}
 
-		// Obsidian's floating navigation bar (is-floating-nav, on by default) must not cover Cancel / Create.
+		// Obsidian's mobile bottom navbar (floating by default, above the emulated 34 px safe area) must not cover Cancel / Create.
 		const nav = await ui.eval<NavOverlap>(floatingNavOverlapSnippet());
 		console.debug(`[live] floating nav ${FLOATING_NAV}: ${JSON.stringify(nav)}`);
 		expect(nav.overlapping, `action buttons covered by the floating navigation bar ${JSON.stringify(nav.nav)}`).toEqual([]);

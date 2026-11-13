@@ -580,11 +580,14 @@ export function formBoxesSnippet(selector: string): string {
 }
 
 /**
- * Obsidian's floating navigation bar (back, forward, search, new tab, tabs,
- * menu): `.mobile-navbar`, fixed over the bottom of the views while
- * floating navigation is on (`body.is-floating-nav`, mobile layouts).
+ * Obsidian's mobile bottom navigation bar (back, forward, search, new tab,
+ * tabs, menu): `.mobile-navbar`, created on mobile only (phone; hidden on
+ * tablets). While floating navigation is on (`body.is-floating-nav`, the
+ * default) it is fixed over the bottom of the views, above the safe-area
+ * inset; otherwise it sits below them. Either way no form button may be
+ * under it.
  */
-export const FLOATING_NAV = "body.is-floating-nav .mobile-navbar";
+export const FLOATING_NAV = ".mobile-navbar";
 
 export interface NavOverlap {
 	/** The bar's box, or null when there is none. */

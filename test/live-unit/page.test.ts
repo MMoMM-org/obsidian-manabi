@@ -1008,11 +1008,11 @@ describe("floatingNavOverlapSnippet (Obsidian's floating navigation bar over the
 		rect(create ?? null, 290, 780, 90, 44);
 	}
 
-	it("selects Obsidian's mobile navbar only while floating navigation is on", () => {
-		html(`<div class="mobile-navbar mod-raised"></div>`);
-		expect(document.querySelector(FLOATING_NAV)).toBeNull();
+	it("selects Obsidian's mobile bottom navbar, floating or not", () => {
+		const bar = html(`<div class="mobile-navbar mod-raised"></div>`).querySelector(".mobile-navbar");
+		expect(document.querySelector(FLOATING_NAV)).toBe(bar);
 		document.body.classList.add("is-floating-nav");
-		expect(document.querySelector(FLOATING_NAV)).not.toBeNull();
+		expect(document.querySelector(FLOATING_NAV)).toBe(bar);
 	});
 
 	it("names the footer buttons the bar covers", () => {
@@ -1031,7 +1031,7 @@ describe("floatingNavOverlapSnippet (Obsidian's floating navigation bar over the
 		rect(nav, 37, 830, 316, 48);
 		footer();
 		expect(run<NavOverlap>(floatingNavOverlapSnippet()).overlapping).toEqual([]);
-		document.body.classList.remove("is-floating-nav");
+		nav?.remove();
 		expect(run<NavOverlap>(floatingNavOverlapSnippet())).toEqual({ nav: null, overlapping: [] });
 	});
 });
