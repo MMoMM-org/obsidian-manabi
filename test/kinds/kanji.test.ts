@@ -290,6 +290,8 @@ describe("kind tags", () => {
 	it("tags kanji + linker-include + the flashcard tag when the card line is written (kanji and meaning, AC-9.5)", () => {
 		expect(kanjiKind(english).kindTags({ [TITLE_FIELD]: "食", [PROP.meaningEn]: "eat" }, "jp")).toEqual(["jp/kanji", LINKER_INCLUDE_TAG, "ankikaado"]);
 		expect(kanjiKind(english).kindTags({ [TITLE_FIELD]: "食" }, "jp")).toEqual(["jp/kanji", LINKER_INCLUDE_TAG]);
+		const padded = settingsWith({ flashcards: { tag: " karte " } });
+		expect(kanjiKind(padded).kindTags({ [TITLE_FIELD]: "食", [PROP.meaningEn]: "eat" }, "jp")).toEqual(["jp/kanji", LINKER_INCLUDE_TAG, "karte"]);
 	});
 
 	it("drops the flashcard tag when flashcards are off or the card is unticked", () => {

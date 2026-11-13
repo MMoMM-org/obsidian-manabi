@@ -252,7 +252,8 @@ function kindTags(settings: Settings): NoteKind["kindTags"] {
 	return (v, root) => {
 		const tags = [kindTag(root, "kanji"), LINKER_INCLUDE_TAG];
 		// The flashcard tag goes with the card line: none while there is no meaning.
-		if (writesCard(v, settings) && settings.flashcards.tag.trim() !== "") tags.push(settings.flashcards.tag);
+		const tag = settings.flashcards.tag.trim();
+		if (writesCard(v, settings) && tag !== "") tags.push(tag);
 		return tags;
 	};
 }
