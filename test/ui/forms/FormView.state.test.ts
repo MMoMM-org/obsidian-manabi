@@ -145,9 +145,10 @@ describe("FormView mobile", () => {
 		expect(css).toMatch(/\.mnb-form-actions\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
 	});
 
-	it("AC-18.3 keeps the action bar above Obsidian's floating navigation bar (is-floating-nav): offset and space by the bar's height and bottom offset", () => {
-		const rule = /\.is-mobile\.is-floating-nav \.mnb-form-actions\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-		expect(rule).toMatch(/--mnb-floating-nav-space:\s*max\(0px, calc\(var\(--navbar-height\) \+ var\(--navbar-bottom-offset\) - var\(--keyboard-height, 0px\)\)\)/);
+	it("AC-18.3 keeps the action bar above Obsidian's floating navigation bar on phones only (hidden on tablets): offset and space by the bar's height and bottom offset, with fallbacks", () => {
+		const rule = /\.is-phone\.is-floating-nav \.mnb-form-actions\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+		expect(css).not.toMatch(/\.is-mobile\.is-floating-nav \.mnb-form-actions/);
+		expect(rule).toMatch(/--mnb-floating-nav-space:\s*max\(0px, calc\(var\(--navbar-height, 0px\) \+ var\(--navbar-bottom-offset, 0px\) - var\(--keyboard-height, 0px\)\)\)/);
 		expect(rule).toMatch(/bottom:\s*var\(--mnb-floating-nav-space\)/);
 		expect(rule).toMatch(/margin-bottom:\s*var\(--mnb-floating-nav-space\)/);
 	});

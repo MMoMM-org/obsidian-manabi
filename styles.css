@@ -440,15 +440,16 @@
 	padding: 8px 12px;
 }
 
-/* Obsidian's mobile bottom navbar (.mobile-navbar; phones) is fixed over the
+/* Obsidian's mobile bottom navbar (.mobile-navbar; phones only: app.css hides
+ * it on tablets, body.is-tablet .mobile-navbar { display: none }) is fixed over the
  * bottom of the views while floating navigation is on (body.is-floating-nav,
  * the default; without it the bar sits below the views). The action bar keeps
  * that space below it, sticky and at the end of a short form: the bar's
  * height plus its bottom offset, which includes the safe-area inset
  * (--navbar-bottom-offset: max(--safe-area-inset-bottom, …)). The bar moves
  * with the on-screen keyboard (its margin subtracts --keyboard-height). */
-.is-mobile.is-floating-nav .mnb-form-actions {
-	--mnb-floating-nav-space: max(0px, calc(var(--navbar-height) + var(--navbar-bottom-offset) - var(--keyboard-height, 0px)));
+.is-phone.is-floating-nav .mnb-form-actions {
+	--mnb-floating-nav-space: max(0px, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px) - var(--keyboard-height, 0px)));
 	bottom: var(--mnb-floating-nav-space);
 	margin-bottom: var(--mnb-floating-nav-space);
 }
