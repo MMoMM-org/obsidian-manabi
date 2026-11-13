@@ -5,6 +5,7 @@
  * and the book's folder, both read from the index.
  */
 
+import { CHAPTER_CODE_PATTERN, chapterCode } from "../core/codes";
 import { isEmptyValue } from "../core/form/store";
 import { PROP, bookTag, chapterTag, kindTag } from "../core/schema";
 import type { Settings } from "../core/settings";
@@ -47,8 +48,22 @@ function bookField(): FieldDef {
 }
 
 function chapterProblem(s: FormState, ix: IndexReader): Problem | null {
-	if (chapterOfBook(s, ix) !== undefined) return null;
-	return { code: "chapter", message: `Choose a chapter of ${textValue(s.values[PROP.bookCode])}.`, severity: "error" };
+	const chapter = chapterOfBook(s, ix);
+	if (chapter === undefined) return { code: "chapter", message: `Choose a chapter of ${textValue(s.values[PROP.bookCode])}.`, severity: "error" };
+	return chapterCodeProblem(chapter);
+}
+
+/**
+ * The exercise copies the chapter's stored code, which the template rules
+ * check (CHAPTER_CODE_PATTERN); a code Manabi did not write (edited by
+ * hand) is named here, at the field, instead of failing as a template error.
+ */
+function chapterCodeProblem(chapter: NoteSummary): Problem | null {
+	const code = textValue(chapter.props[PROP.chapterCode]);
+	if (CHAPTER_CODE_PATTERN.test(code)) return null;
+	const no = Number(chapter.props[PROP.chapterNo]);
+	const like = chapterCode(textValue(chapter.props[PROP.bookCode]), Number.isInteger(no) && no > 0 ? no : 1);
+	return { code: "chapter-code", message: `The chapter code ${code} of ${chapter.title} is not valid (like ${like}); correct ${PROP.chapterCode} in the chapter note.`, severity: "error" };
 }
 
 function chapterField(): FieldDef {

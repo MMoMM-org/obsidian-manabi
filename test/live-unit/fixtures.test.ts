@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { CHAPTER_CODE_PATTERN } from "../../src/core/codes";
 import { DEFAULT_FOLDERS, migrate } from "../../src/core/settings";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
@@ -86,7 +87,13 @@ describe("note builders", () => {
 		const [path, text] = chapterNote("Genki", "GK1", 3);
 		expect(path).toBe("Books/Genki/Chapter 3.md");
 		expect(tagsOf(parseNote(text))).toEqual(expect.arrayContaining(chapterTags("GK1", 3)));
-		expect(chapterTags("GK1", 3)).toEqual(["manabi/book/gk1", "manabi/chapter/gk1-03"]);
+		expect(chapterTags("GK1", 3)).toEqual(["manabi/book/gk1", "manabi/chapter/gk1c03"]);
+	});
+
+	it("writes the chapter code in the shape Manabi produces and its rules accept (GK1C03), so exercises can be created from it", () => {
+		const props = parseNote(chapterNote("Genki", "GK1", 3)[1]).frontmatter;
+		expect(props["chapter_code"]).toBe("GK1C03");
+		expect(CHAPTER_CODE_PATTERN.test(String(props["chapter_code"]))).toBe(true);
 	});
 });
 

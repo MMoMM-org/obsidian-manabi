@@ -334,7 +334,7 @@ describe("validateProperties (template-property rules)", () => {
 		["verb_class", "u-verb", "verb_class must be one of godan, ichidan, irregular."],
 		["adjective_class", "no", "adjective_class must be one of i, na."],
 		["book_type", "novel", "book_type must be one of study, work, utility."],
-		["book_code", "G", "book_code does not match its pattern."],
+		["book_code", "G", 'book_code "G" does not match its pattern.'],
 		["book_code", 12, "book_code does not match its pattern."],
 		["book", "Genki", "book must be a link like [[Note]]."],
 		["chapter", "[[a]] [[b]]", "chapter must be a link like [[Note]]."],

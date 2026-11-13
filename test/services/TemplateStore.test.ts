@@ -196,7 +196,7 @@ describe("TemplateStore.render", () => {
 		const writes = app.vault.writeLog.length;
 		const e = await catchError(store.render("book", kind("book", settings), { title: "Genki", book_code: "bad code!" }, "manabi"));
 		expect(e).toMatchObject({ code: "template-property", source: "bundled", path: path("book") });
-		expect((e as TemplateError).problems).toEqual(["book_code does not match its pattern."]);
+		expect((e as TemplateError).problems).toEqual(['book_code "bad code!" does not match its pattern.']);
 		expect(app.vault.writeLog.length).toBe(writes);
 	});
 
@@ -206,7 +206,7 @@ describe("TemplateStore.render", () => {
 	] as const)("AC-15.4 a bad %s aborts with template-property", async (key, value, id) => {
 		const { store, settings } = setup();
 		const e = await catchError(store.render(id, kind(id, settings), { title: "x", [key]: value }, "manabi"));
-		expect((e as TemplateError).problems).toEqual([`${key} does not match its pattern.`]);
+		expect((e as TemplateError).problems).toEqual([`${key} ${JSON.stringify(value)} does not match its pattern.`]);
 	});
 
 	it("accepts the codes core/codes produces", async () => {

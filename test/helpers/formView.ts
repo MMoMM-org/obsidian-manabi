@@ -52,6 +52,8 @@ export interface FormEnv {
 	/** Scheduled callbacks that neither ran nor were cancelled. */
 	liveTimers: () => number;
 	index: VaultIndexService;
+	/** The real TemplateStore the creator renders with. */
+	templates: TemplateStore;
 	startIndex: () => Promise<void>;
 	open: (target: FormTarget) => Promise<FormView | null>;
 	/** The form views currently open, in leaf order. */
@@ -135,6 +137,7 @@ export async function formEnv(opts: FormEnvOptions = {}): Promise<FormEnv> {
 		clock,
 		liveTimers: () => live,
 		index,
+		templates,
 		startIndex,
 		open: (target) => openForm(services, target),
 		forms: () => leaves().map((l) => l.view).filter((v): v is never => (v as unknown) instanceof FormView) as FormView[],

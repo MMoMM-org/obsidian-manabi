@@ -67,7 +67,7 @@ async function create(deps: SubmitDeps, useDefault: boolean): Promise<SubmitOutc
 	if (kind === null) return STAY;
 	const request: KindRequest = { kind: kind.id, values: deps.values(), context: deps.setup.context, companions: deps.companions() };
 	const res = await deps.creator.create(request, { allowDuplicate: deps.acknowledged(), useDefaultTemplateOnce: useDefault });
-	if (!res.ok) return { kind: "stay", failure: createFailure(deps, res) };
+	if (!res.ok) return { kind: "stay", failure: createFailure(deps, res, useDefault) };
 	await created(deps, res.files, res.warnings);
 	return CLOSED;
 }
@@ -110,9 +110,9 @@ async function remember(deps: SubmitDeps): Promise<void> {
 	await deps.saveData();
 }
 
-function createFailure(deps: SubmitDeps, res: Extract<CreateResult, { ok: false }>): Banner {
+function createFailure(deps: SubmitDeps, res: Extract<CreateResult, { ok: false }>, usedDefault: boolean): Banner {
 	const { error } = res;
-	if (res.stage === "template") return templateBanner(deps, error);
+	if (res.stage === "template") return templateBanner(deps, error, usedDefault);
 	const open = (path: string) => void openPath(deps.app, path);
 	if (error.code === "rollback-partial") {
 		new RollbackReport(deps.app, { message: error.message, leftovers: res.leftovers, open }).open();
@@ -125,8 +125,14 @@ function createFailure(deps: SubmitDeps, res: Extract<CreateResult, { ok: false 
 	};
 }
 
-function templateBanner(deps: SubmitDeps, error: ManabiError): Banner {
+/**
+ * A template error with its detail (which property, which value). After
+ * "Use default once" failed as well it says so and offers nothing more:
+ * the same default would fail again.
+ */
+function templateBanner(deps: SubmitDeps, error: ManabiError, usedDefault: boolean): Banner {
 	const detail = error.detail ? ` ${error.detail}` : "";
+	if (usedDefault) return { tone: "error", message: `The default template failed too: ${error.message}${detail} No note was created.` };
 	const buttons: NonNullable<Banner["buttons"]> = [];
 	if (error instanceof TemplateRenderError && error.source === "vault") {
 		const path = error.path;

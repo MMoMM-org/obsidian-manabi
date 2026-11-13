@@ -261,7 +261,9 @@ function violation(key: string, rule: PropertyRule, v: unknown): string | null {
 		case "pattern":
 			// A caller's /g or /y pattern keeps state between test() calls; reset it.
 			rule.pattern.lastIndex = 0;
-			return typeof v === "string" && rule.pattern.test(v) ? null : `${key} does not match its pattern.`;
+			if (typeof v !== "string") return `${key} does not match its pattern.`;
+			// The value is named: a code copied from another note (a chapter's code) is otherwise hard to find.
+			return rule.pattern.test(v) ? null : `${key} ${JSON.stringify(v)} does not match its pattern.`;
 		case "link":
 			return typeof v === "string" && /^\[\[[^[\]]+\]\]$/.test(v) ? null : `${key} must be a link like [[Note]].`;
 	}

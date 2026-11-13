@@ -7,6 +7,7 @@
  */
 
 import { stringify } from "yaml";
+import { chapterCode } from "../../src/core/codes";
 import { DEFAULT_TAG_ROOT, LINKER_INCLUDE_TAG, chapterTag, bookTag, kindTag, vocabTag } from "../../src/core/schema";
 import { defaultData, type FolderRole, type ManabiData, type Settings } from "../../src/core/settings";
 import type { VocabType } from "../../src/core/types";
@@ -104,7 +105,7 @@ export function bookNote(name: string, code: string): [string, string] {
 
 /** A chapter note in the chapter template's shape: actions and the chapter's notes view. */
 export function chapterNote(book: string, bookCode: string, no: number): [string, string] {
-	const code = `${bookCode}-${String(no).padStart(2, "0")}`;
+	const code = chapterCode(bookCode, no);
 	const props = {
 		tags: [kindTag(DEFAULT_TAG_ROOT, "chapter"), bookTag(DEFAULT_TAG_ROOT, bookCode), chapterTag(DEFAULT_TAG_ROOT, code)],
 		aliases: [],
@@ -118,7 +119,7 @@ export function chapterNote(book: string, bookCode: string, no: number): [string
 
 /** The tags a note needs to belong to a chapter (as forms started from the chapter write them). */
 export function chapterTags(bookCode: string, no: number): string[] {
-	return [bookTag(DEFAULT_TAG_ROOT, bookCode), chapterTag(DEFAULT_TAG_ROOT, `${bookCode}-${String(no).padStart(2, "0")}`)];
+	return [bookTag(DEFAULT_TAG_ROOT, bookCode), chapterTag(DEFAULT_TAG_ROOT, chapterCode(bookCode, no))];
 }
 
 /**
