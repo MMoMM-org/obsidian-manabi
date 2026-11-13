@@ -2,10 +2,10 @@
 tags:
   - manabi/chapter
   - manabi/book/gk1
-  - manabi/chapter/gk1-03
+  - manabi/chapter/gk1c03
 aliases: []
 book_code: GK1
-chapter_code: GK1-03
+chapter_code: GK1C03
 chapter_no: 3
 book: "[[Genki]]"
 ---
