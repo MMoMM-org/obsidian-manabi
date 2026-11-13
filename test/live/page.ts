@@ -579,6 +579,32 @@ export function formBoxesSnippet(selector: string): string {
 	return [...root.querySelectorAll(${lit(selector)})].filter(__visible).map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });`);
 }
 
+/**
+ * Obsidian's floating navigation bar (back, forward, search, new tab, tabs,
+ * menu): `.mobile-navbar`, fixed over the bottom of the views while
+ * floating navigation is on (`body.is-floating-nav`, mobile layouts).
+ */
+export const FLOATING_NAV = "body.is-floating-nav .mobile-navbar";
+
+export interface NavOverlap {
+	/** The bar's box, or null when there is none. */
+	nav: Box | null;
+	/** The form's buttons matching the selector that the bar covers (any overlap). */
+	overlapping: Array<{ label: string; box: Box }>;
+}
+
+/** Which of the active form's buttons (`selector`) the floating navigation bar covers. */
+export function floatingNavOverlapSnippet(selector = ".mnb-form-actions button"): string {
+	return sync(`const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+	const nav = [...document.querySelectorAll(${lit(FLOATING_NAV)})].filter(__visible)[0];
+	if (!nav) return { nav: null, overlapping: [] };
+	const n = box(nav);
+	const root = __formRoot();
+	const buttons = root ? [...root.querySelectorAll(${lit(selector)})].filter(__visible) : [];
+	const overlaps = (b) => b.x < n.x + n.width && n.x < b.x + b.width && b.y < n.y + n.height && n.y < b.y + b.height;
+	return { nav: n, overlapping: buttons.map((el) => ({ label: __label(el), box: box(el) })).filter((o) => overlaps(o.box)) };`);
+}
+
 /** The centre of the `index`-th visible match of `selector` in the window, scrolled into view; null when none. */
 export function centerOfSnippet(selector: string, index = 0): string {
 	return sync(`const el = [...document.querySelectorAll(${lit(selector)})].filter(__visible)[${lit(index)}];

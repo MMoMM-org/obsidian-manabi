@@ -145,6 +145,13 @@ describe("FormView mobile", () => {
 		expect(css).toMatch(/\.mnb-form-actions\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
 	});
 
+	it("AC-18.3 keeps the action bar above Obsidian's floating navigation bar (is-floating-nav): offset and space by the bar's height and bottom offset", () => {
+		const rule = /\.is-mobile\.is-floating-nav \.mnb-form-actions\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+		expect(rule).toMatch(/--mnb-floating-nav-space:\s*max\(0px, calc\(var\(--navbar-height\) \+ var\(--navbar-bottom-offset\) - var\(--keyboard-height, 0px\)\)\)/);
+		expect(rule).toMatch(/bottom:\s*var\(--mnb-floating-nav-space\)/);
+		expect(rule).toMatch(/margin-bottom:\s*var\(--mnb-floating-nav-space\)/);
+	});
+
 	it("AC-18.3 every control carries the touch-target class, 44 px tall on mobile", async () => {
 		const env = await formEnv();
 		const view = (await env.open(VOCAB))!;

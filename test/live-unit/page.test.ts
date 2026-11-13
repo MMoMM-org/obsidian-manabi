@@ -18,6 +18,9 @@ import {
 	clickSettingRowSnippet,
 	focusFieldSnippet,
 	formStateSnippet,
+	FLOATING_NAV,
+	floatingNavOverlapSnippet,
+	type NavOverlap,
 	installLinkProbeSnippet,
 	linkEventsSnippet,
 	lit,
@@ -989,5 +992,46 @@ describe("templateRowsSnippet", () => {
 	it("is empty without settings", () => {
 		g.app = { workspace: {} };
 		expect(run(templateRowsSnippet())).toEqual([]);
+	});
+});
+
+describe("floatingNavOverlapSnippet (Obsidian's floating navigation bar over the form footer)", () => {
+	const rect = (el: Element | null, x: number, y: number, width: number, height: number): void => {
+		if (el === null) throw new Error("no element");
+		el.getBoundingClientRect = () => ({ x, y, width, height, left: x, top: y, right: x + width, bottom: y + height, toJSON: () => ({}) });
+	};
+
+	function footer(): void {
+		const actions = formRoot.querySelector(".mnb-form-actions");
+		const [cancel, create] = [...(actions?.querySelectorAll("button") ?? [])];
+		rect(cancel ?? null, 200, 780, 80, 44);
+		rect(create ?? null, 290, 780, 90, 44);
+	}
+
+	it("selects Obsidian's mobile navbar only while floating navigation is on", () => {
+		html(`<div class="mobile-navbar mod-raised"></div>`);
+		expect(document.querySelector(FLOATING_NAV)).toBeNull();
+		document.body.classList.add("is-floating-nav");
+		expect(document.querySelector(FLOATING_NAV)).not.toBeNull();
+	});
+
+	it("names the footer buttons the bar covers", () => {
+		document.body.classList.add("is-floating-nav");
+		const nav = html(`<div class="mobile-navbar mod-raised"></div>`).querySelector(".mobile-navbar");
+		rect(nav, 37, 770, 316, 48);
+		footer();
+		const result = run<NavOverlap>(floatingNavOverlapSnippet());
+		expect(result.nav).toEqual({ x: 37, y: 770, width: 316, height: 48 });
+		expect(result.overlapping.map((o) => o.label)).toEqual(["Cancel", "Create"]);
+	});
+
+	it("is clear when the footer sits above the bar, and when there is no bar", () => {
+		document.body.classList.add("is-floating-nav");
+		const nav = html(`<div class="mobile-navbar mod-raised"></div>`).querySelector(".mobile-navbar");
+		rect(nav, 37, 830, 316, 48);
+		footer();
+		expect(run<NavOverlap>(floatingNavOverlapSnippet()).overlapping).toEqual([]);
+		document.body.classList.remove("is-floating-nav");
+		expect(run<NavOverlap>(floatingNavOverlapSnippet())).toEqual({ nav: null, overlapping: [] });
 	});
 });

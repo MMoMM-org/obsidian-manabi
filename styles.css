@@ -440,6 +440,16 @@
 	padding: 8px 12px;
 }
 
+/* Obsidian's floating navigation bar (.mobile-navbar while body.is-floating-nav,
+ * mobile layouts) is fixed over the bottom of the views: the action bar keeps
+ * that space below it, sticky and at the end of a short form. The bar moves
+ * with the on-screen keyboard (its margin subtracts --keyboard-height). */
+.is-mobile.is-floating-nav .mnb-form-actions {
+	--mnb-floating-nav-space: max(0px, calc(var(--navbar-height) + var(--navbar-bottom-offset) - var(--keyboard-height, 0px)));
+	bottom: var(--mnb-floating-nav-space);
+	margin-bottom: var(--mnb-floating-nav-space);
+}
+
 .is-mobile .mnb-form-actions button {
 	flex: 1 1 0;
 }
