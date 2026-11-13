@@ -212,6 +212,11 @@ describe("addCardLine", () => {
 		expect(addCardLine("", "x:=:y")).toBe("\n## Flashcard\nx:=:y\n");
 	});
 
+	it("adds the line after a Flashcard heading that ends the note without a line ending (CRLF and LF)", () => {
+		expect(addCardLine("a\r\n## Flashcard", "x:=:y")).toBe("a\r\n## Flashcard\r\nx:=:y");
+		expect(addCardLine("a\n## Flashcard", "x:=:y")).toBe("a\n## Flashcard\nx:=:y");
+	});
+
 	it("keeps a CRLF note's line ending for the added heading and line", () => {
 		expect(addCardLine("body\r\n", "x:=:y")).toBe("body\r\n\r\n## Flashcard\r\nx:=:y\r\n");
 	});

@@ -92,6 +92,8 @@ export function addCardLine(text: string, line: string): string {
 	const eol = crlf ? "\r\n" : "\n";
 	const lines = text.split("\n");
 	const heading = lines.findIndex((l) => CARD_HEADING.test(l.replace(/\r$/, "")));
+	// A heading that ends the note has no line ending: give it the note's one, the card line none (as the note had).
+	if (heading === lines.length - 1) return `${text}${eol}${line}`;
 	if (heading !== -1) return [...lines.slice(0, heading + 1), crlf ? `${line}\r` : line, ...lines.slice(heading + 1)].join("\n");
 	const base = text.endsWith("\n") || text === "" ? text : `${text}${eol}`;
 	return `${base}${eol}## Flashcard${eol}${line}${eol}`;
