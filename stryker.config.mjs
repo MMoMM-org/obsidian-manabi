@@ -32,7 +32,7 @@ export default {
 		"/docs/**",
 		"!/docs/XDD/specs/**/requirements.md",
 		"!/docs/configuration.md",
-		"/test/Manabi/",
+		"/test/Manabi-Test/",
 		"/test/live/",
 	],
 };

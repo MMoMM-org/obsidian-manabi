@@ -4,7 +4,7 @@ Minimal Obsidian vault for developing `manabi` against a live Obsidian app.
 
 ## Setup
 
-1. Open this directory as a vault in Obsidian (**Open folder as vault** → select `test/Manabi`). The directory name becomes the vault name in Obsidian's sidebar.
+1. Open this directory as a vault in Obsidian (**Open folder as vault** → select `test/Manabi-Test`). The directory name becomes the vault name in Obsidian's sidebar.
 2. Trust the author when prompted — this enables community plugins.
 3. Run the build from the repo root:
    ```bash
@@ -39,7 +39,7 @@ win. The notes are fixtures and may be committed.
 This vault is also the device-test vault (test/manual/checklist.md). It is
 never your study vault.
 
-1. On the Mac, open `test/Manabi` and set up Obsidian Sync for it as a new
+1. On the Mac, open `test/Manabi-Test` and set up Obsidian Sync for it as a new
    remote vault. Under Settings → Sync turn on:
    - "Installed community plugins" and "Active community plugin list" (carries
      Manabi's `main.js`, `manifest.json`, `styles.css`);

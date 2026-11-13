@@ -119,7 +119,7 @@ git clone https://github.com/MMoMM-org/obsidian-manabi.git
 cd obsidian-manabi
 git config core.hooksPath .githooks
 npm install
-npm run dev            # Watch mode, deploys into the test vault test/Manabi
+npm run dev            # Watch mode, deploys into the test vault test/Manabi-Test
 npm run build          # Type check + production build
 npm test               # Unit and integration tests (includes the traceability gate)
 npm run test:coverage  # Tests with coverage thresholds (SDD "Test gates")
@@ -132,7 +132,7 @@ Obsidian community-plugin bot's CSS browser-compat check locally against the `br
 
 ### Test vault
 
-Open `test/Manabi/` as a vault in Obsidian. `npm run dev` copies the build into its `.obsidian/plugins/manabi/` folder
+Open `test/Manabi-Test/` as a vault in Obsidian. `npm run dev` copies the build into its `.obsidian/plugins/manabi/` folder
 on every rebuild, and the bundled Hot-Reload plugin reloads Manabi automatically. Do not edit or symlink the files in
 that folder by hand; the build owns them.
 

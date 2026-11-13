@@ -55,7 +55,7 @@ describe("version-bump.mjs", () => {
 	});
 });
 
-describe("stampDevManifest (the manifest deployed into test/Manabi)", () => {
+describe("stampDevManifest (the manifest deployed into test/Manabi-Test)", () => {
 	const production = JSON.parse(readFileSync(path.join(REPO_ROOT, "manifest.json"), "utf8")) as Manifest & { isDesktopOnly: boolean; minAppVersion: string };
 
 	it("stamps only the version, so the vault plugin stays loadable on iOS (isDesktopOnly false, minAppVersion kept)", () => {

@@ -72,7 +72,7 @@ export const pluginBuildOptions = {
 };
 
 /**
- * The manifest deployed into the dev vault (test/Manabi): the production
+ * The manifest deployed into the dev vault (test/Manabi-Test): the production
  * manifest with only the version stamped (`<version>-dev.<YYYYMMDD-HHMM>`,
  * UTC), so Obsidian sees each build as new. Everything else stays, in
  * particular `isDesktopOnly: false` and `minAppVersion`, so Obsidian Sync

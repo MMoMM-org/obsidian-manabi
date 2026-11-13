@@ -198,6 +198,6 @@ Each launch works only on temporary files. Your real Obsidian profile and vaults
 - **"Expected Obsidian x.y.z … but it runs a.b.c":** `OBSIDIAN_ASAR` or `OBSIDIAN_BIN` points at a different version than you intended.
 - **"Obsidian a.b.c is below the plugin's minAppVersion …":** the installer's bundled app is too old. Pass a newer app with `OBSIDIAN_ASAR=$(node scripts/fetch-obsidian-asar.mjs latest)`.
 - **"No public asar for Obsidian x.y.z":** that version has no GitHub release (an insider build, or a typo). Pick a version from the releases page.
-- **"Timed out … waiting for plugin "manabi" to load":** the plugin failed to load. Its `minAppVersion` may be above the app version, or `onload` may have thrown. Run with a longer pause, or reproduce by opening `test/Manabi` by hand and checking the developer console.
+- **"Timed out … waiting for plugin "manabi" to load":** the plugin failed to load. Its `minAppVersion` may be above the app version, or `onload` may have thrown. Run with a longer pause, or reproduce by opening `test/Manabi-Test` by hand and checking the developer console.
 - **WebSocket connection refused with HTTP 403:** Chromium rejects DevTools connections that send an `Origin` header. Node's WebSocket sends none. If a Node version starts sending one, add `--remote-allow-origins=http://127.0.0.1` to the spawn arguments in `test/live/harness.ts`.
 - **Obsidian or temp folders left behind after a crash:** quit any stray Obsidian started with `--user-data-dir=…manabi-live-profile-…`. Then delete `$TMPDIR/manabi-live-*`.

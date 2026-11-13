@@ -1,6 +1,6 @@
 /**
  * `npm run vault:seed` (T7.5 support): which sample notes go into the dev
- * vault test/Manabi, which existing files are kept, and the options.
+ * vault test/Manabi-Test, which existing files are kept, and the options.
  */
 
 import { describe, expect, it } from "vitest";

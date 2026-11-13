@@ -1,6 +1,6 @@
 /**
  * Planning of `npm run vault:seed` (test/live/seedVault.ts): the screenshot
- * vault's sample notes written into the dev vault test/Manabi without
+ * vault's sample notes written into the dev vault test/Manabi-Test without
  * touching what is there. Paths are NFC.
  */
 
@@ -22,7 +22,7 @@ export interface SeedOptions {
 }
 
 export const SEED_USAGE = `Usage: npm run vault:seed -- [--force] [--dry-run]
-  Writes the screenshot vault's sample notes into test/Manabi.
+  Writes the screenshot vault's sample notes into test/Manabi-Test.
   Existing files are kept ("kept: <path>"); the plugin's data.json is only written when missing.
   --force    overwrite existing notes (never data.json)
   --dry-run  list what would happen, write nothing`;

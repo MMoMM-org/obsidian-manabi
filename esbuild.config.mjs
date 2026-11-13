@@ -59,7 +59,7 @@ const copyAssets = {
 			}
 			if (devOnce) return;
 
-			const VAULT_DIR = "test/Manabi/.obsidian";
+			const VAULT_DIR = "test/Manabi-Test/.obsidian";
 			const VAULT_PLUGIN_DIR = `${VAULT_DIR}/plugins/manabi`;
 			if (!existsSync(VAULT_DIR)) return;
 

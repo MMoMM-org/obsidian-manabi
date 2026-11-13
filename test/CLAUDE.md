@@ -44,7 +44,7 @@
 - Lifecycle cleanup: `_runCleanup()` on any Component/Plugin runs the unload path.
 - Whole plugin: `helpers/pluginEnv.ts` `loadPlugin({ stored, files, layoutReady })` calls `load()` (not `onload()`: children added after onload's first `await` only load when the plugin is loaded), `footprint(app)` counts registrations/listeners, `trackTimers()` counts live timeouts and intervals.
 
-## Test vault (`test/Manabi/`)
+## Test vault (`test/Manabi-Test/`)
 - Open this folder as a vault in Obsidian for live manual testing.
 - Hot-reload (pjeby/hot-reload v0.3.0) is preinstalled — `npm run dev` keeps
   the plugin live-reloading on rebuild.

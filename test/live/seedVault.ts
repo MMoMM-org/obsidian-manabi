@@ -1,7 +1,7 @@
 /**
  * `npm run vault:seed` (scripts/seed-test-vault.ts): writes the screenshot
  * vault's sample notes (`screenshotVaultFiles()`) into the dev vault
- * test/Manabi for device tests (T7.5). Existing files are kept unless
+ * test/Manabi-Test for device tests (T7.5). Existing files are kept unless
  * `--force`; Manabi's data.json only when missing; the generated 500 KB
  * note is left out. Paths are written in NFC.
  */
@@ -14,7 +14,7 @@ import { listVault } from "./disk";
 import { LARGE_NOTE, screenshotVaultFiles } from "./screenScenarios";
 import { SEED_USAGE, parseSeedArgs, planSeed, seedSummary } from "./seedPlan";
 
-export const DEV_VAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../Manabi");
+export const DEV_VAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../Manabi-Test");
 
 /** Every file path in the vault, NFC; `.obsidian/` paths (listVault skips that folder) checked one by one. */
 async function existingPaths(vault: string, wanted: readonly string[]): Promise<Set<string>> {

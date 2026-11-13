@@ -1,6 +1,6 @@
 /**
  * `npm run vault:seed`: the screenshot vault's sample notes into the dev
- * vault test/Manabi (test/manual/checklist.md setup). Run through
+ * vault test/Manabi-Test (test/manual/checklist.md setup). Run through
  * vite-node, like `npm run live:open`.
  */
 

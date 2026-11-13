@@ -17,20 +17,20 @@ Time: about 60–75 minutes in total. Setup takes about 15 minutes, the Mac IME 
 
 ## Setup (once)
 
-1. **Use the repo's dev vault `test/Manabi`**, never your study vault. On the Mac open
-   `test/Manabi` in Obsidian (Open folder as vault) and trust the author.
+1. **Use the repo's dev vault `test/Manabi-Test`**, never your study vault. On the Mac open
+   `test/Manabi-Test` in Obsidian (Open folder as vault) and trust the author.
 2. **Turn on Obsidian Sync** for that vault, as a new remote vault.
    1. Under Settings → Sync, turn on "Installed community plugins" and "Active community plugin
       list".
    2. Turn on "Main settings" and "Appearance" too, so the iPhone gets the same setup.
 3. **Install the plugin build on the Mac:**
    1. In the repo, run `npm run build`. It deploys `main.js`, `manifest.json` and `styles.css`
-      into `test/Manabi/.obsidian/plugins/manabi/` (no copying by hand).
+      into `test/Manabi-Test/.obsidian/plugins/manabi/` (no copying by hand).
    2. In Obsidian, go to Settings → Community plugins, turn off restricted mode and turn on
       Manabi.
 4. **Fill the vault:**
    1. In the repo, run `npm run vault:seed`: it writes sample vocab, kanji, grammar, book,
-      chapter, collection and home notes into `test/Manabi` and keeps every file that exists
+      chapter, collection and home notes into `test/Manabi-Test` and keeps every file that exists
       (`--dry-run` lists first). Then the views and the side panel have content to show.
    2. Run the command "Manabi: Initialize vault" and click Create, so the templates exist.
    3. Add one exercise and one example sentence of your own if they are missing.

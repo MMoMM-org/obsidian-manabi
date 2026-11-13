@@ -91,4 +91,4 @@ Delivers every user-facing surface: the form tab, modals, entry points, in-note 
 
 - [x] **T5.7 Phase Validation** `[activity: validate]` (2026-11-11: 3184 tests, UI coverage 96–100 % lines, guard test green, build green; the manual smoke is deferred to Phase 7 by user decision, because `main.ts` wiring is T7.1 — T7.x live screenshots cover every mockup screen and state)
 
-  - Run all Phase 5 tests; UI coverage ≥ 60 % lines; guard test (no innerHTML) green; manual smoke in `test/Manabi` via `npm run dev`, walking every mockup screen and state on desktop and with `emulateMobile`, light and dark; differences are fixed or the mockup is updated and re-approved. Commit.
+  - Run all Phase 5 tests; UI coverage ≥ 60 % lines; guard test (no innerHTML) green; manual smoke in `test/Manabi-Test` via `npm run dev`, walking every mockup screen and state on desktop and with `emulateMobile`, light and dark; differences are fixed or the mockup is updated and re-approved. Commit.
