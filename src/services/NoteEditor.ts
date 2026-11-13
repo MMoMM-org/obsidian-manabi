@@ -13,7 +13,7 @@ import { getAllTags, normalizePath, type Editor, type FileManager, type Metadata
 import type { PluginShim } from "../adapters/PluginShim";
 import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { mergeAliases } from "../core/aliases";
-import { DEFAULT_SEPARATORS, addCardLine, hasCardLine, replaceCardLine } from "../core/flashcard";
+import { DEFAULT_SEPARATORS, planCard } from "../core/flashcard";
 import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
@@ -107,12 +107,11 @@ function managedCardTag(pass: Pass): string {
 	return pass.settings.flashcards.enabled ? pass.settings.flashcards.tag.trim() : "";
 }
 
-/** The body as the card step leaves it: the line rewritten or added, or unchanged on a miss or without a change (see syncCard). */
+/** The body as the card step leaves it (the same planCard as syncCard): rewritten or added, unchanged on a miss or without a change. */
 function cardBody(text: string, front: string | null, line: string | null, known: readonly string[]): string {
 	if (line === null) return text;
-	const result = replaceCardLine(text, front, line, known);
-	if (result.ok) return result.value;
-	return result.reason === "card-not-found" && !hasCardLine(text, known) ? addCardLine(text, line) : text;
+	const plan = planCard(text, front, line, known);
+	return plan.kind === "miss" ? text : plan.value;
 }
 
 /** True when a line starts with `front` and one of the separators (the card line of that front). */
@@ -305,6 +304,12 @@ export class NoteEditor {
 	 * note has none yet and the back is no longer empty (AC-9.5).
 	 * A failed rename skips the card update: the card front keeps matching the
 	 * file name, so re-opening and saving again still finds the line.
+	 * The flashcard tag is decided before any write, from the body the card
+	 * step will leave (planCard, the same decision the card write uses), and
+	 * written with the frontmatter: one frontmatter write per save. Should the
+	 * later card write or the rename fail, the tag may be on the note before
+	 * its line; the tag is add-only, so that is harmless and the next save
+	 * writes the line.
 	 */
 	async save(session: OpenedNote, values: FieldValues, opts: SaveOptions): Promise<SaveResult> {
 		const pass = this.pass(session.kind);
@@ -440,10 +445,9 @@ export class NoteEditor {
 		const known = knownSeparators(pass.format);
 		try {
 			await this.deps.app.vault.process(file, (text) => {
-				const result = replaceCardLine(text, session.cardFront, line, known);
-				if (result.ok) return result.value;
-				if (result.reason === "card-not-found" && !hasCardLine(text, known)) return addCardLine(text, line);
-				throw new CardMiss(result.reason);
+				const plan = planCard(text, session.cardFront, line, known);
+				if (plan.kind === "miss") throw new CardMiss(plan.reason);
+				return plan.value;
 			});
 			return OK;
 		} catch (e) {

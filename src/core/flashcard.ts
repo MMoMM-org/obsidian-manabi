@@ -83,13 +83,33 @@ export function hasCardLine(text: string, separators: readonly string[]): boolea
 
 /**
  * Adds `line` as the note's card line: right below its "## Flashcard"
- * heading, else at the end under a new one (the template's layout).
+ * heading, else at the end under a new one (the template's layout), with
+ * the note's line ending (CRLF notes stay CRLF).
  */
 export function addCardLine(text: string, line: string): string {
 	if (/[\r\n]/.test(line)) throw new Error("A card line must be one line");
+	const crlf = text.includes("\r\n");
+	const eol = crlf ? "\r\n" : "\n";
 	const lines = text.split("\n");
 	const heading = lines.findIndex((l) => CARD_HEADING.test(l.replace(/\r$/, "")));
-	if (heading !== -1) return [...lines.slice(0, heading + 1), line, ...lines.slice(heading + 1)].join("\n");
-	const base = text.endsWith("\n") || text === "" ? text : `${text}\n`;
-	return `${base}\n## Flashcard\n${line}\n`;
+	if (heading !== -1) return [...lines.slice(0, heading + 1), crlf ? `${line}\r` : line, ...lines.slice(heading + 1)].join("\n");
+	const base = text.endsWith("\n") || text === "" ? text : `${text}${eol}`;
+	return `${base}${eol}## Flashcard${eol}${line}${eol}`;
+}
+
+export type CardPlan =
+	| { kind: "replace" | "add"; value: string }
+	| { kind: "miss"; reason: "card-not-found" | "card-ambiguous" };
+
+/**
+ * The card step of an edit save, decided once (the write and the flashcard
+ * tag use the same plan): replace the single line of `front` (review data
+ * kept), add `line` when the note has no card line at all, else a miss —
+ * never a second card next to one Manabi cannot match (AC-9.4, AC-9.5).
+ */
+export function planCard(text: string, front: string | null, line: string, separators: readonly string[]): CardPlan {
+	const result = replaceCardLine(text, front, line, separators);
+	if (result.ok) return { kind: "replace", value: result.value };
+	if (result.reason === "card-not-found" && !hasCardLine(text, separators)) return { kind: "add", value: addCardLine(text, line) };
+	return { kind: "miss", reason: result.reason };
 }

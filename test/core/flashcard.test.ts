@@ -5,6 +5,7 @@ import {
 	DEFAULT_SEPARATORS,
 	addCardLine,
 	buildCardLine,
+	planCard,
 	hasCardLine,
 	cardSeparator,
 	replaceCardLine,
@@ -202,7 +203,7 @@ describe("hasCardLine", () => {
 describe("addCardLine", () => {
 	it("puts the line right below the Flashcard heading", () => {
 		expect(addCardLine("a\n## Flashcard\n\n## Notes\n", "食べる:=:eat")).toBe("a\n## Flashcard\n食べる:=:eat\n\n## Notes\n");
-		expect(addCardLine("a\r\n## Flashcard\r\n", "x:=:y")).toBe("a\r\n## Flashcard\r\nx:=:y\n");
+		expect(addCardLine("a\r\n## Flashcard\r\n", "x:=:y")).toBe("a\r\n## Flashcard\r\nx:=:y\r\n");
 	});
 
 	it("adds the heading and the line at the end when there is no heading", () => {
@@ -211,7 +212,26 @@ describe("addCardLine", () => {
 		expect(addCardLine("", "x:=:y")).toBe("\n## Flashcard\nx:=:y\n");
 	});
 
+	it("keeps a CRLF note's line ending for the added heading and line", () => {
+		expect(addCardLine("body\r\n", "x:=:y")).toBe("body\r\n\r\n## Flashcard\r\nx:=:y\r\n");
+	});
+
 	it("refuses a line with a line break", () => {
 		expect(() => addCardLine("", "a\nb")).toThrow(/one line/);
+	});
+});
+
+describe("planCard (the one card-line decision for the edit save's write and its tag)", () => {
+	it("replaces the single line of the front, keeping review data", () => {
+		expect(planCard(`食べる:=:Eisen ${SR}`, "食べる", "食べる:=:Essen", SEPS)).toEqual({ kind: "replace", value: `食べる:=:Essen ${SR}` });
+	});
+
+	it("adds the line when the note has no card line at all", () => {
+		expect(planCard("body\n", "食べる", "食べる:=:Essen", SEPS)).toEqual({ kind: "add", value: "body\n\n## Flashcard\n食べる:=:Essen\n" });
+	});
+
+	it("misses when another card line is there, or two match", () => {
+		expect(planCard("喰う:=:x\n", "食べる", "食べる:=:Essen", SEPS)).toEqual({ kind: "miss", reason: "card-not-found" });
+		expect(planCard("食べる:=:a\n食べる:::b\n", "食べる", "食べる:=:Essen", SEPS)).toEqual({ kind: "miss", reason: "card-ambiguous" });
 	});
 });
