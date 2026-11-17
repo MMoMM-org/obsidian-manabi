@@ -56,7 +56,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   4. Validate: live suite green on Obsidian 1.15.0 (minimum = latest at release time; decision 2026-11-12)
   5. Success: screenshots match the approved mockups (user review) `[ref: SDD/ADR-15]`; also fulfils the deferred T5.7 manual smoke (every mockup screen and state of v4.2, desktop + `emulateMobile`, light + dark) and the deferred T6.4/T6.5 live checks (run the dev syntax-node command on a note with frontmatter, code, links, math, comments, tags, embeds on 1.15.0 and latest; record verified names in `docs/ai/memory/tools.md` and `EXCLUDED_NODE_PATTERNS`; hover/click in Live Preview and Reading view, native vs fallback events); differences are fixed or the mockup is updated and re-approved; `[ref: PRD/AC-2.2]` `[ref: PRD/AC-10.1]` `[ref: PRD/AC-10.4]` `[ref: PRD/AC-17.5]`; secondary coverage for `[ref: PRD/AC-18.1]` `[ref: PRD/AC-18.3]`
 
-- [ ] **T7.4 Performance benchmark** `[activity: optimize-performance]` `[parallel: true]`
+- [x] **T7.4 Performance benchmark** `[activity: optimize-performance]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Quality Requirements/Performance]`
   2. Test: generated 20k-note vault (`test/helpers/makeVault.ts`, first fixed to tag vocab as `manabi/vocab/<type>` via `vocabTag`, with a test that every generated note classifies): index slices ≤ 16 ms, total < 1.5 s desktop; burst of 500 changes → one event, one render per affected view; side panel < 100 ms; linker viewport ≤ 4 ms; live smoke on 5k notes with no main-thread frame > 50 ms

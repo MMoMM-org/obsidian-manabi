@@ -41,18 +41,18 @@
 - `makeVault` tags vocab `manabi/vocab/<type>` (`vocabTag`), so all generated notes classify; the 20k benches assert all 20k are indexed.
 - Runs only on the user's go on a quiet machine (`~/Kouzou/standards/performance-testing.md`). A miss is a warning; a miss repeated on a quiet machine is raised with the user, never made a gate.
 
-### Results (live smoke run 2026-11-12; `test:perf` pending)
+### Results (live smoke 2026-11-12; `test:perf` 2026-11-17, 9/9 within budget)
 | Date | Machine / conditions | Mode | Budget | Measured | Limit | OK/MISS |
 |------|----------------------|------|--------|----------|-------|---------|
-| — | — | `test:perf` | index build longest slice (median) | — | 16 ms | — |
-| — | — | `test:perf` | index build total (median) | — | 1500 ms | — |
-| — | — | `test:perf` | incremental update median / p99 | — | 5 ms | — |
-| — | — | `test:perf` | store update median / p99 | — | 5 ms | — |
-| — | — | `test:perf` | note summary size | — | 400 B | — |
-| — | — | `test:perf` | side panel open (chapter / vocab) | — | 100 ms | — |
-| — | — | `test:perf` | linker viewport scan / live preview viewport | — | 4 ms | — |
-| — | — | `test:perf` | linker trie heap | — | 20 MB | — |
-| — | — | `test:perf` | linker patch | — | 5 ms | — |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | index build longest slice (median) | 8.40 ms | 16 ms | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | index build total (median) | 131 ms | 1500 ms | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | incremental update median / p99 | 0.021 / 0.039 ms | 5 ms | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | store update median / p99 | 0.023 / 0.033 ms | 5 ms | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | note summary size | 311 B | 400 B | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | side panel open (chapter / vocab) | 5.32 / 2.30 ms | 100 ms | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | linker viewport scan / live preview viewport | 0.747 / 1.329 ms | 4 ms | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | linker trie heap | 17.6 MB (96 918 keys) | 20 MB | OK |
+| 2026-11-17 | macOS host (user's go) | `test:perf` | linker patch | 0.007 ms | 5 ms | OK |
 | 2026-11-12 | macOS host, Obsidian 1.15.0 (Electron 43.8.4), 1920×1170 window, `long-animation-frame` observer | `test:live` (`MANABI_LIVE_PERF=1`) | live longest frame per phase (5k notes): index build, open long note, scroll, type, side panel, 500-change burst | 0 frames > 50 ms in every phase (the observer reports only frames over 50 ms, so "max 0" means none) | 50 ms | OK |
 - Obsidian 1.15.0 runs Electron 43.8.4, Chromium 150.0.7871.250 (live launch line, 2026-11-12) → `browserslist` `chrome 150` (stylelint browser-feature check).
 - Live 1.15.0 findings (2026-11-12): Obsidian's keymap takes Mod+Enter before any DOM listener, so form shortcuts go through the view `scope` (FormView); CDP `Input.dispatchKeyEvent` cannot deliver Cmd+Enter on macOS at all (the IME test dispatches it on the field and logs `[live] IME proof`); metadataCache `resolved` can fire before onload in an empty vault (the index starts at layout-ready when every note is cached); settings and dialogs opened from them can live outside the main `document` (page snippets search `DOCUMENTS`); the settings search shows a result list, and a setting appears only after a result is clicked.
