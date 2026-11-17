@@ -7,7 +7,7 @@
  * Report mode prints the open items and passes. Strict mode also fails on
  * uncovered ids, ids in test titles the PRD does not define, and unrecorded or
  * failing manual device rows. `TRACEABILITY_STRICT=1`/`0` forces a mode; unset,
- * `STRICT_BY_DEFAULT` (test/traceability/lib.ts) decides — T7.7 flips it.
+ * `STRICT_BY_DEFAULT` (test/traceability/lib.ts) decides: strict since T7.7.
  */
 
 import { readdirSync, readFileSync } from "node:fs";

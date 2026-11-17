@@ -142,9 +142,9 @@ Live tests against a running Obsidian (`npm run test:live`) are described in
 ### Release gates
 
 CI (`.github/workflows/lint.yml`, on pull requests and `main`) runs type check, build, tests with coverage thresholds,
-the static guard and bundle scan (`test/guards.test.ts`), the traceability report and lint. Every PRD acceptance
+the static guard and bundle scan (`test/guards.test.ts`), the strict traceability gate and lint. Every PRD acceptance
 criterion must be named in a test title; the device-only criteria are recorded in
-[test/manual/results.md](test/manual/results.md). `TRACEABILITY_STRICT=1 npm test` enforces full coverage. The
+[test/manual/results.md](test/manual/results.md). `npm test` enforces full coverage (`TRACEABILITY_STRICT=0` prints the report only). The
 community-plugin rules checkable locally, and the items still open before submission, are in
 [docs/submission-checklist.md](docs/submission-checklist.md).
 

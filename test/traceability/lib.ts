@@ -8,10 +8,11 @@
 export const EXPECTED_AC_COUNT = 115;
 
 /**
- * Strict mode when `TRACEABILITY_STRICT` is unset. T7.7 flips this to `true`
- * once all 115 criteria are covered (live AC-17.5, manual AC-18.x).
+ * Strict mode when `TRACEABILITY_STRICT` is unset: on since T7.7, when all 115
+ * criteria were covered (live AC-17.5, manual AC-18.x recorded and passing).
+ * `TRACEABILITY_STRICT=0` still gives the report for a local look.
  */
-export const STRICT_BY_DEFAULT = false;
+export const STRICT_BY_DEFAULT = true;
 
 /**
  * Device-only criteria (SDD ADR-14): covered only by recorded rows in

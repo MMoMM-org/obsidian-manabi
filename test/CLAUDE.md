@@ -61,9 +61,9 @@
 - `traceability.test.ts` maps every PRD AC (`AC-N.k`) to an `it`/`test`/`describe`
   title naming the id; the manual ACs (`MANUAL_ACS`: 18.1, 18.3, 18.4) count only
   through `manual/results.md` (every device row recorded, latest per device `pass`).
-  Report mode by default (`STRICT_BY_DEFAULT` in `traceability/lib.ts`, flipped in
-  T7.7); `TRACEABILITY_STRICT=1 npm test` fails on uncovered ACs, ids in titles the
-  PRD does not define, and unrecorded or failing manual device rows.
+  Strict by default since T7.7 (`STRICT_BY_DEFAULT` in `traceability/lib.ts`): `npm test`
+  fails on uncovered ACs, ids in titles the PRD does not define, and unrecorded or
+  failing manual device rows; `TRACEABILITY_STRICT=0` prints the report only.
 - The title must be a string literal passed directly to the call (modifiers,
   `.each(...)` and tagged-template tables are fine); titles from variables,
   comments and strings inside test bodies are not counted.

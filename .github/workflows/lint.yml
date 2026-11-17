@@ -38,10 +38,9 @@ jobs:
             # Already part of the suite above; separate steps make a failure visible by name.
             - name: Static guard and bundle scan
               run: npx vitest run test/guards.test.ts
-            # Report mode until all 113 ACs are covered. T7.7: switch to TRACEABILITY_STRICT=1
-            # (or drop the variable once STRICT_BY_DEFAULT in test/traceability/lib.ts is true).
-            - name: Traceability (report mode)
+            # Strict since T7.7: every AC traced, every manual device row recorded and passing.
+            - name: Traceability (strict)
               run: npx vitest run test/traceability.test.ts
               env:
-                  TRACEABILITY_STRICT: "0"
+                  TRACEABILITY_STRICT: "1"
             - run: npm run lint

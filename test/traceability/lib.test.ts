@@ -293,8 +293,8 @@ describe("resolveStrict", () => {
 		expect(resolveStrict("")).toBe(STRICT_BY_DEFAULT);
 	});
 
-	it("stays non-strict by default until the T7.7 flip", () => {
-		expect(STRICT_BY_DEFAULT).toBe(false);
+	it("is strict by default since T7.7 (all criteria traced, every manual row recorded)", () => {
+		expect(STRICT_BY_DEFAULT).toBe(true);
 	});
 });
 
