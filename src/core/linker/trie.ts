@@ -1,0 +1,241 @@
+/**
+ * Linker trie: built once from the index, patched per note, scanned for the
+ * longest match (SDD Implementation Examples "Longest-match linking", ADR-4).
+ * Keys and text are folded one UTF-16 unit at a time, so match offsets are
+ * offsets into the original text (ADR-3).
+ *
+ * Layout keeps the structure under 20 MB at 100k keys (SDD Quality
+ * Requirements): edges are char codes, children are one node, a small array
+ * or (when wide) a Map, and a node holds its winning owner inline; the full
+ * owner list exists only for keys shared by several notes.
+ */
+
+import { nfc } from "../text";
+
+export type TermSource = "title" | "alias";
+
+export interface LinkTerm {
+	key: string;
+	source: TermSource;
+}
+
+export interface NoteTerms {
+	path: string;
+	terms: readonly LinkTerm[];
+}
+
+export interface Match {
+	from: number;
+	to: number;
+	target: string;
+}
+
+interface Owner {
+	path: string;
+	isTitle: boolean;
+}
+
+type Children = TrieNode | TrieNode[] | Map<number, TrieNode>;
+
+interface TrieNode {
+	/** Folded UTF-16 unit of the edge from the parent. */
+	code: number;
+	kids: Children | null;
+	/** Winning owner (exact title before alias, then path), or null when no key ends here. */
+	path: string | null;
+	/**
+	 * `SOLE_TITLE` when the only owner holds the key as its title, null for a
+	 * sole alias owner (or none), or every owner in priority order while two or
+	 * more notes share the key.
+	 */
+	owners: Owner[] | typeof SOLE_TITLE | null;
+}
+
+/** Above this many children a node switches from a linear array to a Map. */
+const MAX_ARRAY_KIDS = 16;
+const SOLE_TITLE = 1;
+const LATIN_LETTER = /\p{Script=Latin}/u;
+
+function newNode(code: number): TrieNode {
+	return { code, kids: null, path: null, owners: null };
+}
+
+/** NFC + Latin lowercase of one UTF-16 unit; a fold that would change the length is skipped. */
+export function foldChar(ch: string): string {
+	let folded = nfc(ch);
+	if (LATIN_LETTER.test(folded)) folded = folded.toLowerCase();
+	return folded.length === ch.length ? folded : ch;
+}
+
+/** `foldChar` as a char code, with fast paths for ASCII and the kana/CJK block (no NFC or case mappings there). */
+function foldedCode(text: string, i: number): number {
+	const code = text.charCodeAt(i);
+	if (code < 0x80) return code >= 0x41 && code <= 0x5a ? code + 0x20 : code;
+	if (code >= 0x3000 && code <= 0x9fff) return code;
+	return foldChar(text.charAt(i)).charCodeAt(0);
+}
+
+/** The folded key; reuses the caller's string when folding changes nothing, so the trie retains no copy. */
+function foldKey(key: string): string {
+	const normalized = nfc(key);
+	const trimmed = (normalized === key ? key : normalized).trim();
+	let folded = "";
+	let changed = false;
+	for (let i = 0; i < trimmed.length; i++) {
+		const code = foldedCode(trimmed, i);
+		if (code !== trimmed.charCodeAt(i)) changed = true;
+		folded += String.fromCharCode(code);
+	}
+	return changed ? folded : trimmed;
+}
+
+function childOf(node: TrieNode, code: number): TrieNode | undefined {
+	const kids = node.kids;
+	if (kids === null) return undefined;
+	if (kids instanceof Map) return kids.get(code);
+	if (Array.isArray(kids)) return kids.find((kid) => kid.code === code);
+	return kids.code === code ? kids : undefined;
+}
+
+function addChild(node: TrieNode, child: TrieNode): void {
+	const kids = node.kids;
+	if (kids === null) node.kids = child;
+	else if (kids instanceof Map) kids.set(child.code, child);
+	else if (!Array.isArray(kids)) node.kids = [kids, child];
+	else if (kids.length < MAX_ARRAY_KIDS) kids.push(child);
+	else node.kids = new Map([...kids, child].map((kid) => [kid.code, kid]));
+}
+
+function removeChild(node: TrieNode, code: number): void {
+	const kids = node.kids;
+	if (kids instanceof Map) {
+		kids.delete(code);
+		if (kids.size === 0) node.kids = null;
+	} else if (Array.isArray(kids)) {
+		const rest = kids.filter((kid) => kid.code !== code);
+		node.kids = rest.length === 1 ? rest[0]! : rest;
+	} else node.kids = null;
+}
+
+function outranks(a: Owner, b: Owner): boolean {
+	if (a.isTitle !== b.isTitle) return a.isTitle;
+	return a.path < b.path;
+}
+
+function setOwners(node: TrieNode, owners: Owner[]): void {
+	const top = owners[0];
+	node.path = top?.path ?? null;
+	if (owners.length > 1) node.owners = owners;
+	else node.owners = top?.isTitle ? SOLE_TITLE : null;
+}
+
+function ownersOf(node: TrieNode): Owner[] {
+	if (Array.isArray(node.owners)) return node.owners;
+	return node.path === null ? [] : [{ path: node.path, isTitle: node.owners === SOLE_TITLE }];
+}
+
+function addOwner(node: TrieNode, owner: Owner): void {
+	const owners = ownersOf(node);
+	let i = 0;
+	while (i < owners.length && outranks(owners[i]!, owner)) i++;
+	owners.splice(i, 0, owner);
+	setOwners(node, owners);
+}
+
+export class LinkTrie {
+	readonly root: TrieNode = newNode(0);
+	/** Folded keys per note path, so a note can be patched without a rebuild. */
+	private readonly keysByPath = new Map<string, string[]>();
+	private nodes = 1;
+	private keys = 0;
+
+	get nodeCount(): number {
+		return this.nodes;
+	}
+
+	get keyCount(): number {
+		return this.keys;
+	}
+
+	/** Replaces every term of `path` with `terms`. */
+	setNote(path: string, terms: readonly LinkTerm[]): void {
+		this.removeNote(path);
+		const isTitleByKey = new Map<string, boolean>();
+		for (const term of terms) {
+			const key = foldKey(term.key);
+			if (key === "") continue;
+			isTitleByKey.set(key, term.source === "title" || (isTitleByKey.get(key) ?? false));
+		}
+		if (isTitleByKey.size === 0) return;
+		for (const [key, isTitle] of isTitleByKey) this.insert(key, { path, isTitle });
+		this.keysByPath.set(path, [...isTitleByKey.keys()]);
+	}
+
+	removeNote(path: string): void {
+		const keys = this.keysByPath.get(path);
+		if (!keys) return;
+		this.keysByPath.delete(path);
+		for (const key of keys) this.remove(key, path);
+	}
+
+	private insert(key: string, owner: Owner): void {
+		let node = this.root;
+		for (let i = 0; i < key.length; i++) {
+			const code = key.charCodeAt(i);
+			let child = childOf(node, code);
+			if (!child) {
+				child = newNode(code);
+				addChild(node, child);
+				this.nodes++;
+			}
+			node = child;
+		}
+		if (node.path === null) this.keys++;
+		addOwner(node, owner);
+	}
+
+	private remove(key: string, path: string): void {
+		const trail: TrieNode[] = [this.root];
+		for (let i = 0; i < key.length; i++) trail.push(childOf(trail[i]!, key.charCodeAt(i))!);
+		const end = trail[key.length]!;
+		setOwners(end, ownersOf(end).filter((owner) => owner.path !== path));
+		if (end.path !== null) return;
+		this.keys--;
+		for (let depth = key.length; depth > 0; depth--) {
+			const node = trail[depth]!;
+			if (node.path !== null || node.kids !== null) return;
+			removeChild(trail[depth - 1]!, node.code);
+			this.nodes--;
+		}
+	}
+}
+
+export function buildTrie(notes: Iterable<NoteTerms>): LinkTrie {
+	const trie = new LinkTrie();
+	for (const note of notes) trie.setNote(note.path, note.terms);
+	return trie;
+}
+
+/** Longest match at each position, left to right; a match resumes the scan after its end. */
+export function scan(text: string, trie: LinkTrie, from = 0): Match[] {
+	const out: Match[] = [];
+	let i = 0;
+	while (i < text.length) {
+		let node: TrieNode | undefined = trie.root;
+		let j = i;
+		let bestEnd = -1;
+		let bestTarget = "";
+		while (j < text.length && (node = childOf(node, foldedCode(text, j)))) {
+			j++;
+			if (node.path !== null) {
+				bestEnd = j;
+				bestTarget = node.path;
+			}
+		}
+		if (bestEnd > 0) {
+			out.push({ from: from + i, to: from + bestEnd, target: bestTarget });
+			i = bestEnd;
+		} else i++;
+	}
+	return out;
+}

@@ -1,56 +1,82 @@
 # Privacy Policy — Manabi
 
-_Last updated: YYYY-MM-DD._
-
-> Required for any plugin that touches the network, stores credentials, or processes user content beyond the local vault. If your plugin is purely offline with no telemetry, you can drop this file or keep a one-paragraph version that says so explicitly.
+_Last updated: 2026-11-07._
 
 ## TL;DR
 
-<!-- One-paragraph summary. Example: -->
-<!-- Manabi is an offline-first, zero-telemetry Obsidian community plugin. Your vault content stays on your machine. The plugin does not phone home and does not collect usage analytics. -->
+Manabi works entirely inside your vault. It contacts no hosts, sends no
+telemetry and stores nothing outside your vault. The only way text can leave
+your device is through the optional Translate plugin, if you install it and
+use it.
 
 ## What Manabi does with your data
 
-<!-- Enumerate every data flow: what is read, what is written, what is sent over the network, where it is stored. -->
-- _e.g._ Vault content remains local; no upload.
-- _e.g._ Credentials (API tokens) are stored in `<vault>/.obsidian/plugins/manabi/data.json`.
-
-## What Manabi does NOT do
-
-- **No telemetry.** No usage events, crash reports, or analytics.
-- **No third-party tracking.** No advertising IDs, cookies, or fingerprinting.
-- **No sharing.** The plugin does not initiate sharing flows.
+- **Vault notes.** Manabi reads and writes Markdown notes in your vault
+  (vocabulary, kanji, grammar and chapter notes, and their frontmatter). They
+  stay where Obsidian stores your vault.
+- **Settings.** Plugin settings are stored in
+  `<vault>/<config folder>/plugins/manabi/data.json`. Manabi stores no
+  credentials, tokens or API keys.
+- **In-memory index.** The note index and linker data are built in memory
+  from your vault and are not written anywhere else.
 
 ## Network hosts contacted
 
-<!-- Required if the plugin makes network requests. List every host explicitly — Obsidian reviewers and security-conscious users will check this. -->
-
 | Host | Purpose | Required |
 |---|---|---|
-| _(none)_ | _Plugin makes no network requests._ | — |
+| _(none)_ | Manabi makes no network requests. | — |
+
+Manabi never calls a network API itself. This is enforced in the code: lint
+rules and a repository test forbid `fetch`, `XMLHttpRequest`, `WebSocket`,
+`EventSource`, `sendBeacon` and Obsidian's `requestUrl`/`request` in the
+source, and the test suite builds and scans the production bundle for network
+APIs, Node/Electron modules and unknown URLs (`test/guards.test.ts`). The
+only URL in the bundle is the project's documentation link.
+
+## Translate delegation (optional)
+
+If the community plugin **Translate** is installed and enabled and
+translation suggestions are switched on in Manabi's settings, Manabi hands the
+word, reading or sentence you enter in a Manabi form to Translate to get
+suggestions. Translate sends that text to the translation provider **you
+configured in Translate**. Which provider receives the text, and under which
+terms, is your choice and is governed by Translate and that provider, not by
+Manabi. Without Translate, or with translation suggestions switched off, no
+text leaves your device. Manabi never asks Translate to detect languages.
+
+## What Manabi does NOT do
+
+- **No telemetry.** No usage events, crash reports or analytics.
+- **No third-party tracking.** No advertising IDs, cookies or fingerprinting.
+- **No sharing.** The plugin does not initiate sharing flows.
+- **No data outside the vault.** Only your notes and `data.json`.
 
 ## Permissions and scopes requested
 
-<!-- Required if the plugin uses OAuth or any third-party API. List each scope and why. -->
-
 | Scope | Why |
 |---|---|
-| _(none)_ | _No third-party API access._ |
-
-## Security of local credentials
-
-<!-- Required if any credentials or tokens are stored locally. -->
-- _e.g._ Tokens are stored at `<vault>/.obsidian/plugins/manabi/data.json` with `chmod 600` where the platform allows.
-- _e.g._ Tokens are NOT stored in `data.json` so that Obsidian Sync does not propagate them across devices.
+| _(none)_ | No third-party API access. |
 
 ## Disconnect and data retention
 
-- Uninstalling the plugin removes its bundle from `<vault>/.obsidian/plugins/manabi/`.
-- Local plugin data (settings, cached state) is retained until the user manually deletes the plugin folder.
+- Uninstalling the plugin removes its folder `<vault>/<config folder>/plugins/manabi/`,
+  including `data.json`.
+- Notes Manabi created are ordinary Markdown files and stay in your vault
+  until you delete them.
+
+## Future network features
+
+Any feature that would contact a network host requires an Architecture
+Decision Record in the specification (`docs/XDD/specs/`) first, and an update
+of this file listing every host, its purpose and whether it is optional,
+before it ships.
 
 ## Dependencies and supply chain
 
-The full list of bundled dependencies is visible in `package-lock.json` in this repository. We run `npm audit` on every release; security issues in dependencies are tracked as part of the release checklist (see `SECURITY.md`).
+The full list of bundled dependencies is visible in `package-lock.json` in
+this repository. The release workflow runs `npm audit` (high and critical
+advisories in runtime dependencies) before every release; security issues in
+dependencies are tracked as part of the release checklist (see `SECURITY.md`).
 
 ## Open source
 
@@ -60,8 +86,10 @@ The full list of bundled dependencies is visible in `package-lock.json` in this 
 
 ## Contact
 
-Privacy-relevant bug reports: open an issue at the tracker above, or email `marcus@mmomm.org`.
+Privacy-relevant bug reports: open an issue at the tracker above, or email
+`marcus@mmomm.org`.
 
 ## Changes to this policy
 
-Any changes to this policy will be announced in the release notes and in `CHANGELOG.md`.
+Any changes to this policy will be announced in the release notes (generated
+by semantic-release).

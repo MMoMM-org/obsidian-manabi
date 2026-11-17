@@ -1,8 +1,10 @@
 name: CI
 
+# Runs on pull requests (every target branch) and on pushes to main, i.e. merges.
+# Plain pushes to feature branches do not trigger CI; open a PR to get checks.
 on:
     push:
-        branches: ["**"]
+        branches: [main]
     pull_request:
         branches: ["**"]
 
@@ -14,9 +16,11 @@ jobs:
     build:
         runs-on: ubuntu-latest
 
+        # Node 22 only: Node 20 is end-of-life (April 2026), Stryker needs 22+,
+        # and the plugin itself runs in Obsidian's Electron, not in this Node.
         strategy:
             matrix:
-                node-version: [20.x, 22.x]
+                node-version: [22.x]
 
         steps:
             - uses: actions/checkout@v4
@@ -26,6 +30,17 @@ jobs:
                   node-version: ${{ matrix.node-version }}
                   cache: "npm"
             - run: npm ci
+            - run: npm run typecheck
             - run: npm run build --if-present
-            - run: npm test
+            # Full suite with the coverage thresholds from vitest.config.ts (SDD "Test gates").
+            - name: Tests with coverage
+              run: npm run test:coverage
+            # Already part of the suite above; separate steps make a failure visible by name.
+            - name: Static guard and bundle scan
+              run: npx vitest run test/guards.test.ts
+            # Strict since T7.7: every AC traced, every manual device row recorded and passing.
+            - name: Traceability (strict)
+              run: npx vitest run test/traceability.test.ts
+              env:
+                  TRACEABILITY_STRICT: "1"
             - run: npm run lint

@@ -198,7 +198,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a chapter is created from a book whose next chapter number is N, Then the number defaults to N, the title previews as `<book code>C<NN> - <title>`, and afterwards the book's next chapter number is the highest existing number plus one.
   - [ ] Given the user enters a chapter number that already exists in that book, Then a duplicate warning with "Create anyway" is shown.
   - [ ] Given an exercise, Then the chapter list only contains chapters of the chosen book, and the exercise is tagged with its book and chapter.
-  - [ ] Given the book has banner settings, When a chapter or exercise is created, Then every banner setting is copied to it.
+  - [ ] Given the book has properties whose names start with one of the configured prefixes (setting “Copy book properties”, default `banner`, `icon`), When a chapter or exercise is created, Then those properties are copied to it.
 
 #### Feature 7: Romaji
 - **User Story:** As a learner, I want romaji generated correctly so that I do not have to type or correct it.
@@ -228,6 +228,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given the Spaced Repetition plugin uses custom separators or a custom flashcard tag, Then Manabi uses those; otherwise it uses `:::` / `:=:` and `ankikaado`.
   - [ ] Given generated notes and default templates, Then they contain no other lines that Spaced Repetition would read as cards (no example separator lines, no stand-alone `?` lines, no highlight clozes).
   - [ ] Given an existing flashcard line carries review data, When Manabi updates the line, Then the review data is kept.
+  - [ ] Given the description (the card's back) is empty, When a vocab or kanji note is created, Then no flashcard line and no flashcard tag are written and the form preview says so; When the description is filled in later in the edit form and saved, Then the flashcard line and tag are added.
 
 #### Feature 10: Linking support
 - **User Story:** As a learner, I want words, conjugated forms and readings in my notes to link to their vocab, kanji or grammar note automatically so that I see connections while reading, without a separate linker plugin.
@@ -236,7 +237,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given Japanese text without spaces, Then matches are found inside words, and where matches overlap the longest one wins (食べ物 rather than 食べ).
   - [ ] Given a match inside the note it points to, an existing link, code, properties or the line being edited, Then no automatic link is shown.
   - [ ] Given an automatic link, Then hovering shows the link preview and clicking opens the note like a normal link.
-  - [ ] Given automatic linking is turned off in settings or a folder is excluded from it, Then no automatic links are shown there.
+  - [ ] Given automatic linking is turned off in settings or a folder is excluded from it, Then no automatic links are shown there, and notes in an excluded folder are not linked to from other notes; given a note larger than 500 KB, Then it gets no automatic links and a notice says so once per note and session.
   - [ ] Given the Virtual Linker plugin is enabled, Then Manabi's automatic linking starts turned off and the setting explains why, so words are not linked twice; the user can still turn it on, and then a warning explains that words may be linked twice.
   - [ ] Given a vocab, kanji or grammar note is created, Then it carries the `linker-include` tag (compatibility with Virtual Linker).
   - [ ] Given conjugated forms or readings are stored for a vocab note, Then they are all listed as aliases of the note, without duplicates, and removed values are removed from the aliases.
@@ -248,21 +249,22 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a vocab note, When the user runs "Edit vocab" or clicks Edit in the vocab card, Then one form shows all main fields with current values.
   - [ ] Given a verb, Then the forms section shows masu, te, ta, nai, ba and volitional; given an adjective, it shows the 9 adjective forms (plain/polite × present/past × affirmative/negative, plus adverb form); every form is labelled with its English expression and its Japanese form name or pattern (e.g. "Polite present · ます形 masu-form", "Present negative, plain · 〜くない"); otherwise no forms section is shown.
   - [ ] Given a form field, Then several variants can be entered, separated by commas.
-  - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line when the user ticked "Also update flashcard line".
-  - [ ] Given the user changes the vocab type, Then the type tag changes and the user is asked whether to keep forms that no longer apply.
+  - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line: when the word or the description changed, the flashcard line follows by itself (no option to tick; review data kept), and a missing line is added once the description is filled in.
+  - [ ] Given the user changes the vocab type, Then the type tag changes and a banner inside the form (not a dialog) asks whether to keep forms that no longer apply.
   - [ ] Given the note changed after the form was opened, When the user saves, Then they choose between Overwrite and Reload.
+  - [ ] Given the description still equals the preferred meaning it was made from (Rule 3), When the user changes that meaning in the edit form, Then the description follows it in the form as on create, and on save the flashcard line follows the description; a description the user wrote by hand stays unless the user edits it.
 
 #### Feature 12: Example sentences
 - **User Story:** As a learner, I want to add an example sentence with its translations and romaji so that words are learned in context.
 - **Acceptance Criteria:**
   - [ ] Given selected text or a typed sentence, When the user runs "Add example sentence", Then a form shows the Japanese sentence, native and English translation (suggested if available) and romaji, all editable.
-  - [ ] Given the user confirms, Then the lines are inserted at the cursor in the configured order and with the configured language icons, including the kana reading line when a reading was entered and the user kept "Insert reading line" ticked.
+  - [ ] Given the user confirms, Then the lines replace the selection (the Japanese line is the selected text verbatim) or, with no selection, are inserted on their own lines at the cursor, in the configured order and with the configured language icons, including the kana reading line when a reading was entered and the user kept "Insert reading line" ticked.
   - [ ] Given the sentence contains kanji, Then romaji is not generated from the kanji; the user is asked for a kana reading or the romaji field stays empty.
 
 #### Feature 13: Views inside notes
 - **User Story:** As a learner, I want my notes to show related information automatically so that books, chapters and words stay up to date without manual lists.
 - **Acceptance Criteria:**
-  - [ ] Given the views vocab card, word forms, chapters of a book, notes of a chapter, notes of a collection and verbs by type, Then each shows current data and updates after related notes change without reopening the note.
+  - [ ] Given the views vocab card, word forms, chapters of a book, notes of a chapter, notes of a collection (in a collection note: its notes; in a book note: the book's collections with their note counts) and verbs by type, Then each shows current data and updates after related notes change without reopening the note.
   - [ ] Given a view has nothing to show, Then it shows an empty-state message with the matching action button (e.g. "No chapters yet — Add chapter").
   - [ ] Given a view refers to a note that no longer exists, Then it states which note is missing and still shows the rest.
   - [ ] Given a view cannot be rendered because of invalid data, Then an error message appears inside that view only and the rest of the note works.
@@ -272,7 +274,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 #### Feature 14: Home dashboard and side panel
 - **User Story:** As a learner, I want a home note and a side panel that show where I am so that I can pick up studying quickly.
 - **Acceptance Criteria:**
-  - [ ] Given Manabi notes exist, Then the home view shows counts per note type, recently changed study notes (newest first) and the chapter worked on last.
+  - [ ] Given Manabi notes exist, Then the home view shows counts for each of the 8 note types (vocab, kanji, grammar, collections, books, chapters, exercises, notes), recently changed study notes (newest first) and the chapter worked on last.
   - [ ] Given no Manabi notes exist, Then the home view shows a welcome with "Create your first vocab", "Add a book" and a "Need more information?" link to the Manabi guide (opens a webpage), and this welcome disappears once a Manabi note exists.
   - [ ] Given the vault is not initialised, Then the home view offers "Initialize vault".
   - [ ] Given the user opens the Manabi side panel (command), Then it shows, when the active note is a Manabi note, actions for it first, then where it belongs (book › chapter › note), its direct neighbours (previous/next chapter or note in the same chapter, related kanji and collections) (actions e.g. add vocab to this chapter, edit this vocab); below that "Continue with" (last chapter) and the recent notes, collapsed by default; counts per note type appear only on the home view.
@@ -294,14 +296,14 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given a plugin update ships newer default templates, Then exactly one notice per plugin version suggests checking for template updates, and this notice can be switched off.
   - [ ] Given a template is provably unchanged since Manabi wrote it and a newer default exists, When the user chooses Update, Then it is replaced in place.
   - [ ] Given a template was edited by the user and a newer default exists, Then it is never overwritten; the user can save the new default next to it, view the differences, or skip; the update dialog lists every template with a pending update to choose from, and the differences can be scrolled.
-  - [ ] Given the user skipped an update, Then the same update is not offered again.
+  - [ ] Given the user skipped an update or saved the new default next to the template, Then the same bundled version is not offered again; a newer version is.
   - [ ] Given a template is missing, Then the update check offers to restore it.
 
 #### Feature 17: Settings
 - **User Story:** As a learner or customiser, I want to configure languages, flashcards, folders and display in one place so that the plugin fits my study setup.
 - **Acceptance Criteria:**
-  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, romaji-to-kana typing help on/off, flashcards on/off and direction and tag (or follow Spaced Repetition's settings), automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder, open-after-create behaviour, language icons (text or emoji), example-sentence line order, banner property prefixes copied to chapters, ribbon icon, template update notices.
-  - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed.
+  - [ ] Given the settings, Then they offer: tag root (default `manabi`), native language, English on/off, romaji on/off and style, preferred description language, translation suggestions on/off per language, romaji-to-kana typing help on/off, flashcards on/off and direction and tag (or follow Spaced Repetition's settings), automatic linking on/off and excluded folders, folder per note type, book folder pattern, template folder (a role in the folder list), open-after-create behaviour, language icons (text, emoji or a one-line image embed), example-sentence line order, book properties copied to new chapters and exercises (by name prefix), ribbon icon, template update notices; a change of tag root or template folder takes effect after reloading Manabi or restarting Obsidian, and the settings say so.
+  - [ ] Given language and translation settings, Then a hint states they apply to new notes and existing notes are not changed; the English toggle and both translation-suggestion toggles each say “Applies to new notes; existing notes are not changed.”
   - [ ] Given the Translate plugin is not installed, Then the translation-suggestion settings are disabled with an explanation and a link to the Translate plugin's community page.
   - [ ] Given default folder names, Then they are the Japanese names of the source vault (e.g. `語彙 - ごい (Vocabulary)`), each renamable.
   - [ ] Given settings are searched in Obsidian's settings search, Then Manabi's settings are found.
@@ -343,6 +345,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
 - **Offline dictionary lookup (v1.x):** the user imports a JMdict file they downloaded; translation fields for single words are suggested from it without network.
 - **Suggest conjugated forms (v1.x):** fill empty verb/adjective form fields from dictionary form and verb/adjective type, marked as automatic.
 - **Export vocabulary to the Various Complements dictionary** for autocomplete while typing.
+- **Card format profiles (post-MVP):** choose the flashcard line format for another review plugin (Spaced Repetition, `Q::A` for Retain/Better Flashcards, `Q :: A` for Anki Exporter); a command rewrites existing card lines to the chosen format.
 
 ### Won't Have (This Phase)
 - Migration of existing Templater/Dataview/Meta Bind vaults (the author's vault is migrated by a separate one-off script).

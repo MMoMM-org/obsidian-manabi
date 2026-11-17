@@ -107,7 +107,7 @@ When implementation requires changes from the specification:
 **Specification**:
 
 - `docs/XDD/specs/001-manabi-core/requirements.md` - Product Requirements (22 features, 113 ACs; AC-N.k = Feature N, bullet k)
-- `docs/XDD/specs/001-manabi-core/solution.md` - Solution Design (14 ADRs, schema, interfaces, EARS criteria)
+- `docs/XDD/specs/001-manabi-core/solution.md` - Solution Design (15 ADRs, schema, interfaces, EARS criteria)
 - `docs/XDD/specs/001-manabi-core/research.md` - Source-vault inventory, platform and integration findings
 - `docs/XDD/specs/001-manabi-core/README.md` - Decisions Log (binding)
 - `src/CLAUDE.md`, `test/CLAUDE.md` - TDD and mock conventions
@@ -126,12 +126,16 @@ When implementation requires changes from the specification:
 ```bash
 # Testing
 npm test                    # vitest: unit (node) + mock integration (jsdom)
+npm run test:mutation       # Stryker (Node 22+)
+npm run test:mutation:core  # Stryker on src/core/** only, break 85
+npm run test:mutation:modules # Stryker on the 90 % modules (romaji, codes, aliases, flashcard, template/engine), break 90
+npm run test:perf           # performance indicators (--mode perf); test:perf:strict fails on a miss
 npm run test:coverage       # with per-glob thresholds
 npm run test:live           # live Obsidian via CDP (Phase 7)
 
 # Quality
 npm run lint                # eslint obsidianmd + stylelint
-npm run typecheck           # tsc --noEmit
+npm run typecheck           # tsc for src and tests
 
 # Full validation
 npm run build               # tsc + esbuild production (build/)
@@ -145,15 +149,15 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
-Dependencies: 1 → 2 → 3 → 4 → {5, 6} → 7. Phases 5 and 6 may run in parallel.
+Dependencies: 1 → 2 → 3 → 4 → 5 → 6 → 7. Phases 5 and 6 run sequentially (5, then 6) by decision 2026-11-11.
 
-- [ ] [Phase 1: Foundation and tooling](phase-1.md)
-- [ ] [Phase 2: Pure core](phase-2.md)
-- [ ] [Phase 3: Note kinds](phase-3.md)
-- [ ] [Phase 4: Services and adapters](phase-4.md)
-- [ ] [Phase 5: User interface](phase-5.md)
-- [ ] [Phase 6: Automatic linker](phase-6.md)
-- [ ] [Phase 7: Integration and release validation](phase-7.md)
+- [x] [Phase 1: Foundation and tooling](phase-1.md)
+- [x] [Phase 2: Pure core](phase-2.md)
+- [x] [Phase 3: Note kinds](phase-3.md)
+- [x] [Phase 4: Services and adapters](phase-4.md)
+- [x] [Phase 5: User interface](phase-5.md)
+- [x] [Phase 6: Automatic linker](phase-6.md)
+- [x] [Phase 7: Integration and release validation](phase-7.md)
 
 ---
 

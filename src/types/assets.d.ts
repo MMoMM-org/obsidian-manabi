@@ -16,3 +16,13 @@ declare module "*.png" {
 	const src: string;
 	export default src;
 }
+
+/**
+ * Bundled note templates: esbuild's `text` loader (and the vitest md-as-text
+ * plugin in tests) turns `import tpl from "./foo.md"` into the file's UTF-8
+ * contents as a string.
+ */
+declare module "*.md" {
+	const content: string;
+	export default content;
+}
