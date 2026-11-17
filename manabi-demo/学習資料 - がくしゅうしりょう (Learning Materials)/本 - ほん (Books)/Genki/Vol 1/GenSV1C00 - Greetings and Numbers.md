@@ -11,7 +11,11 @@ book_code: GenSV1
 chapter_no: 0
 description: Introduction - Greetings and Numbers
 chapter_code: GenSV1C00
+book: "[[Genki Vol 1]]"
 ---
+
+> [!info] Chapter of [[Genki Vol 1]]
+> Introduction - Greetings and Numbers
 
 ```manabi-actions
 ```
