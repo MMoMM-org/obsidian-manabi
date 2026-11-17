@@ -18,7 +18,7 @@ covers what the scorecard checks that can be verified in the repository.
 | `description` ≤ 250 characters (127) | Pass |
 | `description` ends with `.`, `!`, `?` or `)` | Pass |
 | `description` does not contain "Obsidian", emoji or special characters, and does not start with "This is a plugin" | Pass |
-| `fundingUrl` is set only if donations are accepted (Buy Me a Coffee, GitHub Sponsors) | **Open:** the user confirms |
+| `fundingUrl` is set only if donations are accepted (ko-fi, GitHub Sponsors) | Done (2026-11-17), same links as the other MMoMM plugins |
 | `minAppVersion` = 1.15.0, the live-tested version (decision 2026-11-12) | Pass on `feat/001-manabi-core` (a3788ad) |
 | `versions.json` maps each release to its `minAppVersion` | Filled by `version-bump.mjs` during the release; `{}` before the first one |
 | `isDesktopOnly: false`, no Node or Electron modules in the bundle | Pass (`obsidianmd/no-nodejs-modules`, `test/guards.test.ts`) |
@@ -36,7 +36,7 @@ covers what the scorecard checks that can be verified in the repository.
 | Command ids and names carry no plugin id or name (`obsidianmd/commands/*`) | Pass (lint) |
 | No default hotkeys, inline styles, `workspace.activeLeaf` or global `app` | Pass |
 | No sample-plugin residue (`MyPlugin`, `SampleSettingTab`, …) in `src/` | Pass |
-| No leftover blueprint files | **Open:** delete `scripts/api-inspect.template.mjs` before submission |
+| No leftover blueprint files | Done: `scripts/api-inspect.template.mjs` removed (2026-11-17) |
 
 ## Styles
 
@@ -58,6 +58,6 @@ covers what the scorecard checks that can be verified in the repository.
 
 ## Open review items
 
-1. `fundingUrl`: the user confirms that donations are accepted, or removes the field.
-2. Delete `scripts/api-inspect.template.mjs` (blueprint leftover) before submission.
+1. `fundingUrl`: done (2026-11-17): ko-fi and GitHub Sponsors, as in the other MMoMM plugins.
+2. Plugin id `manabi` is free in the community plugin list (checked 2026-11-17, 10 521 plugins); re-check at submission.
 3. Community developer scorecard ≥ 90 with no failures: checked at submission (T7.7, user).
