@@ -3,7 +3,7 @@
 ## Current focus (2026-11-17)
 - Spec 001 implemented: all 7 phases complete, `feat/001-manabi-core` merged to `main` (PR #6, merge 7cbf25c). Traceability strict, 115/115 ACs (manual rows: macOS IME + iOS, 2026-11-13/17). T7.4 perf 9/9 budgets met.
 - Repo stays **private** for now (user, 2026-11-17); no release yet.
-- Next before publishing: demo vault built on `feat/demo-vault` (`npm run demo:build` → committed `manabi-demo/`; mapping and open questions in `scripts/README.md`); plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
+- Next before publishing: demo vault built on `feat/demo-vault` (`npm run demo:build` → committed `manabi-demo/`; mapping and decisions in `scripts/README.md`; ships Catppuccin/Minimal + 6 third-party plugins from an allowlist of source `.obsidian/` paths — never touch `plugins/translate/` (API key); `npm run demo:check-links` reports web links; Manabi repo URL 404s while the repo is private); plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
 - Dev vault `test/Manabi-Test` is Obsidian-Sync-connected (Mac + iPhone); `npm run vault:seed` fills it; Hot Reload is committed.
 - Decisions: spec README Decisions Log — read it before proposing anything that might contradict it.
 
