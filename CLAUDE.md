@@ -33,4 +33,4 @@ npm run test:coverage # vitest with v8 coverage
 ## Rules
 - Use Plan Mode for any change touching more than 2 files
 - Commit after every completed task
-- Notes from the private vault reach `demo-vault/` only via `scripts/build-demo-vault` — never copy by hand
+- Notes from the private vault reach `manabi-demo/` only via `scripts/build-demo-vault` (`npm run demo:build`) — never copy by hand
