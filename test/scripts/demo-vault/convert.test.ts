@@ -1,0 +1,155 @@
+/** Note conversion of the demo-vault build (scripts/demo-vault/convert.ts), on synthetic notes. */
+
+import { describe, expect, it } from "vitest";
+import YAML from "yaml";
+import { classify } from "../../../src/kinds/registry";
+import { convertNote, outputPath, placeSections, type ConvertEnv } from "../../../scripts/demo-vault/convert";
+import { demoSettings, defaultTemplates, yamlPort } from "../../../scripts/demo-vault/vault";
+import { demoSet, type OldNote } from "../../../scripts/demo-vault/legacy";
+import { splitSections } from "../../../scripts/demo-vault/markdown";
+import { Counter } from "../../../scripts/demo-vault/report";
+
+const VOCAB_FOLDER = "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)";
+
+const VERB: OldNote = {
+	path: `${VOCAB_FOLDER}/たべる.md`,
+	title: "たべる",
+	fm: {
+		Created: "2025-01-02",
+		tags: ["linker-include", "ankikaado", "kinko/demo", "nihongo/vocab/verb"],
+		NihongoDictionary: "たべる",
+		NihongoRomaji: "taberu",
+		NihongoTe: "たべて",
+		NihongoVerbType: "Ichidan",
+		TranslationEnglish: "to eat",
+		TranslationNative: "essen",
+		aliases: ["たべて"],
+		description: "essen",
+	},
+	body: [
+		"",
+		"> [!vocab]",
+		"> ```dataviewjs",
+		'> await dv.view("dv_vocabMain")',
+		"> ```",
+		"",
+		"`BUTTON[vocabMain]`",
+		"",
+		"## Related Words",
+		"",
+		"## Example Sentences",
+		"`BUTTON[addSentence]`",
+		"🇯🇵: [[たべる]]",
+		"",
+		"## Notes",
+		"See [[Missing]].",
+		"",
+		"## Flashcards",
+		"> [!flashcard]-",
+		"> For more information on how to create a manual [[Spaced Repetition#Flashcards]]]",
+		"",
+		"たべる:=:essen",
+		"",
+	].join("\n"),
+};
+
+function env(notes: OldNote[] = [VERB]): ConvertEnv {
+	return { settings: demoSettings(), templates: defaultTemplates(), yaml: yamlPort, counts: new Counter(), demo: demoSet(notes) };
+}
+
+function frontmatter(text: string): Record<string, unknown> {
+	return YAML.parse(text.split("---\n")[1] ?? "") as Record<string, unknown>;
+}
+
+describe("convertNote", () => {
+	it("renders a vocab note through the vocab template with the user's sections and card line", () => {
+		const out = convertNote(VERB, env());
+		expect(out.path).toBe(VERB.path);
+		expect(frontmatter(out.text)).toEqual({
+			tags: ["manabi/vocab/verb", "linker-include", "ankikaado"],
+			aliases: ["たべて"],
+			created: "2025-01-02",
+			reading: "たべる",
+			romaji: "taberu",
+			meaning_en: "to eat",
+			meaning_native: "essen",
+			verb_class: "ichidan",
+			forms_te: "たべて",
+			description: "essen",
+		});
+		const body = out.text.split("---\n").slice(2).join("---\n");
+		expect(body).toBe(
+			[
+				"",
+				"```manabi-vocab",
+				"```",
+				"",
+				"```manabi-forms",
+				"```",
+				"",
+				"## Example sentences",
+				"",
+				"🇯🇵: [[たべる]]",
+				"",
+				"## Notes",
+				"",
+				"> [!tip]- Your notes",
+				"> Add mnemonics, usage notes and links to related words here.",
+				"",
+				"See Missing.",
+				"",
+				"## Flashcard",
+				"たべる:=:essen",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("produces a note Manabi classifies as its kind", () => {
+		const settings = demoSettings();
+		const out = convertNote(VERB, env());
+		const tags = frontmatter(out.text)["tags"] as string[];
+		expect(classify({ path: out.path, tags }, settings)).toBe("vocab");
+	});
+
+	it("keeps a note of no Manabi kind as it is, minus the demo tag and dropped properties", () => {
+		const doc: OldNote = { path: "Support/Doc.md", title: "Doc", fm: { tags: ["kinko/demo", "own/doc"], obsidianUIMode: "source" }, body: "Text `BUTTON[x]`\n" };
+		expect(convertNote(doc, env([doc])).text).toBe("---\ntags:\n  - own/doc\n---\n\nText\n");
+	});
+});
+
+describe("placeSections", () => {
+	const frame = splitSections("lead\n\n## Usage\n\n## Notes\n\n> [!tip] t\n");
+	const plan = { slots: { "": "", usage: "usage" }, unmapped: { anchor: "notes", where: "before" as const } };
+
+	it("appends mapped content to the frame section and inserts the others before the anchor", () => {
+		const old = splitSections("intro\n## Usage\nuse it\n## Rules\nr1\n## Empty\n\n");
+		const counts = new Counter();
+		const placed = placeSections(frame, old, plan, counts);
+		expect(placed.map((s) => [s.heading, s.lines])).toEqual([
+			[null, ["lead", "", "intro"]],
+			["## Usage", ["", "use it"]],
+			["## Rules", ["r1"]],
+			["## Notes", ["", "> [!tip] t", ""]],
+		]);
+		expect(counts.get("empty-section")).toBe(1);
+	});
+
+	it("rejects a plan whose slot is not in the template", () => {
+		const old = splitSections("## Usage\nx\n");
+		expect(() => placeSections(frame, old, { ...plan, slots: { usage: "missing" } }, new Counter())).toThrow(/missing/);
+	});
+});
+
+describe("outputPath", () => {
+	it("moves collections from the old collections folder to Manabi's", () => {
+		const settings = demoSettings();
+		const path = "日本語の柱 - にほんごのはしら (Pillars of Japanese)/コレクション - (Collections)/Colours.md";
+		expect(outputPath(path, "collection", settings)).toBe(`${settings.folders.collections}/Colours.md`);
+		expect(outputPath("Support/Doc.md", "plain", settings)).toBe("Support/Doc.md");
+	});
+
+	it("rejects a note outside its kind's old folder", () => {
+		expect(() => outputPath("Elsewhere/x.md", "vocab", demoSettings())).toThrow(/Elsewhere/);
+	});
+});
