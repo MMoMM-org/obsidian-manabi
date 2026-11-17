@@ -351,6 +351,31 @@ describe("kanaAssist", () => {
 		expect(kanaAssist(input)).toBe(expected);
 	});
 
+	it.each([
+		["wyi", "ゐ"],
+		["wye", "ゑ"],
+		["hwa", "ふぁ"],
+		["hwi", "ふぃ"],
+		["hwe", "ふぇ"],
+		["hwo", "ふぉ"],
+		["dzu", "づ"],
+		["WYI", "ヰ"],
+		["HWA", "ファ"],
+		["DZU", "ヅ"],
+		["hwahwi", "ふぁふぃ"],
+		["wwyi", "っゐ"],
+	])("accepts the macOS input %j as %j", (input, expected) => {
+		expect(kanaAssist(input)).toBe(expected);
+	});
+
+	it("keeps the existing inputs next to the macOS ones", () => {
+		expect(kanaAssist("wi")).toBe("うぃ");
+		expect(kanaAssist("du")).toBe("づ");
+		expect(kanaAssist("fa")).toBe("ふぁ");
+		expect(kanaAssist("ha")).toBe("は");
+		expect(kanaAssist("wo")).toBe("を");
+	});
+
 	it("keeps a trailing n while typing so にゃ stays reachable", () => {
 		expect(kanaAssist("kon")).toBe("こn");
 		expect(kanaAssist("konn")).toBe("こん");

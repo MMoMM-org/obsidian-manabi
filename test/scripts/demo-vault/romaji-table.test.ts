@@ -31,9 +31,11 @@ describe("romajiTableNote", () => {
 		for (const [kana, inputs] of all) for (const input of inputs) expect(kanaAssist(input), `${input} → ${kana}`).toBe(kana);
 	});
 
-	it("shows every kana Manabi produces from the candidates; only ゐ and ゑ have no input", () => {
+	it("shows every kana Manabi produces from the candidates; every kana has an input", () => {
 		const all = cells(romajiTableNote());
-		expect(all.filter(([, inputs]) => inputs.length === 0).map(([k]) => k)).toEqual(["ゐ", "ゑ"]);
+		expect(all.filter(([, inputs]) => inputs.length === 0).map(([k]) => k)).toEqual([]);
+		expect(new Map(all).get("ゐ")).toEqual(["wyi"]);
+		expect(new Map(all).get("づ")).toEqual(expect.arrayContaining(["du", "dzu"]));
 		const byKana = inputsByKana();
 		for (const [kana, inputs] of all) expect(inputs).toEqual(byKana.get(kana) ?? []);
 	});
@@ -59,9 +61,8 @@ describe("romajiTableNote", () => {
 });
 
 describe("romajiGaps", () => {
-	it("lists the macOS inputs Manabi turns into something else", () => {
-		expect(romajiGaps().map((g) => g.input)).toEqual(["wyi", "wye", "hwa", "hwi", "hwe", "hwo", "dzu"]);
-		for (const g of romajiGaps()) expect(g.manabi).toBe(kanaAssist(g.input));
+	it("finds no macOS input that Manabi turns into something else", () => {
+		expect(romajiGaps()).toEqual([]);
 		expect(MACOS_INPUTS.length).toBeGreaterThan(80);
 	});
 });
