@@ -1,0 +1,10 @@
+{
+  "version": 4,
+  "homepages": {
+    "Main Homepage": {
+      "value": "Manabi",
+      "kind": "File",
+      "openOnStartup": true
+    }
+  }
+}

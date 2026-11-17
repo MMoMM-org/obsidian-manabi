@@ -20,8 +20,8 @@ function mdAsText(): Plugin {
 	};
 }
 
-/** test/live-unit: the live harness's own logic, node env (no Obsidian needed). */
-const PURE_TESTS = ["test/core/**/*.test.ts", "test/kinds/**/*.test.ts", "test/live-unit/**/*.test.ts"];
+/** test/live-unit: the live harness's own logic; test/scripts: dev scripts. Node env (no Obsidian needed). */
+const PURE_TESTS = ["test/core/**/*.test.ts", "test/kinds/**/*.test.ts", "test/live-unit/**/*.test.ts", "test/scripts/**/*.test.ts"];
 const PERF_TESTS = ["test/perf/**/*.test.ts"];
 /** Zero-network guard + guard-violation check for every project (AC-8.4). */
 const GUARD_SETUP = ["test/setup/guards.ts"];

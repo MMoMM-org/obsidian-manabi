@@ -33,4 +33,4 @@ npm run test:coverage # vitest with v8 coverage
 ## Rules
 - More than 2 files: short plan in chat; features via `/xdd`. No self-started Plan Mode (see `~/Kouzou/standards/general.md`)
 - Commit after every completed task
-- Notes from the private vault reach `demo-vault/` only via `scripts/build-demo-vault` — never copy by hand
+- Notes from the private vault reach `manabi-demo/` only via `scripts/build-demo-vault` (`npm run demo:build`) — never copy by hand

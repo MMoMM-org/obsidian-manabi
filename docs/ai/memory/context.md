@@ -3,7 +3,7 @@
 ## Current focus (2026-11-17)
 - Spec 001 implemented: all 7 phases complete, `feat/001-manabi-core` merged to `main` (PR #6, merge 7cbf25c). Traceability strict, 115/115 ACs (manual rows: macOS IME + iOS, 2026-11-13/17). T7.4 perf 9/9 budgets met.
 - Repo stays **private** for now (user, 2026-11-17); no release yet.
-- Next before publishing: `scripts/build-demo-vault` (roadmap 5): the user builds it; plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
+- Next before publishing: demo vault built on `feat/demo-vault` (`npm run demo:build` → committed `manabi-demo/`; mapping and decisions in `scripts/README.md`; ships Catppuccin/Minimal + 6 third-party plugins from an allowlist of source `.obsidian/` paths — never touch `plugins/translate/` (API key); `npm run demo:check-links` reports web links; Manabi repo URL 404s while the repo is private); plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
 - Dev vault `test/Manabi-Test` is Obsidian-Sync-connected (Mac + iPhone); `npm run vault:seed` fills it; Hot Reload is committed.
 - Decisions: spec README Decisions Log — read it before proposing anything that might contradict it.
 
@@ -12,7 +12,7 @@
 2. This repo scaffolded from the Kouzou obsidian-plugin blueprint — done; spec in progress.
 3. Plugin implementation (this spec).
 4. One-off migration of the author's vault — a script in manabi-privat, **not** part of the plugin.
-5. `demo-vault/` built by `scripts/build-demo-vault` from notes tagged `kinko/demo` in the mirror (no PDFs, no book covers).
+5. `manabi-demo/` built by `scripts/build-demo-vault` from notes tagged `kinko/demo` in the mirror (no PDFs, no book covers).
 6. Publish — ask the user before each outward step (making the repo public, the release). There is no obsidian-releases PR any more (user, 2026-11-17): submission goes through community.obsidian.md. Re-check that plugin id `manabi` is still free.
 
 ## Open items
@@ -24,7 +24,7 @@
 
 ## Source vault access
 - `../manabi-privat` is mounted **read-only** into this repo's Docker container (same path,
-  via `extraVolumes` in `claude-docker/claude-docker-obsidian-manabi.json`). Use `vault/` there for fixtures and the demo-vault build.
+  via `extraVolumes` in `claude-docker/claude-docker-obsidian-manabi.json`). Use `vault/` there for fixtures and the demo vault build.
 - The Translate plugin folder in that mirror is masked by an empty volume in the container (it holds a DeepL key).
   On the host it is not masked — never read or copy it.
 - Changes to the mirror happen only in the manabi-privat session; sync with the live vault is a manual host step.

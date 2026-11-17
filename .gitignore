@@ -64,3 +64,12 @@ _archive/
 # Live test output: mockup screenshots (review only, ADR-15) and dev dumps
 test/live/screenshots/
 test/live/output/
+
+# Demo vault (npm run demo:build): every plugin's code and settings are committed, except Manabi's own main.js,
+# manifest.json and styles.css, which manabi-demo/.gitignore keeps ignored (copied in by hand).
+# test/scripts/demo-vault/build.test.ts checks this with git check-ignore.
+!manabi-demo/.obsidian/plugins/*/main.js
+!manabi-demo/.obsidian/plugins/*/data.json
+# The golden fixture of the demo-vault build (synthetic plugin files)
+!test/fixtures/demo/*/.obsidian/plugins/*/main.js
+!test/fixtures/demo/*/.obsidian/plugins/*/data.json

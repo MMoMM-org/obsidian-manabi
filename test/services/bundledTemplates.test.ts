@@ -27,6 +27,7 @@ import {
 	CARD_LINE_PLACEHOLDER,
 	PLACEHOLDERS,
 	TEMPLATE_IDS,
+	defaultTemplateText,
 	placeholdersFor,
 	sampleValues,
 } from "../../src/services/TemplateCatalogue";
@@ -154,6 +155,11 @@ describe("bundled templates", () => {
 		const text = makeStore().bundledText(id);
 		expect(text.startsWith(buildHelpHeader(id, PLACEHOLDERS, AUTO_KEYS[id]))).toBe(true);
 		expect(text.split(HELP_MARKER)).toHaveLength(2);
+	});
+
+	it.each([...TEMPLATE_IDS])("%s: the pure default text is the store's bundled text", (id) => {
+		const body = makeStore().bundledText(id).slice(buildHelpHeader(id, PLACEHOLDERS, AUTO_KEYS[id]).length);
+		expect(defaultTemplateText(id, body)).toBe(makeStore().bundledText(id));
 	});
 
 	it("keeps the bundled text independent of settings, so the hash is stable", () => {

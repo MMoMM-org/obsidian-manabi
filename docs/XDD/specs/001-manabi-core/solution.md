@@ -148,7 +148,7 @@ version: "1.0"
 
 - **Must Preserve:** plugin id `manabi`; `HeaderSection` behaviour; the rule that notes tagged `handsoff` are never rewritten; Spaced Repetition review comments; user edits to templates; existing romaji values (never rewritten by a setting change).
 - **Can Modify:** everything in `src/` (scaffold), `test/__mocks__/obsidian.ts`, build configs, manifest `minAppVersion`, `versions.json`, `PRIVACY.md`.
-- **Must Not Touch:** `../manabi-privat/` (read-only; translate plugin folder never opened); `test/Manabi-Test/.obsidian/plugins/manabi/` (build output); `demo-vault/` (only via `scripts/build-demo-vault`).
+- **Must Not Touch:** `../manabi-privat/` (read-only; translate plugin folder never opened); `test/Manabi-Test/.obsidian/plugins/manabi/` (build output); `manabi-demo/` (only via `scripts/build-demo-vault`).
 
 ### External Interfaces
 

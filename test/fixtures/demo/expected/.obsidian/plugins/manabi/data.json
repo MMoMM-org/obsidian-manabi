@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "settings": {
+    "tagRoot": "manabi",
+    "languages": {
+      "english": true,
+      "native": "de",
+      "preferNativeDescription": true
+    },
+    "romaji": {
+      "enabled": true,
+      "style": "doubled",
+      "kanaAssist": false
+    },
+    "translate": {
+      "english": true,
+      "native": true
+    },
+    "flashcards": {
+      "enabled": true,
+      "direction": "both",
+      "tag": "ankikaado",
+      "followSr": true
+    },
+    "linker": {
+      "enabled": null,
+      "excludedFolders": []
+    },
+    "folders": {
+      "vocab": "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)",
+      "kanji": "日本語の柱 - にほんごのはしら (Pillars of Japanese)/漢字 - かんじ (Kanji)",
+      "grammar": "日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)",
+      "collections": "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙集 - ごいしゅう (Collections)",
+      "notes": "個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)",
+      "books": "学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)",
+      "exercises": "学習資料 - がくしゅうしりょう (Learning Materials)/練習 - れんしゅう (Exercises)",
+      "templates": "サポート - (Support)/テンプレート - (Templates)",
+      "home": ""
+    },
+    "bookFolderPattern": "{family}/{level}",
+    "openAfterCreate": "tab",
+    "icons": {
+      "enabled": true,
+      "ja": "🇯🇵",
+      "romaji": "🎌",
+      "english": "🇬🇧",
+      "native": "🇩🇪"
+    },
+    "sentenceOrder": [
+      "ja",
+      "reading",
+      "native",
+      "en",
+      "romaji"
+    ],
+    "templateNotices": true,
+    "ribbon": true,
+    "copyBookProperties": [
+      "banner",
+      "icon"
+    ]
+  },
+  "initState": "done",
+  "templates": {
+    "lastNotifiedVersion": "",
+    "entries": {
+      "vocab": {
+        "writtenHash": "912560111f6eead8e5f90f29f4c0e9cdc2f3de111e9058e2a8f469a247c9be52",
+        "skippedHashes": []
+      },
+      "kanji": {
+        "writtenHash": "0aba40318b0eb0b66e4d73633300d0a8482685dec13bab97ed9a16880a239b55",
+        "skippedHashes": []
+      },
+      "grammar": {
+        "writtenHash": "98fc1de763015abdd43fd0e7585c2652fe07a9ab0fafecc1f8f9e41374974610",
+        "skippedHashes": []
+      },
+      "collection": {
+        "writtenHash": "b6d645cd1a81fa5952882f65e4ade3236f3ec8295b5940726f76e0fac4de7c27",
+        "skippedHashes": []
+      },
+      "note": {
+        "writtenHash": "f730189f7ce5ec8f025b2d89e7d1414dbf0690b938868cb394d8eb814d131011",
+        "skippedHashes": []
+      },
+      "book": {
+        "writtenHash": "1d8a6dbe564eeeb330910437ea1d4aa3f0512121fbad3fd3f50a00b72c287686",
+        "skippedHashes": []
+      },
+      "chapter": {
+        "writtenHash": "fd096221f1607d5834ab453b4665e1c561757f4eab35acf1a323222ec5d90e0c",
+        "skippedHashes": []
+      },
+      "exercise": {
+        "writtenHash": "42a1b2d2ef1b50fab1dc1534260c4177c2354c5b1921002dfa820893bed53f3b",
+        "skippedHashes": []
+      },
+      "home": {
+        "writtenHash": "62367a770eb53a47d83574f93aebd869961ce94168d03f77ab55d90d85dac57f",
+        "skippedHashes": []
+      }
+    }
+  },
+  "ui": {
+    "lastVocabType": "noun"
+  }
+}

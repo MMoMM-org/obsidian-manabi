@@ -1,0 +1,8 @@
+# Plugin files copied in from `npm run build` (see README.md)
+.obsidian/plugins/manabi/main.js
+.obsidian/plugins/manabi/manifest.json
+.obsidian/plugins/manabi/styles.css
+
+# Obsidian workspace state and trash
+.obsidian/workspace*.json
+.trash/
