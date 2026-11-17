@@ -64,7 +64,7 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   4. Validate: benchmarks run as indicators (`npm run test:perf`, misses are warnings; `test:perf:strict` only on a quiet machine on request); results recorded in `docs/ai/memory/tools.md`; a repeated miss on a quiet machine is raised with the user, never a blocking gate
   5. Success: budgets measured and recorded; misses are warnings `[ref: SDD/Quality Requirements]`
 
-- [ ] **T7.5 Manual device checklist** `[activity: test-strategy]` `[parallel: true]`
+- [x] **T7.5 Manual device checklist** `[activity: test-strategy]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/ADR-14]`; `test/manual/results.md`
   2. Test: checklist rows for IME (iOS kana + romaji keyboards, Android Gboard, macOS, Windows MS-IME), on-screen keyboard layout and 44 px targets, every feature smoke on one iOS and one Android device; timed rows on a mid-range phone (index build < 5 s for 20k notes, linker viewport ≤ 8 ms); KPI timing: 10 vocab notes with kanji, ≤ 30 s each including review

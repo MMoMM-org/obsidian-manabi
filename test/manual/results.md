@@ -20,6 +20,8 @@ row per device and release; keep earlier rows as history.
 | AC-18.1 | checklist.md B: Romaji keyboard, confirm candidates in the form fields; the form must not submit | iOS, Japanese Romaji keyboard | 1.15.0 | pass: candidates confirmed with Return, no submit | 2026-11-13 |
 | AC-18.3 | checklist.md C: every form with the on-screen keyboard up; Create and Cancel visible, optional fields collapsed, targets at least 44 px | iOS (physical) | 1.15.0 | fail: the form footer (Save, Cancel) is hidden behind Obsidian's mobile navbar | 2026-11-13 |
 | AC-18.4 | checklist.md D: every feature (each note type, edit, sentence, views, side panel, links, settings, templates) on mobile | iOS (physical) | 1.15.0 | fail: New exercise for book Genki fails with "The template would produce invalid properties", also with "Use default once"; Edit vocab does not update the flashcard line (decision 2026-11-13); both also on macOS, so not mobile-specific | 2026-11-13 |
+| AC-18.3 | checklist.md C: re-check after the navbar fix (forms with the on-screen keyboard up) | iOS (physical) | 1.15.0 | pass: Create, Save and Cancel stay visible above the mobile navbar and the keyboard | 2026-11-17 |
+| AC-18.4 | checklist.md D: re-check after the fixes (New exercise for Genki, edit vocab meaning with card line, vocab without meaning) | iOS (physical) | 1.15.0 | pass: exercise created, description and card line follow the edited meaning, no card line without a meaning; also checked on macOS | 2026-11-17 |
 
 ## Timing (indicators, not gates)
 
