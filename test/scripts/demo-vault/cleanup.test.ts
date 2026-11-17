@@ -1,0 +1,88 @@
+/** Body clean-up of the demo-vault build (scripts/demo-vault/cleanup.ts), on synthetic snippets. */
+
+import { describe, expect, it } from "vitest";
+import { cleanBody, type CleanContext } from "../../../scripts/demo-vault/cleanup";
+import { Counter } from "../../../scripts/demo-vault/report";
+
+function context(over: Partial<CleanContext> = {}): CleanContext {
+	return {
+		props: { description: "to read" },
+		resolves: (target) => ["Kept Note", "Other"].includes(target),
+		mapTag: (tag) => (tag === "old/set" ? "manabi/collection/set" : tag.startsWith("old/") ? null : tag),
+		counts: new Counter(),
+		...over,
+	};
+}
+
+describe("cleanBody", () => {
+	it("removes dataview blocks, also inside callouts, and the callout they leave empty", () => {
+		const ctx = context();
+		const out = cleanBody("intro\n\n```dataviewjs\ndv.view(1)\n```\n\n> [!vocab]\n> ```dataviewjs\n> x\n> ```\n\nend\n", ctx);
+		expect(out).toBe("intro\n\nend\n");
+		expect(ctx.counts.get("dataview-block")).toBe(2);
+		expect(ctx.counts.get("empty-callout")).toBe(1);
+	});
+
+	it("keeps other code blocks", () => {
+		expect(cleanBody("```js\n`=this.description` [[Gone]]\n```\n", context())).toBe("```js\n`=this.description` [[Gone]]\n```\n");
+	});
+
+	it("removes Meta Bind buttons and the lines they leave empty", () => {
+		const ctx = context();
+		expect(cleanBody("a\n`BUTTON[addSentence]`\nb `BUTTON[x, y]` c\n", ctx)).toBe("a\nb  c\n");
+		expect(ctx.counts.get("meta-bind")).toBe(2);
+	});
+
+	it("replaces inline dataview by the property value, else removes it", () => {
+		const ctx = context();
+		expect(cleanBody("D: _`=this.description`_ / `=this.missing`.\n", ctx)).toBe("D: _to read_ / .\n");
+		expect(ctx.counts.get("dataview-inline-replaced")).toBe(1);
+		expect(ctx.counts.get("dataview-inline-removed")).toBe(1);
+	});
+
+	it("removes the old vault's boilerplate callouts but keeps callouts with own content", () => {
+		const ctx = context();
+		const text = "> [!bookref]- You might want to add references.\n> This can be Links.\n\n> [!description] Chapter\n> **Pages:** 3\n";
+		expect(cleanBody(text, ctx)).toBe("> [!description] Chapter\n> **Pages:** 3\n");
+		expect(ctx.counts.get("boilerplate-callout")).toBe(1);
+	});
+
+	it("keeps links between demo notes and turns other links into their visible text", () => {
+		const ctx = context();
+		const out = cleanBody("[[Kept Note]] [[Other|o]] [[Gone]] [[Gone|shown]] [[Gone#Part]] [[#Local]] | [[Gone\\|cell]] |\n", ctx);
+		expect(out).toBe("[[Kept Note]] [[Other|o]] Gone shown Gone [[#Local]] | cell |\n");
+		expect(ctx.counts.get("link-to-text")).toBe(4);
+	});
+
+	it("keeps embeds of demo notes and removes the others", () => {
+		const ctx = context();
+		expect(cleanBody("![[Kept Note#^abc123]]\n![[Gone#Part]]\n", ctx)).toBe("![[Kept Note#^abc123]]\n");
+		expect(ctx.counts.get("embed-removed")).toBe(1);
+	});
+
+	it("removes PDF links and image embeds, and a label line they leave behind", () => {
+		const ctx = context();
+		const out = cleanBody("Grammar: [[book.pdf]]\n[[book.pdf]] from the site\n![[cover.jpg]]\n![alt](img/a.png)\nkept\n", ctx);
+		expect(out).toBe("from the site\nkept\n");
+		expect(ctx.counts.get("pdf-link")).toBe(2);
+		expect(ctx.counts.get("image")).toBe(2);
+	});
+
+	it("turns links to local files into their text and keeps web links", () => {
+		const ctx = context();
+		const out = cleanBody("[Chart](file:///Users/x/chart.jpg) and [Site](https://example.org/a.pdf)\n", ctx);
+		expect(out).toBe("Chart and [Site](https://example.org/a.pdf)\n");
+		expect(ctx.counts.get("local-file-link")).toBe(1);
+	});
+
+	it("converts old inline tags and drops the ones without a new tag", () => {
+		const ctx = context();
+		expect(cleanBody("x #old/set\n#old/gone \ny\n", ctx)).toBe("x #manabi/collection/set\ny\n");
+		expect(ctx.counts.get("tag-converted")).toBe(1);
+		expect(ctx.counts.get("tag-removed")).toBe(1);
+	});
+
+	it("folds runs of blank lines outside fences into one", () => {
+		expect(cleanBody("a\n\n\n\nb\n```\n\n\n```\n", context())).toBe("a\n\nb\n```\n\n\n```\n");
+	});
+});
