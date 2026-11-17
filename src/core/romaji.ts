@@ -96,9 +96,29 @@ export function toRomaji(kana: string, opts: RomajiOptions): RomajiResult {
 	return { ok: true, value: parts.join("") };
 }
 
+/**
+ * Inputs the macOS Japanese IME accepts that wanakana does not. One shared
+ * object: wanakana memoises its mapping tree per object identity.
+ */
+const MACOS_INPUTS: Readonly<Record<string, string>> = withSokuon({
+	wyi: "ゐ",
+	wye: "ゑ",
+	hwa: "ふぁ",
+	hwi: "ふぃ",
+	hwe: "ふぇ",
+	hwo: "ふぉ",
+	dzu: "づ",
+});
+
+/** wanakana adds no っ to custom inputs, so the doubled forms (`wwyi` → っゐ) are listed too. */
+function withSokuon(inputs: Record<string, string>): Record<string, string> {
+	const doubled = Object.entries(inputs).map(([romaji, kana]) => [romaji.charAt(0) + romaji, "っ" + kana]);
+	return { ...inputs, ...Object.fromEntries(doubled) };
+}
+
 /** Kana assist: Latin typed into a reading field becomes kana; kana stays. */
 export function kanaAssist(input: string): string {
-	return toKana(input, { IMEMode: true });
+	return toKana(input, { IMEMode: true, customKanaMapping: MACOS_INPUTS });
 }
 
 function toHiragana(s: string): string {
