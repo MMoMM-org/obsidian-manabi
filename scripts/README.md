@@ -94,3 +94,21 @@ Bind buttons and the old boilerplate callouts go, as do callouts left without a 
 and embeds are removed (a line left with only a label goes too); a `file:` link becomes its text; web links
 stay. Links to notes outside the demo set become their visible text, embeds of them are removed; links
 between demo notes stay.
+
+### Open questions (first build, 2026-11-17)
+
+Decisions taken in the build that the user should confirm:
+
+- The support note `How-To AI Prompt` has no Manabi kind; it keeps its path and its `kinko/documentation` tag.
+- `BookName` is dropped: Manabi's `book_name` is the title (`Marugoto Rikai A1`, was `Marugoto Rikai`).
+- `CollectionCode: Countries` becomes `countries` (Manabi's code pattern is lowercase).
+- `#goishuu/particles` (6 grammar notes) is removed: the Particles collection is not in the demo set.
+- Chapter `GenSV1C00` has no `book` link: its book `Genki Vol 1` is not in the demo set.
+- Collections move from `コレクション - (Collections)` to Manabi's default `語彙集 - ごいしゅう (Collections)`.
+- Card lines are kept as written. Three notes have several (`ありがとう`, `ください`, `さき`) and
+  `いただく`'s line starts with `いただきます`; Manabi's edit form updates a card only when exactly one line
+  starts with the title, so editing these notes leaves their cards alone.
+- Web links to PDFs (one in `Kana Tips & Tricks`) stay; only links to PDF files in the vault are removed.
+- The stray empty `th:` property (`おはようございます`) is dropped; `はなす` had `NihongoDictionary: はなする`
+  (the reading is taken from the title).
+- `とけい` keeps a `[!vocab]` callout with its description (the old callout had a body line).
