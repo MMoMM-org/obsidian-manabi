@@ -112,8 +112,8 @@ const MACOS_INPUTS: Readonly<Record<string, string>> = withSokuon({
 
 /** wanakana adds no っ to custom inputs, so the doubled forms (`wwyi` → っゐ) are listed too. */
 function withSokuon(inputs: Record<string, string>): Record<string, string> {
-	const doubled = Object.entries(inputs).map(([romaji, kana]) => [romaji.charAt(0) + romaji, "っ" + kana]);
-	return { ...inputs, ...Object.fromEntries(doubled) };
+	const doubled = Object.entries(inputs).map(([romaji, kana]): [string, string] => [romaji.charAt(0) + romaji, "っ" + kana]);
+	return { ...inputs, ...Object.fromEntries<string>(doubled) };
 }
 
 /** Kana assist: Latin typed into a reading field becomes kana; kana stays. */
