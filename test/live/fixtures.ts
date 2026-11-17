@@ -62,8 +62,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** A note with YAML frontmatter (omitted when `props` is empty). */
+/** A note as Manabi writes one: frontmatter, one blank line, the body (the template engine's layout). */
 export function note(props: Record<string, unknown>, body: string): string {
-	return Object.keys(props).length === 0 ? body : `---\n${stringify(props)}---\n${body}`;
+	return Object.keys(props).length === 0 ? body : `---\n${stringify(props)}---\n\n${body}`;
 }
 
 export interface VocabFixture {

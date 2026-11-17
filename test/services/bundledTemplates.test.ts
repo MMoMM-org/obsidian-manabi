@@ -130,6 +130,26 @@ describe("placeholder catalogue", () => {
 });
 
 describe("bundled templates", () => {
+	it.each([...TEMPLATE_IDS])("%s renders exactly one blank line between the closing --- and the body, with and without sample values", async (id) => {
+		for (const values of [sampleValues(id), {}]) {
+			const { text } = await renderDefault(id, values);
+			const body = text.replace(/^---\n[\s\S]*?\n---\n/, "");
+			expect(body.startsWith("\n"), JSON.stringify(text.slice(0, 120))).toBe(true);
+			expect(body.startsWith("\n\n"), JSON.stringify(text.slice(0, 120))).toBe(false);
+		}
+	});
+
+	it.each([...TEMPLATE_IDS])("%s has a blank line between every heading and the block or callout next to it", async (id) => {
+		const { text } = await renderDefault(id, sampleValues(id));
+		const lines = text.replace(/^---\n[\s\S]*?\n---\n/, "").split("\n");
+		const block = (l: string | undefined) => l !== undefined && (l.startsWith("```") || l.startsWith(">") || l.startsWith("|"));
+		lines.forEach((line, i) => {
+			if (!line.startsWith("#")) return;
+			expect(block(lines[i - 1]), `${id}: before ${line}`).toBe(false);
+			expect(block(lines[i + 1]), `${id}: after ${line}`).toBe(false);
+		});
+	});
+
 	it.each([...TEMPLATE_IDS])("AC-15.2 %s starts with the generated help header", (id) => {
 		const text = makeStore().bundledText(id);
 		expect(text.startsWith(buildHelpHeader(id, PLACEHOLDERS, AUTO_KEYS[id]))).toBe(true);

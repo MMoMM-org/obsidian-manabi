@@ -35,9 +35,9 @@ function render(template: string, values: Record<string, Value> = {}, extra: Par
 	});
 }
 
-/** Splits rendered output into its parsed frontmatter and the body. */
+/** Splits rendered output into its parsed frontmatter and the body (without the one blank line the engine puts after `---`). */
 function parts(text: string): { fm: Record<string, unknown>; body: string } {
-	const match = /^---\n((?:[^\n]*\n)*?)---\n([\s\S]*)$/.exec(text);
+	const match = /^---\n((?:[^\n]*\n)*?)---\n(?:\n)?([\s\S]*)$/.exec(text);
 	if (match === null) throw new Error(`no frontmatter in ${JSON.stringify(text)}`);
 	return { fm: YAML.parse(match[1] ?? "") as Record<string, unknown>, body: match[2] ?? "" };
 }
@@ -59,6 +59,28 @@ describe("renderTemplate inputs", () => {
 			systemKeys: [{ key: "tags", value: ["manabi/vocab/verb"] }],
 		});
 		expect(parts(out.text).fm).toEqual({ title: "食べる", tags: ["manabi/vocab/verb"] });
+	});
+});
+
+describe("body layout: exactly one blank line after the frontmatter", () => {
+	it.each([
+		["a block right after ---", "---\ntags: []\n---\n```manabi-vocab\n```\n"],
+		["one blank line already", "---\ntags: []\n---\n\n```manabi-vocab\n```\n"],
+		["several blank lines", "---\ntags: []\n---\n\n \n\t\n```manabi-vocab\n```\n"],
+		["CRLF blank lines", "---\ntags: []\n---\r\n\r\n```manabi-vocab\n```\n"],
+	])("normalises %s to one blank line, for bundled and vault templates alike", (_label, template) => {
+		expect(render(template).text).toBe("---\ntags: []\n---\n\n```manabi-vocab\n```\n");
+	});
+
+	it("counts a {{#if}} section that renders nothing: the first content after it gets the one blank line", () => {
+		const out = render("---\ntags: []\n---\n{{#if note}}> [!abstract] {{note}}\n\n{{/if}}## Notes\n");
+		expect(out.text).toBe("---\ntags: []\n---\n\n## Notes\n");
+		expect(render("---\ntags: []\n---\n{{#if note}}> [!abstract] {{note}}\n\n{{/if}}## Notes\n", { note: "x" }).text).toBe("---\ntags: []\n---\n\n> [!abstract] x\n\n## Notes\n");
+	});
+
+	it("adds nothing after the frontmatter when the body is empty", () => {
+		expect(render("---\ntags: []\n---\n").text).toBe("---\ntags: []\n---\n");
+		expect(render("---\ntags: []\n---\n\n\n").text).toBe("---\ntags: []\n---\n");
 	});
 });
 
@@ -214,16 +236,16 @@ describe("frontmatter leaf substitution", () => {
 
 	it("emits frontmatter for a template without one", () => {
 		const out = render("# {{title}}\n", { title: "t" }, { systemKeys: [{ key: "tags", value: ["k"] }] });
-		expect(out.text).toBe("---\ntags:\n  - k\n---\n# t\n");
+		expect(out.text).toBe("---\ntags:\n  - k\n---\n\n# t\n");
 	});
 
 	it("emits frontmatter for an empty frontmatter block", () => {
-		expect(render("---\n---\nbody").text).toBe("---\n{}\n---\nbody");
+		expect(render("---\n---\nbody").text).toBe("---\n{}\n---\n\nbody");
 	});
 
 	it("emits frontmatter when the port parses the block to undefined", () => {
 		const port: Yaml = { parse: () => undefined, stringify: yamlPort.stringify };
-		expect(render("---\n---\nbody", {}, { yaml: port }).text).toBe("---\n{}\n---\nbody");
+		expect(render("---\n---\nbody", {}, { yaml: port }).text).toBe("---\n{}\n---\n\nbody");
 	});
 
 	it("reads CRLF templates", () => {
@@ -232,7 +254,7 @@ describe("frontmatter leaf substitution", () => {
 	});
 
 	it("strips only a line-final CR: a CR inside the first line does not open frontmatter", () => {
-		expect(render("--\r-\nb").text).toBe("---\n{}\n---\n--\r-\nb");
+		expect(render("--\r-\nb").text).toBe("---\n{}\n---\n\n--\r-\nb");
 	});
 
 	it("strips only a line-final CR: a CR inside a frontmatter value is kept", () => {
@@ -245,7 +267,7 @@ describe("frontmatter leaf substitution", () => {
 
 	it("adds the final newline when the port leaves it out", () => {
 		const port: Yaml = { parse: yamlPort.parse, stringify: (v) => YAML.stringify(v).trimEnd() };
-		expect(render("---\na: 1\n---\nb", {}, { yaml: port }).text).toBe("---\na: 1\n---\nb");
+		expect(render("---\na: 1\n---\nb", {}, { yaml: port }).text).toBe("---\na: 1\n---\n\nb");
 	});
 
 	it("does not treat a later --- line as the start of frontmatter", () => {
@@ -257,7 +279,7 @@ describe("help header", () => {
 	it("is stripped before rendering (AC-15.2)", () => {
 		const tpl = '<!-- manabi:help\n{{title}} the title\n-->\n---\nt: "{{title}}"\n---\n<!-- manabi:help\nagain {{x}}\n-->\nbody';
 		const out = render(tpl, { title: "x" });
-		expect(out.text).toBe("---\nt: x\n---\nbody");
+		expect(out.text).toBe("---\nt: x\n---\n\nbody");
 		expect(out.warnings).toEqual([]);
 	});
 });

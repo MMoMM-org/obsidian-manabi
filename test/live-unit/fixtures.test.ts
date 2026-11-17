@@ -61,7 +61,7 @@ describe("manabiData / dataFile", () => {
 
 describe("note builders", () => {
 	it("writes YAML frontmatter, or none without properties", () => {
-		expect(parseNote(note({ a: 1, list: ["x"] }, "body\n"))).toEqual({ frontmatter: { a: 1, list: ["x"] }, body: "body\n" });
+		expect(parseNote(note({ a: 1, list: ["x"] }, "body\n"))).toEqual({ frontmatter: { a: 1, list: ["x"] }, body: "\nbody\n" });
 		expect(note({}, "only body")).toBe("only body");
 	});
 

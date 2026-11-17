@@ -280,6 +280,19 @@ export function validateProperties(fm: Readonly<Record<string, unknown>>, rules:
 	return problems;
 }
 
+/** Leading blank lines (spaces, tabs, CR) of a rendered body. */
+const LEADING_BLANK_LINES = /^(?:[ \t\r]*\n)+/;
+
+/**
+ * Exactly one blank line between the closing `---` and the body, whatever
+ * the template has there (bundled or the user's): Obsidian can render a
+ * block or heading right after `---` wrongly. An empty body stays empty.
+ */
+function bodyAfterFrontmatter(body: string): string {
+	const content = body.replace(LEADING_BLANK_LINES, "");
+	return content.trim() === "" ? "" : `\n${content}`;
+}
+
 /**
  * Renders a template. Unknown placeholders stay as written and are returned
  * as `warnings` (names, first-seen order). Throws `TemplateError` when the
@@ -292,7 +305,7 @@ export function renderTemplate(input: RenderInput): RenderResult {
 	const fmOut = injectSystemKeys(r.tree(fm) as Record<string, unknown>, input.systemKeys);
 	const problems = validateProperties(fmOut, input.rules);
 	if (problems.length > 0) throw new TemplateError("template-property", PROPERTY_MESSAGE, problems);
-	const bodyOut = r.text(body);
+	const bodyOut = bodyAfterFrontmatter(r.text(body));
 	const yamlText = input.yaml.stringify(fmOut);
 	const fmText = yamlText.endsWith("\n") ? yamlText : `${yamlText}\n`;
 	return { text: `---\n${fmText}---\n${bodyOut}`, warnings: r.unknown };
