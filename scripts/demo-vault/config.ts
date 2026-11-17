@@ -7,11 +7,11 @@
  * for secrets, absolute paths and personal data. Dev-only.
  */
 
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_SEPARATORS } from "../../src/core/flashcard";
 import { nk } from "../../src/core/text";
+import { plainFile } from "./safefs";
 
 export const CONFIG_DIR = ".obsidian";
 export const THEMES: readonly string[] = ["Catppuccin", "Minimal"];
@@ -36,6 +36,19 @@ const THEME_SETTINGS_PREFIX: Readonly<Record<string, string>> = { Catppuccin: "c
 /** Spaced Repetition's own default for `tagsToReview`. */
 const SR_DEFAULT_REVIEW_TAGS = ["#review"];
 
+const SAFE_ID = /^[A-Za-z0-9_.-]+$/;
+/** The plugin holding the API key; never on the allowlist. */
+const FORBIDDEN_ID = "translate";
+
+/** Throws unless every id is one plain path segment (not `.` or `..`) and not the Translate plugin. */
+export function assertSafeIds(ids: readonly string[]): void {
+	for (const id of ids) {
+		if (!SAFE_ID.test(id) || id === "." || id === ".." || id.toLowerCase() === FORBIDDEN_ID) throw new Error(`Unsafe allowlist id “${id}”`);
+	}
+}
+
+assertSafeIds([...THEMES, ...SNIPPETS, ...PLUGINS]);
+
 /** Every path below `.obsidian/` the build may open, in a fixed order. */
 export function allowlistedPaths(): string[] {
 	return [
@@ -58,13 +71,13 @@ export interface SourceConfig {
 	present: ReadonlySet<string>;
 }
 
-/** Opens exactly the allowlisted paths of the source vault's config folder. */
+/** Opens exactly the allowlisted paths of the source vault's config folder; a symlink on the way throws (safefs.ts). */
 export async function readSourceConfig(vault: string): Promise<SourceConfig> {
 	const texts = new Map<string, string>();
 	const present = new Set<string>();
 	for (const rel of allowlistedPaths()) {
-		const file = path.join(vault, CONFIG_DIR, ...rel.split("/"));
-		if (!existsSync(file)) continue;
+		const file = await plainFile(vault, `${CONFIG_DIR}/${rel}`);
+		if (file === null) continue;
 		present.add(rel);
 		if (isText(rel)) texts.set(rel, await readFile(file, "utf8"));
 	}
@@ -334,26 +347,83 @@ function adaptStyleSettings(data: Record<string, unknown>, ctx: AdaptContext): R
 	);
 }
 
-const SECRET_KEY = /api[-_]?key|token|secret|password|passwd|^auth$|authori[sz]ation|credential|cookie/i;
+/** Words of a key name (camelCase, snake_case, kebab-case) that mark a secret. */
+const SECRET_WORDS = new Set([
+	"key",
+	"apikey",
+	"token",
+	"secret",
+	"password",
+	"passwd",
+	"pwd",
+	"auth",
+	"authorization",
+	"authorisation",
+	"credential",
+	"credentials",
+	"cookie",
+	"private",
+	"access",
+	"pat",
+	"bearer",
+]);
 const ABSOLUTE_PATH = /^(?:\/(?:Users|Volumes|home|private|var|tmp|mnt|opt)\/|[A-Za-z]:[\\/]|\\\\|~\/)|file:\/\//;
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+/** Token shapes, under any key. */
+const TOKEN_SHAPES: ReadonlyArray<[string, RegExp]> = [
+	["an sk- API key", /(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}/],
+	["a GitHub token", /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/],
+	["a Slack token", /xox[bp]-[A-Za-z0-9-]{10,}/],
+	["a JWT", /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/],
+	["a long hex string", /[0-9a-fA-F]{32,}/],
+];
+/** Base64-like run; flagged only with a digit and a letter in it, so plain URL paths and words pass. */
+const LONG_RUN = /[A-Za-z0-9+/=_-]{32,}/g;
+
+/** The words of a key: `apiKey` → api, key; `private_key` → private, key; `hotkey` stays one word. */
+export function keyWords(key: string): string[] {
+	return key
+		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+		.split(/[^A-Za-z0-9]+/)
+		.filter((w) => w !== "")
+		.map((w) => w.toLowerCase());
+}
+
+function isSecretKey(key: string): boolean {
+	return keyWords(key).some((w) => SECRET_WORDS.has(w));
+}
+
+function hasValue(v: unknown): boolean {
+	return v !== null && v !== undefined && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0);
+}
+
+/** Keys whose values are content hashes (Manabi's template hashes): hex there is expected. */
+const HASH_KEY = /hash(?:es)?$/i;
+const HEX_DIGEST = /^[0-9a-f]{32,128}$/;
+
+function stringFindings(value: string, at: string, underHashKey: boolean): string[] {
+	if (ABSOLUTE_PATH.test(value)) return [`${at}: absolute path ${JSON.stringify(value)}`];
+	if (EMAIL.test(value)) return [`${at}: email address`];
+	if (underHashKey && HEX_DIGEST.test(value)) return [];
+	const shape = TOKEN_SHAPES.find(([, re]) => re.test(value));
+	if (shape !== undefined) return [`${at}: looks like ${shape[0]}`];
+	const run = [...value.matchAll(LONG_RUN)].some((m) => /[0-9]/.test(m[0]) && /[A-Za-z]/.test(m[0]));
+	return run ? [`${at}: looks like an encoded secret (32+ characters without spaces)`] : [];
+}
 
 /**
- * Values a shipped settings file must not hold: a non-empty value under a
- * secret-like key, an absolute or `file:` path, an email address. Paths in
- * the result are JSON paths.
+ * Values a shipped settings file must not hold: a value under a secret-like
+ * key, an absolute or `file:` path, an email address, or a string shaped like
+ * a token (a lowercase hex digest under a `…Hash`/`…Hashes` key is a content
+ * hash and passes). Paths in the result are JSON paths.
  */
-export function settingsFindings(value: unknown, at = "$"): string[] {
-	if (typeof value === "string") {
-		if (ABSOLUTE_PATH.test(value)) return [`${at}: absolute path ${JSON.stringify(value)}`];
-		if (EMAIL.test(value)) return [`${at}: email address`];
-		return [];
-	}
-	if (Array.isArray(value)) return value.flatMap((v, i) => settingsFindings(v, `${at}[${i}]`));
+export function settingsFindings(value: unknown, at = "$", underHashKey = false): string[] {
+	if (typeof value === "string") return stringFindings(value, at, underHashKey);
+	if (Array.isArray(value)) return value.flatMap((v, i) => settingsFindings(v, `${at}[${i}]`, underHashKey));
 	if (typeof value !== "object" || value === null) return [];
 	return Object.entries(value).flatMap(([k, v]) => {
 		const here = `${at}.${k}`;
-		const secret = SECRET_KEY.test(k) && v !== null && v !== undefined && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0);
-		return [...(secret ? [`${here}: secret-like key with a value`] : []), ...settingsFindings(v, here)];
+		const secret = isSecretKey(k) && hasValue(v);
+		return [...(secret ? [`${here}: secret-like key with a value`] : []), ...settingsFindings(v, here, HASH_KEY.test(k))];
 	});
 }

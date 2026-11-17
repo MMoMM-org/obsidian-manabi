@@ -46,10 +46,30 @@ describe("vaultProblems", () => {
 		expect(vaultProblems(files, "Templates", [...copies, `${MEDIA}/unused.png`])).toEqual([`${MEDIA}/unused.png: an image no note embeds or links`]);
 	});
 
+	it("compares images by resolved path: a second image of the same name that no link resolves to is a problem", () => {
+		const files = new Map([["Notes/A.md", "---\ntags: []\n---\n\n![[flag.png]]\n"]]);
+		expect(vaultProblems(files, "Templates", ["Notes/flag.png", `${MEDIA}/flag.png`])).toEqual([`${MEDIA}/flag.png: an image no note embeds or links`]);
+	});
+
+	it("scans the settings files below .obsidian for secrets, paths and email addresses", () => {
+		const files = new Map([
+			[".obsidian/plugins/homepage/data.json", '{"apiKey":"abc","dir":"/Users/me"}\n'],
+			[".obsidian/app.json", '{"token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl"}\n'],
+		]);
+		expect(vaultProblems(files, "Templates")).toEqual([
+			".obsidian/plugins/homepage/data.json: $.apiKey: secret-like key with a value",
+			'.obsidian/plugins/homepage/data.json: $.dir: absolute path "/Users/me"',
+			".obsidian/app.json: $.token: secret-like key with a value",
+			".obsidian/app.json: $.token: looks like a JWT",
+		]);
+	});
+
 	it("refuses PDFs, banner and cover images and a link to an image the vault lacks", () => {
 		const files = new Map([["A.md", "---\ntags: []\n---\n\n![[Genki.jpg]] ![[book.jpg]] [[book.pdf]] [[gone.png]]\n"]]);
 		const copies = ["Media/バナー - ばなー (Banners)/Genki.jpg", "Media/Covers/book.jpg", "Media/book.pdf"];
 		expect(vaultProblems(files, "Templates", copies)).toEqual([
+			"A.md: link to missing note “Genki.jpg”",
+			"A.md: link to missing note “book.jpg”",
 			"A.md: link to missing note “book.pdf”",
 			"A.md: link to missing note “gone.png”",
 			"Media/バナー - ばなー (Banners)/Genki.jpg: an image from a banner or cover folder",
@@ -75,12 +95,20 @@ describe("vaultProblems", () => {
 			".obsidian/plugins/obsidian-spaced-repetition/manifest.json",
 			".obsidian/themes/AnuPpuccin/theme.css",
 			".obsidian/plugins/translate/main.js",
+			".obsidian/plugins/../plugins/translate/main.js",
+			".obsidian/plugins/homepage/../translate/data.json",
+			"../outside.png",
+			"/etc/x.png",
 		];
 		expect(vaultProblems(files, "Templates", copies)).toEqual([
 			".obsidian/plugins/translate/data.json: not an allowlisted theme, snippet or plugin file",
 			".obsidian/snippets/MetaBind.css: not an allowlisted theme, snippet or plugin file",
 			".obsidian/themes/AnuPpuccin/theme.css: not an allowlisted theme, snippet or plugin file",
 			".obsidian/plugins/translate/main.js: not an allowlisted theme, snippet or plugin file",
+			".obsidian/plugins/../plugins/translate/main.js: an unsafe path",
+			".obsidian/plugins/homepage/../translate/data.json: an unsafe path",
+			"../outside.png: an unsafe path",
+			"/etc/x.png: an unsafe path",
 		]);
 	});
 

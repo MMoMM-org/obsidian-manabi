@@ -20,6 +20,7 @@ import { convertNote } from "./convert";
 import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
 import { vaultProblems } from "./guards";
 import { ImageIndex, isImageFile } from "./images";
+import { plainFile } from "./safefs";
 import { DEMO_TAG, demoSet, tagsOf, targetKind, type OldNote, type TargetKind } from "./legacy";
 import { Counter } from "./report";
 import { NOTICES_FILE, noticesText } from "./notices";
@@ -226,12 +227,14 @@ export async function assertWritableTarget(target: string, source: string): Prom
 }
 
 /**
- * Checks `target` (`assertWritableTarget`), empties it except the hand-copied
+ * Checks `target` (`assertWritableTarget`) and every copy (a plain file below
+ * `source`, no symlink: safefs.ts), empties the target except the hand-copied
  * plugin files, then writes `files` and copies `copies` from the same path
  * below `source`.
  */
 export async function writeVault(target: string, files: ReadonlyMap<string, string>, source: string, copies: readonly string[] = []): Promise<void> {
 	await assertWritableTarget(target, source);
+	for (const rel of copies) if ((await plainFile(source, rel)) === null) throw new Error(`${rel} is missing in the source vault`);
 	await mkdir(target, { recursive: true });
 	const keep = new Map<string, Buffer>();
 	for (const rel of PLUGIN_FILES) {
@@ -245,8 +248,10 @@ export async function writeVault(target: string, files: ReadonlyMap<string, stri
 		await writeFile(file, content);
 	}
 	for (const rel of copies) {
+		const from = await plainFile(source, rel);
+		if (from === null) throw new Error(`${rel} is missing in the source vault`);
 		const file = path.join(target, ...rel.split("/"));
 		await mkdir(path.dirname(file), { recursive: true });
-		await copyFile(path.join(source, ...rel.split("/")), file);
+		await copyFile(from, file);
 	}
 }

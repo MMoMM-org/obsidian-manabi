@@ -1,13 +1,17 @@
 /** Theme, snippets and third-party plugins of the demo vault (scripts/demo-vault/config.ts). */
 
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	PLUGINS,
+	SNIPPETS,
+	THEMES,
 	adaptAppearance,
 	adaptPluginData,
 	allowlistedPaths,
+	assertSafeIds,
 	configFiles,
 	readSourceConfig,
 	settingsFindings,
@@ -26,6 +30,13 @@ function adapt(id: string, data: Record<string, unknown>, themes = ["Catppuccin"
 	const changes: string[] = [];
 	return { data: adaptPluginData(id, data, { facts: FACTS, themes, note: (c) => changes.push(c) }), changes };
 }
+
+describe("assertSafeIds", () => {
+	it("accepts the allowlist and refuses ids with .., slashes or the Translate plugin", () => {
+		expect(() => assertSafeIds([...THEMES, ...SNIPPETS, ...PLUGINS])).not.toThrow();
+		for (const bad of ["..", ".", "../translate", "a/b", "homepage/..", "translate", "Translate", "", "a b"]) expect(() => assertSafeIds([bad])).toThrow(/Unsafe allowlist id/);
+	});
+});
 
 describe("allowlistedPaths", () => {
 	it("names only the allowlisted files: appearance, two themes, three snippets and six plugins", () => {
@@ -62,6 +73,29 @@ describe("readSourceConfig", () => {
 		const config = await readSourceConfig(vault);
 		expect([...config.present].sort()).toEqual(["plugins/homepage/data.json", "plugins/homepage/main.js"]);
 		expect([...config.texts.keys()]).toEqual(["plugins/homepage/data.json"]);
+	});
+
+	async function vaultWithTranslate(): Promise<string> {
+		const vault = await mkdtemp(path.join(os.tmpdir(), "manabi-config-"));
+		temps.push(vault);
+		await mkdir(path.join(vault, ".obsidian/plugins/translate"), { recursive: true });
+		await writeFile(path.join(vault, ".obsidian/plugins/translate/data.json"), '{"apiKey":"SECRET"}');
+		await writeFile(path.join(vault, ".obsidian/plugins/translate/main.js"), "code");
+		await writeFile(path.join(vault, ".obsidian/plugins/translate/manifest.json"), "{}");
+		return vault;
+	}
+
+	it("refuses an allowlisted plugin folder that is a symlink (e.g. homepage → translate)", async () => {
+		const vault = await vaultWithTranslate();
+		await symlink(path.join(vault, ".obsidian/plugins/translate"), path.join(vault, ".obsidian/plugins/homepage"));
+		await expect(readSourceConfig(vault)).rejects.toThrow(/plugins\/homepage is a symbolic link/);
+	});
+
+	it("refuses an allowlisted file that is a symlink", async () => {
+		const vault = await vaultWithTranslate();
+		await mkdir(path.join(vault, ".obsidian/plugins/homepage"), { recursive: true });
+		await symlink(path.join(vault, ".obsidian/plugins/translate/data.json"), path.join(vault, ".obsidian/plugins/homepage/data.json"));
+		await expect(readSourceConfig(vault)).rejects.toThrow(/homepage\/data.json is a symbolic link/);
 	});
 });
 
@@ -150,6 +184,47 @@ describe("settingsFindings", () => {
 		expect(
 			settingsFindings({ apiKey: "abc", token: "", nested: { list: ["/Users/me/vault", "C:\\Users\\me", "file:///x"] }, contact: "me@example.org", ok: "Manabi" }),
 		).toEqual(["$.apiKey: secret-like key with a value", "$.nested.list[0]: absolute path \"/Users/me/vault\"", "$.nested.list[1]: absolute path \"C:\\\\Users\\\\me\"", "$.nested.list[2]: absolute path \"file:///x\"", "$.contact: email address"]);
+	});
+
+	it("finds secret-like key names: camelCase …Key, private, access, pat", () => {
+		const findings = settingsFindings({ licenseKey: "x", private_key: "y", accessToken: "z", "pat": "p", hotkey: "Mod+K", useCustomHotkeys: true, clozePatterns: ["=="] });
+		expect(findings).toEqual([
+			"$.licenseKey: secret-like key with a value",
+			"$.private_key: secret-like key with a value",
+			"$.accessToken: secret-like key with a value",
+			"$.pat: secret-like key with a value",
+		]);
+	});
+
+	it("finds token-shaped values under any key", () => {
+		const values = {
+			a: "sk-abcdefghijklmnopqrstuv",
+			b: "ghp_abcdefghijklmnopqrstuvwxyz0123",
+			c: "github_pat_11ABCDEFG0123456789_abcdef",
+			d: "xoxb-1234567890-abcdef",
+			e: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJlX2hlcmU",
+			f: "0123456789abcdef0123456789abcdef",
+			g: "QWxhZGRpbjpvcGVuIHNlc2FtZQ9YWJjZGVm",
+			h: "lucide-japanese-yen",
+			i: "https://github.com/mdelobelle/mdelobelle/tree/main",
+			j: "PrevDeckComplete_Sequential",
+		};
+		expect(settingsFindings(values)).toEqual([
+			"$.a: looks like an sk- API key",
+			"$.b: looks like a GitHub token",
+			"$.c: looks like a GitHub token",
+			"$.d: looks like a Slack token",
+			"$.e: looks like a JWT",
+			"$.f: looks like a long hex string",
+			"$.g: looks like an encoded secret (32+ characters without spaces)",
+		]);
+	});
+
+	it("accepts hex digests under hash keys (Manabi's template hashes), and only there", () => {
+		const hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+		expect(settingsFindings({ entries: { vocab: { writtenHash: hex, skippedHashes: [hex] } } })).toEqual([]);
+		expect(settingsFindings({ value: hex })).toEqual(["$.value: looks like a long hex string"]);
+		expect(settingsFindings({ writtenHash: "ghp_abcdefghijklmnopqrstuvwxyz0123" })).toEqual(["$.writtenHash: looks like a GitHub token"]);
 	});
 
 	it("accepts plain settings such as glob patterns and colours", () => {

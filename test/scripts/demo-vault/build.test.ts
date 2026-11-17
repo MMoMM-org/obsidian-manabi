@@ -4,8 +4,9 @@
  * write step, and the guards on the committed `manabi-demo/`.
  */
 
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -88,6 +89,24 @@ describe("readSourceVault", () => {
 			"themes/Minimal/theme.css",
 		]);
 		expect([...config.texts.values()].some((t) => t.includes("SYNTHETIC-NOT-A-KEY"))).toBe(false);
+	});
+});
+
+describe("readSourceVault with symlinks", () => {
+	it("skips a symlinked image, a symlinked folder and a symlinked note", async () => {
+		const vault = await tempDir();
+		const outside = await tempDir();
+		await mkdir(path.join(outside, "Private"), { recursive: true });
+		await writeFile(path.join(outside, "Private/secret.png"), "x");
+		await writeFile(path.join(outside, "secret.md"), "---\ntags: [kinko/demo]\n---\n");
+		await mkdir(path.join(vault, "Media"), { recursive: true });
+		await writeFile(path.join(vault, "Media/flag.png"), "x");
+		await symlink(path.join(outside, "Private/secret.png"), path.join(vault, "Media/linked.png"));
+		await symlink(path.join(outside, "Private"), path.join(vault, "Linked"));
+		await symlink(path.join(outside, "secret.md"), path.join(vault, "secret.md"));
+		const source = await readSourceVault(vault);
+		expect(source.images).toEqual(["Media/flag.png"]);
+		expect(source.notes.size).toBe(0);
 	});
 });
 
@@ -185,6 +204,19 @@ describe("writeVault", () => {
 		expect(tree.get("Media/flag.png")).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]));
 	});
 
+	it("refuses to copy a symlinked or escaping source file and leaves the target alone", async () => {
+		const source = await tempDir();
+		const outside = await tempDir();
+		await writeFile(path.join(outside, "secret.png"), "secret");
+		await mkdir(path.join(source, "Media"), { recursive: true });
+		await symlink(path.join(outside, "secret.png"), path.join(source, "Media/flag.png"));
+		const target = await tempDir();
+		await builtVault(target);
+		await expect(writeVault(target, NEW, source, ["Media/flag.png"])).rejects.toThrow(/symbolic link/);
+		await expect(writeVault(target, NEW, source, ["../secret.png"])).rejects.toThrow(/unsafe path/);
+		expect((await readTree(target)).has("stale.md")).toBe(true);
+	});
+
 	it("writes into an empty or a missing directory", async () => {
 		const source = await tempDir();
 		const empty = await tempDir();
@@ -247,6 +279,19 @@ describe("manabi-demo", () => {
 		const files = await readTree(DEMO_VAULT);
 		for (const p of PLUGIN_FILES) files.delete(p);
 		expect(vaultProblems(files, demoSettings().folders.templates)).toEqual([]);
+	});
+
+	it.runIf(existsSync(DEMO_VAULT))("git tracks every shipped file and ignores only Manabi's hand-copied plugin files", async () => {
+		const shipped = [...(await readTree(DEMO_VAULT)).keys()].filter((p) => !PLUGIN_FILES.has(p)).map((p) => `manabi-demo/${p}`);
+		const ignored = (paths: readonly string[]): string[] => {
+			const run = spawnSync("git", ["check-ignore", "--no-index", "--stdin", "-z"], { cwd: REPO, input: paths.join("\0"), encoding: "utf8" });
+			if (run.status !== 0 && run.status !== 1) throw new Error(run.stderr);
+			return run.stdout.split("\0").filter((p) => p !== "");
+		};
+		expect(shipped.length).toBeGreaterThan(100);
+		expect(ignored(shipped)).toEqual([]);
+		const manabi = [...PLUGIN_FILES].map((p) => `manabi-demo/${p}`);
+		expect(ignored(manabi).sort()).toEqual(manabi.sort());
 	});
 
 	it.runIf(existsSync(DEMO_VAULT))("has a Manabi kind for every note outside the support and home notes", async () => {

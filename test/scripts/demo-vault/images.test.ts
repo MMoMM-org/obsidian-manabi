@@ -24,6 +24,13 @@ describe("isShippableImage", () => {
 		expect(isShippableImage("Books/表紙/x.png")).toBe(false);
 	});
 
+	it("excludes a banner folder written in decomposed Unicode (NFD)", () => {
+		const nfd = "Media/バナー - ばなー (Banners)/x.jpg".normalize("NFD");
+		expect(nfd).not.toBe("Media/バナー - ばなー (Banners)/x.jpg");
+		expect(isShippableImage(nfd)).toBe(false);
+		expect(new ImageIndex([nfd]).resolve("x.jpg", "Notes/a.md", "wiki")).toBeNull();
+	});
+
 	it("looks only at folders, not at the file name", () => {
 		expect(inExcludedFolder("Images/banner-kanji.jpg")).toBe(false);
 		expect(inExcludedFolder("Banner/kanji.jpg")).toBe(true);
@@ -31,6 +38,20 @@ describe("isShippableImage", () => {
 });
 
 describe("ImageIndex", () => {
+	it("finds an image whose path is in decomposed Unicode by its composed name", () => {
+		const nfd = "Media/画像 - がぞう (Images)/ガイド.png".normalize("NFD");
+		expect(new ImageIndex([nfd]).resolve("ガイド.png", "Notes/a.md", "wiki")).toBe(nfd);
+	});
+
+	it("never resolves a target that escapes the vault", () => {
+		const index = new ImageIndex(["Notes/flag.png", "flag.png"]);
+		expect(index.resolve("../../../../flag.png", "Notes/a.md", "markdown")).toBeNull();
+		expect(index.resolve("../../x.png", "Notes/a.md", "markdown")).toBeNull();
+		expect(index.resolve("/../flag.png", "Notes/a.md", "markdown")).toBeNull();
+		expect(index.resolve("../../../../etc/flag.png", "Notes/a.md", "wiki")).toBeNull();
+		expect(index.used()).toEqual([]);
+	});
+
 	it("finds a wiki embed by name, preferring the note's folder, and by vault path", () => {
 		const index = new ImageIndex(PATHS);
 		expect(index.resolve("flag.png", "Notes/a.md", "wiki")).toBe("Notes/flag.png");

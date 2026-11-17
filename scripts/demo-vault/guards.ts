@@ -10,9 +10,10 @@
 import path from "node:path";
 import YAML from "yaml";
 import { nk } from "../../src/core/text";
-import { CONFIG_DIR, LOGO_FOLDER, PLUGINS, SNIPPETS, THEMES } from "./config";
-import { extensionOf, inExcludedFolder, isImageFile } from "./images";
+import { CONFIG_DIR, LOGO_FOLDER, PLUGINS, SNIPPETS, THEMES, settingsFindings } from "./config";
+import { ImageIndex, extensionOf, inExcludedFolder, isImageFile } from "./images";
 import { fenceMask } from "./markdown";
+import { isPlainRelative } from "./safefs";
 import { NOTICES_FILE } from "./notices";
 
 const TEXT_FILE = /(?:\.md|\.json|^\.gitignore)$/;
@@ -47,6 +48,7 @@ function isPluginSettings(rel: string): boolean {
 }
 
 function kindProblem(rel: string): string | null {
+	if (!isPlainRelative(rel)) return `${rel}: an unsafe path`;
 	const name = path.posix.basename(rel);
 	if (extensionOf(name) === "pdf") return `${rel}: a PDF`;
 	if (isImageFile(name)) return inExcludedFolder(rel) ? `${rel}: an image from a banner or cover folder` : null;
@@ -56,14 +58,15 @@ function kindProblem(rel: string): string | null {
 	return TEXT_FILE.test(name) ? null : `${rel}: not a note, a settings file or an image`;
 }
 
-function fileProblems(rel: string, text: string, names: ReadonlySet<string>, templates: string): string[] {
+function fileProblems(rel: string, text: string, notes: ReadonlySet<string>, images: ImageIndex, templates: string): string[] {
 	const kind = kindProblem(rel);
 	if (kind !== null) return [kind];
-	if (isThirdParty(rel) || isImageFile(rel)) return [];
-	const problems = FORBIDDEN_TEXT.filter((t) => text.includes(t)).map((t) => `${rel}: contains “${t}”`);
+	const settings = rel.startsWith(`${CONFIG_DIR}/`) && rel.endsWith(".json") ? settingsProblems(rel, text) : [];
+	if (isThirdParty(rel) || isImageFile(rel)) return settings;
+	const problems = [...settings, ...FORBIDDEN_TEXT.filter((t) => text.includes(t)).map((t) => `${rel}: contains “${t}”`)];
 	// Templates start with Manabi's help comment and show example links; they are not notes.
 	if (!rel.endsWith(".md") || isTemplate(rel, templates)) return problems;
-	return [...problems, ...frontmatterProblems(rel, text), ...linkProblems(rel, text, names)];
+	return [...problems, ...frontmatterProblems(rel, text), ...linkProblems(rel, text, notes, images)];
 }
 
 function isTemplate(rel: string, templates: string): boolean {
@@ -111,44 +114,47 @@ function markdownTargets(text: string): string[] {
 	);
 }
 
-function linkProblems(rel: string, text: string, names: ReadonlySet<string>): string[] {
+function linkProblems(rel: string, text: string, notes: ReadonlySet<string>, images: ImageIndex): string[] {
 	const resolves = (target: string): boolean => {
-		const key = isImageFile(target) ? target : target.replace(/\.md$/i, "");
-		return names.has(nk(key)) || names.has(nk(path.posix.basename(key)));
+		if (isImageFile(target)) return images.resolve(target, rel, "wiki") !== null;
+		const key = target.replace(/\.md$/i, "");
+		return notes.has(nk(path.posix.basename(key)));
 	};
 	return linkTargets(text)
 		.filter((target) => target !== "" && !resolves(target))
 		.map((target) => `${rel}: link to missing note “${target}”`);
 }
 
-/** Images no note embeds or links: by name or vault path (wiki) or vault path (Markdown). */
-function unreferencedImages(paths: readonly string[], files: ReadonlyMap<string, string>, templates: string): string[] {
-	const refs = new Set<string>();
-	for (const [rel, text] of files) {
-		if (!rel.endsWith(".md") || isTemplate(rel, templates)) continue;
-		for (const t of [...linkTargets(text), ...markdownTargets(text)]) refs.add(nk(t.replace(/^\/+/, "")));
+/** Settings files below the config folder: no secrets, absolute paths or email addresses (config.ts). */
+function settingsProblems(rel: string, text: string): string[] {
+	try {
+		return settingsFindings(JSON.parse(text)).map((f) => `${rel}: ${f}`);
+	} catch (e) {
+		return [`${rel}: JSON does not parse (${e instanceof Error ? e.message : String(e)})`];
 	}
-	return paths
-		.filter((p) => isImageFile(p) && !refs.has(nk(p)) && !refs.has(nk(path.posix.basename(p))))
-		.map((p) => `${p}: an image no note embeds or links`);
 }
 
 /**
  * Every problem of the vault (vault-relative path → content, plus `copies`,
  * paths copied from the source unread); empty when it is clean. `templates`
- * is Manabi's template folder.
+ * is Manabi's template folder. Image links resolve as Obsidian resolves them
+ * (images.ts); an image no note resolves to is a problem.
  */
 export function vaultProblems(files: ReadonlyMap<string, string>, templates: string, copies: readonly string[] = []): string[] {
 	const paths = [...files.keys(), ...copies];
-	const notes = paths.filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md")));
-	const images = paths.filter(isImageFile).flatMap((p) => [nk(p), nk(path.posix.basename(p))]);
-	const names = new Set([...notes, ...images]);
-	return [
-		...[...files.entries()].flatMap(([rel, text]) => fileProblems(rel, text, names, templates)),
+	const notes = new Set(paths.filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md"))));
+	const imagePaths = paths.filter((p) => isImageFile(p) && isPlainRelative(p));
+	const images = new ImageIndex(imagePaths);
+	const problems = [
+		...[...files.entries()].flatMap(([rel, text]) => fileProblems(rel, text, notes, images, templates)),
 		...copies.flatMap((rel) => {
 			const kind = kindProblem(rel);
 			return kind === null ? [] : [kind];
 		}),
-		...unreferencedImages(paths, files, templates),
 	];
+	for (const [rel, text] of files) {
+		if (rel.endsWith(".md") && !isTemplate(rel, templates)) for (const t of markdownTargets(text)) if (isImageFile(t)) images.resolve(t, rel, "markdown");
+	}
+	const used = new Set(images.used());
+	return [...problems, ...imagePaths.filter((p) => !used.has(p) && !inExcludedFolder(p)).map((p) => `${p}: an image no note embeds or links`)];
 }

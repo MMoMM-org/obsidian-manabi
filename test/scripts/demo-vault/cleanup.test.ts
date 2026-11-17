@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { cleanBody, type CleanContext } from "../../../scripts/demo-vault/cleanup";
+import { ImageIndex } from "../../../scripts/demo-vault/images";
 import { Counter } from "../../../scripts/demo-vault/report";
 
 function context(over: Partial<CleanContext> = {}): CleanContext {
@@ -104,6 +105,15 @@ describe("cleanBody", () => {
 		const out = cleanBody("See [[RomajiEquivalents.jpg]] and [the chart](img/a.png).\n", ctx);
 		expect(out).toBe("See [[RomajiEquivalents.jpg]] and [the chart](<Notes/img/a.png>).\n");
 		expect(ctx.counts.get("image-copied")).toBe(2);
+	});
+
+	it("removes image embeds and links whose target escapes the vault, also percent-encoded", () => {
+		const index = new ImageIndex(["Notes/x.png", "Elsewhere/y.png"]);
+		const ctx = context({ image: (target, style) => index.resolve(target, "Notes/a.md", style) });
+		const out = cleanBody("![a](../../../../x.png) ![b](%2e%2e/%2e%2e/x.png) ![c](/../Notes/x.png) ![[../../x.png]] [d](../../y.png)\nkept ![ok](x.png)\n", ctx);
+		expect(out).toBe("kept ![ok](<Notes/x.png>)\n");
+		expect(ctx.counts.get("image")).toBe(5);
+		expect(index.used()).toEqual(["Notes/x.png"]);
 	});
 
 	it("leaves a file: link to an image as its text", () => {

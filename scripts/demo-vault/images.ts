@@ -7,7 +7,7 @@
  */
 
 import path from "node:path";
-import { nk } from "../../src/core/text";
+import { nfc, nk } from "../../src/core/text";
 
 export const IMAGE_EXTENSIONS: readonly string[] = ["jpg", "jpeg", "png", "gif", "webp", "svg"];
 /** Folder names that hold book covers and banners; nothing below them is copied. */
@@ -22,9 +22,12 @@ export function isImageFile(file: string): boolean {
 	return IMAGE_EXTENSIONS.includes(extensionOf(file));
 }
 
-/** True for a path below a banner or cover folder. */
+/** True for a path below a banner or cover folder, by folder name (NFC, so a decomposed バナー counts too). */
 export function inExcludedFolder(rel: string): boolean {
-	return rel.split("/").slice(0, -1).some((segment) => EXCLUDED_FOLDER.test(segment));
+	return nfc(rel)
+		.split("/")
+		.slice(0, -1)
+		.some((segment) => EXCLUDED_FOLDER.test(segment));
 }
 
 /** An image the demo vault may hold: an image extension, outside banner and cover folders. */
@@ -63,14 +66,21 @@ export class ImageIndex {
 	}
 
 	private find(target: string, from: string, style: "wiki" | "markdown"): string | null {
-		const has = (p: string): string | null => this.paths.find((x) => nk(x) === nk(p)) ?? null;
-		const vaultPath = target.replace(/^\/+/, "");
-		if (style === "markdown") return has(path.posix.normalize(path.posix.join(path.posix.dirname(from), target))) ?? has(vaultPath);
+		const has = (p: string | null): string | null => (p === null ? null : (this.paths.find((x) => nk(x) === nk(p)) ?? null));
+		const rooted = target.startsWith("/");
+		const vaultPath = insideVault(target.replace(/^\/+/, ""));
+		if (style === "markdown") return (rooted ? null : has(insideVault(path.posix.join(path.posix.dirname(from), target)))) ?? has(vaultPath);
 		if (target.includes("/")) return has(vaultPath);
 		const named = this.paths.filter((p) => nk(path.posix.basename(p)) === nk(target));
 		const dir = path.posix.dirname(from);
 		return named.find((p) => path.posix.dirname(p) === dir) ?? named[0] ?? null;
 	}
+}
+
+/** The normalized vault path, null when it leaves the vault. */
+function insideVault(p: string): string | null {
+	const n = path.posix.normalize(p);
+	return n === ".." || n.startsWith("../") || n.startsWith("/") || n === "." ? null : n;
 }
 
 /** A Markdown link destination for a vault path; angle brackets keep spaces and parentheses intact. */
