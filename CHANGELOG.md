@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/MMoMM-org/obsidian-manabi/compare/1.1.0...1.1.1) (2026-11-17)
+
+### Bug Fixes
+
+* **romaji:** kana assist accepts the macOS inputs wyi, wye, hw* and dzu ([259fee0](https://github.com/MMoMM-org/obsidian-manabi/commit/259fee0000bfe512c0c9bf1d9a4b84588bbf439e))
+
 ## [1.1.0](https://github.com/MMoMM-org/obsidian-manabi/compare/1.0.0...1.1.0) (2026-11-17)
 
 ### Features
