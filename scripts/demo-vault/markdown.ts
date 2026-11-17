@@ -27,17 +27,22 @@ export interface Callout {
 	body: string[];
 }
 
+/** Index of the line that closes the fence opened at `start`; the last line when it is not closed. */
+export function fenceEnd(lines: readonly string[], start: number): number {
+	for (let i = start + 1; i < lines.length; i++) if (FENCE_CLOSE.test(lines[i] ?? "")) return i;
+	return lines.length - 1;
+}
+
 /** True for every line that belongs to a fenced code block, fences included. */
 export function fenceMask(lines: readonly string[]): boolean[] {
-	let open = false;
-	return lines.map((line) => {
-		if (open) {
-			open = !FENCE_CLOSE.test(line);
-			return true;
-		}
-		open = FENCE_OPEN.test(line);
-		return open;
-	});
+	const mask = lines.map(() => false);
+	for (let i = 0; i < lines.length; i++) {
+		if (!FENCE_OPEN.test(lines[i] ?? "")) continue;
+		const end = fenceEnd(lines, i);
+		for (let j = i; j <= end; j++) mask[j] = true;
+		i = end;
+	}
+	return mask;
 }
 
 /** Splits at `## ` headings outside fences; level 1 and 3+ stay content. */

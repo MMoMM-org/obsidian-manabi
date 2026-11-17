@@ -6,7 +6,7 @@
  * Fenced code that is not Dataview is never touched. Dev-only.
  */
 
-import { callouts, fenceMask, type Callout } from "./markdown";
+import { callouts, fenceEnd, fenceMask, type Callout } from "./markdown";
 import type { Change, Counter } from "./report";
 
 export interface CleanContext {
@@ -19,8 +19,8 @@ export interface CleanContext {
 	counts: Counter;
 }
 
-const DATAVIEW_OPEN = /^((?:>\s?)*)\s*```+\s*dataview(?:js)?\s*$/i;
-const FENCE_CLOSE = /^(?:>\s?)*\s*```+\s*$/;
+const DATAVIEW_OPEN = /^(?:>\s?)*\s*(?:```+|~~~+)\s*dataview(?:js)?\s*$/i;
+const INLINE_CODE = /(`+)[^`]*?\1/g;
 const META_BIND = /`(?:BUTTON|INPUT|VIEW)\[[^\]`]*\]`/g;
 const INLINE_DATAVIEW = /`=\s*([^`]*)`/g;
 const THIS_KEY = /^this\.([\w-]+)$/;
@@ -87,9 +87,9 @@ function removeDataviewBlocks(lines: readonly string[], counts: Counter): string
 			continue;
 		}
 		counts.add("dataview-block");
-		out.push(gone(lines[i] ?? ""));
-		while (i + 1 < lines.length && !FENCE_CLOSE.test(lines[i + 1] ?? "")) out.push(gone(lines[++i] ?? ""));
-		if (i + 1 < lines.length) out.push(gone(lines[++i] ?? ""));
+		const end = fenceEnd(lines, i);
+		for (; i <= end; i++) out.push(gone(lines[i] ?? ""));
+		i = end;
 	}
 	return out;
 }
@@ -193,10 +193,32 @@ function rewriteLinks(line: string, ctx: CleanContext): string | null {
 		removed = true;
 		return MARK;
 	};
-	const changed = line
-		.replace(WIKILINK, (whole, bang: string, inner: string) => wikilink(whole, bang === "!", parseWikilink(inner), ctx, remove))
-		.replace(MD_LINK, (whole, bang: string, text: string, url: string) => markdownLink(whole, bang === "!", text, url, ctx, remove));
+	const changed = outsideInlineCode(line, (part) =>
+		part
+			.replace(WIKILINK, (whole, bang: string, inner: string) => wikilink(whole, bang === "!", parseWikilink(inner), ctx, remove))
+			.replace(MD_LINK, (whole, bang: string, text: string, url: string) => markdownLink(whole, bang === "!", text, url, ctx, remove)),
+	);
 	return removed ? afterRemoval(line, changed) : changed;
+}
+
+/** Applies `fn` to the parts of `line` outside inline code spans. */
+function outsideInlineCode(line: string, fn: (part: string) => string): string {
+	let out = "";
+	let last = 0;
+	for (const m of line.matchAll(INLINE_CODE)) {
+		out += fn(line.slice(last, m.index)) + m[0];
+		last = m.index + m[0].length;
+	}
+	return out + fn(line.slice(last));
+}
+
+/** `decodeURI`, or the raw text when it holds a malformed escape. */
+function decodePath(text: string): string {
+	try {
+		return decodeURI(text);
+	} catch {
+		return text;
+	}
 }
 
 function wikilink(whole: string, embed: boolean, link: Wikilink, ctx: CleanContext, remove: (c: Change) => string): string {
@@ -215,7 +237,7 @@ function markdownLink(whole: string, embed: boolean, text: string, url: string, 
 		return text;
 	}
 	if (URL_SCHEME.test(target)) return whole;
-	const file = decodeURI(target.split("#")[0] ?? "");
+	const file = decodePath(target.split("#")[0] ?? "");
 	const type = targetType(file);
 	if (type !== "note") return remove(REMOVAL[type]);
 	const name = file.replace(/\.md$/i, "").split("/").pop() ?? "";

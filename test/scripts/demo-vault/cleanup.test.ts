@@ -102,6 +102,24 @@ describe("cleanBody", () => {
 		expect(ctx.counts.get("tag-removed")).toBe(2);
 	});
 
+	it("keeps going on a link with a malformed percent escape", () => {
+		const ctx = context();
+		expect(cleanBody("[x](100%bad.md) [[Gone]]\n", ctx)).toBe("x Gone\n");
+		expect(ctx.counts.get("link-to-text")).toBe(2);
+	});
+
+	it("removes dataview blocks fenced with tildes, also inside callouts", () => {
+		const ctx = context();
+		expect(cleanBody("a\n~~~dataview\nLIST\n~~~\n> [!note] T\n> ~~~dataviewjs\n> x\n> ~~~\nb\n", ctx)).toBe("a\nb\n");
+		expect(ctx.counts.get("dataview-block")).toBe(2);
+	});
+
+	it("leaves links inside inline code alone", () => {
+		const ctx = context();
+		expect(cleanBody("`[[Unknown]]` and ``[x](y.md)`` but [[Gone]]\n", ctx)).toBe("`[[Unknown]]` and ``[x](y.md)`` but Gone\n");
+		expect(ctx.counts.get("link-to-text")).toBe(1);
+	});
+
 	it("folds runs of blank lines outside fences into one", () => {
 		expect(cleanBody("a\n\n\n\nb\n```\n\n\n```\n", context())).toBe("a\n\nb\n```\n\n\n```\n");
 	});
