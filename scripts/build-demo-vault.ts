@@ -25,9 +25,8 @@ function option(argv: readonly string[], name: string, fallback: string): string
 async function main(argv: readonly string[]): Promise<void> {
 	const source = option(argv, "--vault", DEFAULT_SOURCE);
 	const target = option(argv, "--out", DEFAULT_TARGET);
-	if (path.resolve(target).startsWith(path.resolve(source))) throw new Error("The target must not be inside the source vault");
 	const result = buildDemoVault(await readSourceVault(source));
-	await writeVault(target, result.files);
+	await writeVault(target, result.files, source);
 	console.log(`[demo:build] ${target}: ${result.files.size} files`);
 	console.log(`notes per kind: ${Object.entries(result.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
 	for (const line of result.counts.lines()) console.log(`  ${line}`);

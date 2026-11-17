@@ -20,7 +20,10 @@ Notes from the private vault reach `manabi-demo/` only through this script. It r
 source vault outside dot folders (it never enters `.obsidian/`, which holds a plugin API key, and never reads
 PDFs, images or other files), converts the notes tagged `kinko/demo` and writes the vault. The target is
 emptied first; only `.obsidian/plugins/manabi/{main.js,manifest.json,styles.css}` (copied in by hand) are
-kept. The output is deterministic (sorted paths, no timestamps besides the notes' own `created`), so a
+kept. Before that, `writeVault` refuses the filesystem root, the home folder, the repository root, the source
+vault, a folder inside it or one of its ancestors, and any non-empty directory that is not a demo vault built
+by this script (it needs `.obsidian/plugins/manabi/data.json` and a `README.md` starting with
+`# Manabi demo vault`). An empty or missing directory is fine; there is no force flag. The output is deterministic (sorted paths, no timestamps besides the notes' own `created`), so a
 rebuild without source changes gives a clean diff. The build refuses to write a vault that fails the guards
 (`demo-vault/guards.ts`): a non-text file, `banner:`, `kinko/demo`, a `nihongo/`, `gakushuu/` or `goishuu/`
 tag, unparsable frontmatter, or a link to a note that is not in the vault.

@@ -6,15 +6,17 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { nfc, nk } from "../../src/core/text";
 import { convertNote } from "./convert";
 import { vaultProblems } from "./guards";
 import { DEMO_TAG, demoSet, tagsOf, targetKind, type OldNote, type TargetKind } from "./legacy";
 import { Counter } from "./report";
-import { PLUGIN_FILES, defaultTemplates, demoSettings, scaffoldFiles, yamlPort } from "./vault";
+import { PLUGIN_DIR, PLUGIN_FILES, README_TITLE, defaultTemplates, demoSettings, scaffoldFiles, yamlPort } from "./vault";
 
 export interface BuildResult {
 	/** Vault-relative path → text, sorted by path. */
@@ -26,6 +28,8 @@ export interface BuildResult {
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/;
 const SKIPPED_DIR = /^\./;
+/** The directory holding package.json. */
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 /** Path, title, frontmatter and body of a source note; `null` without frontmatter. */
 export function parseNote(notePath: string, raw: string): OldNote | null {
@@ -79,8 +83,62 @@ export async function readSourceVault(root: string): Promise<Map<string, string>
 	return out;
 }
 
-/** Empties `target` except the hand-copied plugin files, then writes `files`. */
-export async function writeVault(target: string, files: ReadonlyMap<string, string>): Promise<void> {
+/** `p` absolute with symlinks resolved; a missing tail is appended to its nearest existing ancestor. */
+async function canonical(p: string): Promise<string> {
+	const abs = path.resolve(p);
+	try {
+		return await realpath(abs);
+	} catch {
+		const parent = path.dirname(abs);
+		return parent === abs ? abs : path.join(await canonical(parent), path.basename(abs));
+	}
+}
+
+/** True when `inner` is `outer` or below it. */
+function isWithin(outer: string, inner: string): boolean {
+	const rel = path.relative(outer, inner);
+	return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+async function readText(file: string): Promise<string | null> {
+	try {
+		return await readFile(file, "utf8");
+	} catch {
+		return null;
+	}
+}
+
+/** A previous build's output: Manabi's data.json and the vault README this build writes. */
+async function isDemoVault(dir: string): Promise<boolean> {
+	if (!existsSync(path.join(dir, ...PLUGIN_DIR.split("/"), "data.json"))) return false;
+	const readme = await readText(path.join(dir, "README.md"));
+	return readme?.split("\n", 1)[0] === README_TITLE;
+}
+
+/**
+ * Throws unless `writeVault` may empty `target`: never the filesystem root,
+ * the home folder, the repository root, the source vault, a folder inside it
+ * or one of its ancestors; an existing non-empty directory only when it is a
+ * demo vault built by this script. Reads only.
+ */
+export async function assertWritableTarget(target: string, source: string): Promise<void> {
+	const dir = await canonical(target);
+	const src = await canonical(source);
+	const refuse = (why: string): never => {
+		throw new Error(`Refusing to write the demo vault to ${dir}: ${why}`);
+	};
+	if (path.parse(dir).root === dir) refuse("it is the filesystem root");
+	if (dir === (await canonical(os.homedir()))) refuse("it is the home folder");
+	if (dir === (await canonical(REPO_ROOT))) refuse("it is the repository root");
+	if (isWithin(src, dir)) refuse(`it is the source vault ${src} or inside it`);
+	if (isWithin(dir, src)) refuse(`it contains the source vault ${src}`);
+	const entries = existsSync(dir) ? await readdir(dir) : [];
+	if (entries.length > 0 && !(await isDemoVault(dir))) refuse(`it is not empty and not a demo vault (no ${PLUGIN_DIR}/data.json and README.md "${README_TITLE}")`);
+}
+
+/** Checks `target` (`assertWritableTarget`), empties it except the hand-copied plugin files, then writes `files`. */
+export async function writeVault(target: string, files: ReadonlyMap<string, string>, source: string): Promise<void> {
+	await assertWritableTarget(target, source);
 	await mkdir(target, { recursive: true });
 	const keep = new Map<string, Buffer>();
 	for (const rel of PLUGIN_FILES) {

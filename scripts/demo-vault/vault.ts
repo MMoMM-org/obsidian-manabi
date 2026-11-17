@@ -68,7 +68,10 @@ const GITIGNORE = `# Plugin files copied in from \`npm run build\` (see README.m
 .trash/
 `;
 
-const README = `# Manabi demo vault
+/** First line of the vault README; with data.json it marks a directory as a demo vault this build may replace. */
+export const README_TITLE = "# Manabi demo vault";
+
+const README = `${README_TITLE}
 
 A sample vault for the [Manabi](https://github.com/MMoMM-org/obsidian-manabi) Obsidian plugin: vocabulary,
 grammar, collections, two textbooks (Genki, Marugoto) with chapters and a few personal notes, all in
