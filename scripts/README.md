@@ -104,9 +104,8 @@ become text. Edit them there, not in `manabi-demo/`. Demo notes may link these n
 semi-voiced, yōon, small and extended kana) is fixed, and the inputs per kana come from running Manabi's
 `kanaAssist` (`src/core/romaji.ts`) over generated candidates, so the table always matches Manabi. Tests
 check that every listed input turns into its kana. `romajiGaps()` compares Manabi with the macOS romaji
-input table as commonly documented; Manabi gives other results for `wyi` (ゐ), `wye` (ゑ),
-`hwa`/`hwi`/`hwe`/`hwo` (ふぁ…ふぉ) and `dzu` (づ), and has no input for ゐ and ゑ. `la`, `dhi`, `thi`,
-`twu`, `qa`, `kwa`, `swa`, `tsa` and the other x/l small kana work.
+input table as commonly documented and must stay empty (a test checks it). Kana assist added the
+macOS inputs `wyi` (ゐ), `wye` (ゑ), `hwa`/`hwi`/`hwe`/`hwo` (ふぁ…ふぉ) and `dzu` (づ) on 2026-11-17.
 
 Modules (`demo-vault/`): `build.ts` (read, build, write), `legacy.ts` (old schema → kind, tags, form
 values), `convert.ts` (Manabi rendering and section placement), `cleanup.ts` (body clean-up), `images.ts`

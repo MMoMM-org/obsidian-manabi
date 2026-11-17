@@ -117,7 +117,7 @@ Manabi's own conversion, so it always matches what Manabi does. Upper-case lette
 | Base | と | `to` |
 | Voiced | だ | `da` |
 | Voiced | ぢ | `di` |
-| Voiced | づ | `du` |
+| Voiced | づ | `du`, `dzu` |
 | Voiced | で | `de` |
 | Voiced | ど | `do` |
 | Yōon | ちゃ | `cha`, `cya`, `tya` |
@@ -194,11 +194,11 @@ Manabi's own conversion, so it always matches what Manabi does. Upper-case lette
 | Yōon | ぴゃ | `pya` |
 | Yōon | ぴゅ | `pyu` |
 | Yōon | ぴょ | `pyo` |
-| Extended | ふぁ | `fa`, `fwa` |
-| Extended | ふぃ | `fi`, `fwi`, `fyi` |
+| Extended | ふぁ | `fa`, `fwa`, `hwa` |
+| Extended | ふぃ | `fi`, `fwi`, `fyi`, `hwi` |
 | Extended | ふぅ | `fwu` |
-| Extended | ふぇ | `fe`, `fwe`, `fye` |
-| Extended | ふぉ | `fo`, `fwo` |
+| Extended | ふぇ | `fe`, `fwe`, `fye`, `hwe` |
+| Extended | ふぉ | `fo`, `fwo`, `hwo` |
 | Extended | ふゃ | `fya` |
 | Extended | ふゅ | `fyu` |
 | Extended | ふょ | `fyo` |
@@ -247,8 +247,8 @@ Manabi's own conversion, so it always matches what Manabi does. Upper-case lette
 | Base | わ | `wa` |
 | Base | を | `wo` |
 | Small | ゎ | `lwa`, `xwa` |
-| Extended | ゐ | — |
-| Extended | ゑ | — |
+| Extended | ゐ | `wyi` |
+| Extended | ゑ | `wye` |
 
 ## ん row
 
