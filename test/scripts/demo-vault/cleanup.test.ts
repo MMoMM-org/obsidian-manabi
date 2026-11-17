@@ -62,9 +62,9 @@ describe("cleanBody", () => {
 
 	it("removes PDF links and image embeds, and a label line they leave behind", () => {
 		const ctx = context();
-		const out = cleanBody("Grammar: [[book.pdf]]\n[[book.pdf]] from the site\n![[cover.jpg]]\n![alt](img/a.png)\nkept\n", ctx);
-		expect(out).toBe("from the site\nkept\n");
-		expect(ctx.counts.get("pdf-link")).toBe(2);
+		const out = cleanBody("Grammar: [[book.pdf]]\n[[book.pdf]] from the site\n- the workbook [[book.pdf]].\n![[cover.jpg]]\n![alt](img/a.png)\nkept\n", ctx);
+		expect(out).toBe("from the site\n- the workbook.\nkept\n");
+		expect(ctx.counts.get("pdf-link")).toBe(3);
 		expect(ctx.counts.get("image")).toBe(2);
 	});
 
@@ -77,9 +77,9 @@ describe("cleanBody", () => {
 
 	it("converts old inline tags and drops the ones without a new tag", () => {
 		const ctx = context();
-		expect(cleanBody("x #old/set\n#old/gone \ny\n", ctx)).toBe("x #manabi/collection/set\ny\n");
+		expect(cleanBody("x #old/set\n#old/gone \na #old/gone b\n", ctx)).toBe("x #manabi/collection/set\na b\n");
 		expect(ctx.counts.get("tag-converted")).toBe(1);
-		expect(ctx.counts.get("tag-removed")).toBe(1);
+		expect(ctx.counts.get("tag-removed")).toBe(2);
 	});
 
 	it("folds runs of blank lines outside fences into one", () => {

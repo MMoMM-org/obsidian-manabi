@@ -30,6 +30,11 @@ const INLINE_TAG = /(^|[\s(])#([^\s#,;:)\]`'"]*[A-Za-z][^\s#,;:)\]`'"]*)/g;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const LABEL_ONLY = /^[^:]{1,80}:$/;
 const LEADING_SPACE = /^\s*/;
+/** Stands for removed text until the line is tidied. */
+const MARK = "\u0000";
+const MARK_BEFORE_STOP = /[ \t]*\u0000+[ \t]*(?=[.,;:!?)\]]|$)/g;
+const MARK_AT_START = /^[ \t]*\u0000+[ \t]*/;
+const MARK_INSIDE = /[ \t]*\u0000+[ \t]*/g;
 const IMAGE_EXT = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "heic", "tif", "tiff"]);
 
 /** Callouts the old templates added to every note: type and title (or start of the body). */
@@ -74,10 +79,14 @@ function removeDataviewBlocks(lines: readonly string[], counts: Counter): string
 	return out;
 }
 
-/** The line after removals: original indentation kept, ends trimmed; null when only a blank or a label is left. */
+/**
+ * The line after removals (marked with MARK): no space left before
+ * punctuation or at the ends, one space inside; original indentation kept;
+ * null when only a blank or a label is left.
+ */
 function afterRemoval(original: string, changed: string): string | null {
 	const indent = LEADING_SPACE.exec(original)?.[0] ?? "";
-	const rest = changed.trim();
+	const rest = changed.replace(MARK_BEFORE_STOP, "").replace(MARK_AT_START, "").replace(MARK_INSIDE, " ").trim();
 	if (rest === "" || LABEL_ONLY.test(rest)) return null;
 	return indent + rest;
 }
@@ -155,7 +164,7 @@ function rewriteLinks(line: string, ctx: CleanContext): string | null {
 	const remove = (change: Change): string => {
 		ctx.counts.add(change);
 		removed = true;
-		return "";
+		return MARK;
 	};
 	const changed = line
 		.replace(WIKILINK, (whole, bang: string, inner: string) => wikilink(whole, bang === "!", parseWikilink(inner), ctx, remove))
@@ -196,7 +205,7 @@ function rewriteTags(line: string, ctx: CleanContext): string | null {
 		if (next === tag) return whole;
 		ctx.counts.add(next === null ? "tag-removed" : "tag-converted", 1, tag);
 		if (next === null) removed = true;
-		return next === null ? before : `${before}#${next}`;
+		return next === null ? `${before}${MARK}` : `${before}#${next}`;
 	});
 	return removed ? afterRemoval(line, changed) : changed;
 }

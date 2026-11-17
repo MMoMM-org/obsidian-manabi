@@ -36,10 +36,15 @@ export interface ConvertedNote {
 	text: string;
 }
 
-/** Old heading key → template heading key ("" is the text before the first heading); others go next to `anchor`. */
+/**
+ * Old heading key → template heading key ("" is the text before the first
+ * heading); other sections go next to `anchor`. Empty sections of the old
+ * template (`dropEmpty`) go; other empty sections keep their heading.
+ */
 export interface SlotPlan {
 	slots: Readonly<Record<string, string>>;
 	unmapped: { anchor: string; where: "before" | "after" };
+	dropEmpty?: readonly string[];
 }
 
 /** Where the old templates' sections go in Manabi's templates. */
@@ -47,6 +52,7 @@ const PLANS: Readonly<Record<Exclude<TargetKind, "plain">, SlotPlan>> = {
 	vocab: {
 		slots: { "": "", "example sentences": "example sentences", notes: "notes", flashcards: "flashcard" },
 		unmapped: { anchor: "example sentences", where: "before" },
+		dropEmpty: ["related words", "expressions, set phrases, and others", "related forms"],
 	},
 	grammar: {
 		slots: { "": "", "general usage": "usage", "use cases and examples": "examples", references: "notes" },
@@ -137,7 +143,7 @@ function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], en
 		...kindSystemKeys(kind, placeholders, settings.tagRoot),
 		...contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] }),
 		{ key: PROP.tags, value: [...mapped.tags, ...cardTag] },
-		{ key: PROP.aliases, value: mapped.aliases },
+		...(mapped.aliases.length > 0 ? [{ key: PROP.aliases, value: mapped.aliases }] : []),
 	];
 	const template = env.templates[kind.id];
 	return renderTemplate({ template, values: placeholders, placeholders: placeholdersFor(kind.id), systemKeys, rules: PROPERTY_RULES, yaml: env.yaml }).text;
@@ -170,11 +176,11 @@ export function placeSections(frame: readonly Section[], old: readonly Section[]
 		const content = trimLines(section.lines);
 		const key = headingKey(section.heading);
 		const slot = plan.slots[key];
-		if (content.length === 0) {
+		if (content.length === 0 && (slot !== undefined || plan.dropEmpty?.includes(key) === true)) {
 			if (slot === undefined) counts.add("empty-section", 1, key);
 			continue;
 		}
-		if (slot === undefined) extra.push({ heading: section.heading, lines: content });
+		if (slot === undefined) extra.push({ heading: section.heading, lines: content.length === 0 ? [] : ["", ...content] });
 		else appendTo(slotSection(out, slot), content);
 	}
 	const anchor = out.indexOf(slotSection(out, plan.unmapped.anchor));

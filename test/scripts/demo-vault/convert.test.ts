@@ -120,16 +120,17 @@ describe("convertNote", () => {
 
 describe("placeSections", () => {
 	const frame = splitSections("lead\n\n## Usage\n\n## Notes\n\n> [!tip] t\n");
-	const plan = { slots: { "": "", usage: "usage" }, unmapped: { anchor: "notes", where: "before" as const } };
+	const plan = { slots: { "": "", usage: "usage" }, unmapped: { anchor: "notes", where: "before" as const }, dropEmpty: ["empty"] };
 
-	it("appends mapped content to the frame section and inserts the others before the anchor", () => {
-		const old = splitSections("intro\n## Usage\nuse it\n## Rules\nr1\n## Empty\n\n");
+	it("appends mapped content to the frame section, inserts the others before the anchor and drops the old template's empty sections", () => {
+		const old = splitSections("intro\n## Usage\nuse it\n## Rules\nr1\n## Empty\n\n## Part 2\n");
 		const counts = new Counter();
 		const placed = placeSections(frame, old, plan, counts);
 		expect(placed.map((s) => [s.heading, s.lines])).toEqual([
 			[null, ["lead", "", "intro"]],
 			["## Usage", ["", "use it"]],
-			["## Rules", ["r1"]],
+			["## Rules", ["", "r1"]],
+			["## Part 2", []],
 			["## Notes", ["", "> [!tip] t", ""]],
 		]);
 		expect(counts.get("empty-section")).toBe(1);

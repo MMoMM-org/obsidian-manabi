@@ -1,0 +1,23 @@
+---
+tags:
+  - manabi/note/plan
+  - manabi/book/scsa1
+  - manabi/chapter/scsa1c01
+aliases:
+  - Plan
+created: 2025-01-08
+description: How I study
+---
+
+> [!abstract] How I study
+
+Ten words a day.
+
+## Part 1
+
+## Daily
+
+- Read [[ScSA1C01 - Start]] again (chart).
+- Notes from [Example](https://example.org/notes.pdf).
+
+## Notes
