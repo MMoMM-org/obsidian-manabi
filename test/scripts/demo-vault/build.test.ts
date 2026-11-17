@@ -11,7 +11,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { classify } from "../../../src/kinds/registry";
-import { assertWritableTarget, buildDemoVault, readSourceVault, writeVault } from "../../../scripts/demo-vault/build";
+import { assertWritableTarget, buildDemoVault, readSourceVault, writeVault, type SourceVault } from "../../../scripts/demo-vault/build";
 import { vaultProblems } from "../../../scripts/demo-vault/guards";
 import { README_TITLE, demoSettings } from "../../../scripts/demo-vault/vault";
 
@@ -24,15 +24,35 @@ const temps: string[] = [];
 /** Every file below `root` (dot folders included) by vault-relative path. */
 async function readTree(root: string, rel = ""): Promise<Map<string, string>> {
 	const out = new Map<string, string>();
+	for (const [k, v] of await readBytes(root, rel)) out.set(k, v.toString("utf8"));
+	return out;
+}
+
+async function readBytes(root: string, rel = ""): Promise<Map<string, Buffer>> {
+	const out = new Map<string, Buffer>();
 	for (const entry of await readdir(path.join(root, rel), { withFileTypes: true })) {
 		const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
-		if (entry.isDirectory()) for (const [k, v] of await readTree(root, child)) out.set(k, v);
-		else out.set(child, await readFile(path.join(root, child), "utf8"));
+		if (entry.isDirectory()) for (const [k, v] of await readBytes(root, child)) out.set(k, v);
+		else out.set(child, await readFile(path.join(root, child)));
 	}
 	return out;
 }
 
-function sorted(files: ReadonlyMap<string, string>): Array<[string, string]> {
+/** A build's files and copies (read from `source`) as bytes, like `readBytes` of the written vault. */
+async function builtBytes(result: { files: ReadonlyMap<string, string>; copies: readonly string[] }, source: string): Promise<Map<string, Buffer>> {
+	const out = new Map<string, Buffer>();
+	for (const [k, v] of result.files) out.set(k, Buffer.from(v, "utf8"));
+	for (const rel of result.copies) out.set(rel, await readFile(path.join(source, rel)));
+	return out;
+}
+
+const EMPTY_CONFIG = { texts: new Map<string, string>(), present: new Set<string>() };
+
+function sourceOf(notes: Map<string, string>): SourceVault {
+	return { notes, images: [], config: EMPTY_CONFIG };
+}
+
+function sorted<T>(files: ReadonlyMap<string, T>): Array<[string, T]> {
 	return [...files.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
@@ -47,30 +67,76 @@ afterEach(async () => {
 });
 
 describe("readSourceVault", () => {
-	it("reads Markdown notes only and never the .obsidian folder", async () => {
-		const files = await readSourceVault(path.join(FIXTURES, "vault"));
-		expect([...files.keys()].some((p) => p.startsWith(".obsidian/") || !p.endsWith(".md"))).toBe(false);
-		expect(files.size).toBe(9);
+	it("reads the Markdown notes, lists the images and never takes a note from the .obsidian folder", async () => {
+		const source = await readSourceVault(path.join(FIXTURES, "vault"));
+		expect([...source.notes.keys()].some((p) => p.startsWith(".obsidian/") || !p.endsWith(".md"))).toBe(false);
+		expect(source.notes.size).toBe(9);
+		expect(source.images).toEqual(["Media/Banners/Cover A1.jpg", "Media/Images/RomajiEquivalents.jpg", "Media/Images/flag.png", "Media/Images/unused.png", "Media/map.svg"]);
+	});
+
+	it("opens only the allowlisted .obsidian paths: never another plugin's settings or snippet", async () => {
+		const { config } = await readSourceVault(path.join(FIXTURES, "vault"));
+		expect([...config.present].sort()).toEqual([
+			"appearance.json",
+			"plugins/homepage/data.json",
+			"plugins/homepage/main.js",
+			"plugins/homepage/manifest.json",
+			"plugins/obsidian-spaced-repetition/data.json",
+			"plugins/obsidian-spaced-repetition/manifest.json",
+			"snippets/Vault_Japanese_Icon.css",
+			"themes/Minimal/manifest.json",
+			"themes/Minimal/theme.css",
+		]);
+		expect([...config.texts.values()].some((t) => t.includes("SYNTHETIC-NOT-A-KEY"))).toBe(false);
 	});
 });
 
 describe("buildDemoVault", () => {
 	it("builds the expected vault from the synthetic old-format notes", async () => {
+		const source = path.join(FIXTURES, "vault");
+		const result = buildDemoVault(await readSourceVault(source));
+		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
+		expect(result.kinds).toEqual({ vocab: 2, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, plain: 0 });
+	});
+
+	it("copies only the images a note embeds or links, never a banner, and only the complete allowlisted plugins", async () => {
 		const result = buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
-		expect(sorted(result.files)).toEqual(sorted(await readTree(path.join(FIXTURES, "expected"))));
-		expect(result.kinds).toEqual({ vocab: 2, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, plain: 1 });
+		expect(result.copies).toEqual([
+			".obsidian/plugins/homepage/main.js",
+			".obsidian/plugins/homepage/manifest.json",
+			".obsidian/snippets/Vault_Japanese_Icon.css",
+			".obsidian/themes/Minimal/manifest.json",
+			".obsidian/themes/Minimal/theme.css",
+			"Media/Images/RomajiEquivalents.jpg",
+			"Media/Images/flag.png",
+			"Media/map.svg",
+		]);
+		expect(result.skipped).toContain("plugin obsidian-spaced-repetition: main.js missing in the source vault");
+		expect(JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage"]);
+		expect(result.files.has(".obsidian/plugins/obsidian-spaced-repetition/data.json")).toBe(false);
+		expect(result.files.has("THIRD-PARTY-NOTICES.md")).toBe(true);
+	});
+
+	it("leaves out the source's support notes and adds the repo-authored ones to the documentation folder", async () => {
+		const result = buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
+		const docs = [...result.files.keys()].filter((p) => p.startsWith("サポート - (Support)/ドキュメント - (Documentation)/"));
+		expect(docs).toEqual(["サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md", "サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md"]);
+		expect(result.counts.get("support-note-excluded")).toBe(1);
 	});
 
 	it("is deterministic: the same notes in another order give the same files", async () => {
-		const sources = await readSourceVault(path.join(FIXTURES, "vault"));
-		const reversed = new Map([...sources.entries()].reverse());
-		expect(sorted(buildDemoVault(reversed).files)).toEqual(sorted(buildDemoVault(sources).files));
+		const source = await readSourceVault(path.join(FIXTURES, "vault"));
+		const reversed = { ...source, notes: new Map([...source.notes.entries()].reverse()), images: [...source.images].reverse() };
+		const a = buildDemoVault(reversed);
+		const b = buildDemoVault(source);
+		expect(sorted(a.files)).toEqual(sorted(b.files));
+		expect(a.copies).toEqual(b.copies);
 	});
 
 	it("refuses a vault with a guard problem", () => {
 		const note = "---\nCreated: 2025-01-01\ntags:\n  - kinko/demo\n  - nihongo/grammar\n---\nSee `=this.x` and banner: x\n";
 		const sources = new Map([["日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)/G.md", note]]);
-		expect(() => buildDemoVault(sources)).toThrow(/banner:/);
+		expect(() => buildDemoVault(sourceOf(sources))).toThrow(/banner:/);
 	});
 });
 
@@ -97,6 +163,26 @@ describe("writeVault", () => {
 			".obsidian/plugins/manabi/styles.css": "plugin styles.css",
 			"A/B.md": "new\n",
 		});
+	});
+
+	it("copies files from the same path of the source, replaces old third-party files and still keeps Manabi's hand-copied files", async () => {
+		const source = await tempDir();
+		const target = await tempDir();
+		await builtVault(target);
+		await mkdir(path.join(target, ".obsidian/plugins/homepage"), { recursive: true });
+		await writeFile(path.join(target, ".obsidian/plugins/homepage/main.js"), "old homepage");
+		await mkdir(path.join(source, "Media"), { recursive: true });
+		await writeFile(path.join(source, "Media/flag.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]));
+		await writeVault(target, NEW, source, ["Media/flag.png"]);
+		const tree = await readBytes(target);
+		expect([...tree.keys()].sort()).toEqual([
+			".obsidian/plugins/manabi/main.js",
+			".obsidian/plugins/manabi/manifest.json",
+			".obsidian/plugins/manabi/styles.css",
+			"A/B.md",
+			"Media/flag.png",
+		]);
+		expect(tree.get("Media/flag.png")).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]));
 	});
 
 	it("writes into an empty or a missing directory", async () => {

@@ -1,29 +1,66 @@
 /**
  * The demo-vault build (scripts/README.md, "build-demo-vault"): reads the
- * Markdown notes of the source vault (never its `.obsidian/`, never other
- * files), converts every note tagged `kinko/demo` and writes the vault. The
- * pure part (`buildDemoVault`) is deterministic: same input, same files.
+ * Markdown notes of the source vault, lists its images and opens only the
+ * allowlisted paths of its `.obsidian/` (config.ts). Converts every note
+ * tagged `kinko/demo` outside the support folder, adds the repo-authored
+ * support notes, copies the images the notes embed or link and the shipped
+ * theme, snippets and plugins, and writes the vault. The pure part
+ * (`buildDemoVault`) is deterministic: same input, same files.
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { nfc, nk } from "../../src/core/text";
+import { cleanBody } from "./cleanup";
 import { convertNote } from "./convert";
+import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
 import { vaultProblems } from "./guards";
+import { ImageIndex, isImageFile } from "./images";
 import { DEMO_TAG, demoSet, tagsOf, targetKind, type OldNote, type TargetKind } from "./legacy";
 import { Counter } from "./report";
-import { PLUGIN_DIR, PLUGIN_FILES, README_TITLE, defaultTemplates, demoSettings, scaffoldFiles, yamlPort } from "./vault";
+import { NOTICES_FILE, noticesText } from "./notices";
+import {
+	PLUGIN_DIR,
+	PLUGIN_FILES,
+	README_TITLE,
+	SUPPORT_FOLDER,
+	defaultTemplates,
+	demoSettings,
+	documentationNotes,
+	readmeText,
+	scaffoldFiles,
+	yamlPort,
+} from "./vault";
+import { HOME_NOTE_NAME } from "../../src/core/init";
+import { joinPath } from "../../src/core/plan";
+
+export interface SourceVault {
+	/** Vault-relative `.md` path → text. */
+	notes: ReadonlyMap<string, string>;
+	/** Vault-relative paths of the image files (not read). */
+	images: readonly string[];
+	/** The allowlisted `.obsidian/` files. */
+	config: SourceConfig;
+}
 
 export interface BuildResult {
 	/** Vault-relative path → text, sorted by path. */
 	files: Map<string, string>;
+	/** Vault-relative paths copied as they are from the same path of the source vault, sorted. */
+	copies: string[];
 	/** Converted notes per target kind. */
 	kinds: Record<TargetKind, number>;
 	counts: Counter;
+	/** Shipped themes and plugins. */
+	components: Component[];
+	/** Adapted settings, one line each. */
+	changes: string[];
+	/** Allowlisted components not shipped, with the reason. */
+	skipped: string[];
 }
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/;
@@ -46,41 +83,93 @@ function byPath(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Converts the demo notes of `sources` (vault-relative `.md` path → text), adds the vault's own files; throws on a guard problem. */
-export function buildDemoVault(sources: ReadonlyMap<string, string>): BuildResult {
-	const notes = [...sources.entries()]
+/** Converts the demo notes of `source`, adds the vault's own files and the embedded images; throws on a guard problem. */
+export function buildDemoVault(source: SourceVault): BuildResult {
+	const counts = new Counter();
+	const notes = [...source.notes.entries()]
 		.sort(([a], [b]) => byPath(a, b))
 		.map(([p, text]) => parseNote(p, text))
-		.filter((n): n is OldNote => n !== null && tagsOf(n.fm).includes(DEMO_TAG));
+		.filter((n): n is OldNote => n !== null && tagsOf(n.fm).includes(DEMO_TAG))
+		.filter((n) => {
+			const support = n.path.startsWith(`${SUPPORT_FOLDER}/`);
+			if (support) counts.add("support-note-excluded", 1, n.title);
+			return !support;
+		});
 	const settings = demoSettings();
 	const templates = defaultTemplates();
-	const counts = new Counter();
-	const env = { settings, templates, yaml: yamlPort, counts, demo: demoSet(notes) };
+	const images = new ImageIndex(source.images);
+	const env = { settings, templates, yaml: yamlPort, counts, demo: demoSet(notes), images };
 	const files = scaffoldFiles(settings, templates, yamlPort);
 	const kinds: Record<TargetKind, number> = { vocab: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, plain: 0 };
 	for (const note of notes) {
 		const out = convertNote(note, env);
-		if ([...files.keys()].some((p) => nk(p) === nk(out.path))) throw new Error(`${note.path}: ${out.path} is written twice`);
-		files.set(out.path, out.text);
+		add(files, out.path, out.text, note.path);
 		kinds[targetKind(note)]++;
 	}
-	const problems = vaultProblems(files, settings.folders.templates);
+	const names = new Set([...files.keys(), ...documentationNotes().keys()].filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md"))));
+	for (const [p, text] of documentationNotes()) add(files, p, unlinkMissing(text, names, counts));
+	const config = configFiles(source.config, {
+		notes: [...files.keys()].filter((p) => p.endsWith(".md") && !p.startsWith(`${settings.folders.templates}/`)),
+		tags: tagsIn(files),
+		flashcardTag: settings.flashcards.tag,
+		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
+	});
+	for (const [p, text] of config.files) add(files, p, text);
+	if (config.components.length > 0) add(files, NOTICES_FILE, noticesText(config.components));
+	const copies = [...images.used(), ...config.copies].sort(byPath);
+	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets }));
+	const problems = vaultProblems(files, settings.folders.templates, copies);
 	if (problems.length > 0) throw new Error(`The demo vault has problems:\n${problems.join("\n")}`);
-	return { files: new Map([...files.entries()].sort(([a], [b]) => byPath(a, b))), kinds, counts };
+	const sorted = new Map([...files.entries()].sort(([a], [b]) => byPath(a, b)));
+	return { files: sorted, copies, kinds, counts, components: config.components, changes: config.changes, skipped: config.skipped };
 }
 
-/** Every `.md` file of the vault outside dot folders (so never `.obsidian/`), by NFC vault-relative path. */
-export async function readSourceVault(root: string): Promise<Map<string, string>> {
-	const out = new Map<string, string>();
+/** Adds a file; a second file at the same path (Unicode- and case-insensitive) is an error. */
+function add(files: Map<string, string>, rel: string, text: string, from = rel): void {
+	if ([...files.keys()].some((p) => nk(p) === nk(rel))) throw new Error(`${from}: ${rel} is written twice`);
+	files.set(rel, text);
+}
+
+/** A repo-authored note with its links to notes the vault lacks (a smaller source vault) as text. */
+function unlinkMissing(text: string, names: ReadonlySet<string>, counts: Counter): string {
+	const m = FRONTMATTER.exec(text);
+	const head = m === null ? "" : m[0];
+	const body = cleanBody(text.slice(head.length), {
+		props: {},
+		resolves: (target) => names.has(nk(target.split("/").pop() ?? "")),
+		mapTag: (tag) => tag,
+		image: () => null,
+		counts,
+	});
+	return head + body;
+}
+
+/** Frontmatter tags of the notes, without `#`. */
+function tagsIn(files: ReadonlyMap<string, string>): Set<string> {
+	const tags = new Set<string>();
+	for (const [p, text] of files) {
+		const m = p.endsWith(".md") ? FRONTMATTER.exec(text) : null;
+		if (m === null) continue;
+		const fm: unknown = YAML.parse(m[1] ?? "");
+		if (typeof fm === "object" && fm !== null && !Array.isArray(fm)) for (const t of tagsOf(fm as Record<string, unknown>)) tags.add(t);
+	}
+	return tags;
+}
+
+/** Every `.md` file (read) and image file (listed) of the vault outside dot folders (so never `.obsidian/`), by NFC vault-relative path. */
+export async function readSourceVault(root: string): Promise<SourceVault> {
+	const notes = new Map<string, string>();
+	const images: string[] = [];
 	async function walk(dir: string, rel: string): Promise<void> {
 		for (const entry of await readdir(dir, { withFileTypes: true })) {
 			const relPath = rel === "" ? entry.name : `${rel}/${entry.name}`;
 			if (entry.isDirectory() && !SKIPPED_DIR.test(entry.name)) await walk(path.join(dir, entry.name), relPath);
-			else if (entry.isFile() && entry.name.endsWith(".md")) out.set(nfc(relPath), await readFile(path.join(dir, entry.name), "utf8"));
+			else if (entry.isFile() && entry.name.endsWith(".md")) notes.set(nfc(relPath), await readFile(path.join(dir, entry.name), "utf8"));
+			else if (entry.isFile() && isImageFile(entry.name)) images.push(relPath);
 		}
 	}
 	await walk(root, "");
-	return out;
+	return { notes, images: images.sort(byPath), config: await readSourceConfig(root) };
 }
 
 /** `p` absolute with symlinks resolved; a missing tail is appended to its nearest existing ancestor. */
@@ -136,8 +225,12 @@ export async function assertWritableTarget(target: string, source: string): Prom
 	if (entries.length > 0 && !(await isDemoVault(dir))) refuse(`it is not empty and not a demo vault (no ${PLUGIN_DIR}/data.json and README.md "${README_TITLE}")`);
 }
 
-/** Checks `target` (`assertWritableTarget`), empties it except the hand-copied plugin files, then writes `files`. */
-export async function writeVault(target: string, files: ReadonlyMap<string, string>, source: string): Promise<void> {
+/**
+ * Checks `target` (`assertWritableTarget`), empties it except the hand-copied
+ * plugin files, then writes `files` and copies `copies` from the same path
+ * below `source`.
+ */
+export async function writeVault(target: string, files: ReadonlyMap<string, string>, source: string, copies: readonly string[] = []): Promise<void> {
 	await assertWritableTarget(target, source);
 	await mkdir(target, { recursive: true });
 	const keep = new Map<string, Buffer>();
@@ -150,5 +243,10 @@ export async function writeVault(target: string, files: ReadonlyMap<string, stri
 		const file = path.join(target, ...rel.split("/"));
 		await mkdir(path.dirname(file), { recursive: true });
 		await writeFile(file, content);
+	}
+	for (const rel of copies) {
+		const file = path.join(target, ...rel.split("/"));
+		await mkdir(path.dirname(file), { recursive: true });
+		await copyFile(path.join(source, ...rel.split("/")), file);
 	}
 }

@@ -1,11 +1,13 @@
 /**
  * Body clean-up of the demo-vault build (scripts/README.md, "build-demo-vault"):
  * removes the old vault's Dataview and Meta Bind machinery and its boilerplate
- * callouts, resolves `=this.x`, removes PDFs, images and attachments, turns
- * links to notes outside the demo set into text and converts old inline tags.
+ * callouts, resolves `=this.x`, removes PDFs, attachments and images it cannot
+ * copy (an embed of or link to an image of the source vault stays), turns links to notes
+ * outside the demo set into text and converts old inline tags.
  * Fenced code that is not Dataview is never touched. Dev-only.
  */
 
+import { markdownDestination } from "./images";
 import { callouts, fenceEnd, fenceMask, type Callout } from "./markdown";
 import type { Change, Counter } from "./report";
 
@@ -16,6 +18,8 @@ export interface CleanContext {
 	resolves: (target: string) => boolean;
 	/** New tag (no `#`) for an inline tag; null drops it; unchanged text keeps it. */
 	mapTag: (tag: string) => string | null;
+	/** Vault path of the image an embed shows or a link opens (it is copied), null when the vault cannot have it. */
+	image: (target: string, style: "wiki" | "markdown") => string | null;
 	counts: Counter;
 }
 
@@ -223,6 +227,7 @@ function decodePath(text: string): string {
 
 function wikilink(whole: string, embed: boolean, link: Wikilink, ctx: CleanContext, remove: (c: Change) => string): string {
 	const type = targetType(link.file);
+	if (type === "image" && ctx.image(link.file, "wiki") !== null) return keepImage(whole, ctx);
 	if (type !== "note") return remove(REMOVAL[type]);
 	if (link.file === "" || ctx.resolves(link.file)) return whole;
 	if (embed) return remove("embed-removed");
@@ -239,12 +244,19 @@ function markdownLink(whole: string, embed: boolean, text: string, url: string, 
 	if (URL_SCHEME.test(target)) return whole;
 	const file = decodePath(target.split("#")[0] ?? "");
 	const type = targetType(file);
+	const image = type === "image" ? ctx.image(file, "markdown") : null;
+	if (image !== null) return keepImage(`${embed ? "!" : ""}[${text}](${markdownDestination(image)})`, ctx);
 	if (type !== "note") return remove(REMOVAL[type]);
 	const name = file.replace(/\.md$/i, "").split("/").pop() ?? "";
 	if (name === "" || ctx.resolves(name)) return whole;
 	if (embed) return remove("embed-removed");
 	ctx.counts.add("link-to-text");
 	return text;
+}
+
+function keepImage(embed: string, ctx: CleanContext): string {
+	ctx.counts.add("image-copied");
+	return embed;
 }
 
 function rewriteTags(line: string, ctx: CleanContext): string | null {

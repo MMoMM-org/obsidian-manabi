@@ -68,3 +68,20 @@ test/live/output/
 # Demo vault (npm run demo:build) and its golden fixture: the plugin settings are part of the vault
 !manabi-demo/.obsidian/plugins/manabi/data.json
 !test/fixtures/demo/expected/.obsidian/plugins/manabi/data.json
+# Demo vault: the third-party plugins' code and settings are committed; Manabi's own main.js, manifest.json and
+# styles.css stay ignored by manabi-demo/.gitignore (copied in by hand)
+!manabi-demo/.obsidian/plugins/obsidian-spaced-repetition/main.js
+!manabi-demo/.obsidian/plugins/obsidian-spaced-repetition/data.json
+!manabi-demo/.obsidian/plugins/obsidian-style-settings/main.js
+!manabi-demo/.obsidian/plugins/obsidian-style-settings/data.json
+!manabi-demo/.obsidian/plugins/obsidian-minimal-settings/main.js
+!manabi-demo/.obsidian/plugins/obsidian-minimal-settings/data.json
+!manabi-demo/.obsidian/plugins/iconic/main.js
+!manabi-demo/.obsidian/plugins/iconic/data.json
+!manabi-demo/.obsidian/plugins/homepage/main.js
+!manabi-demo/.obsidian/plugins/homepage/data.json
+!manabi-demo/.obsidian/plugins/supercharged-links-obsidian/main.js
+!manabi-demo/.obsidian/plugins/supercharged-links-obsidian/data.json
+# Synthetic plugin files of the demo-vault fixture (test/scripts/demo-vault/build.test.ts)
+!test/fixtures/demo/*/.obsidian/plugins/*/main.js
+!test/fixtures/demo/*/.obsidian/plugins/*/data.json

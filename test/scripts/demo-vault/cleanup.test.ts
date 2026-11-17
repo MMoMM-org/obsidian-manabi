@@ -9,6 +9,7 @@ function context(over: Partial<CleanContext> = {}): CleanContext {
 		props: { description: "to read" },
 		resolves: (target) => ["Kept Note", "Other"].includes(target),
 		mapTag: (tag) => (tag === "old/set" ? "manabi/collection/set" : tag.startsWith("old/") ? null : tag),
+		image: () => null,
 		counts: new Counter(),
 		...over,
 	};
@@ -86,6 +87,29 @@ describe("cleanBody", () => {
 		expect(out).toBe("from the site\n- the workbook.\nkept\n");
 		expect(ctx.counts.get("pdf-link")).toBe(3);
 		expect(ctx.counts.get("image")).toBe(2);
+	});
+
+	it("keeps the embeds of and links to images the vault copies, a Markdown one with its vault path, and removes the others", () => {
+		const copied: Record<string, string> = { "flag.png": "Media/flag.png", "../Media/chart.svg": "Media/chart.svg" };
+		const ctx = context({ image: (target) => copied[target] ?? null });
+		const out = cleanBody("![[flag.png]] and ![[flag.png|48]]\n![Chart](../Media/chart.svg)\n![[gone.png]]\n[[gone.png]] gone\n", ctx);
+		expect(out).toBe("![[flag.png]] and ![[flag.png|48]]\n![Chart](<Media/chart.svg>)\ngone\n");
+		expect(ctx.counts.get("image-copied")).toBe(3);
+		expect(ctx.counts.get("image")).toBe(2);
+	});
+
+	it("keeps a wiki or Markdown link to an image the vault copies, as a link", () => {
+		const copied: Record<string, string> = { "RomajiEquivalents.jpg": "Notes/RomajiEquivalents.jpg", "img/a.png": "Notes/img/a.png" };
+		const ctx = context({ image: (target) => copied[target] ?? null });
+		const out = cleanBody("See [[RomajiEquivalents.jpg]] and [the chart](img/a.png).\n", ctx);
+		expect(out).toBe("See [[RomajiEquivalents.jpg]] and [the chart](<Notes/img/a.png>).\n");
+		expect(ctx.counts.get("image-copied")).toBe(2);
+	});
+
+	it("leaves a file: link to an image as its text", () => {
+		const ctx = context({ image: () => "Media/x.jpg" });
+		expect(cleanBody("[RomajiEquivalents](file:///%2FUsers%2Fx%2FRomajiEquivalents.jpg)\n", ctx)).toBe("RomajiEquivalents\n");
+		expect(ctx.counts.get("image-copied")).toBe(0);
 	});
 
 	it("turns links to local files into their text and keeps web links", () => {

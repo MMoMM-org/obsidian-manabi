@@ -9,6 +9,8 @@ export type Change =
 	| "empty-callout"
 	| "pdf-link"
 	| "image"
+	| "image-copied"
+	| "support-note-excluded"
 	| "attachment"
 	| "local-file-link"
 	| "link-to-text"

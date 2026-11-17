@@ -18,6 +18,7 @@ import { cardLine, contextSystemKeys, definedValues, kindSystemKeys } from "../.
 import type { NoteKind } from "../../src/kinds/types";
 import { AUTO_KEYS, CARD_LINE_PLACEHOLDER, CREATED_PLACEHOLDER, PROPERTY_RULES, placeholdersFor } from "../../src/services/TemplateCatalogue";
 import { cleanBody } from "./cleanup";
+import type { ImageIndex } from "./images";
 import { DEMO_TAG, bodyTag, mapNote, tagsOf, targetKind, type DemoSet, type MappedNote, type OldNote, type TargetKind } from "./legacy";
 import { fenceMask, headingKey, joinSections, splitSections, trimEnd, trimLines, type Section } from "./markdown";
 import type { Counter } from "./report";
@@ -29,6 +30,8 @@ export interface ConvertEnv {
 	yaml: Yaml;
 	counts: Counter;
 	demo: DemoSet;
+	/** The source vault's images; the ones the notes embed are copied. */
+	images: ImageIndex;
 }
 
 export interface ConvertedNote {
@@ -121,11 +124,12 @@ function kindOf(mapped: MappedNote, settings: Settings): NoteKind {
 }
 
 function cleanContext(note: OldNote, env: ConvertEnv): Parameters<typeof cleanBody>[1] {
-	const { demo, counts } = env;
+	const { demo, counts, images } = env;
 	return {
 		props: note.fm,
 		resolves: (target) => demo.names.has(nk(target.split("/").pop() ?? "")),
 		mapTag: (tag) => bodyTag(tag, demo),
+		image: (target, style) => images.resolve(target, note.path, style),
 		counts,
 	};
 }

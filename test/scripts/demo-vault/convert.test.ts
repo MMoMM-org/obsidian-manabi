@@ -7,6 +7,7 @@ import { convertNote, outputPath, placeSections, type ConvertEnv } from "../../.
 import { demoSettings, defaultTemplates, yamlPort } from "../../../scripts/demo-vault/vault";
 import { demoSet, type OldNote } from "../../../scripts/demo-vault/legacy";
 import { splitSections } from "../../../scripts/demo-vault/markdown";
+import { ImageIndex } from "../../../scripts/demo-vault/images";
 import { Counter } from "../../../scripts/demo-vault/report";
 
 const VOCAB_FOLDER = "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)";
@@ -54,7 +55,7 @@ const VERB: OldNote = {
 };
 
 function env(notes: OldNote[] = [VERB]): ConvertEnv {
-	return { settings: demoSettings(), templates: defaultTemplates(), yaml: yamlPort, counts: new Counter(), demo: demoSet(notes) };
+	return { settings: demoSettings(), templates: defaultTemplates(), yaml: yamlPort, counts: new Counter(), demo: demoSet(notes), images: new ImageIndex([]) };
 }
 
 function frontmatter(text: string): Record<string, unknown> {

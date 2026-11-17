@@ -4,15 +4,15 @@ import { describe, expect, it } from "vitest";
 import { migrate } from "../../../src/core/settings";
 import { syncHash } from "../../../src/core/template/hash";
 import { TEMPLATE_IDS } from "../../../src/services/TemplateCatalogue";
-import { PLUGIN_DIR, defaultTemplates, demoSettings, scaffoldFiles, yamlPort } from "../../../scripts/demo-vault/vault";
+import { PLUGIN_DIR, README_TITLE, defaultTemplates, demoSettings, documentationNotes, readmeText, scaffoldFiles, yamlPort } from "../../../scripts/demo-vault/vault";
 
 const settings = demoSettings();
 const templates = defaultTemplates();
 const files = scaffoldFiles(settings, templates, yamlPort);
 
 describe("scaffoldFiles", () => {
-	it("enables only Manabi", () => {
-		expect(JSON.parse(files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi"]);
+	it("leaves the plugin list, appearance and README to the build", () => {
+		for (const p of [".obsidian/community-plugins.json", ".obsidian/appearance.json", "README.md"]) expect(files.has(p)).toBe(false);
 	});
 
 	it("writes a data.json that Manabi's migrate keeps unchanged, initialised and with the written template hashes", () => {
@@ -33,6 +33,39 @@ describe("scaffoldFiles", () => {
 		const ignore = files.get(".gitignore") ?? "";
 		for (const line of [".obsidian/plugins/manabi/main.js", ".obsidian/plugins/manabi/manifest.json", ".obsidian/plugins/manabi/styles.css", ".obsidian/workspace*.json", ".trash/"]) {
 			expect(ignore.split("\n")).toContain(line);
+		}
+	});
+});
+
+describe("readmeText", () => {
+	const homepage = { kind: "plugin" as const, id: "homepage", name: "Homepage", version: "4.2.2" };
+	const theme = { kind: "theme" as const, id: "Catppuccin", name: "Catppuccin", version: "0.4.42" };
+
+	it("lists the shipped plugins, theme and snippets and says that Manabi's own files are copied by hand", () => {
+		const text = readmeText({ components: [homepage, theme], images: [], snippets: ["Vault_Japanese_Logo"] });
+		expect(text.split("\n", 1)[0]).toBe(README_TITLE);
+		expect(text).toContain("- Homepage 4.2.2");
+		expect(text).toContain("Themes (Catppuccin is active)");
+		expect(text).toContain("`Vault_Japanese_Logo`: the vault logo");
+		expect(text).toContain("THIRD-PARTY-NOTICES.md");
+		expect(text).toContain("## Install Manabi by hand");
+		expect(text).not.toContain("Icons8");
+	});
+
+	it("credits Icons8 when an icons8 image is copied", () => {
+		const text = readmeText({ components: [], images: ["Media/Images/icons8-japan-48.png"], snippets: [] });
+		expect(text).toContain("Flag icons by [Icons8](https://icons8.com).");
+		expect(text).not.toContain("## Installed plugins");
+	});
+});
+
+describe("documentationNotes", () => {
+	it("places the repo-authored notes into the documentation folder, with frontmatter and no old-schema tags", () => {
+		const notes = documentationNotes();
+		expect([...notes.keys()]).toEqual(["サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md", "サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md"]);
+		for (const text of notes.values()) {
+			expect(text.startsWith("---\ntags:\n  - documentation\n")).toBe(true);
+			expect(text).not.toMatch(/kinko\/|nihongo\/|Nihongo[A-Z]|Translation(English|Native)/);
 		}
 	});
 });

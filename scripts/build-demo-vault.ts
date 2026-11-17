@@ -26,10 +26,14 @@ async function main(argv: readonly string[]): Promise<void> {
 	const source = option(argv, "--vault", DEFAULT_SOURCE);
 	const target = option(argv, "--out", DEFAULT_TARGET);
 	const result = buildDemoVault(await readSourceVault(source));
-	await writeVault(target, result.files, source);
-	console.log(`[demo:build] ${target}: ${result.files.size} files`);
+	await writeVault(target, result.files, source, result.copies);
+	console.log(`[demo:build] ${target}: ${result.files.size} files written, ${result.copies.length} copied`);
 	console.log(`notes per kind: ${Object.entries(result.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
 	for (const line of result.counts.lines()) console.log(`  ${line}`);
+	console.log(`shipped: ${result.components.map((c) => `${c.id} ${c.version}`).join(", ") || "nothing"}`);
+	for (const line of result.skipped) console.log(`  not shipped: ${line}`);
+	console.log("settings adapted:");
+	for (const line of result.changes) console.log(`  ${line}`);
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
