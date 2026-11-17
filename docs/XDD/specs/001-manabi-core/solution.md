@@ -316,7 +316,7 @@ graph LR
 │   │   ├── romaji.ts                  # toRomaji: NFKC-folded input, wanakana 5.3.1 + Revised-Hepburn post-processor; kanaAssist (wanakana IME mode: ん before a vowel needs `nn`)
 │   │   ├── codes.ts                   # book code (family: Latin letters + digits only, fallback `Bk`), chapter number/code, collection code (fallback `collection`), folder-pattern rendering; BOOK_CODE_PATTERN, COLLECTION_CODE_PATTERN
 │   │   ├── aliases.ts                 # contributed-alias merge/diff/dedupe
-│   │   ├── flashcard.ts               # buildCardLine / replaceCardLine only (no parser), keep <!--SR:…-->; CardReplaceResult
+│   │   ├── flashcard.ts               # buildCardLine / replaceCardLine / planCard / addCardLine / hasCardLine (no parser), keep <!--SR:…-->; CardReplaceResult
 │   │   ├── sentence.ts                # example-sentence lines (order, icons; reading line uses the fixed icon あ, READING_ICON)
 │   │   ├── overview.ts                # counts, recent notes, last chapter = newest study note with a chapter tag (home + side panel)
 │   │   ├── place.ts                   # where a note belongs (book › chapter › note), chapter members, neighbours, related kanji/collections (side panel)

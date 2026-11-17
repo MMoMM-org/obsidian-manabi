@@ -157,7 +157,7 @@ Dependencies: 1 → 2 → 3 → 4 → 5 → 6 → 7. Phases 5 and 6 run sequenti
 - [x] [Phase 4: Services and adapters](phase-4.md)
 - [x] [Phase 5: User interface](phase-5.md)
 - [x] [Phase 6: Automatic linker](phase-6.md)
-- [ ] [Phase 7: Integration and release validation](phase-7.md)
+- [x] [Phase 7: Integration and release validation](phase-7.md)
 
 ---
 

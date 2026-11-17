@@ -1,6 +1,6 @@
 ---
 title: "Phase 7: Integration and release validation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 7
 ---
@@ -80,6 +80,6 @@ Wires everything in `main.ts`, proves the behaviour in real Obsidian and on devi
   4. Validate: `npm run build`, `npm test`, `npm run test:coverage`, `npm run lint` all green; live suite green
   5. Success: release go/no-go criteria met `[ref: SDD/Quality Requirements]` `[ref: PRD/Success Metrics]`
 
-- [ ] **T7.7 Phase Validation** `[activity: validate]`
+- [x] **T7.7 Phase Validation** `[activity: validate]`
 
   - Run the full suite (unit, integration, live), lint, typecheck, build. Verify every SDD component exists at its mapped path and every AC is traced. Commit; ask before any outward step (repo visibility, release, obsidian-releases PR).
