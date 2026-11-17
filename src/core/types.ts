@@ -54,6 +54,13 @@ export interface Derivation {
 	sync?: (s: FormState, settings: Settings, ix: IndexReader) => Value | undefined;
 	async?: (s: FormState, ports: Ports) => Promise<Value | undefined>;
 	debounceMs?: number;
+	/**
+	 * Edit mode: a stored value that equals what `sync` derives from the
+	 * stored values is treated as derived (`auto`), so it follows its source
+	 * (AC-11.7); a different value stays the user's. Off for values that must
+	 * not change once written (codes, numbers).
+	 */
+	followInEdit?: boolean;
 }
 
 export interface Problem {

@@ -159,6 +159,33 @@ describe("form store sync derivations", () => {
 	});
 });
 
+describe("form store edit mode: values still equal to their derivation follow it (followInEdit)", () => {
+	const copy = (from: string, follow: boolean) => text("description", { derive: { deps: [from], sync: (st) => (st.values[from] === undefined ? undefined : st.values[from]), followInEdit: follow } });
+
+	it("AC-11.7 marks a value that equals its derivation at open as auto, so it follows the source", () => {
+		const store = makeStore([text("meaning"), copy("meaning", true)], { mode: "edit", values: { meaning: "Essen", description: "Essen" } });
+		expect(store.state().source.description).toBe("auto");
+		store.set("meaning", "Essen (Speisen zu sich nehmen)");
+		expect(store.state().values.description).toBe("Essen (Speisen zu sich nehmen)");
+	});
+
+	it("AC-11.7 keeps a hand-written value (it differs from the derivation at open) as user", () => {
+		const store = makeStore([text("meaning"), copy("meaning", true)], { mode: "edit", values: { meaning: "Essen", description: "to have a meal" } });
+		expect(store.state().source.description).toBe("user");
+		store.set("meaning", "Speisen");
+		expect(store.state().values.description).toBe("to have a meal");
+	});
+
+	it("leaves fields without followInEdit, an explicit source (a draft) and create mode as they were", () => {
+		const plain = makeStore([text("meaning"), copy("meaning", false)], { mode: "edit", values: { meaning: "Essen", description: "Essen" } });
+		expect(plain.state().source.description).toBe("user");
+		const draft = makeStore([text("meaning"), copy("meaning", true)], { mode: "edit", values: { meaning: "Essen", description: "Essen" }, source: { description: "user" } });
+		expect(draft.state().source.description).toBe("user");
+		const create = makeStore([text("meaning"), copy("meaning", true)], { values: { meaning: "Essen", description: "Essen" } });
+		expect(create.state().source.description).toBe("user");
+	});
+});
+
 describe("form store input assist", () => {
 	const lower = text("reading", { assist: (input, st) => `${input.toLowerCase()}@${st.tagRoot}` });
 

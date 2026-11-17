@@ -5,11 +5,11 @@
  */
 
 /** Number of PRD acceptance criteria (requirements.md, spec 001). */
-export const EXPECTED_AC_COUNT = 114;
+export const EXPECTED_AC_COUNT = 115;
 
 /**
  * Strict mode when `TRACEABILITY_STRICT` is unset. T7.7 flips this to `true`
- * once all 114 criteria are covered (live AC-17.5, manual AC-18.x).
+ * once all 115 criteria are covered (live AC-17.5, manual AC-18.x).
  */
 export const STRICT_BY_DEFAULT = false;
 

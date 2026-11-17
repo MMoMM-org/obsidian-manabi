@@ -252,6 +252,7 @@ Consequence of not solving it: the author keeps maintaining fragile scripts, and
   - [ ] Given the user saves, Then only the note's properties change and the note body stays untouched, except the flashcard line: when the word or the description changed, the flashcard line follows by itself (no option to tick; review data kept), and a missing line is added once the description is filled in.
   - [ ] Given the user changes the vocab type, Then the type tag changes and a banner inside the form (not a dialog) asks whether to keep forms that no longer apply.
   - [ ] Given the note changed after the form was opened, When the user saves, Then they choose between Overwrite and Reload.
+  - [ ] Given the description still equals the preferred meaning it was made from (Rule 3), When the user changes that meaning in the edit form, Then the description follows it in the form as on create, and on save the flashcard line follows the description; a description the user wrote by hand stays unless the user edits it.
 
 #### Feature 12: Example sentences
 - **User Story:** As a learner, I want to add an example sentence with its translations and romaji so that words are learned in context.

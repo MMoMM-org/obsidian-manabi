@@ -88,8 +88,9 @@ export function descriptionSourceField(settings: Settings): string | null {
 	return english ? PROP.meaningEn : null;
 }
 
+/** A copy of field `id`; in edit mode it keeps following when the stored copy still equals the source (AC-11.7). */
 function copyOf(id: string): Derivation {
-	return { deps: [id], sync: (s) => (isEmptyValue(s.values[id]) ? undefined : s.values[id]) };
+	return { deps: [id], sync: (s) => (isEmptyValue(s.values[id]) ? undefined : s.values[id]), followInEdit: true };
 }
 
 /** `description`; with `fromMeaning` it is derived from the preferred meaning until the user types. */

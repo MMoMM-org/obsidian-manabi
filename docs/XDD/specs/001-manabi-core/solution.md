@@ -88,7 +88,7 @@ version: "1.0"
 ```yaml
 - doc: docs/XDD/specs/001-manabi-core/requirements.md
   relevance: CRITICAL
-  why: "PRD — 22 features, 114 acceptance criteria (AC-N.k = Feature N, bullet k)"
+  why: "PRD — 22 features, 115 acceptance criteria (AC-N.k = Feature N, bullet k)"
 
 - doc: docs/XDD/specs/001-manabi-core/research.md
   relevance: HIGH
@@ -1153,7 +1153,7 @@ Cancel is disabled during `Submitting`. Translation runs as a parallel region pe
 - **Test gates**
   - Coverage (aggregate per glob, no per-file thresholds): `src/core/**` ≥ 95 % lines / 90 % branches (one gate; it includes the index store, linker trie/matcher and form store); `kinds/**` ≥ 90 / 85; services and adapters ≥ 80 / 70; UI ≥ 60 % lines; `main.ts` excluded.
   - Mutation score (Stryker, end-of-phase gate): `core/**` ≥ 85 % (`stryker.core.config.mjs`, `npm run test:mutation:core`); romaji, codes, aliases, flashcard, template engine ≥ 90 % (`stryker.modules.config.mjs`, `npm run test:mutation:modules`); `kinds/**` ≥ 80 %.
-  - Traceability test passes for all 114 ACs.
+  - Traceability test passes for all 115 ACs.
 
 ## Acceptance Criteria
 
@@ -1253,6 +1253,7 @@ EARS criteria per PRD acceptance criterion (AC-N.k = Feature N, bullet k). Owner
 - [ ] AC-11.4 WHEN saving, THE SYSTEM SHALL change only the note's frontmatter and, when the title changed, its file name (links updated; a name collision writes nothing), plus the card line whenever the card's front or back changed (no toggle; review data kept, AC-9.4; a missing line is added per AC-9.5; an emptied back leaves the line as it is).
 - [ ] AC-11.5 WHEN the vocab type changes, THE SYSTEM SHALL swap the kind tag and ask in a banner inside the form (not a dialog) whether to keep forms that no longer apply.
 - [ ] AC-11.6 IF a managed field changed since the form opened, THEN THE SYSTEM SHALL not write and offer Overwrite / Reload in a banner inside the form.
+- [ ] AC-11.7 WHEN the edit form opens, THE SYSTEM SHALL treat a stored value of a field marked `followInEdit` (the description copied from the preferred meaning, Rule 3) that equals its derivation from the stored values as derived, so it follows its source like on create; a value that differs stays the user's. Codes and numbers are never re-derived in edit mode.
 
 **F12 Example sentences [kinds/sentence-form, NoteEditor]**
 - [ ] AC-12.1 WHEN "Add example sentence" runs, THE SYSTEM SHALL open the sentence form pre-filled with the selection, with native/English (suggested) and romaji, all editable.

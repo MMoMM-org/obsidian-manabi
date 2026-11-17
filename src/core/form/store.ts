@@ -109,6 +109,18 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 		values[f.id] = v;
 		source[f.id] = isEmptyValue(v) ? "empty" : (opts.source?.[f.id] ?? "user");
 	}
+	markFollowing();
+
+	/** Edit mode: stored values still equal to their derivation are `auto` (followInEdit, AC-11.7); an explicit source (a draft) wins. */
+	function markFollowing(): void {
+		if (mode !== "edit") return;
+		const s = snapshot();
+		for (const f of opts.fields) {
+			const sync = f.derive?.sync;
+			if (f.derive?.followInEdit !== true || !sync || source[f.id] !== "user" || opts.source?.[f.id] !== undefined) continue;
+			if (sameValue(sync(s, settings, index), values[f.id])) source[f.id] = "auto";
+		}
+	}
 
 	function field(id: string): FieldDef {
 		const f = fields.get(id);
