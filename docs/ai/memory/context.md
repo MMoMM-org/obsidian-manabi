@@ -3,7 +3,7 @@
 ## Current focus (2026-11-17)
 - Spec 001 implemented: all 7 phases complete, `feat/001-manabi-core` merged to `main` (PR #6, merge 7cbf25c). Traceability strict, 115/115 ACs (manual rows: macOS IME + iOS, 2026-11-13/17). T7.4 perf 9/9 budgets met.
 - Repo stays **private** for now (user, 2026-11-17); no release yet.
-- Next before publishing: delete `scripts/api-inspect.template.mjs`; `scripts/build-demo-vault` (roadmap 5) not built yet; check plugin id `manabi` is free; community scorecard at submission.
+- Next before publishing: `scripts/build-demo-vault` (roadmap 5): the user builds it; plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
 - Dev vault `test/Manabi-Test` is Obsidian-Sync-connected (Mac + iPhone); `npm run vault:seed` fills it; Hot Reload is committed.
 - Decisions: spec README Decisions Log — read it before proposing anything that might contradict it.
 
@@ -16,7 +16,7 @@
 6. Publish — ask the user before each outward step (making the repo public, the release). There is no obsidian-releases PR any more (user, 2026-11-17): submission goes through community.obsidian.md. Re-check that plugin id `manabi` is still free.
 
 ## Open items
-- Before submission (docs/submission-checklist.md): delete `scripts/api-inspect.template.mjs`; the community developer scorecard (≥ 90, no failures) is only measurable at submission (T7.7 / user).
+- Before submission (docs/submission-checklist.md): the community developer scorecard (≥ 90, no failures) is only measurable at submission (T7.7 / user).
 - T7.1 wiring done. Settings changes: `saveSettings()` → `ribbon.sync()` + `services.settingsChanged(false)` (home `onInitStateChange` when `initState` changed; `linker.reconfigure()` only when `linker`/`folders` changed); `onExternalSettingsChange` re-migrates and always reconfigures. A runtime Virtual Linker toggle is still only seen on the next linker/folders save, external change or reload. First run is skipped while data is read-only (newer schema).
 - Guide link (home welcome) = bare repo URL `https://github.com/MMoMM-org/obsidian-manabi` (already allowlisted); unverifiable while the repo is private — check at publish.
 - tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
