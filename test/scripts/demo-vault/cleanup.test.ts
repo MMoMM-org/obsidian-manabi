@@ -23,6 +23,12 @@ describe("cleanBody", () => {
 		expect(ctx.counts.get("empty-callout")).toBe(1);
 	});
 
+	it("removes a callout the clean-up emptied also when its title changed", () => {
+		const ctx = context();
+		expect(cleanBody("> [!vocab] D: `=this.description`\n> \n> ```dataviewjs\n> x\n> ```\n\nend\n", ctx)).toBe("end\n");
+		expect(ctx.counts.get("empty-callout")).toBe(1);
+	});
+
 	it("keeps other code blocks", () => {
 		expect(cleanBody("```js\n`=this.description` [[Gone]]\n```\n", context())).toBe("```js\n`=this.description` [[Gone]]\n```\n");
 	});
@@ -45,6 +51,20 @@ describe("cleanBody", () => {
 		const text = "> [!bookref]- You might want to add references.\n> This can be Links.\n\n> [!description] Chapter\n> **Pages:** 3\n";
 		expect(cleanBody(text, ctx)).toBe("> [!description] Chapter\n> **Pages:** 3\n");
 		expect(ctx.counts.get("boilerplate-callout")).toBe(1);
+	});
+
+	it("keeps a callout with a title and no body", () => {
+		const ctx = context();
+		const text = "> [!warning] Be careful with this\n\n> [!note] Blank body\n>\n\n> [!tip]\n";
+		expect(cleanBody(text, ctx)).toBe(text);
+		expect(ctx.counts.get("empty-callout")).toBe(0);
+	});
+
+	it("removes a callout whose body the clean-up emptied, also between kept callouts with the same title", () => {
+		const ctx = context();
+		const text = "> [!info] Same\n> kept\n\n> [!info] Same\n> `BUTTON[x]`\n\n> [!info] Same\n";
+		expect(cleanBody(text, ctx)).toBe("> [!info] Same\n> kept\n\n> [!info] Same\n");
+		expect(ctx.counts.get("empty-callout")).toBe(1);
 	});
 
 	it("keeps links between demo notes and turns other links into their visible text", () => {

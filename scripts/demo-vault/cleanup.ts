@@ -32,6 +32,9 @@ const LABEL_ONLY = /^[^:]{1,80}:$/;
 const LEADING_SPACE = /^\s*/;
 /** Stands for removed text until the line is tidied. */
 const MARK = "\u0000";
+/** Stands for a removed line (after its quote marks) until the callouts are checked, so line positions stay put. */
+const GONE = "\u0001";
+const QUOTE_PREFIX = /^(?:>\s?)*/;
 const MARK_BEFORE_STOP = /[ \t]*\u0000+[ \t]*(?=[.,;:!?)\]]|$)/g;
 const MARK_AT_START = /^[ \t]*\u0000+[ \t]*/;
 const MARK_INSIDE = /[ \t]*\u0000+[ \t]*/g;
@@ -46,10 +49,11 @@ const BOILERPLATE: ReadonlyArray<{ type: string; title?: string; body?: string }
 ];
 
 export function cleanBody(body: string, ctx: CleanContext): string {
-	let lines = removeDataviewBlocks(body.split("\n"), ctx.counts);
-	lines = mapOutsideFences(lines, (line) => removeMetaBind(line, ctx.counts));
+	const original = body.split("\n");
+	let lines = removeDataviewBlocks(original, ctx.counts);
+	lines = mapOutsideFences(lines, (line) => removeMetaBind(line, ctx.counts) ?? gone(line));
 	lines = mapOutsideFences(lines, (line) => replaceInlineDataview(line, ctx));
-	lines = removeCallouts(lines, ctx.counts);
+	lines = removeCallouts(lines, original, ctx.counts);
 	lines = mapOutsideFences(lines, (line) => rewriteLinks(line, ctx));
 	lines = mapOutsideFences(lines, (line) => rewriteTags(line, ctx));
 	return foldBlankLines(lines).join("\n");
@@ -65,6 +69,16 @@ function mapOutsideFences(lines: readonly string[], fn: (line: string) => string
 	});
 }
 
+/** The placeholder of a removed line: its quote marks and GONE. */
+function gone(line: string): string {
+	return `${QUOTE_PREFIX.exec(line)?.[0] ?? ""}${GONE}`;
+}
+
+function isGone(line: string): boolean {
+	return line.endsWith(GONE);
+}
+
+/** Replaces each dataview block, fences included, by placeholder lines. */
 function removeDataviewBlocks(lines: readonly string[], counts: Counter): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < lines.length; i++) {
@@ -73,8 +87,9 @@ function removeDataviewBlocks(lines: readonly string[], counts: Counter): string
 			continue;
 		}
 		counts.add("dataview-block");
-		while (i + 1 < lines.length && !FENCE_CLOSE.test(lines[i + 1] ?? "")) i++;
-		i++;
+		out.push(gone(lines[i] ?? ""));
+		while (i + 1 < lines.length && !FENCE_CLOSE.test(lines[i + 1] ?? "")) out.push(gone(lines[++i] ?? ""));
+		if (i + 1 < lines.length) out.push(gone(lines[++i] ?? ""));
 	}
 	return out;
 }
@@ -117,22 +132,34 @@ function replaceInlineDataview(line: string, ctx: CleanContext): string {
 	});
 }
 
+/** Body lines with text; placeholders and blank lines are not content. */
+function contentLines(c: Callout): string[] {
+	return c.body.filter((l) => l.trim() !== "" && !isGone(l));
+}
+
 function isBoilerplate(c: Callout): boolean {
-	const firstBody = c.body.find((l) => l.trim() !== "")?.trim() ?? "";
+	const firstBody = contentLines(c)[0]?.trim() ?? "";
 	return BOILERPLATE.some(
 		(b) => b.type === c.type && (b.title === undefined || b.title === c.title) && (b.body === undefined || firstBody.startsWith(b.body)),
 	);
 }
 
-function removeCallouts(lines: readonly string[], counts: Counter): string[] {
+/**
+ * Removes boilerplate callouts and those the earlier steps emptied (content in
+ * `original`, none now); a callout that never had a body stays. The earlier
+ * steps keep every line in place (removed ones as placeholders), so a callout
+ * starts at the same index in both; the placeholders go here.
+ */
+function removeCallouts(lines: readonly string[], original: readonly string[], counts: Counter): string[] {
+	const hadContent = new Set(callouts(original).filter((c) => contentLines(c).length > 0).map((c) => c.start));
 	const drop = new Set<number>();
 	for (const c of callouts(lines)) {
-		const empty = c.body.every((l) => l.trim() === "");
+		const empty = hadContent.has(c.start) && contentLines(c).length === 0;
 		if (!empty && !isBoilerplate(c)) continue;
 		counts.add(empty ? "empty-callout" : "boilerplate-callout");
 		for (let i = c.start; i <= c.end; i++) drop.add(i);
 	}
-	return lines.filter((_l, i) => !drop.has(i));
+	return lines.filter((l, i) => !drop.has(i) && !isGone(l));
 }
 
 type TargetType = "note" | "pdf" | "image" | "attachment";

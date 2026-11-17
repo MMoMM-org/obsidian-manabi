@@ -93,9 +93,9 @@ the frame (`manabi-vocab`, `manabi-forms`, `manabi-actions`, `manabi-chapters`, 
 ### Clean-up
 
 Dataview blocks are removed; inline `` `=this.x` `` becomes the property value (else it is removed); Meta
-Bind buttons and the old boilerplate callouts go, as do callouts left without a body. PDF and image links
-and embeds are removed (a line left with only a label goes too); a `file:` link becomes its text; web links
-stay. Links to notes outside the demo set become their visible text, embeds of them are removed; links
+Bind buttons and the old boilerplate callouts go, as do callouts this clean-up left without a body (a callout
+that had only a title keeps it). PDF and image links and embeds are removed (a line left with only a label
+goes too); a `file:` link becomes its text; web links stay. Links to notes outside the demo set become their visible text, embeds of them are removed; links
 between demo notes stay.
 
 ### Open questions (first build, 2026-11-17)
