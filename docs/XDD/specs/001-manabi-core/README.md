@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-06 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-11-11 |
+| **Last Updated** | 2026-11-17 |
 
 ## Documents
 
@@ -166,6 +166,7 @@
 | 2026-11-17 | T7.5 complete | Device tests on Obsidian 1.15.0: AC-18.1 passes on the macOS Japanese IME and the iOS Kana and Romaji keyboards; AC-18.3 and AC-18.4 failed on 2026-11-13 and pass on the re-check after the fixes (form footer above the mobile navbar; exercise chapter-code validation; card line follows edits, AC-9.5; description follows the edited meaning, AC-11.7; one blank line after the frontmatter). Traceability 115/115. The new live navbar-overlap check is still to be run on the host. |
 | 2026-11-17 | T7.4 complete; live re-run green | `test:perf` on the macOS host (user's go): 9/9 budgets met, values in `docs/ai/memory/tools.md`; indicators only, no gate. `test:live` on Obsidian 1.15.0: 41 passed, 0 failed (147 opt-in screenshot cases skipped); the new phone check finds no form button overlapping `.mobile-navbar`. |
 | 2026-11-17 | T7.7 complete; Phase 7 complete | Traceability strict by default (CI too): 115/115. Gates: build, typecheck, lint, 3741 tests, coverage 99.1 % lines / 95.3 % branches with per-folder thresholds met, `npm audit --omit=dev` 0 vulnerabilities. All 145 SDD Directory Map paths exist (flashcard.ts description updated). `vite-node` declared as a dev dependency. Open before submission: `scripts/api-inspect.template.mjs` (delete), `fundingUrl`; `scripts/build-demo-vault` (named in SDD constraints and CLAUDE.md, no plan task) is not built. |
+| 2026-11-17 | Implementation complete | Merged to main via PR #6 (merge 7cbf25c); repo stays private, no release yet; fundingUrl aligned with the other MMoMM plugins (ko-fi + GitHub Sponsors). |
 
 ## Context
 
