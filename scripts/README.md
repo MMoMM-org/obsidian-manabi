@@ -45,6 +45,11 @@ note embedded or linked it, so keep covers in a banner or cover folder. The imag
 the vault path (`![x](<path>)`), since the note may move. A link to a missing image is removed as before and
 a `file:` link becomes its text. Copied `icons8-*` images add an Icons8 credit to the vault README.
 
+Some files are denied by file name, in any folder (`DENIED_FILES` in `images.ts`): they are never copied, a link
+to them is treated as missing, and the guards report them with the reason if they ever appear in the vault.
+Today: `RomajiEquivalents.jpg`, a screenshot of Apple's Japanese Input Method guide (copyrighted), replaced by
+the generated note `Romaji input table`.
+
 #### Theme, snippets and plugins (`demo-vault/config.ts`, `demo-vault/notices.ts`)
 
 Below the source vault's `.obsidian/` the build opens exactly these paths and nothing else (the folder holds
@@ -83,7 +88,9 @@ licence and copyright of each shipped theme and plugin, followed by its upstream
 `demo-vault/licenses/`. The repositories come from `obsidianmd/obsidian-releases`
 (`community-plugins.json`, `community-css-themes.json`); a component without a licence entry is never
 shipped. Licences (checked 2026-11-17): MIT, except Iconic (MIT-0) and Style Settings (GPL-3.0; the notices
-point to its source at the shipped tag). The root `.gitignore` re-includes the plugins' `main.js` and
+point to its source at the shipped tag; shipping it was approved by the user on 2026-11-17). The notices also
+credit the vault icon and logo images embedded in the two `Vault_Japanese_*` snippets as the author's own work
+("© the author, included with permission"). The root `.gitignore` re-includes the plugins' `main.js` and
 `data.json`; `manabi-demo/.gitignore` keeps ignoring Manabi's own hand-copied files.
 
 #### Support notes
@@ -91,7 +98,15 @@ point to its source at the shipped tag). The root `.gitignore` re-includes the p
 Source notes below `サポート - (Support)/` are not converted. The repo-authored notes in
 `demo-vault/notes/` (`How-To AI Prompt`, rewritten for Manabi's property names, and `How to use Manabi`) go to
 `サポート - (Support)/ドキュメント - (Documentation)/`; links in them to notes the source does not provide
-become text. Edit them there, not in `manabi-demo/`.
+become text. Edit them there, not in `manabi-demo/`. Demo notes may link these notes.
+
+`Romaji input table` is generated (`demo-vault/romaji-table.ts`): the kana layout (rows あ…ん; base, voiced,
+semi-voiced, yōon, small and extended kana) is fixed, and the inputs per kana come from running Manabi's
+`kanaAssist` (`src/core/romaji.ts`) over generated candidates, so the table always matches Manabi. Tests
+check that every listed input turns into its kana. `romajiGaps()` compares Manabi with the macOS romaji
+input table as commonly documented; Manabi gives other results for `wyi` (ゐ), `wye` (ゑ),
+`hwa`/`hwi`/`hwe`/`hwo` (ふぁ…ふぉ) and `dzu` (づ), and has no input for ゐ and ゑ. `la`, `dhi`, `thi`,
+`twu`, `qa`, `kwa`, `swa`, `tsa` and the other x/l small kana work.
 
 Modules (`demo-vault/`): `build.ts` (read, build, write), `legacy.ts` (old schema → kind, tags, form
 values), `convert.ts` (Manabi rendering and section placement), `cleanup.ts` (body clean-up), `images.ts`
