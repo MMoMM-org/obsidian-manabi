@@ -1,3 +1,28 @@
+## [1.1.0](https://github.com/MMoMM-org/obsidian-manabi/compare/1.0.0...1.1.0) (2026-11-17)
+
+### Features
+
+* **demo-vault:** body clean-up of old-format notes ([10b9838](https://github.com/MMoMM-org/obsidian-manabi/commit/10b98383771e065e3d52b153181a1eacde684546))
+* **demo-vault:** convert notes through Manabi's templates; vault files ([d9195ce](https://github.com/MMoMM-org/obsidian-manabi/commit/d9195ce469eadbbcad3ae56cd13f250fa00f2773))
+* **demo-vault:** credit the author's vault icon and logo in the notices ([f292ed7](https://github.com/MMoMM-org/obsidian-manabi/commit/f292ed7384ccd5465e90e5612be5c7a79b576003))
+* **demo-vault:** demo:check-links reports dead and redirected links ([b182ca9](https://github.com/MMoMM-org/obsidian-manabi/commit/b182ca962baed6585c5e7bea66be6988715abace))
+* **demo-vault:** generate a romaji input table from Manabi's kana assist ([df1de79](https://github.com/MMoMM-org/obsidian-manabi/commit/df1de79ce752b90ee72845b2438769377dd99a1c))
+* **demo-vault:** images, theme, snippets, plugins and new support notes ([4f6e194](https://github.com/MMoMM-org/obsidian-manabi/commit/4f6e1943b155c65c4a1ac31ad46cd60956cb55f7))
+* **demo-vault:** map old-schema notes to Manabi kinds and values ([f0c3073](https://github.com/MMoMM-org/obsidian-manabi/commit/f0c30734fc3738a74b582206b503621bb7d2e57c))
+* **demo-vault:** markdown line helpers for the demo-vault build ([175770e](https://github.com/MMoMM-org/obsidian-manabi/commit/175770e25b3ba9f55e37150257f40483f41897ea))
+* **demo-vault:** npm run demo:build with guards and a golden test ([a826696](https://github.com/MMoMM-org/obsidian-manabi/commit/a826696724a4db5c7b014fa158bcee5956c22647))
+* **demo-vault:** place the romaji input table in the documentation folder ([3135948](https://github.com/MMoMM-org/obsidian-manabi/commit/3135948ba72cf1308370311b09e8d0aa6cfece4f))
+
+### Bug Fixes
+
+* **demo-vault:** deny RomajiEquivalents.jpg; rebuild with the romaji input table ([3e3d0ca](https://github.com/MMoMM-org/obsidian-manabi/commit/3e3d0caa398e3879f338e8e106317a3173d8edfd))
+* **demo-vault:** keep title-only callouts ([a7d5b0e](https://github.com/MMoMM-org/obsidian-manabi/commit/a7d5b0eaab81239e8d5a118530e5ec6f11c9dc8e))
+* **demo-vault:** link-check User-Agent, --vault value, default source ([f818fa0](https://github.com/MMoMM-org/obsidian-manabi/commit/f818fa09c51f6fadf4ef5c9a9e1b2f5efd8da461))
+* **demo-vault:** links in kanji spellings and aliases become text ([54c8e3d](https://github.com/MMoMM-org/obsidian-manabi/commit/54c8e3db3ca2b6902fea9f879c2b9b2d0db88f6b))
+* **demo-vault:** malformed link escapes, tilde fences, links in inline code ([f947b53](https://github.com/MMoMM-org/obsidian-manabi/commit/f947b53f2d9932aefae847299174f793188f6bdb))
+* **demo-vault:** refuse symlinks, escaping paths and token-shaped settings ([8fdcf14](https://github.com/MMoMM-org/obsidian-manabi/commit/8fdcf14ed6ab94fc0894371a7bafa54bd7bb1c38))
+* **demo-vault:** writeVault refuses unsafe targets before emptying them ([d9ddd84](https://github.com/MMoMM-org/obsidian-manabi/commit/d9ddd8484b3803083c8403b22de21f13671c0afd))
+
 ## 1.0.0 (2026-11-17)
 
 ### Features
