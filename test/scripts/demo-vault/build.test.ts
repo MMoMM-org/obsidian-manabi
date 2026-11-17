@@ -126,11 +126,12 @@ describe("buildDemoVault", () => {
 			".obsidian/snippets/Vault_Japanese_Icon.css",
 			".obsidian/themes/Minimal/manifest.json",
 			".obsidian/themes/Minimal/theme.css",
-			"Media/Images/RomajiEquivalents.jpg",
 			"Media/Images/flag.png",
 			"Media/map.svg",
 		]);
 		expect(result.skipped).toContain("plugin obsidian-spaced-repetition: main.js missing in the source vault");
+		// Denied by name (images.ts): its link in the fixture becomes text, the file never ships.
+		expect(result.copies.some((p) => p.endsWith("RomajiEquivalents.jpg"))).toBe(false);
 		expect(JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage"]);
 		expect(result.files.has(".obsidian/plugins/obsidian-spaced-repetition/data.json")).toBe(false);
 		expect(result.files.has("THIRD-PARTY-NOTICES.md")).toBe(true);

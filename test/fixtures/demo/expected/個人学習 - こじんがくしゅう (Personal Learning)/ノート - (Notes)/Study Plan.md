@@ -19,7 +19,6 @@ Ten words a day.
 
 - Read [[ScSA1C01 - Start]] again (chart).
 - Notes from [Example](https://example.org/notes.pdf).
-- Romaji chart: [[RomajiEquivalents.jpg]]
 - Typing: [[Romaji input table]]
 
 ![[flag.png]]

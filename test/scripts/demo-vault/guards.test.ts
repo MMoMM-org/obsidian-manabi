@@ -64,6 +64,14 @@ describe("vaultProblems", () => {
 		]);
 	});
 
+	it("reports a denied file wherever it shows up, with the reason", () => {
+		const files = new Map([["A.md", "---\ntags: []\n---\n\n![[RomajiEquivalents.jpg]]\n"]]);
+		expect(vaultProblems(files, "Templates", ["A/RomajiEquivalents.jpg"])).toEqual([
+			"A.md: link to missing note “RomajiEquivalents.jpg”",
+			expect.stringMatching(/^A\/RomajiEquivalents\.jpg: denied: .*Apple/),
+		]);
+	});
+
 	it("refuses PDFs, banner and cover images and a link to an image the vault lacks", () => {
 		const files = new Map([["A.md", "---\ntags: []\n---\n\n![[Genki.jpg]] ![[book.jpg]] [[book.pdf]] [[gone.png]]\n"]]);
 		const copies = ["Media/バナー - ばなー (Banners)/Genki.jpg", "Media/Covers/book.jpg", "Media/book.pdf"];

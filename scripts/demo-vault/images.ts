@@ -30,9 +30,22 @@ export function inExcludedFolder(rel: string): boolean {
 		.some((segment) => EXCLUDED_FOLDER.test(segment));
 }
 
-/** An image the demo vault may hold: an image extension, outside banner and cover folders. */
+/** Files the demo vault must never hold, by file name (any folder, case and Unicode form), with the reason. */
+const DENIED_FILES: ReadonlyMap<string, string> = new Map([
+	[
+		"romajiequivalents.jpg",
+		"a screenshot of Apple's Japanese Input Method guide (copyrighted); the generated note “Romaji input table” replaces it",
+	],
+]);
+
+/** Why `rel` must never ship, or null. */
+export function deniedReason(rel: string): string | null {
+	return DENIED_FILES.get(nk(path.posix.basename(rel)).toLowerCase()) ?? null;
+}
+
+/** An image the demo vault may hold: an image extension, outside banner and cover folders, not denied. */
 export function isShippableImage(rel: string): boolean {
-	return isImageFile(rel) && !inExcludedFolder(rel);
+	return isImageFile(rel) && !inExcludedFolder(rel) && deniedReason(rel) === null;
 }
 
 function byPath(a: string, b: string): number {

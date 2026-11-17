@@ -11,7 +11,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { nk } from "../../src/core/text";
 import { CONFIG_DIR, LOGO_FOLDER, PLUGINS, SNIPPETS, THEMES, settingsFindings } from "./config";
-import { ImageIndex, extensionOf, inExcludedFolder, isImageFile } from "./images";
+import { ImageIndex, deniedReason, extensionOf, inExcludedFolder, isImageFile } from "./images";
 import { fenceMask } from "./markdown";
 import { isPlainRelative } from "./safefs";
 import { NOTICES_FILE } from "./notices";
@@ -49,6 +49,8 @@ function isPluginSettings(rel: string): boolean {
 
 function kindProblem(rel: string): string | null {
 	if (!isPlainRelative(rel)) return `${rel}: an unsafe path`;
+	const denied = deniedReason(rel);
+	if (denied !== null) return `${rel}: denied: ${denied}`;
 	const name = path.posix.basename(rel);
 	if (extensionOf(name) === "pdf") return `${rel}: a PDF`;
 	if (isImageFile(name)) return inExcludedFolder(rel) ? `${rel}: an image from a banner or cover folder` : null;
@@ -156,5 +158,6 @@ export function vaultProblems(files: ReadonlyMap<string, string>, templates: str
 		if (rel.endsWith(".md") && !isTemplate(rel, templates)) for (const t of markdownTargets(text)) if (isImageFile(t)) images.resolve(t, rel, "markdown");
 	}
 	const used = new Set(images.used());
-	return [...problems, ...imagePaths.filter((p) => !used.has(p) && !inExcludedFolder(p)).map((p) => `${p}: an image no note embeds or links`)];
+	const unused = imagePaths.filter((p) => !used.has(p) && !inExcludedFolder(p) && deniedReason(p) === null);
+	return [...problems, ...unused.map((p) => `${p}: an image no note embeds or links`)];
 }

@@ -33,4 +33,5 @@ Each vocab note has a flashcard line under **Flashcard** (`word:=:meaning`) and 
 ## More
 
 - [[How-To AI Prompt]]: prompts for an AI assistant whose answers fit the vocab form.
+- [[Romaji input table]]: what to type for each kana with Manabi's romaji-to-kana typing help.
 - Settings → Manabi: folders, languages (this vault uses German as the native language), romaji, flashcards and links.

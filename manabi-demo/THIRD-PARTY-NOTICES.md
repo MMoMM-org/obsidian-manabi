@@ -4,6 +4,8 @@ The demo vault ships these themes and Obsidian plugins unchanged, copied from th
 settings (`data.json`) are adapted to the demo. Each keeps its own licence; the full texts follow the table.
 The source code of every component is at its repository, at the tag of the shipped version where it has one.
 
+The vault icon and logo images embedded in `Vault_Japanese_Icon.css` and `Vault_Japanese_Logo.css` are the author's own work: © the author, included with permission.
+
 | Component | Type | Version | Repository | Licence | Copyright |
 | --- | --- | --- | --- | --- | --- |
 | Catppuccin | theme | 0.4.42 | [catppuccin/obsidian](https://github.com/catppuccin/obsidian) | MIT | Copyright (c) 2021 Catppuccin |

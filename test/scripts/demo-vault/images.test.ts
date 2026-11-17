@@ -1,7 +1,7 @@
 /** Images of the demo-vault build (scripts/demo-vault/images.ts). */
 
 import { describe, expect, it } from "vitest";
-import { ImageIndex, inExcludedFolder, isShippableImage } from "../../../scripts/demo-vault/images";
+import { ImageIndex, deniedReason, inExcludedFolder, isShippableImage } from "../../../scripts/demo-vault/images";
 
 const MEDIA = "Materials/Media";
 const PATHS = [
@@ -34,6 +34,16 @@ describe("isShippableImage", () => {
 	it("looks only at folders, not at the file name", () => {
 		expect(inExcludedFolder("Images/banner-kanji.jpg")).toBe(false);
 		expect(inExcludedFolder("Banner/kanji.jpg")).toBe(true);
+	});
+});
+
+describe("deniedReason", () => {
+	it("denies RomajiEquivalents.jpg by file name, in any folder, case and Unicode form, with a reason", () => {
+		expect(deniedReason("Notes/RomajiEquivalents.jpg")).toMatch(/Apple/);
+		expect(deniedReason("x/romajiequivalents.JPG")).toMatch(/copyright/);
+		expect(deniedReason("Notes/flag.png")).toBeNull();
+		expect(isShippableImage("Media/Images/RomajiEquivalents.jpg")).toBe(false);
+		expect(new ImageIndex(["Media/Images/RomajiEquivalents.jpg"]).resolve("RomajiEquivalents.jpg", "Notes/a.md", "wiki")).toBeNull();
 	});
 });
 

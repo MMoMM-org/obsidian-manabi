@@ -309,7 +309,7 @@ Mnemonics (Eselsbrücken), die ich mir merken kann (Dr. Moku hat englische, Miru
 Vielleicht auch für Windows und Android?
 
 Liste mit allen Romaji Equivalenten Eingaben für die Kana
-[[RomajiEquivalents.jpg]]
+[[Romaji input table]]
 
 #### Generelle Eingabe
 
