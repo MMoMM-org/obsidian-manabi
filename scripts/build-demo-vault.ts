@@ -9,22 +9,16 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDemoVault, readSourceVault, writeVault } from "./demo-vault/build";
+import { mainCheckout, pathOption } from "./demo-vault/cli";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DEFAULT_SOURCE = path.resolve(REPO, "../manabi-privat/vault");
+/** Next to the main checkout, also when this runs in a git worktree. */
+const DEFAULT_SOURCE = path.resolve(mainCheckout(REPO), "../manabi-privat/vault");
 const DEFAULT_TARGET = path.join(REPO, "manabi-demo");
 
-function option(argv: readonly string[], name: string, fallback: string): string {
-	const i = argv.indexOf(name);
-	if (i === -1) return fallback;
-	const value = argv[i + 1];
-	if (value === undefined || value.startsWith("--")) throw new Error(`${name} needs a path`);
-	return path.resolve(value);
-}
-
 async function main(argv: readonly string[]): Promise<void> {
-	const source = option(argv, "--vault", DEFAULT_SOURCE);
-	const target = option(argv, "--out", DEFAULT_TARGET);
+	const source = pathOption(argv, "--vault", DEFAULT_SOURCE);
+	const target = pathOption(argv, "--out", DEFAULT_TARGET);
 	const result = buildDemoVault(await readSourceVault(source));
 	await writeVault(target, result.files, source, result.copies);
 	console.log(`[demo:build] ${target}: ${result.files.size} files written, ${result.copies.length} copied`);

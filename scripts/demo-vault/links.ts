@@ -33,10 +33,17 @@ export interface LinkResult {
 }
 
 /** The subset of `fetch` the check uses. */
-export type Fetch = (url: string, init: { method: "HEAD" | "GET"; redirect: "manual"; signal: AbortSignal }) => Promise<{
+export type Fetch = (
+	url: string,
+	init: { method: "HEAD" | "GET"; redirect: "manual"; signal: AbortSignal; headers: Record<string, string> },
+) => Promise<{
 	status: number;
 	headers: { get(name: string): string | null };
+	body?: { cancel(): Promise<void> } | null;
 }>;
+
+/** Sent with every request; no contact address. */
+export const USER_AGENT = "manabi-demo-link-check/1.0";
 
 export interface CheckOptions {
 	timeoutMs: number;
@@ -49,7 +56,9 @@ async function request(url: string, method: "HEAD" | "GET", fetchFn: Fetch, time
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
-		const res = await fetchFn(url, { method, redirect: "manual", signal: controller.signal });
+		const res = await fetchFn(url, { method, redirect: "manual", signal: controller.signal, headers: { "User-Agent": USER_AGENT } });
+		// Only the status matters; release the connection instead of downloading the body.
+		await res.body?.cancel().catch(() => undefined);
 		if (res.status >= 300 && res.status < 400) {
 			const to = res.headers.get("location");
 			return { url, status: "redirect", code: res.status, ...(to === null ? {} : { location: new globalThis.URL(to, url).href }) };

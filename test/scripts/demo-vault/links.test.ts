@@ -1,7 +1,7 @@
 /** External link check of the demo vault (scripts/demo-vault/links.ts), with a fake fetch. */
 
 import { describe, expect, it } from "vitest";
-import { checkAll, checkUrl, externalLinks, reportLines, type Fetch } from "../../../scripts/demo-vault/links";
+import { USER_AGENT, checkAll, checkUrl, externalLinks, reportLines, type Fetch } from "../../../scripts/demo-vault/links";
 
 type Reply = number | [number, string] | Error | "hang";
 
@@ -47,6 +47,19 @@ describe("checkUrl", () => {
 		expect((await checkUrl("https://a.org/", fetch)).status).toBe("ok");
 		expect((await checkUrl("https://b.org/", fetch)).status).toBe("ok");
 		expect(calls).toEqual(["HEAD https://a.org/", "GET https://a.org/", "HEAD https://b.org/", "GET https://b.org/"]);
+	});
+
+	it("sends a descriptive User-Agent without an address and cancels each response body", async () => {
+		const agents: string[] = [];
+		let cancelled = 0;
+		const fetch: Fetch = (_url, init) => {
+			agents.push(init.headers["User-Agent"] ?? "");
+			return Promise.resolve({ status: init.method === "HEAD" ? 405 : 200, headers: { get: () => null }, body: { cancel: () => Promise.resolve(void cancelled++) } });
+		};
+		expect((await checkUrl("https://a.org/", fetch)).status).toBe("ok");
+		expect(agents).toEqual([USER_AGENT, USER_AGENT]);
+		expect(USER_AGENT).toBe("manabi-demo-link-check/1.0");
+		expect(cancelled).toBe(2);
 	});
 
 	it("gives up after the timeout", async () => {

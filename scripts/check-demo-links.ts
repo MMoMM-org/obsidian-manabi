@@ -9,6 +9,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pathOption } from "./demo-vault/cli";
 import { checkAll, externalLinks, reportLines, type Fetch } from "./demo-vault/links";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,8 +25,7 @@ async function notes(root: string, rel = ""): Promise<string[]> {
 }
 
 async function main(argv: readonly string[]): Promise<void> {
-	const i = argv.indexOf("--vault");
-	const vault = i === -1 ? path.join(REPO, "manabi-demo") : path.resolve(argv[i + 1] ?? ".");
+	const vault = pathOption(argv, "--vault", path.join(REPO, "manabi-demo"));
 	const links = new Map<string, string[]>();
 	for (const note of await notes(vault)) links.set(note, externalLinks(await readFile(path.join(vault, note), "utf8")));
 	const results = await checkAll([...links.values()].flat(), fetch as unknown as Fetch);
