@@ -86,7 +86,10 @@ function sourceUrl(c: Component, info: LicenseInfo): string {
 }
 
 /** The notices file: a table of the components, then each upstream LICENSE text. */
-export function noticesText(components: readonly Component[]): string {
+/** CSS snippets that embed the author's own images (the vault icon and logo). */
+const AUTHOR_IMAGE_SNIPPETS = ["Vault_Japanese_Icon", "Vault_Japanese_Logo"];
+
+export function noticesText(components: readonly Component[], snippets: readonly string[] = []): string {
 	const rows = components.map((c) => {
 		const info = infoOf(c);
 		return `| ${c.name || c.id} | ${c.kind} | ${c.version} | [${info.repo}](${sourceUrl(c, info)}) | ${info.license} | ${info.copyright} |`;
@@ -103,6 +106,12 @@ export function noticesText(components: readonly Component[]): string {
 		"settings (`data.json`) are adapted to the demo. Each keeps its own licence; the full texts follow the table.",
 		"The source code of every component is at its repository, at the tag of the shipped version where it has one.",
 		"",
+		...(snippets.some((s) => AUTHOR_IMAGE_SNIPPETS.includes(s))
+			? [
+					"The vault icon and logo images embedded in `Vault_Japanese_Icon.css` and `Vault_Japanese_Logo.css` are the author's own work: © the author, included with permission.",
+					"",
+				]
+			: []),
 		"| Component | Type | Version | Repository | Licence | Copyright |",
 		"| --- | --- | --- | --- | --- | --- |",
 		...rows,

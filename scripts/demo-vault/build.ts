@@ -120,7 +120,7 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
 	});
 	for (const [p, text] of config.files) add(files, p, text);
-	if (config.components.length > 0) add(files, NOTICES_FILE, noticesText(config.components));
+	if (config.components.length > 0 || config.snippets.length > 0) add(files, NOTICES_FILE, noticesText(config.components, config.snippets));
 	const copies = [...images.used(), ...config.copies].sort(byPath);
 	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets }));
 	const problems = vaultProblems(files, settings.folders.templates, copies);

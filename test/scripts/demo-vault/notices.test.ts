@@ -24,6 +24,12 @@ describe("noticesText", () => {
 		expect(text).toContain("Permission is hereby granted, free of charge");
 	});
 
+	it("credits the author's logo images when a vault-image snippet ships, with no licence beyond permission", () => {
+		const line = "The vault icon and logo images embedded in `Vault_Japanese_Icon.css` and `Vault_Japanese_Logo.css` are the author's own work: © the author, included with permission.";
+		expect(noticesText([], ["Vault_Japanese_Logo"])).toContain(line);
+		expect(noticesText([], ["supercharged-links-gen"])).not.toContain("the author's own work");
+	});
+
 	it("refuses a component without a licence entry", () => {
 		expect(() => noticesText([{ kind: "plugin", id: "translate", name: "Translate", version: "1" }])).toThrow(/no licence entry/);
 	});
