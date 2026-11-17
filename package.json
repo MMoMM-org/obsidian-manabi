@@ -25,7 +25,8 @@
 		"lint:css": "stylelint styles.css",
 		"lint:fix": "eslint src/ --fix && stylelint styles.css --fix",
 		"audit": "npm audit --audit-level=high --omit=dev",
-		"demo:build": "vite-node scripts/build-demo-vault.ts --"
+		"demo:build": "vite-node scripts/build-demo-vault.ts --",
+		"demo:check-links": "vite-node scripts/check-demo-links.ts --"
 	},
 	"keywords": [],
 	"license": "MIT",
