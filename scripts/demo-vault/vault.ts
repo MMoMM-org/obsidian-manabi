@@ -18,6 +18,7 @@ import { guardedYaml, type Yaml } from "../../src/core/yaml";
 import { PROPERTY_RULES, TEMPLATE_IDS, defaultTemplateText, placeholdersFor } from "../../src/services/TemplateCatalogue";
 import { LOGO_FOLDER, type Component } from "./config";
 import { NOTICES_FILE } from "./notices";
+import { ROMAJI_TABLE_TITLE, romajiTableNote } from "./romaji-table";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(HERE, "../../src/assets/templates");
@@ -155,10 +156,14 @@ function snippetText(snippets: readonly string[]): string {
 	return `\nCSS snippets (enabled):\n\n${lines.join("\n")}\n`;
 }
 
-/** Repo-authored support notes (`notes/`), placed into the documentation folder; sorted by name. */
+/** Repo-authored support notes (`notes/`) and the generated romaji input table, placed into the documentation folder; sorted by name. */
 export function documentationNotes(): Map<string, string> {
-	const names = readdirSync(NOTES_DIR).filter((f) => f.endsWith(".md")).sort();
-	return new Map(names.map((f) => [`${DOCUMENTATION_FOLDER}/${f}`, readFileSync(path.join(NOTES_DIR, f), "utf8")]));
+	const authored = readdirSync(NOTES_DIR)
+		.filter((f) => f.endsWith(".md"))
+		.map((f): [string, string] => [f, readFileSync(path.join(NOTES_DIR, f), "utf8")]);
+	const notes: Array<[string, string]> = [...authored, [`${ROMAJI_TABLE_TITLE}.md`, romajiTableNote()]];
+	notes.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+	return new Map(notes.map(([f, text]) => [`${DOCUMENTATION_FOLDER}/${f}`, text]));
 }
 
 /** The vault's own files besides the notes, the README and the third-party config, by vault-relative path. */

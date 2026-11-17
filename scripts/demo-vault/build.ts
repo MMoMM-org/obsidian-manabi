@@ -99,7 +99,11 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 	const settings = demoSettings();
 	const templates = defaultTemplates();
 	const images = new ImageIndex(source.images);
-	const env = { settings, templates, yaml: yamlPort, counts, demo: demoSet(notes), images };
+	const docs = documentationNotes();
+	const demo = demoSet(notes);
+	// Demo notes may link the repo-authored support notes (e.g. [[Romaji input table]]).
+	for (const p of docs.keys()) demo.names.add(nk(path.posix.basename(p, ".md")));
+	const env = { settings, templates, yaml: yamlPort, counts, demo, images };
 	const files = scaffoldFiles(settings, templates, yamlPort);
 	const kinds: Record<TargetKind, number> = { vocab: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, plain: 0 };
 	for (const note of notes) {
@@ -107,8 +111,8 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 		add(files, out.path, out.text, note.path);
 		kinds[targetKind(note)]++;
 	}
-	const names = new Set([...files.keys(), ...documentationNotes().keys()].filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md"))));
-	for (const [p, text] of documentationNotes()) add(files, p, unlinkMissing(text, names, counts));
+	const names = new Set([...files.keys(), ...docs.keys()].filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md"))));
+	for (const [p, text] of docs) add(files, p, unlinkMissing(text, names, counts));
 	const config = configFiles(source.config, {
 		notes: [...files.keys()].filter((p) => p.endsWith(".md") && !p.startsWith(`${settings.folders.templates}/`)),
 		tags: tagsIn(files),

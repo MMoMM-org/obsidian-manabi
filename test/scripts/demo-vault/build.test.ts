@@ -139,8 +139,14 @@ describe("buildDemoVault", () => {
 	it("leaves out the source's support notes and adds the repo-authored ones to the documentation folder", async () => {
 		const result = buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
 		const docs = [...result.files.keys()].filter((p) => p.startsWith("サポート - (Support)/ドキュメント - (Documentation)/"));
-		expect(docs).toEqual(["サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md", "サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md"]);
+		expect(docs).toEqual([
+			"サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/Romaji input table.md",
+		]);
 		expect(result.counts.get("support-note-excluded")).toBe(1);
+		const plan = result.files.get("個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Study Plan.md") ?? "";
+		expect(plan).toContain("[[Romaji input table]]");
 	});
 
 	it("is deterministic: the same notes in another order give the same files", async () => {

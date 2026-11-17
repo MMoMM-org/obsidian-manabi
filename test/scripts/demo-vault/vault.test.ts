@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { migrate } from "../../../src/core/settings";
 import { syncHash } from "../../../src/core/template/hash";
 import { TEMPLATE_IDS } from "../../../src/services/TemplateCatalogue";
+import { romajiTableNote } from "../../../scripts/demo-vault/romaji-table";
 import { PLUGIN_DIR, README_TITLE, defaultTemplates, demoSettings, documentationNotes, readmeText, scaffoldFiles, yamlPort } from "../../../scripts/demo-vault/vault";
 
 const settings = demoSettings();
@@ -62,7 +63,12 @@ describe("readmeText", () => {
 describe("documentationNotes", () => {
 	it("places the repo-authored notes into the documentation folder, with frontmatter and no old-schema tags", () => {
 		const notes = documentationNotes();
-		expect([...notes.keys()]).toEqual(["サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md", "サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md"]);
+		expect([...notes.keys()]).toEqual([
+			"サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/Romaji input table.md",
+		]);
+		expect(notes.get("サポート - (Support)/ドキュメント - (Documentation)/Romaji input table.md")).toBe(romajiTableNote());
 		for (const text of notes.values()) {
 			expect(text.startsWith("---\ntags:\n  - documentation\n")).toBe(true);
 			expect(text).not.toMatch(/kinko\/|nihongo\/|Nihongo[A-Z]|Translation(English|Native)/);
