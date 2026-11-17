@@ -141,7 +141,7 @@ Live tests against a running Obsidian (`npm run test:live`) are described in
 
 ### Demo vault
 
-`manabi-demo/` is a sample vault with vocabulary, grammar, collections and three textbooks in Manabi's note format,
+`manabi-demo/` is a sample vault with vocabulary, grammar, collections and textbooks from two series (Genki, Marugoto) in Manabi's note format,
 with the Catppuccin theme and a few community plugins (Spaced Repetition, Homepage, Iconic, Style Settings, Minimal
 Settings, Supercharged Links; licences in `manabi-demo/THIRD-PARTY-NOTICES.md`). Open it as a vault and copy `main.js`,
 `manifest.json` and `styles.css` from `npm run build` into its `.obsidian/plugins/manabi/` folder (see
