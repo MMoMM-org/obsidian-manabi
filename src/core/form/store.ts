@@ -109,7 +109,6 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 		values[f.id] = v;
 		source[f.id] = isEmptyValue(v) ? "empty" : (opts.source?.[f.id] ?? "user");
 	}
-	markFollowing();
 
 	/** Edit mode: stored values still equal to their derivation are `auto` (followInEdit, AC-11.7); an explicit source (a draft) wins. */
 	function markFollowing(): void {
@@ -244,6 +243,7 @@ export function createFormStore(opts: FormStoreOptions): FormStore {
 	}
 
 	refreshFacts();
+	markFollowing();
 	propagate([], derived);
 
 	return {

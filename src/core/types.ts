@@ -58,7 +58,9 @@ export interface Derivation {
 	 * Edit mode: a stored value that equals what `sync` derives from the
 	 * stored values is treated as derived (`auto`), so it follows its source
 	 * (AC-11.7); a different value stays the user's. Off for values that must
-	 * not change once written (codes, numbers).
+	 * not change once written (codes, numbers). Such a `sync` should depend on
+	 * `values` only: it is compared once at open, before any async result or
+	 * later fact change.
 	 */
 	followInEdit?: boolean;
 }

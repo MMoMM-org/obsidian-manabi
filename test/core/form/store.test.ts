@@ -176,6 +176,21 @@ describe("form store edit mode: values still equal to their derivation follow it
 		expect(store.state().values.description).toBe("to have a meal");
 	});
 
+	it("AC-11.7 empties an auto description when the meaning is cleared (the edit save then leaves the card line, AC-9.5)", () => {
+		const store = makeStore([text("meaning"), copy("meaning", true)], { mode: "edit", values: { meaning: "Essen", description: "Essen" } });
+		store.set("meaning", "");
+		expect(store.state().values.description).toBeUndefined();
+		expect(store.state().source.description).toBe("empty");
+	});
+
+	it("AC-11.7 follows through a chain of followInEdit derivations", () => {
+		const shout = text("shout", { derive: { deps: ["description"], sync: (st) => (st.values.description === undefined ? undefined : `${String(st.values.description)}!`), followInEdit: true } });
+		const store = makeStore([text("meaning"), copy("meaning", true), shout], { mode: "edit", values: { meaning: "Essen", description: "Essen", shout: "Essen!" } });
+		expect(store.state().source.shout).toBe("auto");
+		store.set("meaning", "Speisen");
+		expect(store.state().values.shout).toBe("Speisen!");
+	});
+
 	it("leaves fields without followInEdit, an explicit source (a draft) and create mode as they were", () => {
 		const plain = makeStore([text("meaning"), copy("meaning", false)], { mode: "edit", values: { meaning: "Essen", description: "Essen" } });
 		expect(plain.state().source.description).toBe("user");

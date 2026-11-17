@@ -36,7 +36,7 @@ ${card}
 const GERMAN = { languages: { english: true, native: "de", preferNativeDescription: true }, flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: true } } as const;
 const ENGLISH = { languages: { english: true, native: "de", preferNativeDescription: false } } as const;
 
-async function editAndSave(env: FormEnv, label: string, value: string): Promise<void> {
+async function editAndSave(env: FormEnv, label: string, value: string, expectedDescription: string): Promise<void> {
 	const view = (await env.open({ mode: "edit", path: PATH }))!;
 	await settle();
 	const h = env.h(view);
@@ -44,19 +44,16 @@ async function editAndSave(env: FormEnv, label: string, value: string): Promise<
 	input.value = "";
 	h.type(input, value);
 	await settle();
-	expect((h.getByLabel("Description") as HTMLInputElement).value, "the description shows the change live").toBe(EXPECTED_DESCRIPTION.get(env) ?? (h.getByLabel("Description") as HTMLInputElement).value);
+	expect((h.getByLabel("Description") as HTMLInputElement).value, "the description shows the change live").toBe(expectedDescription);
 	const save = h.queryAll<HTMLButtonElement>(".mnb-form-actions button").find((b) => b.textContent?.startsWith("Save"));
 	save?.click();
 	await settle(8);
 }
 
-const EXPECTED_DESCRIPTION = new WeakMap<FormEnv, string>();
-
 describe("T7.5 finding 2-1: the description and card follow a corrected meaning in Edit vocab", () => {
 	it("AC-11.7 the German meaning Essen → Essen (Speisen zu sich nehmen) updates the derived description and the card line", async () => {
 		const env = await formEnv({ settings: GERMAN, files: { [PATH]: note("meaning_native: Essen\ndescription: Essen\n", "食べる:=:Essen") } });
-		EXPECTED_DESCRIPTION.set(env, "Essen (Speisen zu sich nehmen)");
-		await editAndSave(env, "German", "Essen (Speisen zu sich nehmen)");
+		await editAndSave(env, "German", "Essen (Speisen zu sich nehmen)", "Essen (Speisen zu sich nehmen)");
 		const text = env.app.vault.contentOf(PATH) ?? "";
 		expect(text).toContain("meaning_native: Essen (Speisen zu sich nehmen)");
 		expect(text).toContain("description: Essen (Speisen zu sich nehmen)");
@@ -65,8 +62,7 @@ describe("T7.5 finding 2-1: the description and card follow a corrected meaning 
 
 	it("AC-11.7 keeps a description written by hand when the meaning changes; the card stays", async () => {
 		const env = await formEnv({ settings: GERMAN, files: { [PATH]: note("meaning_native: Essen\ndescription: etwas essen\n", "食べる:=:etwas essen") } });
-		EXPECTED_DESCRIPTION.set(env, "etwas essen");
-		await editAndSave(env, "German", "Speisen");
+		await editAndSave(env, "German", "Speisen", "etwas essen");
 		const text = env.app.vault.contentOf(PATH) ?? "";
 		expect(text).toContain("meaning_native: Speisen");
 		expect(text).toContain("description: etwas essen");
@@ -75,8 +71,7 @@ describe("T7.5 finding 2-1: the description and card follow a corrected meaning 
 
 	it("AC-11.7 with English preferred, the English meaning drives the description and the card", async () => {
 		const env = await formEnv({ settings: ENGLISH, files: { [PATH]: note("meaning_en: to eat\nmeaning_native: Essen\ndescription: to eat\n", "食べる:=:to eat") } });
-		EXPECTED_DESCRIPTION.set(env, "to eat (a meal)");
-		await editAndSave(env, "English", "to eat (a meal)");
+		await editAndSave(env, "English", "to eat (a meal)", "to eat (a meal)");
 		const text = env.app.vault.contentOf(PATH) ?? "";
 		expect(text).toContain("description: to eat (a meal)");
 		expect(text).toContain("食べる:=:to eat (a meal)");
