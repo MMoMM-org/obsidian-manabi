@@ -14,10 +14,10 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | completed | 22 features (18 Must, 4 Should), 114 acceptance criteria (count corrected 2026-11-07; AC-9.5 added 2026-11-13); approved 2026-11-06 |
-| solution.md | completed | 15 ADRs confirmed; 114 EARS criteria, 1:1 with PRD |
+| requirements.md | completed | 22 features (18 Must, 4 Should), 115 acceptance criteria (count corrected 2026-11-07; AC-9.5 added 2026-11-13, AC-11.7 added 2026-11-17); approved 2026-11-06 |
+| solution.md | completed | 15 ADRs confirmed; 115 EARS criteria, 1:1 with PRD |
 | mockups/ | completed | Clickable prototype v4.2 (Settings Display/Notes groups, two translation toggles, Copy book properties, 8 Home tiles, Keep-forms dialog removed); approved 2026-11-11 |
-| plan/ | completed | Incremental tier: 7 phases, 53 tasks, all 114 ACs traced |
+| plan/ | completed | Incremental tier: 7 phases, 53 tasks, all 115 ACs traced |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
