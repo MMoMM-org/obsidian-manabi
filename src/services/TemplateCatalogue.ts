@@ -6,7 +6,10 @@
  * bundled template hash (ADR-8) — never changes with settings.
  */
 
+import { BOOK_CODE_PATTERN, CHAPTER_CODE_PATTERN, COLLECTION_CODE_PATTERN } from "../core/codes";
 import { KIND_IDS, PROP } from "../core/schema";
+import { BASE_PROPERTY_RULES, type PropertyRules } from "../core/template/engine";
+import { buildHelpHeader } from "../core/template/header";
 import type { PlaceholderDef, TemplateId, Value } from "../core/types";
 
 export const TEMPLATE_IDS: readonly TemplateId[] = [...KIND_IDS, "home"];
@@ -111,3 +114,16 @@ export const AUTO_KEYS: Readonly<Record<TemplateId, readonly string[]>> = {
 	exercise: [...BASE, PROP.chapter, PROP.bookCode, PROP.chapterCode, "banner*", PROP.description],
 	home: [],
 };
+
+/** SDD type rules plus the code patterns of core/codes. */
+export const PROPERTY_RULES: PropertyRules = {
+	...BASE_PROPERTY_RULES,
+	[PROP.bookCode]: { type: "pattern", pattern: BOOK_CODE_PATTERN },
+	[PROP.collectionCode]: { type: "pattern", pattern: COLLECTION_CODE_PATTERN },
+	[PROP.chapterCode]: { type: "pattern", pattern: CHAPTER_CODE_PATTERN },
+};
+
+/** A default template: the generated help header plus the bundled body (AC-15.2). Pure, so dev scripts can use it. */
+export function defaultTemplateText(id: TemplateId, body: string): string {
+	return buildHelpHeader(id, PLACEHOLDERS, AUTO_KEYS[id]) + body;
+}

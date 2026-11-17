@@ -16,21 +16,18 @@ import homeTemplate from "../assets/templates/home.md";
 import kanjiTemplate from "../assets/templates/kanji.md";
 import noteTemplate from "../assets/templates/note.md";
 import vocabTemplate from "../assets/templates/vocab.md";
-import { BOOK_CODE_PATTERN, CHAPTER_CODE_PATTERN, COLLECTION_CODE_PATTERN } from "../core/codes";
-import { PROP } from "../core/schema";
 import type { Settings, TemplateManifest } from "../core/settings";
 import { lineDiff } from "../core/template/diff";
-import { BASE_PROPERTY_RULES, TemplateError, renderTemplate, type PropertyRules, type SystemKey } from "../core/template/engine";
+import { TemplateError, renderTemplate, type SystemKey } from "../core/template/engine";
 import { hashTemplate, syncHash } from "../core/template/hash";
 import { errorText } from "../core/text";
-import { buildHelpHeader } from "../core/template/header";
 import { decideTemplateStatus, type StatusDecision } from "../core/template/status";
 import type { DiffLine, ManabiError, PlaceholderDef, RenderResult, TemplateId, TemplateStatus, UpdateResult, ValidationReport, Value } from "../core/types";
 import { guardedYaml, type Yaml } from "../core/yaml";
 import type { KindRegistry } from "../kinds/registry";
 import { kindSystemKeys } from "../kinds/systemKeys";
 import type { NoteKind } from "../kinds/types";
-import { AUTO_KEYS, PLACEHOLDERS, TEMPLATE_IDS, placeholdersFor, sampleValues } from "./TemplateCatalogue";
+import { PROPERTY_RULES, TEMPLATE_IDS, defaultTemplateText, placeholdersFor, sampleValues } from "./TemplateCatalogue";
 import type { FolderRoles } from "./FolderRoles";
 
 const BODIES: Readonly<Record<TemplateId, string>> = {
@@ -43,14 +40,6 @@ const BODIES: Readonly<Record<TemplateId, string>> = {
 	chapter: chapterTemplate,
 	exercise: exerciseTemplate,
 	home: homeTemplate,
-};
-
-/** SDD type rules plus the code patterns of core/codes. */
-export const PROPERTY_RULES: PropertyRules = {
-	...BASE_PROPERTY_RULES,
-	[PROP.bookCode]: { type: "pattern", pattern: BOOK_CODE_PATTERN },
-	[PROP.collectionCode]: { type: "pattern", pattern: COLLECTION_CODE_PATTERN },
-	[PROP.chapterCode]: { type: "pattern", pattern: CHAPTER_CODE_PATTERN },
 };
 
 const NEW_SUFFIX = ".new.md";
@@ -138,7 +127,7 @@ export class TemplateStore {
 
 	/** The default template: generated help header plus the bundled body (AC-15.2). */
 	bundledText(id: TemplateId): string {
-		return buildHelpHeader(id, PLACEHOLDERS, AUTO_KEYS[id]) + BODIES[id];
+		return defaultTemplateText(id, BODIES[id]);
 	}
 
 	placeholders(id: TemplateId): PlaceholderDef[] {
