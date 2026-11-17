@@ -14,10 +14,12 @@ Dev-only scripts, run with vite-node or node. None of them is part of the plugin
 
 ```bash
 npm run demo:build                                   # ../manabi-privat/vault → manabi-demo/
-npm run demo:build -- --vault <vault> --out <dir>    # other paths (e.g. from a git worktree)
+npm run demo:build -- --vault <vault> --out <dir>    # other paths
 ```
 
-Notes from the private vault reach `manabi-demo/` only through this script. It reads every `.md` file of the
+The default source is `manabi-privat/vault` next to the main checkout, also when the script runs in a git
+worktree (found with `git rev-parse --git-common-dir`). Notes from the private vault reach `manabi-demo/` only
+through this script. It reads every `.md` file of the
 source vault outside dot folders and lists its image files (it never reads PDFs or other files), converts the
 notes tagged `kinko/demo` outside `サポート - (Support)/` and writes the vault, with the images the notes embed or
 link and the allowlisted theme, snippets and plugins (below). The target is emptied first; only
@@ -36,15 +38,21 @@ image that is not in the vault. Third-party code (`main.js`, `theme.css`, …) i
 An image (`jpg`, `jpeg`, `png`, `gif`, `webp`, `svg`) is copied only when a demo note embeds it (`![[x.png]]`,
 `![](path/x.png)`) or links it (`[[x.png]]`, `[x](path/x.png)`). It is found as Obsidian finds it: by file
 name anywhere in the vault (the note's folder first), by vault path when a path is given, or for Markdown
-links relative to the note. Nothing below a banner or cover folder (`バナー`, `Banner`, `Cover`, `表紙`) is
-ever copied. The image keeps its source path, so wiki links stay as written; Markdown destinations become
+links relative to the note; a target that leaves the vault (`../`, also percent-encoded, or `/../`) finds
+nothing. Nothing below a banner or cover folder (`バナー`, `Banner`, `Cover`, `表紙`, compared in NFC) is ever
+copied. The exclusion goes by folder name only: a cover image kept in an ordinary folder would ship if a demo
+note embedded or linked it, so keep covers in a banner or cover folder. The image keeps its source path, so wiki links stay as written; Markdown destinations become
 the vault path (`![x](<path>)`), since the note may move. A link to a missing image is removed as before and
 a `file:` link becomes its text. Copied `icons8-*` images add an Icons8 credit to the vault README.
 
 #### Theme, snippets and plugins (`demo-vault/config.ts`, `demo-vault/notices.ts`)
 
 Below the source vault's `.obsidian/` the build opens exactly these paths and nothing else (the folder holds
-a plugin API key; the plugins folder is never listed):
+a plugin API key; the plugins folder is never listed). Every path segment is checked with `lstat` and the real
+path must equal the vault's real path plus the relative path (`demo-vault/safefs.ts`): a symbolic link
+anywhere on the way (for example `plugins/homepage -> translate`) stops the build. The same check runs on every
+file `writeVault` copies, before the target is emptied. The ids are checked when the module loads (one plain
+segment, never `translate`).
 
 - `appearance.json`, `themes/{Catppuccin,Minimal}/{theme.css,manifest.json}`;
 - `snippets/{Vault_Japanese_Icon,Vault_Japanese_Logo,supercharged-links-gen}.css`;
@@ -54,8 +62,13 @@ a plugin API key; the plugins folder is never listed):
 Code, themes and snippets are copied as they are; a plugin without `main.js` or `manifest.json` is not
 shipped (the build prints why). `community-plugins.json` is `manabi` plus the shipped plugins;
 `appearance.json` keeps the shipped theme and enables only the shipped snippets (`MetaBind` and
-`custom-buttons` go). Each `data.json` is adapted and then scanned; a value left under a secret-like key, an
-absolute or `file:` path or an email address stops the build:
+`custom-buttons` go). Each `data.json` is adapted and then scanned (`settingsFindings`), and the guards scan
+every `.obsidian/**/*.json` of the built vault again. A finding stops the build: a value under a key whose
+camelCase, snake or kebab words include `key`, `token`, `secret`, `password`, `auth`, `private`, `access`,
+`pat`, `credential` or `cookie` (so `apiKey`, `private_key`, `accessToken`, but not `hotkey`); an absolute or
+`file:` path; an email address; or a value shaped like a token (`sk-…`, `ghp_…`, `github_pat_…`, `xoxb-`/`xoxp-`,
+a JWT, 32+ hex characters, or a 32+ character run with letters and digits). Hex digests under a `…Hash` key
+(Manabi's template hashes) pass. The adaptations:
 
 - Spaced Repetition: Manabi's flashcard tag (`#ankikaado`) and separators (`:::`, `:=:`); review tags only
   when a demo note has them, else its default `#review`; no bury state.
@@ -177,6 +190,7 @@ npm run demo:check-links -- --vault <dir>
 
 Lists every external http(s) link in the vault's notes (outside code), checks each once with HEAD, falling
 back to GET when HEAD is refused or fails, with a 10 s timeout and four requests at a time, and prints the
-dead and redirected links per note and a summary. It only reports and exits 0. It is not part of
+dead and redirected links per note and a summary. Requests carry the User-Agent `manabi-demo-link-check/1.0`;
+response bodies are cancelled unread. It only reports and exits 0. It is not part of
 `demo:build`, which stays deterministic and offline. A 429 means the site rate-limited the check, not
 necessarily a dead link.
