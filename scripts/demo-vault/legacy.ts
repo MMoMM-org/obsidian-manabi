@@ -89,9 +89,21 @@ function text(v: unknown): string {
 	return typeof v === "string" ? nfc(v.trim()) : "";
 }
 
+const WIKILINK_VALUE = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+
 function textList(v: unknown): string[] {
 	const list: unknown[] = Array.isArray(v) ? v : [v];
 	return list.map(text).filter((s) => s !== "");
+}
+
+/** Kanji spellings and aliases are plain text in Manabi: `[[文]]` becomes `文` (the alias when there is one). */
+function plainList(v: unknown, counts: Counter): string[] {
+	return textList(v).map((s) =>
+		s.replace(WIKILINK_VALUE, (_whole, target: string, alias: string | undefined) => {
+			counts.add("link-to-text", 1, "property");
+			return (alias ?? target).trim();
+		}),
+	);
 }
 
 export function targetKind(note: OldNote): TargetKind {
@@ -187,7 +199,7 @@ function defined(values: Record<string, Value | undefined>): Record<string, Valu
 	return out;
 }
 
-function vocabValues(note: OldNote): Record<string, Value> {
+function vocabValues(note: OldNote, counts: Counter): Record<string, Value> {
 	const fm = note.fm;
 	const type = tagsOf(fm).map((t) => t.split("/")[2]).find((t) => (VOCAB_TYPES as readonly unknown[]).includes(t));
 	if (type === undefined) throw new Error(`${note.path}: no known vocab type tag`);
@@ -197,7 +209,7 @@ function vocabValues(note: OldNote): Record<string, Value> {
 		title: note.title,
 		type,
 		reading: isKanaOnly(note.title) ? note.title : text(fm["NihongoDictionary"]),
-		kanji_form: textList(fm["NihongoKanji"]),
+		kanji_form: plainList(fm["NihongoKanji"], counts),
 		romaji: text(fm["NihongoRomaji"]),
 		meaning_en: text(fm["TranslationEnglish"]),
 		meaning_native: text(fm["TranslationNative"]),
@@ -236,11 +248,11 @@ function noteSubtag(note: OldNote): string | undefined {
 	return tagsOf(note.fm).find((t) => t.startsWith(`${OLD_ROOT}/`))?.slice(OLD_ROOT.length + 1);
 }
 
-function valuesOf(note: OldNote, kind: Exclude<TargetKind, "plain">): Record<string, Value> {
+function valuesOf(note: OldNote, kind: Exclude<TargetKind, "plain">, counts: Counter): Record<string, Value> {
 	const description = text(note.fm["description"]);
 	switch (kind) {
 		case "vocab":
-			return vocabValues(note);
+			return vocabValues(note, counts);
 		case "book":
 			return bookValues(note);
 		case "chapter":
@@ -275,8 +287,8 @@ export function mapNote(note: OldNote, kind: Exclude<TargetKind, "plain">, demo:
 		kind,
 		created,
 		context: kind === "chapter" ? bookContext(note, demo) : null,
-		values: valuesOf(note, kind),
-		aliases: textList(note.fm["aliases"]),
+		values: valuesOf(note, kind, counts),
+		aliases: plainList(note.fm["aliases"], counts),
 		tags: own ? [] : frontmatterTags(tagsOf(note.fm), demo, counts),
 	};
 }

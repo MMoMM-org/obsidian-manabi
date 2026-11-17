@@ -103,6 +103,15 @@ describe("mapNote", () => {
 		expect(counts.lines()).toContain("property-dropped: VaultVersion 1");
 	});
 
+	it("turns links in kanji spellings and aliases into their text", () => {
+		const linked = { ...VERB, fm: { ...VERB.fm, NihongoKanji: ["[[食べる]]"], aliases: ["[[食べる]]", "[[喰べる|喰]]"] } };
+		const counts = new Counter();
+		const mapped = mapNote(linked, "vocab", demoSet(ALL), counts);
+		expect(mapped.values["kanji_form"]).toEqual(["食べる"]);
+		expect(mapped.aliases).toEqual(["食べる", "喰"]);
+		expect(counts.get("link-to-text")).toBe(3);
+	});
+
 	it("maps a book, its name taken from the title", () => {
 		const mapped = mapNote(BOOK, "book", demoSet(ALL), new Counter());
 		expect(mapped.values).toEqual({
