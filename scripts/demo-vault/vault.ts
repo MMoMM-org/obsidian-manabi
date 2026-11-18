@@ -161,9 +161,16 @@ export function documentationNotes(): Map<string, string> {
 	const authored = readdirSync(NOTES_DIR)
 		.filter((f) => f.endsWith(".md"))
 		.map((f): [string, string] => [f, readFileSync(path.join(NOTES_DIR, f), "utf8")]);
-	const notes: Array<[string, string]> = [...authored, [`${ROMAJI_TABLE_TITLE}.md`, romajiTableNote()]];
+	const notes: Array<[string, string]> = authored.map(([f, text]) => [`${DOCUMENTATION_FOLDER}/${f}`, text]);
+	const table = romajiTableFile();
+	notes.push([table.path, table.text]);
 	notes.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-	return new Map(notes.map(([f, text]) => [`${DOCUMENTATION_FOLDER}/${f}`, text]));
+	return new Map(notes);
+}
+
+/** The generated romaji input table: vault path and text (also written by the migration of the author's vault). */
+export function romajiTableFile(): { path: string; text: string } {
+	return { path: `${DOCUMENTATION_FOLDER}/${ROMAJI_TABLE_TITLE}.md`, text: romajiTableNote() };
 }
 
 /** The vault's own files besides the notes, the README and the third-party config, by vault-relative path. */

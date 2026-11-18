@@ -195,6 +195,22 @@ between demo notes stay.
   (the reading is taken from the title).
 - `とけい` keeps a `[!vocab]` callout with its description (the old callout had a body line).
 
+### Reuse by the migration of the author's vault
+
+`manabi-privat/scripts/migrate-to-plugin.ts` imports these modules (only through its `scripts/migrate/upstream.ts`)
+and calls `convertNote` per note; keep the names it imports exported and their signatures stable
+(`test/scripts/demo-vault/migration.test.ts` guards them). Its additions, all off for the demo build:
+
+- `ConvertEnv.options` (`ConvertOptions`): `keepFileLinks` (PDF and attachment links and embeds stay; images the
+  vault cannot copy still go), `keepUnresolvedLinks` (links to notes outside the set stay links, embeds stay),
+  `keepBannerProps` (`banner*` stay unchanged after Manabi's keys, also on plain notes). `DEMO_OPTIONS` is the default.
+- `convertNote(note, env, mapped)`: a caller-built `MappedNote` replaces `mapNote`. This is how the old kanji note
+  is converted (`kanji` target kind, folder role `kanji`, template sections Notes and Flashcard); `targetKind` never
+  detects kanji and `mapNote` refuses them.
+- `AdaptContext` is exported; `keepReviewState` keeps Spaced Repetition's `buryDate` / `buryList` (the demo resets
+  them). Iconic entries for paths and tags outside `facts` are removed, so the facts must name the converted paths.
+- `romajiTableFile()`: path and text of the generated romaji input table.
+
 ## check-demo-links
 
 ```bash

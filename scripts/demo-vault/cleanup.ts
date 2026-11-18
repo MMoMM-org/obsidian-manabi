@@ -3,7 +3,9 @@
  * removes the old vault's Dataview and Meta Bind machinery and its boilerplate
  * callouts, resolves `=this.x`, removes PDFs, attachments and images it cannot
  * copy (an embed of or link to an image of the source vault stays), turns links to notes
- * outside the demo set into text and converts old inline tags.
+ * outside the demo set into text and converts old inline tags. The migration of
+ * the author's vault keeps file links and unresolved links (`keepFileLinks`,
+ * `keepUnresolvedLinks`); the demo build leaves both off.
  * Fenced code that is not Dataview is never touched. Dev-only.
  */
 
@@ -21,6 +23,10 @@ export interface CleanContext {
 	/** Vault path of the image an embed shows or a link opens (it is copied), null when the vault cannot have it. */
 	image: (target: string, style: "wiki" | "markdown") => string | null;
 	counts: Counter;
+	/** Links and embeds of PDFs and other non-image attachments stay (demo: removed). */
+	keepFileLinks?: boolean;
+	/** Links and embeds of notes `resolves` does not know stay (demo: text / removed). */
+	keepUnresolvedLinks?: boolean;
 }
 
 const DATAVIEW_OPEN = /^(?:>\s?)*\s*(?:```+|~~~+)\s*dataview(?:js)?\s*$/i;
@@ -228,8 +234,9 @@ function decodePath(text: string): string {
 function wikilink(whole: string, embed: boolean, link: Wikilink, ctx: CleanContext, remove: (c: Change) => string): string {
 	const type = targetType(link.file);
 	if (type === "image" && ctx.image(link.file, "wiki") !== null) return keepImage(whole, ctx);
-	if (type !== "note") return remove(REMOVAL[type]);
+	if (type !== "note") return keepsFile(type, ctx) ? kept("file-link-kept", whole, ctx) : remove(REMOVAL[type]);
 	if (link.file === "" || ctx.resolves(link.file)) return whole;
+	if (ctx.keepUnresolvedLinks === true) return kept("link-kept", whole, ctx);
 	if (embed) return remove("embed-removed");
 	ctx.counts.add("link-to-text");
 	return link.alias ?? link.file;
@@ -246,12 +253,23 @@ function markdownLink(whole: string, embed: boolean, text: string, url: string, 
 	const type = targetType(file);
 	const image = type === "image" ? ctx.image(file, "markdown") : null;
 	if (image !== null) return keepImage(`${embed ? "!" : ""}[${text}](${markdownDestination(image)})`, ctx);
-	if (type !== "note") return remove(REMOVAL[type]);
+	if (type !== "note") return keepsFile(type, ctx) ? kept("file-link-kept", whole, ctx) : remove(REMOVAL[type]);
 	const name = file.replace(/\.md$/i, "").split("/").pop() ?? "";
 	if (name === "" || ctx.resolves(name)) return whole;
+	if (ctx.keepUnresolvedLinks === true) return kept("link-kept", whole, ctx);
 	if (embed) return remove("embed-removed");
 	ctx.counts.add("link-to-text");
 	return text;
+}
+
+/** PDFs and other attachments stay under `keepFileLinks`; images the vault cannot copy go either way. */
+function keepsFile(type: Exclude<TargetType, "note">, ctx: CleanContext): boolean {
+	return ctx.keepFileLinks === true && type !== "image";
+}
+
+function kept(change: Change, whole: string, ctx: CleanContext): string {
+	ctx.counts.add(change);
+	return whole;
 }
 
 function keepImage(embed: string, ctx: CleanContext): string {
