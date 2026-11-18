@@ -29,6 +29,9 @@ jobs:
 
             - run: npm run build
 
+            # CI lint runs on PRs only; a merge with a red lint check must not release.
+            - run: npm run lint
+
             - run: npm test
 
             # PRIVACY.md promises a dependency audit on every release: fail

@@ -1,9 +1,10 @@
 # Context Memory
 
-## Current focus (2026-11-17)
+## Current focus (2026-11-18)
 - Spec 001 implemented: all 7 phases complete, `feat/001-manabi-core` merged to `main` (PR #6, merge 7cbf25c). Traceability strict, 115/115 ACs (manual rows: macOS IME + iOS, 2026-11-13/17). T7.4 perf 9/9 budgets met.
-- Repo stays **private** for now (user, 2026-11-17); no release yet.
-- Next before publishing: demo vault built on `feat/demo-vault` (`npm run demo:build` → committed `manabi-demo/`; mapping and decisions in `scripts/README.md`; ships Catppuccin/Minimal + 6 third-party plugins from an allowlist of source `.obsidian/` paths — never touch `plugins/translate/` (API key); `npm run demo:check-links` reports web links; Manabi repo URL 404s while the repo is private); plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
+- Repo stays **private** for now (user, 2026-11-17). Version line 0.x: pre-release GitHub releases are cut automatically on merges to `main` (user accepts this); 1.0.0 is set by hand for the real release (see tools.md, Release).
+- Demo vault done and on `main` (PR #9): `npm run demo:build` → committed `manabi-demo/`; mapping and decisions in `scripts/README.md`; ships Catppuccin/Minimal + 6 third-party plugins from an allowlist of source `.obsidian/` paths — never touch `plugins/translate/` (API key); `npm run demo:check-links` reports web links (Manabi repo URL 404s while the repo is private). Manabi's own `main.js`/`manifest.json`/`styles.css` are copied into it by hand until the plugin is registered.
+- Next: one-off migration of the author's vault (roadmap 4, a script in manabi-privat), then publishing (roadmap 6): plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
 - Dev vault `test/Manabi-Test` is Obsidian-Sync-connected (Mac + iPhone); `npm run vault:seed` fills it; Hot Reload is committed.
 - Decisions: spec README Decisions Log — read it before proposing anything that might contradict it.
 
@@ -19,7 +20,6 @@
 - Before submission (docs/submission-checklist.md): the community developer scorecard (≥ 90, no failures) is only measurable at submission (T7.7 / user).
 - T7.1 wiring done. Settings changes: `saveSettings()` → `ribbon.sync()` + `services.settingsChanged(false)` (home `onInitStateChange` when `initState` changed; `linker.reconfigure()` only when `linker`/`folders` changed); `onExternalSettingsChange` re-migrates and always reconfigures. A runtime Virtual Linker toggle is still only seen on the next linker/folders save, external change or reload. First run is skipped while data is read-only (newer schema).
 - Guide link (home welcome) = bare repo URL `https://github.com/MMoMM-org/obsidian-manabi` (already allowlisted); unverifiable while the repo is private — check at publish.
-- tcs-git-helpers hooks are not active (`core.hooksPath` unset; vendored bundle v2.2.12 is outdated) → run `/tcs-git-helpers:git-setup`.
 - Lint warning `prefer-setting-definitions`: resolved by the SDD decision (minAppVersion 1.13, declarative settings only).
 
 ## Source vault access
