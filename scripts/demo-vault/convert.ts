@@ -3,7 +3,9 @@
  * The frontmatter and the frame come from Manabi's own pipeline, as
  * NoteCreator renders a note from a form: the kind's system keys, the context
  * keys and the bundled template. The user's cleaned sections are then placed
- * into the template's sections. Dev-only.
+ * into the template's sections. The one-off migration of the author's vault
+ * (manabi-privat) calls `convertNote` with `ConvertOptions`; the defaults are
+ * the demo build's behaviour. Dev-only.
  */
 
 import { DEFAULT_SEPARATORS, hasCardLine } from "../../src/core/flashcard";
@@ -15,6 +17,7 @@ import type { TemplateId, Value } from "../../src/core/types";
 import type { Yaml } from "../../src/core/yaml";
 import { registry } from "../../src/kinds/registry";
 import { cardLine, contextSystemKeys, definedValues, kindSystemKeys } from "../../src/kinds/systemKeys";
+import { bannerCopy } from "../../src/kinds/context";
 import type { NoteKind } from "../../src/kinds/types";
 import { AUTO_KEYS, CARD_LINE_PLACEHOLDER, CREATED_PLACEHOLDER, PROPERTY_RULES, placeholdersFor } from "../../src/services/TemplateCatalogue";
 import { cleanBody } from "./cleanup";
@@ -32,6 +35,24 @@ export interface ConvertEnv {
 	demo: DemoSet;
 	/** The source vault's images; the ones the notes embed are copied. */
 	images: ImageIndex;
+	/** Unset options keep the demo behaviour. */
+	options?: Partial<ConvertOptions>;
+}
+
+/** What a migration keeps that the demo build removes; all off for the demo. */
+export interface ConvertOptions {
+	/** Links and embeds of PDFs and other non-image attachments stay (demo: removed). */
+	keepFileLinks: boolean;
+	/** Note links whose target is not a note of the set stay links, embeds stay (demo: text / removed). */
+	keepUnresolvedLinks: boolean;
+	/** `banner*` properties stay in the frontmatter, after Manabi's keys (demo: dropped). */
+	keepBannerProps: boolean;
+}
+
+export const DEMO_OPTIONS: Readonly<ConvertOptions> = { keepFileLinks: false, keepUnresolvedLinks: false, keepBannerProps: false };
+
+function optionsOf(env: ConvertEnv): ConvertOptions {
+	return { ...DEMO_OPTIONS, ...env.options };
 }
 
 export interface ConvertedNote {
@@ -57,6 +78,7 @@ const PLANS: Readonly<Record<Exclude<TargetKind, "plain">, SlotPlan>> = {
 		unmapped: { anchor: "example sentences", where: "before" },
 		dropEmpty: ["related words", "expressions, set phrases, and others", "related forms"],
 	},
+	kanji: { slots: { "": "", notes: "notes" }, unmapped: { anchor: "notes", where: "before" } },
 	grammar: {
 		slots: { "": "", "general usage": "usage", "use cases and examples": "examples", references: "notes" },
 		unmapped: { anchor: "notes", where: "before" },
@@ -84,6 +106,7 @@ const SOURCE_FOLDERS: Readonly<Record<FolderRole, string>> = {
 
 const ROLE: Readonly<Record<Exclude<TargetKind, "plain">, FolderRole>> = {
 	vocab: "vocab",
+	kanji: "kanji",
 	grammar: "grammar",
 	collection: "collections",
 	note: "notes",
@@ -91,18 +114,26 @@ const ROLE: Readonly<Record<Exclude<TargetKind, "plain">, FolderRole>> = {
 	chapter: "books",
 };
 
-/** Old properties a plain note loses (as for Manabi notes). */
-const PLAIN_DROPPED = /^(?:VaultVersion|EnglishEnabled|RomajiEnabled|NativeLanguage|NativePreferred|obsidianUIMode|banner.*)$/;
+/** Old properties a plain note loses (as for Manabi notes); banners only without `keepBannerProps`. */
+const PLAIN_DROPPED = /^(?:VaultVersion|EnglishEnabled|RomajiEnabled|NativeLanguage|NativePreferred|obsidianUIMode)$/;
+const BANNER = /^banner/;
 
-export function convertNote(note: OldNote, env: ConvertEnv): ConvertedNote {
-	const kind = targetKind(note);
+/**
+ * `mapped` replaces `mapNote` for a note the caller maps itself (the old kanji
+ * notes, which `targetKind` never detects); its kind decides the template.
+ */
+export function convertNote(note: OldNote, env: ConvertEnv, mapped?: MappedNote): ConvertedNote {
+	const kind = mapped?.kind ?? targetKind(note);
 	const path = outputPath(note.path, kind, env.settings);
 	if (kind === "plain") return { path, text: plainNote(note, env) };
-	const mapped = mapNote(note, kind, env.demo, env.counts);
-	const manabiKind = kindOf(mapped, env.settings);
-	if (manabiKind.filename(mapped.values) !== note.title) throw new Error(`${note.path}: Manabi would name it “${manabiKind.filename(mapped.values)}”`);
+	const options = optionsOf(env);
+	const values = mapped ?? mapNote(note, kind, env.demo, env.counts, { keepBannerProps: options.keepBannerProps });
+	const manabiKind = kindOf(values, env.settings);
+	if (manabiKind.filename(values.values) !== note.title) throw new Error(`${note.path}: Manabi would name it “${manabiKind.filename(values.values)}”`);
 	const { cards, body } = kind === "vocab" ? takeCardLines(note.body) : { cards: [], body: note.body };
-	const rendered = render(mapped, manabiKind, cards, env);
+	const banners = options.keepBannerProps ? bannerCopy(note.fm, ["banner"]) : {};
+	env.counts.add("banner-kept", Object.keys(banners).length);
+	const rendered = render(values, manabiKind, cards, banners, env);
 	const [fmText, frameText] = splitRendered(rendered);
 	const old = splitSections(cleanBody(body, cleanContext(note, env)));
 	return { path, text: `${fmText}\n${joinSections(placeSections(splitSections(frameText), old, PLANS[kind], env.counts))}` };
@@ -125,17 +156,20 @@ function kindOf(mapped: MappedNote, settings: Settings): NoteKind {
 
 function cleanContext(note: OldNote, env: ConvertEnv): Parameters<typeof cleanBody>[1] {
 	const { demo, counts, images } = env;
+	const { keepFileLinks, keepUnresolvedLinks } = optionsOf(env);
 	return {
 		props: note.fm,
 		resolves: (target) => demo.names.has(nk(target.split("/").pop() ?? "")),
 		mapTag: (tag) => bodyTag(tag, demo),
 		image: (target, style) => images.resolve(target, note.path, style),
 		counts,
+		keepFileLinks,
+		keepUnresolvedLinks,
 	};
 }
 
-/** NoteCreator's render step: placeholders, the kind's keys, the context keys; plus the old aliases and tags. */
-function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], env: ConvertEnv): string {
+/** NoteCreator's render step: placeholders, the kind's keys, the context keys; plus the old aliases, tags and kept banners. */
+function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], banners: Readonly<Record<string, Value>>, env: ConvertEnv): string {
 	const { settings, counts } = env;
 	const { values, context, created } = mapped;
 	const computed = kind.computed?.(values, context) ?? {};
@@ -148,6 +182,7 @@ function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], en
 		...contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] }),
 		{ key: PROP.tags, value: [...mapped.tags, ...cardTag] },
 		...(mapped.aliases.length > 0 ? [{ key: PROP.aliases, value: mapped.aliases }] : []),
+		...Object.entries(banners).map(([key, value]) => ({ key, value })),
 	];
 	const template = env.templates[kind.id];
 	return renderTemplate({ template, values: placeholders, placeholders: placeholdersFor(kind.id), systemKeys, rules: PROPERTY_RULES, yaml: env.yaml }).text;
@@ -206,10 +241,15 @@ function appendTo(section: Section, content: readonly string[]): void {
 
 /** A note of no Manabi kind: its frontmatter without the demo tag and the dropped properties, its body cleaned. */
 function plainNote(note: OldNote, env: ConvertEnv): string {
+	const { keepBannerProps } = optionsOf(env);
 	const fm: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(note.fm)) {
-		if (PLAIN_DROPPED.test(key)) env.counts.add("property-dropped", 1, key);
-		else fm[key] = value;
+		const banner = BANNER.test(key);
+		if (PLAIN_DROPPED.test(key) || (banner && !keepBannerProps)) env.counts.add("property-dropped", 1, key);
+		else {
+			if (banner) env.counts.add("banner-kept");
+			fm[key] = value;
+		}
 	}
 	const tags = tagsOf(note.fm).filter((t) => t !== DEMO_TAG);
 	if (tags.length > 0) fm["tags"] = tags;

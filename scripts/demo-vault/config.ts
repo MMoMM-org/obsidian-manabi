@@ -202,11 +202,20 @@ export function adaptAppearance(
 	return out;
 }
 
-interface AdaptContext {
+/**
+ * What `adaptPluginData` adapts to. The migration of the author's vault passes
+ * facts about all its notes. Spaced Repetition keeps its review data in the
+ * notes; the demo also resets the author's bury state (`buryDate`, `buryList`),
+ * which `keepReviewState` keeps. Iconic entries for paths and tags outside the
+ * facts are removed, so facts must name the converted paths.
+ */
+export interface AdaptContext {
 	facts: DemoFacts;
 	/** The shipped themes. */
 	themes: readonly string[];
 	note: (change: string) => void;
+	/** Keep Spaced Repetition's bury state (demo: reset). */
+	keepReviewState?: boolean;
 }
 
 /** A plugin's settings adapted to the demo vault; unknown plugins keep theirs. */
@@ -238,8 +247,10 @@ function setChanged(target: Record<string, unknown>, key: string, value: unknown
 /** Manabi's flashcard tag and card separators; review tags only when a demo note has them; no bury state of the author's reviews. */
 function adaptSpacedRepetition(data: Record<string, unknown>, ctx: AdaptContext): Record<string, unknown> {
 	const out = { ...data };
-	if ("buryDate" in out) setChanged(out, "buryDate", "", ctx.note);
-	if ("buryList" in out) setChanged(out, "buryList", [], ctx.note);
+	if (ctx.keepReviewState !== true) {
+		if ("buryDate" in out) setChanged(out, "buryDate", "", ctx.note);
+		if ("buryList" in out) setChanged(out, "buryList", [], ctx.note);
+	}
 	const settings = { ...record(data["settings"]) };
 	setChanged(settings, "flashcardTags", [`#${ctx.facts.flashcardTag}`], ctx.note);
 	setChanged(settings, "singleLineCardSeparator", DEFAULT_SEPARATORS.oneWay, ctx.note);

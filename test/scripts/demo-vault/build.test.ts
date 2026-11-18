@@ -115,7 +115,7 @@ describe("buildDemoVault", () => {
 		const source = path.join(FIXTURES, "vault");
 		const result = buildDemoVault(await readSourceVault(source));
 		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
-		expect(result.kinds).toEqual({ vocab: 2, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, plain: 0 });
+		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, plain: 0 });
 	});
 
 	it("copies only the images a note embeds or links, never a banner, and only the complete allowlisted plugins", async () => {

@@ -105,7 +105,7 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 	for (const p of docs.keys()) demo.names.add(nk(path.posix.basename(p, ".md")));
 	const env = { settings, templates, yaml: yamlPort, counts, demo, images };
 	const files = scaffoldFiles(settings, templates, yamlPort);
-	const kinds: Record<TargetKind, number> = { vocab: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, plain: 0 };
+	const kinds: Record<TargetKind, number> = { vocab: 0, kanji: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, plain: 0 };
 	for (const note of notes) {
 		const out = convertNote(note, env);
 		add(files, out.path, out.text, note.path);

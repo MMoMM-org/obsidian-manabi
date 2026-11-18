@@ -21,7 +21,7 @@ export interface OldNote {
 	body: string;
 }
 
-export type TargetKind = Extract<KindId, "vocab" | "grammar" | "collection" | "note" | "book" | "chapter"> | "plain";
+export type TargetKind = Extract<KindId, "vocab" | "kanji" | "grammar" | "collection" | "note" | "book" | "chapter"> | "plain";
 
 export interface MappedNote {
 	kind: Exclude<TargetKind, "plain">;
@@ -70,6 +70,7 @@ const VOCAB_FORMS: Readonly<Record<string, string>> = {
 /** Old properties each kind reads (besides COMMON); `BookName` is the title in Manabi (`book_name`). */
 const CONSUMED: Readonly<Record<Exclude<TargetKind, "plain">, readonly string[]>> = {
 	vocab: ["NihongoDictionary", "NihongoRomaji", "NihongoKanji", "NihongoVerbType", "TranslationEnglish", "TranslationNative", ...Object.keys(VOCAB_FORMS)],
+	kanji: [],
 	grammar: [],
 	collection: ["CollectionCode"],
 	note: [],
@@ -183,10 +184,10 @@ export function bodyTag(tag: string, demo: DemoSet): string | null {
 }
 
 /** Counts the old properties the mapping does not carry over: dropped by decision, or without a mapping. */
-function countDropped(note: OldNote, kind: Exclude<TargetKind, "plain">, counts: Counter): void {
+function countDropped(note: OldNote, kind: Exclude<TargetKind, "plain">, counts: Counter, options: MapOptions): void {
 	const used = new Set([...COMMON, ...CONSUMED[kind]]);
 	for (const key of Object.keys(note.fm)) {
-		if (used.has(key)) continue;
+		if (used.has(key) || (options.keepBannerProps === true && BANNER.test(key))) continue;
 		const decided = DROPPED.includes(key) || BANNER.test(key);
 		counts.add("property-dropped", 1, decided ? key : `${key} (no mapping)`);
 	}
@@ -263,6 +264,8 @@ function valuesOf(note: OldNote, kind: Exclude<TargetKind, "plain">, counts: Cou
 			return defined({ title: note.title, subtag: noteSubtag(note), description });
 		case "grammar":
 			return defined({ title: note.title, description });
+		case "kanji":
+			throw new Error(`${note.path}: an old kanji note has no mapping; pass its MappedNote to convertNote`);
 	}
 }
 
@@ -279,9 +282,14 @@ function createdOf(note: OldNote): string {
 	return created;
 }
 
-export function mapNote(note: OldNote, kind: Exclude<TargetKind, "plain">, demo: DemoSet, counts: Counter): MappedNote {
+export interface MapOptions {
+	/** `banner*` properties are carried over by the caller, so they are not counted as dropped. */
+	keepBannerProps?: boolean;
+}
+
+export function mapNote(note: OldNote, kind: Exclude<TargetKind, "plain">, demo: DemoSet, counts: Counter, options: MapOptions = {}): MappedNote {
 	const created = createdOf(note);
-	countDropped(note, kind, counts);
+	countDropped(note, kind, counts, options);
 	const own = kind === "book" || kind === "chapter";
 	return {
 		kind,
