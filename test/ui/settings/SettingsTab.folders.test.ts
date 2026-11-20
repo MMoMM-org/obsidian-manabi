@@ -9,12 +9,17 @@ import { DEFAULT_FOLDERS } from "../../../src/core/settings";
 import { FolderRoles } from "../../../src/services/FolderRoles";
 import { FolderSuggest } from "../../../src/ui/suggest/FolderSuggest";
 import { Notice, openSettingPage, openSettingTab } from "../../__mocks__/obsidian";
-import { button, clickToggle, descOf, modal, openTab, RELOAD_HINT, rowIn, TEMPLATES } from "./harness";
+import { button, clickToggle, descOf, groupRow, modal, openTab, RELOAD_HINT, rowIn, TEMPLATES, type Harness } from "./harness";
+
+/** Folder role rows share their names with the Reviews kind toggles. */
+function folderRow(h: Harness, name: string): HTMLElement {
+	return groupRow(h.tab.containerEl, "Folders", name);
+}
 
 describe("SettingsTab folders", () => {
 	it("AC-17.4 shows each folder role with its Japanese default", async () => {
 		const h = await openTab();
-		expect(descOf(h.row("Vocab"))).toContain(DEFAULT_FOLDERS.vocab);
+		expect(descOf(folderRow(h, "Vocab"))).toContain(DEFAULT_FOLDERS.vocab);
 		expect(descOf(h.row("Template folder"))).toContain(TEMPLATES);
 		expect(descOf(h.row("Template folder"))).toContain(RELOAD_HINT);
 		expect(descOf(h.row("Home note"))).toContain("(vault root)");
@@ -22,7 +27,7 @@ describe("SettingsTab folders", () => {
 
 	it("AC-17.4 renames a folder role through the change dialog with a folder suggester", async () => {
 		const h = await openTab({ files: { "Words/a.md": "x", "Other/b.md": "y" } });
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		expect(input.value).toBe(DEFAULT_FOLDERS.vocab);
@@ -38,12 +43,12 @@ describe("SettingsTab folders", () => {
 
 		expect(h.plugin.settings.folders.vocab).toBe("Words");
 		expect(document.querySelector(".modal-container")).toBeNull();
-		expect(descOf(h.row("Vocab"))).toContain("Words");
+		expect(descOf(folderRow(h, "Vocab"))).toContain("Words");
 	});
 
 	it("rejects an invalid folder in the dialog with an inline error and saves nothing", async () => {
 		const h = await openTab();
-		h.row("Kanji").click();
+		folderRow(h, "Kanji").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = "a/../b";
@@ -61,7 +66,7 @@ describe("SettingsTab folders", () => {
 		const h = await openTab({ files: { "Words/a.md": "x" } });
 		const close = vi.spyOn(FolderSuggest.prototype, "close");
 		onTestFinished(() => close.mockRestore());
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = "Wor";
@@ -81,7 +86,7 @@ describe("SettingsTab folders", () => {
 	it("AC-20.1 offers to rename the existing folder too and moves it with fileManager.renameFile", async () => {
 		const h = await openTab({ files: { "Old/vocab/a.md": "x" }, stored: { settings: { folders: { vocab: "Old/vocab" } } } });
 		const rename = vi.spyOn(h.app.fileManager, "renameFile");
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = "New/vocab";
@@ -100,7 +105,7 @@ describe("SettingsTab folders", () => {
 
 	it("changes only the setting when the rename offer is turned off", async () => {
 		const h = await openTab({ files: { "Old/a.md": "x" }, stored: { settings: { folders: { vocab: "Old" } } } });
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = "New";
@@ -119,7 +124,7 @@ describe("SettingsTab folders", () => {
 		["the new path is inside the old folder", { "Old/a.md": "x" }, "Old/sub"],
 	])("offers no rename when %s", async (_label, files, target) => {
 		const h = await openTab({ files, stored: { settings: { folders: { vocab: "Old" } } } });
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = target;
@@ -131,7 +136,7 @@ describe("SettingsTab folders", () => {
 	it("keeps the setting and reports the error when the rename fails", async () => {
 		const h = await openTab({ files: { "Old/a.md": "x" }, stored: { settings: { folders: { vocab: "Old" } } } });
 		vi.spyOn(h.app.fileManager, "renameFile").mockRejectedValueOnce(new Error("disk full"));
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = "New";
@@ -147,7 +152,7 @@ describe("SettingsTab folders", () => {
 		const h = await openTab({ files: { "Old/a.md": "x" }, stored: { settings: { folders: { vocab: "Old" } } } });
 		const spy = vi.spyOn(FolderRoles.prototype, "renameFolder").mockRejectedValueOnce(new Error("vault gone"));
 		onTestFinished(() => spy.mockRestore());
-		h.row("Vocab").click();
+		folderRow(h, "Vocab").click();
 		const input = modal().querySelector<HTMLInputElement>("input");
 		if (!input) throw new Error("no input");
 		input.value = "New";

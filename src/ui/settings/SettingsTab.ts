@@ -18,6 +18,7 @@ import { folderItems } from "./definitions/folders";
 import { languageItems } from "./definitions/languages";
 import { effectiveLinking, linkingItems } from "./definitions/linking";
 import { noteItems, parsePrefixes } from "./definitions/notes";
+import { reviewItems } from "./definitions/reviews";
 import { romajiItems } from "./definitions/romaji";
 import { TemplateStatusCache, templateItems } from "./definitions/templates";
 import { readSetting, writeSetting } from "./settingPath";
@@ -25,7 +26,7 @@ import { readSetting, writeSetting } from "./settingPath";
 export type { SettingsTabDeps } from "./context";
 
 /** Keys whose change alters other rows (descriptions, banners, disabled state). */
-const RESTRUCTURING_KEYS: ReadonlySet<string> = new Set(["linker.enabled", "flashcards.followSr"]);
+const RESTRUCTURING_KEYS: ReadonlySet<string> = new Set(["linker.enabled", "flashcards.followSr", "reviews.enabled"]);
 const TRANSLATE_KEYS: ReadonlySet<string> = new Set(["translate.english", "translate.native"]);
 const ICON_KEYS: ReadonlySet<string> = new Set(["icons.ja", "icons.romaji", "icons.english", "icons.native"]);
 
@@ -62,6 +63,7 @@ export class SettingsTab extends PluginSettingTab {
 			...romajiItems(),
 			...linkingItems(ctx),
 			...flashcardItems(ctx),
+			...reviewItems(ctx),
 			...noteItems(),
 			...displayItems(ctx),
 			...folderItems(ctx),

@@ -74,7 +74,7 @@ export function flashcardItems(ctx: SettingsContext): Item[] {
 				missingSrBanner(ctx),
 				{
 					name: "Follow Spaced Repetition",
-					desc: sr ? "Use the separators and the first flashcard tag set in Spaced Repetition." : "Available when Spaced Repetition is enabled.",
+					desc: sr ? "Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition." : "Available when Spaced Repetition is enabled.",
 					control: { type: "toggle", key: "flashcards.followSr", disabled: () => !isSrEnabled(ctx) },
 				},
 				formatLine(ctx),

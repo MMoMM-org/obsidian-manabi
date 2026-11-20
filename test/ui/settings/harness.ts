@@ -60,6 +60,20 @@ export function rowIn(root: ParentNode, name: string): HTMLElement {
 	return el;
 }
 
+/** A group of the tab by its heading. */
+export function groupIn(root: ParentNode, heading: string): HTMLElement {
+	const found = Array.from(root.querySelectorAll<HTMLElement>(".setting-group")).find(
+		(g) => g.querySelector(".setting-group-heading")?.textContent === heading,
+	);
+	if (!found) throw new Error(`no group ${heading}`);
+	return found;
+}
+
+/** The row of a setting by name inside the group with this heading (row names repeat across groups). */
+export function groupRow(root: ParentNode, heading: string, name: string): HTMLElement {
+	return rowIn(groupIn(root, heading), name);
+}
+
 export function descOf(row: HTMLElement): string {
 	return row.querySelector(".setting-item-description")?.textContent ?? "";
 }

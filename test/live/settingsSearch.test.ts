@@ -83,6 +83,7 @@ describe.skipIf(!liveAvailable)(`live settings search (Obsidian ${liveConfig.lab
 		["romaji-to-kana", "Romaji-to-kana typing help"],
 		["tag root", "Tag root"],
 		["book folder pattern", "Book folder pattern"],
+		["note review", "Note review"],
 	])("AC-17.5: searching %j finds Manabi's %j setting", async (term, name) => {
 		await ui.closeAll();
 		await ui.openSettings("first");

@@ -54,7 +54,7 @@ configured in it; see [PRIVACY.md](../PRIVACY.md).
 |---------|-----|---------|--------------|
 | Flashcard line | `flashcards.enabled` | On | Add one flashcard line to new vocab and kanji notes. Manabi only writes the line; reviewing is done by the Spaced Repetition plugin. |
 | Direction | `flashcards.direction` | Both ways | One-way asks for the meaning; both ways also asks for the word. |
-| Follow Spaced Repetition | `flashcards.followSr` | On | Use the separators and the first flashcard tag set in Spaced Repetition. Available only while Spaced Repetition is enabled; otherwise the toggle shows off. |
+| Follow Spaced Repetition | `flashcards.followSr` | On | Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition. Available only while Spaced Repetition is enabled; otherwise the toggle shows off. |
 | Flashcard tag | `flashcards.tag` | `ankikaado` | The tag of new flashcard lines while Spaced Repetition is not followed. One tag without spaces or `#`. |
 
 Without Spaced Repetition, Manabi writes lines with the separators Spaced
