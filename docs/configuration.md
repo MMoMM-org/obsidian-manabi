@@ -61,6 +61,17 @@ Without Spaced Repetition, Manabi writes lines with the separators Spaced
 Repetition uses by default (`:::` one-way, `:=:` both ways), so they work as
 soon as you install it. The settings show the format in use.
 
+## Reviews
+
+| Setting | Key | Default | What it does |
+|---------|-----|---------|--------------|
+| Note review | `reviews.enabled` | On | Tag new notes for whole-note review in the Spaced Repetition plugin. |
+| Review tag | `reviews.tag` | `fukushuu` | The review tag of new notes while Spaced Repetition is not followed. One tag without spaces or `#`. |
+| Vocab | `reviews.kinds.vocab` | On | Tag new vocab notes for review. |
+| Kanji | `reviews.kinds.kanji` | On | Tag new kanji notes for review. |
+| Grammar | `reviews.kinds.grammar` | On | Tag new grammar notes for review. |
+| Notes | `reviews.kinds.note` | On | Tag new personal notes for review. |
+
 ## Linking
 
 | Setting | Key | Default | What it does |

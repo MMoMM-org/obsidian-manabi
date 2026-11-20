@@ -39,7 +39,11 @@ export interface Settings {
 	templateNotices: boolean;
 	ribbon: boolean;
 	copyBookProperties: string[];
+	/** `tag`: review root while Spaced Repetition is not followed; `kinds`: which note kinds get the review tag. */
+	reviews: { enabled: boolean; tag: string; kinds: Record<ReviewKind, boolean> };
 }
+
+export type ReviewKind = "vocab" | "kanji" | "grammar" | "note";
 
 export interface TemplateManifest {
 	/** Plugin version of the last update notice. */
@@ -102,6 +106,7 @@ export function defaultData(): ManabiData {
 			templateNotices: true,
 			ribbon: true,
 			copyBookProperties: ["banner", "icon"],
+			reviews: { enabled: true, tag: "fukushuu", kinds: { vocab: true, kanji: true, grammar: true, note: true } },
 		},
 		initState: "never",
 		templates: { lastNotifiedVersion: "", entries: {} },
@@ -170,6 +175,7 @@ function readSettings(raw: unknown, defaults: Settings): Settings {
 		openAfterCreate: oneOf(OPEN_MODES),
 		icons: section(),
 		sentenceOrder: listOf((item): item is SentencePart => (SENTENCE_PARTS as readonly unknown[]).includes(item)),
+		reviews: section({ kinds: section() }),
 	});
 }
 
