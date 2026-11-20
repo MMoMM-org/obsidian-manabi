@@ -347,6 +347,8 @@ reviewRoot(settings: Settings, shim): ReviewRoot
   // followSr && SR enabled && validateReviewTag(sr.reviewTag) ok → { tag: sr.reviewTag, source: "sr" }
   // followSr && SR enabled && sr.reviewTag at or under tagRoot → { tag: manabiTag, source: "manabi", reason: "sr-collides" }
   // otherwise (incl. any other invalid SR entry) → { tag: manabiTag, source: "manabi" }
+  // no valid root at all (the default itself is invalid for this tag root) → { tag: null, source: "manabi", reason: "no-root" }:
+  //   callers write no review tags; the settings help line says why
 ```
 
 #### Integration Points

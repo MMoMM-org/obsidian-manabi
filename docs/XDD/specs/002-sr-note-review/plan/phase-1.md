@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Core rule, settings, review root and mockup"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -54,7 +54,7 @@ Establishes the review-tag rule, the stored settings, the effective review root,
   4. Validate: unit tests with the fake SR plugin (`makeApp({ plugins })`); typecheck
   5. Success: all root branches covered `[ref: PRD/RV-1.5, RV-2.2, RV-2.3]`; `[ref: SDD/ADR-3, ADR-4]`
 
-- [ ] **T1.4 Settings mockup state `settings:reviews`** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T1.4 Settings mockup state `settings:reviews`** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `settings(s)` render and SCREENS in `docs/XDD/specs/001-manabi-core/mockups/index.html`; `test/live/mockups.ts` parser rules; `test/live/screenScenarios.ts` `[ref: SDD/User Interface & UX; lines: 488-506]`
   2. Test: `test/live-unit/mockups.test.ts` passes with the new state (scenario or unreachable reason for `settings:reviews`)
@@ -62,6 +62,6 @@ Establishes the review-tag rule, the stored settings, the effective review root,
   4. Validate: open the mockup; mockup unit tests pass
   5. Success: **user approves the mockup** before T3.1 starts `[ref: SDD/CON-6]`
 
-- [ ] **T1.5 Phase Validation** `[activity: validate]`
+- [x] **T1.5 Phase Validation** `[activity: validate]`
 
   - Run all Phase 1 tests, lint and typecheck. Verify against SDD data models and the walkthrough. Mockup approval recorded in the spec README Decisions Log.
