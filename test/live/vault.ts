@@ -12,7 +12,7 @@
 
 import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, cp, lstat, mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { asarVersionOf } from "./version";
@@ -77,6 +77,42 @@ export async function createTempVault(files: Record<string, string>, options: Va
 			await mkdir(path.dirname(target), { recursive: true });
 			await writeFile(target, content);
 		}
+		return vault;
+	} catch (error) {
+		await rm(vault, { recursive: true, force: true });
+		throw error;
+	}
+}
+
+/** Per-machine state of a vault, never copied: Obsidian's workspace files and the trash. */
+function isLocalState(rel: string): boolean {
+	const parts = rel.split(path.sep);
+	return parts[0] === ".trash" || (parts[0] === ".obsidian" && parts.length === 2 && /^workspace.*\.json$/.test(parts[1] ?? ""));
+}
+
+/**
+ * Copies the vault at `source` (its own config and plugins, without workspace
+ * state and trash) into a temp vault and installs the plugin build over its
+ * Manabi folder, so Obsidian never writes to `source`. Symbolic links are
+ * refused. Returns the vault's real path; on failure nothing is left behind.
+ */
+export async function copyTempVault(source: string, options: VaultOptions): Promise<string> {
+	if (!(await exists(path.join(source, ".obsidian")))) throw new Error(`Not a vault (no .obsidian folder): ${source}`);
+	const root = await realpath(source);
+	const vault = await realpath(await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), "manabi-live-vault-")));
+	try {
+		await cp(root, vault, {
+			recursive: true,
+			verbatimSymlinks: true,
+			filter: async (from) => {
+				const rel = path.relative(root, from);
+				if (rel === "") return true;
+				if (isLocalState(rel)) return false;
+				if ((await lstat(from)).isSymbolicLink()) throw new Error(`Refusing to copy a symbolic link: ${from}`);
+				return true;
+			},
+		});
+		await installPlugin(vault, options.pluginDir);
 		return vault;
 	} catch (error) {
 		await rm(vault, { recursive: true, force: true });

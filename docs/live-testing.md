@@ -83,7 +83,14 @@ npm run build
 npm run live:open                 # the screenshot vault
 npm run live:open -- --empty      # an empty vault: Manabi's first-run dialog
 npm run live:open -- --keep       # keep the temp vault afterwards (its path is printed)
+npm run demo:open                 # a copy of the demo vault manabi-demo/ (same as live:open -- --demo)
 ```
+
+`demo:open` copies `manabi-demo/` (its own config, theme, snippets and plugins, without `workspace*.json` and
+`.trash/`; a symbolic link stops the copy) into a temp vault and installs the plugin from `build/` over its
+Manabi folder, so you need not copy Manabi's files into `manabi-demo/` by hand, and nothing Obsidian or a
+plugin writes reaches the committed vault. Its third-party plugins load because the harness turns community
+plugins on. `--keep` works as for the other vaults; `--empty` and `--demo` exclude each other.
 
 Opens a throw-away Obsidian launched exactly like the live tests: a temp profile (your own Obsidian profile and vaults are never touched), a trusted temp vault with the plugin from `build/` (or `MANABI_PLUGIN_DIR`), the version check when `OBSIDIAN_EXPECT_VERSION` is set, and the window sized and placed per `MANABI_LIVE_WINDOW`. It prints the vault path and the Obsidian log path and stays open until you quit Obsidian or press Ctrl-C; then the temp profile and (without `--keep`) the vault are removed. It does not build: run `npm run build` first. It runs through `vite-node`, which comes with vitest.
 

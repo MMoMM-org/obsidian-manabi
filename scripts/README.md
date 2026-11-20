@@ -8,7 +8,7 @@ Dev-only scripts, run with vite-node or node. None of them is part of the plugin
 | `vendor-plugins.ts` | `npm run vendor` | Downloads the pinned plugin releases the demo vault ships into `vendor/` (below) |
 | `check-demo-links.ts` | `npm run demo:check-links` | Reports dead and redirected web links in `manabi-demo/` (below) |
 | `seed-test-vault.ts` | `npm run vault:seed` | Sample notes into the dev vault `test/Manabi-Test` |
-| `live-open.ts` | `npm run live:open` | Opens a live-test Obsidian session (`docs/live-testing.md`) |
+| `live-open.ts` | `npm run live:open`, `npm run demo:open` | Opens a live-test Obsidian session, with `demo:open` on a copy of the demo vault (`docs/live-testing.md`) |
 | `fetch-obsidian-asar.mjs` | | Downloads an Obsidian app asar for live tests |
 
 ## build-demo-vault
@@ -17,7 +17,11 @@ Dev-only scripts, run with vite-node or node. None of them is part of the plugin
 npm run vendor                                       # once: pinned plugin releases into vendor/ (gitignored)
 npm run demo:build                                   # ../manabi-privat/vault → manabi-demo/
 npm run demo:build -- --vault <vault> --out <dir>    # other paths
+npm run build && npm run demo:open                   # inspect it in a throw-away Obsidian (macOS host)
 ```
+
+`demo:open` opens a copy of `manabi-demo/` with the built plugin in its own Obsidian instance, like the live tests
+(temp profile; `docs/live-testing.md`, "Inspect by hand").
 
 The default source is `manabi-privat/vault` next to the main checkout, also when the script runs in a git
 worktree (found with `git rev-parse --git-common-dir`). Notes from the private vault reach `manabi-demo/` only

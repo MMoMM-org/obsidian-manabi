@@ -24,7 +24,7 @@ import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVau
 import { resolveLiveConfig, type LiveConfig } from "./config";
 import { sizeWindow } from "./window";
 import { createEmergencyCleanup } from "./emergency";
-import { createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
+import { copyTempVault, createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
 import { logStamp } from "./runLog";
 import { asarVersionOf, versionProblem } from "./version";
 import { waitFor } from "./wait";
@@ -82,6 +82,16 @@ const ownedVaults = new Set<string>();
 const emergency = createEmergencyCleanup(process, (dir) =>
 	rmSync(dir, { recursive: true, force: true }),
 );
+
+/** The committed demo vault (`npm run demo:build`). */
+export const DEMO_VAULT_DIR = path.join(REPO_ROOT, "manabi-demo");
+
+/** A temporary copy of the vault at `source` with the built plugin installed; removed on close like `buildVault`'s. */
+export async function copyVault(source: string): Promise<string> {
+	const vault = await copyTempVault(source, { pluginDir: liveConfig.pluginDir });
+	ownedVaults.add(vault);
+	return vault;
+}
 
 /** Writes a temporary vault with `files`, the built plugin installed and enabled. */
 export async function buildVault(files: Record<string, string>): Promise<string> {
