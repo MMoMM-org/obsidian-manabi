@@ -343,9 +343,10 @@ validateReviewTag(input: string): { ok: true; value } | { ok: false; reason: "em
 // src/adapters/SrSettings.ts
 SrSettings += reviewTag?: string                           // firstTag(settings.tagsToReview)
 reviewRoot(settings: Settings, shim): ReviewRoot
-  // followSr && SR enabled && sr.reviewTag valid && sr.reviewTag ≠ tagRoot → { tag: sr.reviewTag, source: "sr" }
-  // followSr && SR enabled && sr.reviewTag collides → { tag: settings.reviews.tag, source: "manabi", reason: "sr-collides" }
-  // otherwise → { tag: settings.reviews.tag, source: "manabi" }
+  // manabiTag = settings.reviews.tag when validateReviewTag accepts it, else the default "fukushuu"
+  // followSr && SR enabled && validateReviewTag(sr.reviewTag) ok → { tag: sr.reviewTag, source: "sr" }
+  // followSr && SR enabled && sr.reviewTag at or under tagRoot → { tag: manabiTag, source: "manabi", reason: "sr-collides" }
+  // otherwise (incl. any other invalid SR entry) → { tag: manabiTag, source: "manabi" }
 ```
 
 #### Integration Points
@@ -443,6 +444,8 @@ sequenceDiagram
 - SR missing / unreadable / no `tagsToReview` → `reviewRoot` falls back to `reviews.tag` (source "manabi").
 - SR's first entry collides with `tagRoot` → fallback with `reason: "sr-collides"`, shown in the settings.
 - Invalid `reviews.tag` typed in the settings → rejected by `validateReviewTag`, previous value kept (RV-2.4).
+- Invalid `reviews.tag` stored by hand in data.json (empty, the tag root, spaces) → `reviewRoot` uses the default
+  `fukushuu` (migration checks types only).
 - Command on a `handsoff` note → notice "This note is tagged handsoff. Manabi never changes it." (CON-3).
 - Command when `processFrontMatter` throws (invalid YAML) → note unchanged, notice with the reason (RV-3.5).
 - A kind without a kind tag in its tags (hand-edited note) → only chapter review tags are derived; the command

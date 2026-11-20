@@ -43,6 +43,8 @@
 | 2026-11-20 | Decomposition tier: Incremental | Classifier recommended Incremental (4 Must-Have features, 21 ACs, 3 new components: core/review, ReviewTagToggle, settings definitions reviews). Accepted. |
 | 2026-11-20 | Model tier: hard | Classifier recommended hard (novel_pattern=true: nested per-kind settings record; high_risks=1; adr_count=5). Accepted. |
 | 2026-11-20 | Plan: 4 phases (core + mockup, services + command, settings UI, demo + docs + host check); mockup approval gates Phase 3 | xdd-plan; plan-discovery agents skipped, sequencing follows directly from the SDD |
+| 2026-11-20 | Phase 1 drift check: 0 FAIL, 5 WARN; fixed in e17df2b (Manabi's stored review tag validated with fallback to the default; mockup state "Reviews, tag clash"; configuration.md wording); SDD reviewRoot pseudocode updated (at or under the tag root; other invalid SR entries fall back silently) | Drift report |
+| 2026-11-20 | The "## Reviews" table in docs/configuration.md landed in T1.2 (not T3.2) | Forced by test/docs/configuration.test.ts (every stored leaf documented); T3.2 only updates it and the Follow Spaced Repetition row |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context

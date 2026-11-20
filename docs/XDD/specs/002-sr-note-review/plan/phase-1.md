@@ -46,7 +46,7 @@ Establishes the review-tag rule, the stored settings, the effective review root,
   4. Validate: unit tests incl. existing migration tests; typecheck
   5. Success: `defaultData().settings.reviews` as specified `[ref: PRD/RV-2.1]`; `[ref: SDD/ADR-2]`
 
-- [ ] **T1.3 Effective review root** `[activity: backend-integration]`
+- [x] **T1.3 Effective review root** `[activity: backend-integration]`
 
   1. Prime: `readSrSettings`, `firstTag`, `cardFormat` `[ref: SDD/Application Data Models; lines: 340-350]`; SR `tagsToReview` facts `[ref: SDD/Implementation Gotchas]`
   2. Test: `test/adapters/SrSettings.test.ts` — `readSrSettings` reads `reviewTag` from `tagsToReview[0]` (strips `#`, ignores empty/`#`); `reviewRoot`: followed + SR entry → source sr (RV-2.2); follow off, SR missing, SR without entry → Manabi's tag (RV-2.3, RV-1.5); SR entry equal to `tagRoot` → Manabi's tag with reason `sr-collides` (ADR-4); invalid SR entry (spaces) → Manabi's tag
