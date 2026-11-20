@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-20 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-11-20 |
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | v1.0, 21 ACs (RV-1.1…RV-5.2), approved 2026-11-20 |
 | solution.md | completed | v1.0, ADR-1…5 confirmed 2026-11-20 |
-| plan/ | pending | |
+| plan/ | completed | 4 phases, 14 tasks (5 parallel); README AC map |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -42,6 +42,7 @@
 | 2026-11-20 | SDD ADR-1…5 confirmed as proposed (one rule over the final tag list; `reviews` section; one Follow Spaced Repetition switch; root = tag root refused; toggle removes all under the root, edit re-aligns only existing review tags) | User |
 | 2026-11-20 | Decomposition tier: Incremental | Classifier recommended Incremental (4 Must-Have features, 21 ACs, 3 new components: core/review, ReviewTagToggle, settings definitions reviews). Accepted. |
 | 2026-11-20 | Model tier: hard | Classifier recommended hard (novel_pattern=true: nested per-kind settings record; high_risks=1; adr_count=5). Accepted. |
+| 2026-11-20 | Plan: 4 phases (core + mockup, services + command, settings UI, demo + docs + host check); mockup approval gates Phase 3 | xdd-plan; plan-discovery agents skipped, sequencing follows directly from the SDD |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context
