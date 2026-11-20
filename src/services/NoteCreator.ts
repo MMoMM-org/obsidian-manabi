@@ -11,16 +11,17 @@
 
 import { TFile, TFolder, type FileManager, type Vault } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
-import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
+import { cardFormat, reviewRoot, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { isEmptyValue } from "../core/form/store";
+import { isReviewKind, reviewTags } from "../core/review";
 import { buildCreatePlan, joinPath, splitPath, type CreatePlan, type CreatePlanFile } from "../core/plan";
 import { PROP, hasHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
-import { TemplateError } from "../core/template/engine";
+import { TemplateError, type SystemKey } from "../core/template/engine";
 import { errorText, firstFreeName, isoDate, pathKey, sanitizeFileName } from "../core/text";
 import type { ContextNote, FrontmatterPatch, IndexReader, KindRequest, ManabiError, RenderResult, Value } from "../core/types";
 import type { KindRegistry } from "../kinds/registry";
-import { cardLine, contextSystemKeys, definedValues } from "../kinds/systemKeys";
+import { cardLine, contextSystemKeys, definedValues, kindSystemKeys } from "../kinds/systemKeys";
 import type { NoteKind } from "../kinds/types";
 import type { FolderRoles } from "./FolderRoles";
 import { AUTO_KEYS, CARD_LINE_PLACEHOLDER, CREATED_PLACEHOLDER } from "./TemplateCatalogue";
@@ -72,6 +73,8 @@ interface Pass {
 	/** Settings with the card tag to write. */
 	settings: Settings;
 	format: CardFormat;
+	/** Review root for the review tags; null writes none (spec 002 RV-1.5). */
+	reviewRoot: string | null;
 	opts: CreateOptions;
 	/** `YYYY-MM-DD`. */
 	created: string;
@@ -121,6 +124,19 @@ function prepareFailure(e: unknown): CreateResult {
 	return { ok: false, stage: "template", error: { code: "template-yaml", message: PREPARE_MESSAGE, detail: errorText(e) }, leftovers: [] };
 }
 
+/**
+ * The review `tags` key (spec 002 RV-1.1, RV-1.2, RV-1.3, RV-1.6): derived
+ * from the kind and context tags the engine writes, while reviews and the
+ * kind are on and a review root exists. The engine merges and deduplicates it.
+ */
+function reviewKeys(kind: NoteKind, keys: readonly SystemKey[], pass: Pass): SystemKey[] {
+	const { reviews, tagRoot } = pass.settings;
+	if (pass.reviewRoot === null || !reviews.enabled || !isReviewKind(kind.id) || !reviews.kinds[kind.id]) return [];
+	const tags = keys.flatMap(({ key, value }) => (key === PROP.tags && Array.isArray(value) ? value : []));
+	const review = reviewTags(tags, kind.id, pass.reviewRoot, tagRoot);
+	return review.length === 0 ? [] : [{ key: PROP.tags, value: review }];
+}
+
 export class NoteCreator {
 	private readonly now: () => Date;
 
@@ -131,7 +147,8 @@ export class NoteCreator {
 	async create(req: KindRequest, opts: CreateOptions): Promise<CreateResult> {
 		const settings = this.deps.settings();
 		const format = cardFormat(settings, this.deps.shim);
-		const pass: Pass = { settings: withCardTag(settings, format), format, opts, created: isoDate(this.now()) };
+		const root = reviewRoot(settings, this.deps.shim).tag;
+		const pass: Pass = { settings: withCardTag(settings, format), format, reviewRoot: root, opts, created: isoDate(this.now()) };
 		let plan: CreatePlan;
 		try {
 			const notes = await this.renderAll(req, pass);
@@ -193,7 +210,8 @@ export class NoteCreator {
 		const card = cardLine(kind, values, pass.settings, pass.format.separators);
 		const placeholders = { ...definedValues(values), ...computed, [CREATED_PLACEHOLDER]: pass.created, [CARD_LINE_PLACEHOLDER]: card };
 		const { settings, created } = pass;
-		const systemKeys = contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] });
+		const contextKeys = contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] });
+		const systemKeys = [...contextKeys, ...reviewKeys(kind, [...kindSystemKeys(kind, placeholders, settings.tagRoot), ...contextKeys], pass)];
 		const result = await this.deps.templates.render(kind.id, kind, placeholders, settings.tagRoot, { useDefault: pass.opts.useDefaultTemplateOnce, systemKeys });
 		return { text: result.text, warnings: result.warnings.map((p) => `Template “${kind.id}” has an unknown placeholder {{${p}}}; it is left as written.`) };
 	}

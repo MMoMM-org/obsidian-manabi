@@ -550,3 +550,97 @@ describe("NoteCreator romaji", () => {
 		expect(frontmatter(app, "Pillars/Vocab/飲む.md")[PROP.romaji]).toBeUndefined();
 	});
 });
+
+describe("NoteCreator review tags (spec 002)", () => {
+	const ctx = chapterContext();
+	const NOUN = { ...TABERU, [VOCAB_TYPE_FIELD]: "noun" };
+	const tagsOf = (app: App, path: string): unknown => frontmatter(app, path)[PROP.tags];
+
+	it("RV-1.1 RV-1.6 vocab from a chapter context gets the kind and chapter review tags", async () => {
+		const { app, creator } = setup();
+		await creator.create(vocab(NOUN, [], ctx), DEFAULTS);
+		const tags = tagsOf(app, "Pillars/Vocab/食べる.md");
+		expect(tags).toEqual(expect.arrayContaining(["fukushuu/vocab/noun", "fukushuu/chapter/gensv1c01"]));
+		expect(tags).not.toContain("fukushuu/book/gensv1");
+	});
+
+	it("RV-1.1 grammar, kanji companions and personal notes with a sub-tag get review tags", async () => {
+		const { app, creator } = setup();
+		await creator.create(vocab(TABERU, [kanji("食", ctx)], ctx), DEFAULTS);
+		await creator.create({ kind: "grammar", values: { title: "〜ている" }, context: null, companions: [] }, DEFAULTS);
+		const note = await creator.create({ kind: "note", values: { title: "敬語", subtag: "keigo" }, context: null, companions: [] }, DEFAULTS);
+		expect(tagsOf(app, "Pillars/Kanji/食.md")).toEqual(expect.arrayContaining(["fukushuu/kanji", "fukushuu/chapter/gensv1c01"]));
+		expect(tagsOf(app, "Pillars/Grammar/〜ている.md")).toContain("fukushuu/grammar");
+		const [notePath] = okFiles(note);
+		expect(tagsOf(app, notePath ?? "")).toContain("fukushuu/note/keigo");
+	});
+
+	it.each([
+		["reviews are disabled", { reviews: { ...defaultData().settings.reviews, enabled: false } }],
+		["the kind is switched off", { reviews: { ...defaultData().settings.reviews, kinds: { ...defaultData().settings.reviews.kinds, vocab: false } } }],
+	])("RV-1.2 writes no review tags when %s", async (_name, settings) => {
+		const { app, creator } = setup({ settings });
+		await creator.create(vocab(NOUN, [kanji("食", ctx)], ctx), DEFAULTS);
+		const vocabTags = tagsOf(app, "Pillars/Vocab/食べる.md") as string[];
+		expect(vocabTags.filter((t) => t.startsWith("fukushuu"))).toEqual([]);
+		const kanjiTags = tagsOf(app, "Pillars/Kanji/食.md") as string[];
+		expect(kanjiTags.some((t) => t.startsWith("fukushuu"))).toBe(settings.reviews.enabled);
+	});
+
+	it("RV-1.3 chapter, book, collection and exercise notes get no review tags", async () => {
+		const ix = tracedIndex();
+		const book = contextOf(ix.bookByCode("GenSV1") ?? fail());
+		const { app, creator } = setup({ files: { [GENKI.path]: bookText() }, index: ix });
+		const bookValues = { title: "Genki Vol 2", [PROP.bookType]: "study", [PROP.bookFamily]: "Genki", [PROP.bookLevel]: "Vol 2", [PROP.bookCode]: "GenSV2", [PROP.nextChapter]: "1" };
+		const exerciseValues = { title: "Drill", [PROP.bookCode]: "GenSV1", [PROP.chapterCode]: "GenSV1C01" };
+		const results = [
+			await creator.create(chapterRequest(book), DEFAULTS),
+			await creator.create({ kind: "book", values: bookValues, context: null, companions: [] }, DEFAULTS),
+			await creator.create({ kind: "collection", values: { title: "Food" }, context: null, companions: [] }, DEFAULTS),
+			await creator.create({ kind: "exercise", values: exerciseValues, context: ctx, companions: [] }, DEFAULTS),
+		];
+		for (const res of results) {
+			const [path] = okFiles(res);
+			const tags = (tagsOf(app, path ?? "") ?? []) as string[];
+			expect(tags.filter((t) => t.startsWith("fukushuu"))).toEqual([]);
+		}
+	});
+
+	it("RV-1.5 writes review tags under Manabi's root without Spaced Repetition", async () => {
+		const { app, creator } = setup({ settings: { flashcards: { followSr: true } } });
+		await creator.create(vocab(NOUN), DEFAULTS);
+		expect(tagsOf(app, "Pillars/Vocab/食べる.md")).toContain("fukushuu/vocab/noun");
+	});
+
+	it("RV-1.5 uses Spaced Repetition's review root while SR is followed", async () => {
+		const { app, creator } = setup({ plugins: { spacedRepetition: { tagsToReview: ["#lernen/jp"] } } });
+		await creator.create(vocab(NOUN, [], ctx), DEFAULTS);
+		const tags = tagsOf(app, "Pillars/Vocab/食べる.md") as string[];
+		expect(tags).toEqual(expect.arrayContaining(["lernen/jp/vocab/noun", "lernen/jp/chapter/gensv1c01"]));
+		expect(tags.some((t) => t.startsWith("fukushuu"))).toBe(false);
+	});
+
+	it("writes no review tags when no valid review root exists", async () => {
+		const { app, creator } = setup({ settings: { tagRoot: "fukushuu", reviews: { ...defaultData().settings.reviews, tag: "fukushuu/x" } } });
+		await creator.create({ kind: "grammar", values: { title: "〜ている" }, context: null, companions: [] }, DEFAULTS);
+		expect(tagsOf(app, "Pillars/Grammar/〜ている.md")).toEqual(["fukushuu/grammar", LINKER_INCLUDE_TAG]);
+	});
+
+	it("does not duplicate a review tag the template already has", async () => {
+		const { app, creator } = setup({ files: { "Templates/grammar.md": "---\ntags:\n  - fukushuu/grammar\n---\nBody\n" } });
+		await creator.create({ kind: "grammar", values: { title: "〜ている" }, context: null, companions: [] }, DEFAULTS);
+		const tags = tagsOf(app, "Pillars/Grammar/〜ている.md") as string[];
+		expect(tags.filter((t) => t === "fukushuu/grammar")).toHaveLength(1);
+	});
+
+	it("RV-2.5 changing review settings leaves existing notes untouched", async () => {
+		const existing = { "Pillars/Vocab/飲む.md": "---\ntags:\n  - manabi/vocab/verb\n---\nold\n" };
+		const { app, creator, settings } = setup({ files: existing });
+		settings.reviews.tag = "wiederholen";
+		settings.reviews.kinds = { ...settings.reviews.kinds, kanji: false };
+		await creator.create(vocab(NOUN), DEFAULTS);
+		expect(app.vault.writeLog.map((w) => w.path)).toEqual(["Pillars/Vocab/食べる.md"]);
+		expect(app.vault.contentOf("Pillars/Vocab/飲む.md")).toBe(existing["Pillars/Vocab/飲む.md"]);
+		expect(tagsOf(app, "Pillars/Vocab/食べる.md")).toContain("wiederholen/vocab/noun");
+	});
+});

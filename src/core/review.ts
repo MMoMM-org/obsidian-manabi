@@ -31,7 +31,8 @@ function bareTag(tag: string): string {
 	return trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
 }
 
-function isReviewKind(kind: KindId): kind is ReviewKind {
+/** Whether notes of `kind` can carry review tags. */
+export function isReviewKind(kind: KindId): kind is ReviewKind {
 	return (REVIEW_KINDS as readonly KindId[]).includes(kind);
 }
 
