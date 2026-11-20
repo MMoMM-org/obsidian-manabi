@@ -1,6 +1,6 @@
 ---
 title: "Spaced Repetition note review: review tags for Manabi notes"
-status: draft
+status: approved
 version: "1.0"
 ---
 
@@ -111,6 +111,9 @@ flashcard tag: Manabi's own default (`fukushuu`, 復習 "review"), or SR's own s
   `review/vocab/noun` etc., which SR picks up without changing SR's settings.
 - **Opting out:** The learner turns reviews off, or off for one kind (e.g. personal notes); new notes of
   that kind get no review tag; existing tags stay.
+- **One chapter only:** The learner wants to review just chapter MSA1C01. Notes of that chapter carry
+  `fukushuu/chapter/msa1c01`; the learner adds `#fukushuu/chapter/msa1c01` as a second entry to SR's
+  "Tags to review" and gets a deck with only that chapter's notes (they stay in the `#fukushuu` deck too).
 - **Demo visitor:** opens the demo vault; SR's note review lists the demo notes under `#fukushuu`.
 
 ## Feature Requirements
@@ -125,9 +128,9 @@ against spec 001, so this spec's ids must not collide with it.
   SR's note review automatically.
 - **Acceptance Criteria (Gherkin Format):**
   - [ ] RV-1.1: Given reviews are enabled and enabled for the note's kind, When a vocab, kanji, grammar or
-    personal note is created, Then its tags contain exactly one review tag: the review root followed by the
-    note's kind tag without Manabi's tag root (e.g. `manabi/vocab/noun` → `fukushuu/vocab/noun`,
-    `manabi/grammar` → `fukushuu/grammar`, `manabi/note/tips` → `fukushuu/note/tips`).
+    personal note is created, Then its tags contain exactly one kind review tag: the review root followed by
+    the note's full kind tag path without Manabi's tag root (e.g. `manabi/vocab/noun` →
+    `fukushuu/vocab/noun`, `manabi/grammar` → `fukushuu/grammar`, `manabi/note/tips` → `fukushuu/note/tips`).
   - [ ] RV-1.2: Given reviews are disabled, or disabled for the note's kind, When such a note is created,
     Then it gets no review tag.
   - [ ] RV-1.3: Given a collection, book, chapter or exercise note is created, Then it never gets a review
@@ -136,6 +139,9 @@ against spec 001, so this spec's ids must not collide with it.
     unchanged and the review tag does not change which kind Manabi recognises the note as.
   - [ ] RV-1.5: Given the Spaced Repetition plugin is missing or disabled, When a note is created with
     reviews enabled, Then the review tag is still written, so the note works as soon as SR is installed.
+  - [ ] RV-1.6: Given a note that gets a kind review tag belongs to one or more chapters (it carries their
+    chapter tags), Then it also gets one chapter review tag per chapter, `<root>/chapter/<chapter code>`
+    (e.g. `fukushuu/chapter/msa1c01`); a note of no chapter gets none.
 
 #### Feature 2: Review settings
 - **User Story:** As a learner, I want to switch reviews on or off, per kind, and choose the review tag so
@@ -160,7 +166,8 @@ against spec 001, so this spec's ids must not collide with it.
   that older notes can join or leave note review without editing tags.
 - **Acceptance Criteria (Gherkin Format):**
   - [ ] RV-3.1: Given the active note is a vocab, kanji, grammar or personal note without a review tag, When
-    the user runs "Toggle review tag", Then the note gets the review tag of RV-1.1 and a notice names it.
+    the user runs "Toggle review tag", Then the note gets the review tags of RV-1.1 and RV-1.6 and a notice
+    names them.
   - [ ] RV-3.2: Given the active note carries a tag under the current review root (the root itself or a
     sub-tag), When the user runs the command, Then every such tag is removed, a notice says so, and SR's
     scheduling properties (`sr-due`, `sr-interval`, `sr-ease`) and all other tags and content stay unchanged.
@@ -176,18 +183,21 @@ against spec 001, so this spec's ids must not collide with it.
   feature working.
 - **Acceptance Criteria (Gherkin Format):**
   - [ ] RV-4.1: Given the demo vault is built, Then every vocab, kanji, grammar and personal demo note
-    carries its review tag under `fukushuu`, and no other demo note does.
+    carries its kind review tag under `fukushuu`, plus a chapter review tag per chapter it belongs to, and no
+    other demo note carries a review tag.
   - [ ] RV-4.2: Given the demo vault's SR settings, Then "Tags to review" is exactly `#fukushuu`, matching
     the notes; a rebuild without source changes gives the same files.
 
 ### Should Have Features
 
-#### Feature 5: Review tag follows kind changes on edit
-- **User Story:** As a learner, I want the review tag to follow when I change a note's kind tag in Manabi's
-  edit form (e.g. a vocab's type from noun to verb) so that the note stays in the right review group.
+#### Feature 5: Review tags follow changes on edit
+- **User Story:** As a learner, I want the review tags to follow when I change a note's kind tag or chapters
+  in Manabi's edit form (e.g. a vocab's type from noun to verb) so that the note stays in the right review
+  groups.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] RV-5.1: Given a note carries a review tag under the current root, When its kind tag changes through
-    Manabi's edit form, Then the review tag is replaced by the one for the new kind tag.
+  - [ ] RV-5.1: Given a note carries a review tag under the current root, When its kind tag or its chapters
+    change through Manabi's edit form, Then its review tags are replaced by the ones for the new kind tag and
+    chapters.
   - [ ] RV-5.2: Given a note has no review tag, When it is edited, Then no review tag is added (only the
     command adds it to existing notes).
 
@@ -197,8 +207,10 @@ against spec 001, so this spec's ids must not collide with it.
 
 ### Won't Have (This Phase)
 - Reviewing inside Manabi, scheduling, or writing `sr-*` properties: SR does the review.
-- Changing SR's own settings from Manabi (e.g. adding `#fukushuu` to SR's "Tags to review"); Manabi only
-  reads them.
+- Changing SR's own settings from Manabi (e.g. adding `#fukushuu` or a chapter deck to SR's "Tags to
+  review"); Manabi only reads them.
+- Review tags for books (`<root>/book/<code>`): a chapter covers the use case "review only chapter x"; books
+  can follow later.
 - Renaming review tags on existing notes when the review root changes.
 - Review tags for collections, books, chapters and exercises.
 - Other review plugins (spec 001: SR is the only review plugin in the MVP).
@@ -215,14 +227,17 @@ tag and which one, from Manabi's review settings and, when followed, SR's "Tags 
 2. System determines the review root: SR's first "Tags to review" entry when followed and present, else
    Manabi's review tag.
 3. User creates the note.
-4. System writes the note with its usual tags plus the review tag `<root>/<kind tag without Manabi's root>`,
-   when reviews and the kind are enabled.
+4. System writes the note with its usual tags plus the kind review tag `<root>/<kind tag without Manabi's
+   root>` and one chapter review tag `<root>/chapter/<code>` per chapter of the note, when reviews and the kind
+   are enabled.
 5. SR lists the note as "New" in the deck of the root after its next sync (start, "Review a note", status bar
    click).
 
 **Business Rules:**
 - Rule 1: Reviewable kinds are vocab, kanji, grammar and personal notes; each has its own switch.
-- Rule 2: The review tag mirrors the note's kind tag below the review root; one review tag per note.
+- Rule 2: The kind review tag mirrors the note's full kind tag path below the review root (one per note);
+  each chapter tag of the note adds `<root>/chapter/<code>`. All review tags sit below one root, so SR
+  counts the note once into the root's deck, and once into each chapter deck the learner sets up in SR.
 - Rule 3: The review root is SR's first "Tags to review" entry (without `#`) when "Follow Spaced
   Repetition" is on and SR is enabled with an entry; otherwise Manabi's review tag (default `fukushuu`).
   "Follow Spaced Repetition" is the same switch as for flashcards.
@@ -237,7 +252,9 @@ tag and which one, from Manabi's review settings and, when followed, SR's "Tags 
 - The review root equals Manabi's tag root (`manabi`) → rejected in Manabi's field; when it comes from SR,
   Manabi's own tag is used instead and the settings say why (it would collide with kind classification).
 - The review root equals the flashcard tag → allowed (SR permits it), tags stay distinct by the kind suffix.
-- A note already carries the exact review tag (e.g. from a template) → it is not duplicated.
+- A note already carries an exact review tag (e.g. from a template) → it is not duplicated.
+- A chapter code changes after creation (chapter renamed) → existing chapter review tags stay, like the
+  chapter tags themselves (Rule 5).
 - SR is disabled after notes were tagged → tags stay; SR finds them again when re-enabled.
 
 ## Success Metrics
@@ -275,8 +292,8 @@ Manabi has no telemetry (it sends no data); success is checked in test vaults an
 - Learners who use note review want all reviewable kinds in one SR deck, split by sub-tags (user decision).
 - Reviews on by default is acceptable even for learners without SR: the extra tag does no harm (user
   decision).
-- Mirroring the kind tag path is the intended way to "derive" the review tags (to be confirmed, see Open
-  Questions).
+- Chapter decks are set up by the learner in SR (one "Tags to review" entry per chapter); Manabi only writes
+  the tags.
 
 ## Risks and Mitigations
 
@@ -291,8 +308,7 @@ Manabi has no telemetry (it sends no data); success is checked in test vaults an
 
 - [x] Should Manabi add its own command? → Yes, a toggle command (user, 2026-11-20).
 - [x] Default for reviews? → On (user, 2026-11-20).
-- [ ] Confirm the derivation: the review tag mirrors the full kind tag path (`fukushuu/vocab/noun`), or only
-  the kind (`fukushuu/vocab`)?
+- [x] Derivation? → Full kind tag path, plus one tag per chapter (user, 2026-11-20).
 
 ---
 
