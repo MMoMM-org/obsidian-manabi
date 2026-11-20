@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-20 |
-| **Current Phase** | SDD |
+| **Current Phase** | PLAN |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-11-20 |
@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | v1.0, 21 ACs (RV-1.1…RV-5.2), approved 2026-11-20 |
-| solution.md | in_progress | |
+| solution.md | completed | v1.0, ADR-1…5 confirmed 2026-11-20 |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -39,6 +39,7 @@
 | 2026-11-20 | Acceptance criteria numbered `RV-N.k` | The traceability gate counts `AC-N.k` in test titles against spec 001; colliding ids would fake its coverage |
 | 2026-11-20 | Derivation confirmed: full kind tag path (`fukushuu/vocab/noun`); plus one chapter review tag per chapter (`fukushuu/chapter/<code>`) so a single chapter can be reviewed as its own SR deck | User: "1 aber können wir auch die kapitel als tag mitnehmen? so kann man dann direkt nur das kapitel x machen" |
 | 2026-11-20 | PRD approved; continue to SDD | User |
+| 2026-11-20 | SDD ADR-1…5 confirmed as proposed (one rule over the final tag list; `reviews` section; one Follow Spaced Repetition switch; root = tag root refused; toggle removes all under the root, edit re-aligns only existing review tags) | User |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context

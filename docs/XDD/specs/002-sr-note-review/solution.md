@@ -1,6 +1,6 @@
 ---
 title: "Spaced Repetition note review: review tags for Manabi notes"
-status: draft
+status: approved
 version: "1.0"
 ---
 
@@ -13,7 +13,7 @@ version: "1.0"
 - [x] All required sections are complete
 - [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Architecture pattern is clearly stated with rationale
-- [ ] **All architecture decisions confirmed by user**
+- [x] **All architecture decisions confirmed by user**
 - [x] Every interface has specification
 
 ### QUALITY CHECKS (Should Pass)
@@ -517,29 +517,29 @@ Not applicable.
 
 ## Architecture Decisions
 
-- [ ] ADR-1 **One pure rule over the final tag list.** `core/review.reviewTags(tags, kind, root, tagRoot)` is the
+- [x] ADR-1 **One pure rule over the final tag list.** `core/review.reviewTags(tags, kind, root, tagRoot)` is the
   only place that maps tags to review tags; create, edit, command and demo call it.
   - Rationale: identical results everywhere (RV-1.1/1.6/3.1/4.1); kinds stay unaware of reviews.
   - Trade-offs: derives from tag strings, so a hand-edited note without its kind tag gets only chapter tags.
-  - User confirmed: _Pending_
-- [ ] ADR-2 **Settings shape `reviews { enabled, tag, kinds { vocab, kanji, grammar, note } }`.**
+  - User confirmed: 2026-11-20
+- [x] ADR-2 **Settings shape `reviews { enabled, tag, kinds { vocab, kanji, grammar, note } }`.**
   - Rationale: mirrors `flashcards`; per-kind switches are explicit leaves (documentable, searchable).
   - Trade-offs: needs a small nested section reader; four leaves in docs.
-  - User confirmed: _Pending_
-- [ ] ADR-3 **One "Follow Spaced Repetition" switch for flashcards and reviews** (`flashcards.followSr`).
+  - User confirmed: 2026-11-20
+- [x] ADR-3 **One "Follow Spaced Repetition" switch for flashcards and reviews** (`flashcards.followSr`).
   - Rationale: user decision "so wie Anki"; one place that says "use SR's settings".
   - Trade-offs: cannot follow SR for cards but not for reviews (not requested).
-  - User confirmed: _Pending_
-- [ ] ADR-4 **Root colliding with Manabi's tag root is refused** (own field rejects it; SR's value falls back).
+  - User confirmed: 2026-11-20
+- [x] ADR-4 **Root colliding with Manabi's tag root is refused** (own field rejects it; SR's value falls back).
   - Rationale: `manabi/vocab/noun` under root `manabi` would be read as a kind tag (`manabi/vocab/…` → wrong
     classification).
   - Trade-offs: an SR setup using `#manabi` is ignored with a visible reason.
-  - User confirmed: _Pending_
-- [ ] ADR-5 **The command removes every tag under the root; edit re-aligns only when review tags exist.**
+  - User confirmed: 2026-11-20
+- [x] ADR-5 **The command removes every tag under the root; edit re-aligns only when review tags exist.**
   - Rationale: RV-3.2 and RV-5.2; removing by root also clears hand-added `#fukushuu`.
   - Trade-offs: a hand-made sub-tag under the root (e.g. `fukushuu/hard`) is removed by the toggle and
     replaced on edit.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-11-20
 
 ## Quality Requirements
 
