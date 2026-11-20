@@ -30,7 +30,7 @@ phase: 1
 
 Establishes the review-tag rule, the stored settings, the effective review root, and the settings mockup for approval.
 
-- [ ] **T1.1 Review tag rule** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.1 Review tag rule** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: SDD walkthrough and data models `[ref: SDD/Implementation Examples; lines: 368-411]`; `chapterTag`, `tagKey`, `validateTagRoot` in `src/core/schema.ts` / `src/core/text.ts`
   2. Test: `test/core/review.test.ts` — RV-1.1 full kind tag path for vocab, kanji, grammar, note (with and without sub); RV-1.6 one chapter tag per chapter, book tags ignored, none without chapters; RV-1.3 [] for collection, book, chapter, exercise; RV-1.4 no review tag starts with `<tagRoot>/`; dedup by `tagKey`; kind tag prefix needs a segment boundary (`manabi/vocabx` is not vocab); nested root `study/review`; `reviewTagsIn` finds root and sub-tags only (not `fukushuuX`); RV-2.4 `validateReviewTag` reasons empty, whitespace, hash, slash-edge, tag-root, and accepts `study/review`

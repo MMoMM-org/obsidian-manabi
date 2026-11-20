@@ -494,7 +494,7 @@ None. manabi-privat's migration may later import `core/review` (handoff reply, n
 | Note review | toggle | `reviews.enabled` | "Add a review tag to new notes so Spaced Repetition's note review lists them." |
 | Vocab / Kanji / Grammar / Personal notes | toggle each | `reviews.kinds.vocab` … `.note` | "Gets review tags when created." (disabled while note review is off) |
 | Review tag format (help) | help line | — | "Tags in use: `#fukushuu/<type>` and `#fukushuu/chapter/<code>` (from Spaced Repetition / Manabi's settings)"; collision reason when `sr-collides`; "Spaced Repetition lists new notes after its next sync." |
-| Review tag | text | `reviews.tag` | "Used only while Spaced Repetition is not followed." / "Root tag for new review tags." (disabled while SR is followed) |
+| Review tag | text | `reviews.tag` | "Used only while Spaced Repetition is not followed." / "Root tag for new review tags." (disabled while the root comes from Spaced Repetition, i.e. `reviewRoot().source === "sr"`, like the flashcard tag field) |
 
 "Follow Spaced Repetition" stays in the Flashcards group (one switch for both, ADR-3); its description changes
 to "Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition."
