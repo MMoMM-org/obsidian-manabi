@@ -115,6 +115,93 @@ describe("edit-vocab", () => {
 	});
 });
 
+describe("toggle-review-tag (RV-3)", () => {
+	const GRAMMAR = "Grammar/てもいい.md";
+	const BOOK_NOTE = "Books/Genki Vol 1.md";
+
+	function tagsOf(env: CommandEnv, path: string): string {
+		return /^tags: .*$/m.exec(env.app.vault.contentOf(path) ?? "")?.[0] ?? "";
+	}
+
+	it("is registered as Toggle review tag without a hotkey", async () => {
+		const env = await commandEnv();
+		expect(commands(env).find((c) => c.id === `${PLUGIN_ID}:toggle-review-tag`)).toMatchObject({ name: "Toggle review tag" });
+	});
+
+	it("RV-3.1 adds the review tags to the active note and names them in a notice", async () => {
+		const env = await commandEnv({ files: { [VOCAB]: vocabIn("GenSV1C03") } });
+		await env.openNote(VOCAB);
+		expect(await env.run("toggle-review-tag")).toBe(true);
+		expect(notices()).toContain("Added review tags: #fukushuu/vocab/noun, #fukushuu/chapter/gensv1c03");
+		expect(env.app.vault.contentOf(VOCAB)).toContain("fukushuu/vocab/noun");
+	});
+
+	it("RV-3.2 removes every review tag; sr properties and the body stay", async () => {
+		const text = tagged("grammar", ["fukushuu", "fukushuu/grammar", "fukushuu/own"], { "sr-due": "2026-12-01", "sr-interval": 3, "sr-ease": 250 });
+		const env = await commandEnv({ files: { [GRAMMAR]: text } });
+		await env.openNote(GRAMMAR);
+		await env.run("toggle-review-tag");
+		expect(notices()).toContain("Removed review tags: #fukushuu, #fukushuu/grammar, #fukushuu/own");
+		const after = env.app.vault.contentOf(GRAMMAR) ?? "";
+		expect(after).not.toContain("fukushuu");
+		expect(after).toMatch(/sr-due: "?2026-12-01"?/);
+		expect(after).toContain("sr-interval: 3");
+		expect(after).toContain("sr-ease: 250");
+		expect(after.endsWith("---\nBody\n")).toBe(true);
+	});
+
+	it("RV-3.3 is not offered without an active note, for other kinds, or while the index builds", async () => {
+		const env = await commandEnv({ files: { [BOOK_NOTE]: tagged("book", []), [GRAMMAR]: tagged("grammar", []) } });
+		expect(await env.run("toggle-review-tag")).toBe(false);
+		await env.openNote(BOOK_NOTE);
+		expect(await env.run("toggle-review-tag")).toBe(false);
+		await env.openNote(GRAMMAR);
+		expect(await env.run("toggle-review-tag")).toBe(true);
+
+		const building = await commandEnv({ files: { [GRAMMAR]: tagged("grammar", []) }, indexReady: false });
+		await building.openNote(GRAMMAR);
+		expect(building.index.state).toBe("building");
+		expect(await building.run("toggle-review-tag")).toBe(false);
+	});
+
+	it.each(["vocab", "kanji", "grammar", "note"])("RV-3.3 is offered on an indexed %s note", async (kind) => {
+		const path = `${kind}-note.md`;
+		const env = await commandEnv({ files: { [path]: kind === "vocab" ? vocabIn(null) : tagged(kind, []) } });
+		await env.openNote(path);
+		expect(await env.run("toggle-review-tag")).toBe(true);
+	});
+
+	it("RV-3.4 is not offered while reviews are off; offered while only the kind is off", async () => {
+		const off = await commandEnv({ files: { [GRAMMAR]: tagged("grammar", []) }, settings: { reviews: { enabled: false, tag: "fukushuu", kinds: { vocab: true, kanji: true, grammar: true, note: true } } } });
+		await off.openNote(GRAMMAR);
+		expect(await off.run("toggle-review-tag")).toBe(false);
+
+		const kindOff = await commandEnv({ files: { [GRAMMAR]: tagged("grammar", []) }, settings: { reviews: { enabled: true, tag: "fukushuu", kinds: { vocab: true, kanji: true, grammar: false, note: true } } } });
+		await kindOff.openNote(GRAMMAR);
+		expect(await kindOff.run("toggle-review-tag")).toBe(true);
+		expect(notices()).toContain("Added review tags: #fukushuu/grammar");
+	});
+
+	it("RV-3.5 a failing write leaves the note unchanged and a notice gives the reason", async () => {
+		const env = await commandEnv({ files: { [GRAMMAR]: tagged("grammar", []) } });
+		await env.openNote(GRAMMAR);
+		const before = env.app.vault.contentOf(GRAMMAR);
+		env.app.vault.failNext("process", new Error("bad indentation"));
+		await env.run("toggle-review-tag");
+		expect(env.app.vault.contentOf(GRAMMAR)).toBe(before);
+		expect(notices().some((m) => m.startsWith("The note was not changed") && m.includes("bad indentation"))).toBe(true);
+	});
+
+	it("refuses a handsoff note with a notice", async () => {
+		const env = await commandEnv({ files: { [GRAMMAR]: tagged("grammar", ["handsoff"]) } });
+		await env.openNote(GRAMMAR);
+		const before = tagsOf(env, GRAMMAR);
+		await env.run("toggle-review-tag");
+		expect(notices()).toContain("This note is tagged handsoff. Manabi never changes it.");
+		expect(tagsOf(env, GRAMMAR)).toBe(before);
+	});
+});
+
 describe("add-example-sentence (AC-12.1)", () => {
 	const TEXT = "Notes\n毎朝パンを食べます。\nEnd";
 

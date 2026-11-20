@@ -9,7 +9,9 @@ import { MarkdownView, Menu, Plugin, TFolder } from "../__mocks__/obsidian";
 import { formEnv, settle, type FormEnv, type FormEnvOptions } from "../helpers/formView";
 import type { Yaml } from "../../src/core/yaml";
 import { registry } from "../../src/kinds/registry";
+import { createPluginShim } from "../../src/adapters/PluginShim";
 import { FolderRoles } from "../../src/services/FolderRoles";
+import { ReviewTagToggle } from "../../src/services/ReviewTagToggle";
 import { TemplateStore } from "../../src/services/TemplateStore";
 import { SIDE_PANEL_VIEW_TYPE, SidePanelView } from "../../src/ui/SidePanelView";
 import { createAddExampleSentence, registerCommands, registerMenus, registerRibbon, type CommandDeps, type RibbonHandle } from "../../src/ui/commands";
@@ -46,6 +48,7 @@ export async function commandEnv(opts: FormEnvOptions = {}): Promise<CommandEnv>
 		forms: env.services,
 		templates,
 		folders,
+		reviewTags: new ReviewTagToggle({ app: env.app as never, shim: createPluginShim(env.app as never), settings }),
 		initialize: () => void initializeCalls++,
 		checkTemplateUpdates: () => void updateCalls++,
 	};

@@ -8,6 +8,7 @@ import {
 	HANDSOFF_TAG,
 	isHandsoffTag,
 	hasHandsoffTag,
+	frontmatterTags,
 	JLPT_LEVELS,
 	KIND_IDS,
 	LINKER_INCLUDE_TAG,
@@ -224,5 +225,16 @@ describe("hasHandsoffTag", () => {
 		[{ handsoff: true }, false],
 	])("frontmatter tags %j → %s", (tags, hit) => {
 		expect(hasHandsoffTag(tags)).toBe(hit);
+	});
+});
+
+describe("frontmatterTags", () => {
+	it.each([
+		[["manabi/vocab/verb", 3, "mine"], ["manabi/vocab/verb", "mine"]],
+		["manabi/grammar, fukushuu  mine", ["manabi/grammar", "fukushuu", "mine"]],
+		[undefined, []],
+		[{ tags: "x" }, []],
+	])("frontmatter tags %j → %j", (raw, list) => {
+		expect(frontmatterTags(raw)).toEqual(list);
 	});
 });
