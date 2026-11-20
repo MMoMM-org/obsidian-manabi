@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Core rule, settings, review root and mockup"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -38,7 +38,7 @@ Establishes the review-tag rule, the stored settings, the effective review root,
   4. Validate: unit tests, lint, typecheck; no Obsidian import in core
   5. Success: walkthrough examples hold `[ref: PRD/RV-1.1, RV-1.3, RV-1.4, RV-1.6, RV-2.4]`
 
-- [ ] **T1.2 Reviews settings section** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.2 Reviews settings section** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `readSettings` / `section` / `readSection` in `src/core/settings.ts` `[ref: SDD/Data Storage Changes; lines: 287-314]`
   2. Test: `test/core/settings.test.ts` — RV-2.1 defaults (enabled, `fukushuu`, all four kinds); stored data without `reviews` gets defaults; partial `kinds` merged per key; wrong types fall back per key; unknown keys dropped; `schemaVersion` unchanged; `settingPath` leaves `reviews.kinds.vocab` … resolve
