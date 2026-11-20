@@ -74,7 +74,7 @@ interface Pass {
 	settings: Settings;
 	format: CardFormat;
 	/** Review root for the review tags; null writes none (spec 002 RV-1.5). */
-	reviewRoot: string | null;
+	reviewRootTag: string | null;
 	opts: CreateOptions;
 	/** `YYYY-MM-DD`. */
 	created: string;
@@ -131,9 +131,9 @@ function prepareFailure(e: unknown): CreateResult {
  */
 function reviewKeys(kind: NoteKind, keys: readonly SystemKey[], pass: Pass): SystemKey[] {
 	const { reviews, tagRoot } = pass.settings;
-	if (pass.reviewRoot === null || !reviews.enabled || !isReviewKind(kind.id) || !reviews.kinds[kind.id]) return [];
+	if (pass.reviewRootTag === null || !reviews.enabled || !isReviewKind(kind.id) || !reviews.kinds[kind.id]) return [];
 	const tags = keys.flatMap(({ key, value }) => (key === PROP.tags && Array.isArray(value) ? value : []));
-	const review = reviewTags(tags, kind.id, pass.reviewRoot, tagRoot);
+	const review = reviewTags(tags, kind.id, pass.reviewRootTag, tagRoot);
 	return review.length === 0 ? [] : [{ key: PROP.tags, value: review }];
 }
 
@@ -147,8 +147,8 @@ export class NoteCreator {
 	async create(req: KindRequest, opts: CreateOptions): Promise<CreateResult> {
 		const settings = this.deps.settings();
 		const format = cardFormat(settings, this.deps.shim);
-		const root = reviewRoot(settings, this.deps.shim).tag;
-		const pass: Pass = { settings: withCardTag(settings, format), format, reviewRoot: root, opts, created: isoDate(this.now()) };
+		const reviewRootTag = reviewRoot(settings, this.deps.shim).tag;
+		const pass: Pass = { settings: withCardTag(settings, format), format, reviewRootTag, opts, created: isoDate(this.now()) };
 		let plan: CreatePlan;
 		try {
 			const notes = await this.renderAll(req, pass);
@@ -211,6 +211,7 @@ export class NoteCreator {
 		const placeholders = { ...definedValues(values), ...computed, [CREATED_PLACEHOLDER]: pass.created, [CARD_LINE_PLACEHOLDER]: card };
 		const { settings, created } = pass;
 		const contextKeys = contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] });
+		// Same arguments as `templates.render` below passes, so the review tags derive from the tags actually written.
 		const systemKeys = [...contextKeys, ...reviewKeys(kind, [...kindSystemKeys(kind, placeholders, settings.tagRoot), ...contextKeys], pass)];
 		const result = await this.deps.templates.render(kind.id, kind, placeholders, settings.tagRoot, { useDefault: pass.opts.useDefaultTemplateOnce, systemKeys });
 		return { text: result.text, warnings: result.warnings.map((p) => `Template “${kind.id}” has an unknown placeholder {{${p}}}; it is left as written.`) };

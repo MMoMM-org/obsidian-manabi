@@ -14,7 +14,7 @@ import type { PluginShim } from "../adapters/PluginShim";
 import { cardFormat, reviewRoot, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { mergeAliases } from "../core/aliases";
 import { DEFAULT_SEPARATORS, planCard } from "../core/flashcard";
-import { REVIEW_KINDS, reviewTags, reviewTagsIn } from "../core/review";
+import { isReviewKind, reviewTags, reviewTagsIn } from "../core/review";
 import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
@@ -71,7 +71,7 @@ interface Pass {
 	settings: Settings;
 	format: CardFormat;
 	/** The review root in use; null when no valid root exists (review tags are left as they are). */
-	reviewRoot: string | null;
+	reviewRootTag: string | null;
 	kind: NoteKind;
 }
 
@@ -250,7 +250,7 @@ interface Edit {
 	/** The flashcard tag and whether the body has the card line after this save (then the tag is added); null: flashcards off, the tag is not touched. */
 	cardTag: { tag: string; wanted: boolean } | null;
 	/** The review root review tags are re-aligned under; null: review tags are not touched. */
-	reviewRoot: string | null;
+	reviewRootTag: string | null;
 }
 
 /** Applies `edit` to `fm`; throws Conflict when managed fields changed since open and `overwrite` is off (ADR-7). */
@@ -276,8 +276,8 @@ function applyEdit(fm: Frontmatter, edit: Edit): void {
  * without review tags (book, chapter) are left alone.
  */
 function alignReviewTags(tags: string[], edit: Edit): string[] {
-	const root = edit.reviewRoot;
-	if (root === null || !(REVIEW_KINDS as readonly KindId[]).includes(edit.kind.id)) return tags;
+	const root = edit.reviewRootTag;
+	if (root === null || !isReviewKind(edit.kind.id)) return tags;
 	const present = reviewTagsIn(tags, root);
 	if (present.length === 0) return tags;
 	const presentKeys = new Set(present.map(tagKey));
@@ -380,7 +380,7 @@ export class NoteEditor {
 		const settings = withCardTag(base, format);
 		const kind = this.deps.kinds.get(id, settings);
 		if (kind === null) throw new Error(`No kind registered for ${id}`);
-		return { settings, format, reviewRoot: reviewRoot(base, this.deps.shim).tag, kind };
+		return { settings, format, reviewRootTag: reviewRoot(base, this.deps.shim).tag, kind };
 	}
 
 	/** Keep the file, rename it to the sanitised title in its folder, or refuse an empty or taken name. */
@@ -410,7 +410,7 @@ export class NoteEditor {
 		const root = pass.settings.tagRoot;
 		const oldTitle = session.values[TITLE_FIELD];
 		const title = typeof oldTitle === "string" ? oldTitle : "";
-		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root, cardTag?.tag ?? ""), oldTitle: title, overwrite, cardTag, reviewRoot: pass.reviewRoot };
+		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root, cardTag?.tag ?? ""), oldTitle: title, overwrite, cardTag, reviewRootTag: pass.reviewRootTag };
 	}
 
 	/**

@@ -14,6 +14,8 @@ import { settingsWith } from "../kinds/fixtures";
 import { createPluginShim } from "../../src/adapters/PluginShim";
 import type { Settings } from "../../src/core/settings";
 import type { Value } from "../../src/core/types";
+import { bookKind } from "../../src/kinds/book";
+import { chapterKind } from "../../src/kinds/chapter";
 import { kanjiKind } from "../../src/kinds/kanji";
 import { noteKind } from "../../src/kinds/note";
 import { createRegistry } from "../../src/kinds/registry";
@@ -436,6 +438,42 @@ describe("NoteEditor.save — review tags", () => {
 		await openAndSave(s, { type: "noun" });
 		expect(tagsOf(s.app)).toContain("review/vocab/noun");
 		expect(tagsOf(s.app)).not.toContain("review/vocab/verb");
+	});
+
+	it("RV-5.1 book and chapter notes keep hand-added review tags on save", async () => {
+		const bookPath = "Books/Genki 1.md";
+		const chapterPath = "Books/Gen1C03 - Shopping.md";
+		const files = {
+			[bookPath]: `---\ntags:\n  - manabi/book\n  - manabi/book/gen1\n  - fukushuu/x\nbook_code: Gen1\ndescription: a book\n---\nBook body.\n`,
+			[chapterPath]: `---\ntags:\n  - manabi/chapter\n  - manabi/book/gen1\n  - manabi/chapter/gen1c03\n  - fukushuu/x\nbook_code: Gen1\nchapter_no: 3\nchapter_code: Gen1C03\ndescription: a chapter\n---\nChapter body.\n`,
+		};
+		const app = makeApp({ files });
+		const settings = settingsWith();
+		const kinds = createRegistry({ book: bookKind, chapter: chapterKind });
+		const editor = new NoteEditor({ app: app as never, kinds, shim: createPluginShim(app as never), settings: () => settings });
+		// The edit form does not read chapter_no (create-only) back, so the chapter's file name is given as the form would build it.
+		const saves: Array<[string, Record<string, Value>]> = [
+			[bookPath, { description: "edited" }],
+			[chapterPath, { description: "edited", title: "Shopping", chapter_no: "3" }],
+		];
+		for (const [path, change] of saves) {
+			const note = opened(await editor.open(app.vault.getFileByPath(path) as never));
+			expect(await editor.save(note, { ...note.values, ...change }, { overwrite: false })).toEqual({ ok: true });
+			expect(fmOf(app, path)["description"]).toBe("edited");
+			expect(fmOf(app, path)["tags"]).toContain("fukushuu/x");
+		}
+	});
+
+	it("RV-5.1 without a review root review-like tags are left alone", async () => {
+		const fm = TABERU_FM.replace(/manabi\//g, "fukushuu/").replace("  - mine\n", "  - mine\n  - fukushuu/chapter/gen1c03\n  - fukushuu/hard\n");
+		const s = setup({ files: { [PATH]: vocabNote(fm) }, settings: { tagRoot: "fukushuu" } });
+		expect(await openAndSave(s, {})).toEqual({ ok: true });
+		expect(s.app.vault.writeLog).toEqual([]);
+		expect(await openAndSave(s, { description: "eat" })).toEqual({ ok: true });
+		const tags = tagsOf(s.app);
+		expect(tags).toContain("fukushuu/hard");
+		expect(tags).toContain("fukushuu/chapter/gen1c03");
+		expect(tags).toContain("fukushuu/vocab/verb");
 	});
 });
 
