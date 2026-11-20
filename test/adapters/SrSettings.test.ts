@@ -164,4 +164,20 @@ describe("reviewRoot", () => {
 	it.each([["#fuku shuu"], ["#study//review"]])("falls back without a reason for an invalid SR review tag %s", (tag) => {
 		expect(reviewRoot(settings(), shimWith({ tagsToReview: [tag] }))).toEqual(MANABI_ROOT);
 	});
+
+	it.each([[""], ["manabi"], ["fuku shuu"]])("RV-1.4 falls back to the default review tag when Manabi's stored tag is %s", (tag) => {
+		expect(reviewRoot(settings({ followSr: false }, { tag }), shimWith())).toEqual(MANABI_ROOT);
+	});
+
+	it("RV-1.4 falls back to the default review tag when SR collides and Manabi's stored tag is invalid", () => {
+		expect(reviewRoot(settings({}, { tag: "manabi/x" }), shimWith({ tagsToReview: ["#manabi"] }))).toEqual({
+			...MANABI_ROOT,
+			reason: "sr-collides",
+		});
+	});
+
+	it("keeps the default review tag even when it collides with the tag root (open decision)", () => {
+		const base = settings({ followSr: false });
+		expect(reviewRoot({ ...base, tagRoot: "fukushuu" }, shimWith())).toEqual(MANABI_ROOT);
+	});
 });

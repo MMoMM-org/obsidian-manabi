@@ -9,7 +9,7 @@
 
 import { DEFAULT_SEPARATORS, type CardSeparators } from "../core/flashcard";
 import { validateReviewTag, type ReviewRoot } from "../core/review";
-import type { Settings } from "../core/settings";
+import { defaultData, type Settings } from "../core/settings";
 import { isObject, type PluginShim } from "./PluginShim";
 
 export const SR_PLUGIN_ID = "obsidian-spaced-repetition";
@@ -60,15 +60,28 @@ export function cardFormat(settings: Settings, shim: PluginShim): CardFormat {
  * The review root to write (RV-1.5, RV-2.2, RV-2.3): SR's review tag while
  * `followSr` is on (ADR-3) and SR is enabled, else Manabi's. An SR tag at or
  * under the tag root falls back with `sr-collides` (ADR-4); any other invalid
- * SR tag falls back silently.
+ * SR tag falls back silently. Manabi's own tag is checked too (RV-1.4), since
+ * a hand-edited data.json passes migration's type check: an invalid one falls
+ * back to the default review tag.
  */
 export function reviewRoot(settings: Settings, shim: PluginShim): ReviewRoot {
-	const manabi: ReviewRoot = { tag: settings.reviews.tag, source: "manabi" };
+	const manabi: ReviewRoot = { tag: manabiReviewTag(settings), source: "manabi" };
 	const srTag = settings.flashcards.followSr ? readSrSettings(shim)?.reviewTag : undefined;
 	if (srTag === undefined) return manabi;
 	const checked = validateReviewTag(srTag, settings.tagRoot);
 	if (checked.ok) return { tag: checked.value, source: "sr" };
 	return checked.reason === "tag-root" ? { ...manabi, reason: "sr-collides" } : manabi;
+}
+
+/**
+ * Manabi's stored review tag, or the default when it is invalid. A tag root
+ * equal to the default (or above it) makes the default collide as well; it
+ * is still returned, so review tags then read as classification tags. Open
+ * decision: ReviewRoot has no "no root" case to let callers skip.
+ */
+function manabiReviewTag(settings: Settings): string {
+	const checked = validateReviewTag(settings.reviews.tag, settings.tagRoot);
+	return checked.ok ? checked.value : defaultData().settings.reviews.tag;
 }
 
 /** Settings whose card tag is the format's, so the kinds' tags carry it (AC-9.2). */

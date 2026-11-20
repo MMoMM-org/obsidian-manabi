@@ -546,5 +546,6 @@ export const UNREACHABLE: Record<string, string> = {
 		"The index starts building in onload (the layout is ready) and is done within milliseconds on the screenshot vault; holding it would need patching window.setTimeout or workspace.layoutReady app-wide. Manual capture / mockup-only review.",
 	"chapter:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
 	"panel:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
+	"settings:reviews-collide": "Needs Spaced Repetition's Tags to review set to the tag root; compare by hand.",
 	"linker:hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers AC-10.4.",
 };

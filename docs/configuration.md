@@ -65,12 +65,12 @@ soon as you install it. The settings show the format in use.
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
-| Note review | `reviews.enabled` | On | Tag new notes for whole-note review in the Spaced Repetition plugin. |
-| Review tag | `reviews.tag` | `fukushuu` | The review tag of new notes while Spaced Repetition is not followed. One tag without spaces or `#`. |
-| Vocab | `reviews.kinds.vocab` | On | Tag new vocab notes for review. |
-| Kanji | `reviews.kinds.kanji` | On | Tag new kanji notes for review. |
-| Grammar | `reviews.kinds.grammar` | On | Tag new grammar notes for review. |
-| Notes | `reviews.kinds.note` | On | Tag new personal notes for review. |
+| Note review | `reviews.enabled` | On | Add a review tag to new notes so Spaced Repetition's note review lists them. |
+| Vocab | `reviews.kinds.vocab` | On | Gets review tags when created. |
+| Kanji | `reviews.kinds.kanji` | On | Gets review tags when created. |
+| Grammar | `reviews.kinds.grammar` | On | Gets review tags when created. |
+| Personal notes | `reviews.kinds.note` | On | Gets review tags when created. |
+| Review tag | `reviews.tag` | `fukushuu` | Root tag for new review tags. Used only while Spaced Repetition is not followed. |
 
 ## Linking
 
