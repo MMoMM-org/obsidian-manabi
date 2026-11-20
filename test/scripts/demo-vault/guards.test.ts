@@ -91,13 +91,17 @@ describe("vaultProblems", () => {
 			[".obsidian/plugins/homepage/data.json", "{}\n"],
 			[".obsidian/plugins/manabi/data.json", "{}\n"],
 			[".obsidian/plugins/translate/data.json", "{}\n"],
+			[".obsidian/plugins/notebook-navigator/data.json", "{}\n"],
 			[".obsidian/snippets/MetaBind.css", "x"],
 			["0-Vault-Logo/.gitkeep", ""],
 		]);
 		const copies = [
 			".obsidian/themes/Catppuccin/theme.css",
 			".obsidian/themes/Catppuccin/manifest.json",
+			".obsidian/snippets/Vault_Japanese_Icon.css",
 			".obsidian/snippets/Vault_Japanese_Logo.css",
+			".obsidian/plugins/notebook-navigator/languages.json",
+			".obsidian/plugins/notebook-navigator/data.js",
 			".obsidian/plugins/homepage/main.js",
 			".obsidian/plugins/homepage/styles.css",
 			".obsidian/plugins/obsidian-spaced-repetition/manifest.json",
@@ -111,12 +115,35 @@ describe("vaultProblems", () => {
 		expect(vaultProblems(files, "Templates", copies)).toEqual([
 			".obsidian/plugins/translate/data.json: not an allowlisted theme, snippet or plugin file",
 			".obsidian/snippets/MetaBind.css: not an allowlisted theme, snippet or plugin file",
+			"0-Vault-Logo/.gitkeep: not a note, a settings file or an image",
+			".obsidian/snippets/Vault_Japanese_Logo.css: not an allowlisted theme, snippet or plugin file",
+			".obsidian/plugins/notebook-navigator/data.js: not an allowlisted theme, snippet or plugin file",
 			".obsidian/themes/AnuPpuccin/theme.css: not an allowlisted theme, snippet or plugin file",
 			".obsidian/plugins/translate/main.js: not an allowlisted theme, snippet or plugin file",
 			".obsidian/plugins/../plugins/translate/main.js: an unsafe path",
 			".obsidian/plugins/homepage/../translate/data.json: an unsafe path",
 			"../outside.png: an unsafe path",
 			"/etc/x.png: an unsafe path",
+		]);
+	});
+
+	it("counts Notebook Navigator's banner as a used image and reports a banner the vault lacks", () => {
+		const banner = (p: string): string => `${JSON.stringify({ vaultProfiles: [{ id: "default", navigationBanner: p }] })}\n`;
+		const files = new Map([[".obsidian/plugins/notebook-navigator/data.json", banner("Media/Vault Logo.jpg")]]);
+		expect(vaultProblems(files, "Templates", [], ["Media/Vault Logo.jpg"])).toEqual([]);
+		expect(vaultProblems(files, "Templates")).toEqual(["Media/Vault Logo.jpg: Notebook Navigator's banner is not in the vault"]);
+		expect(vaultProblems(new Map(), "Templates", [], ["Media/Vault Logo.jpg"])).toEqual(["Media/Vault Logo.jpg: an image no note embeds or links"]);
+	});
+
+	it("does not scan a pinned release's files for secrets, but still its data.json", () => {
+		const keyish = `${JSON.stringify({ id: "0123456789abcdef0123456789abcdef", menu: { renameKey: "Rename key" } })}\n`;
+		const files = new Map([
+			[".obsidian/plugins/notebook-navigator/languages.json", keyish],
+			[".obsidian/plugins/notebook-navigator/data.json", keyish],
+		]);
+		expect(vaultProblems(files, "Templates")).toEqual([
+			".obsidian/plugins/notebook-navigator/data.json: $.id: looks like a long hex string",
+			".obsidian/plugins/notebook-navigator/data.json: $.menu.renameKey: secret-like key with a value",
 		]);
 	});
 

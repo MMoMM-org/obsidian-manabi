@@ -10,16 +10,19 @@ study vault. Do not edit them here: a rebuild replaces every file except Manabi'
 
 ## Installed plugins and theme
 
-The vault comes with these community plugins and themes, unchanged from the author's vault, with settings
+The vault comes with these community plugins and themes, unchanged from the author's vault (Notebook Navigator from its release), with settings
 adapted to the demo. Their licences are in `THIRD-PARTY-NOTICES.md`.
 
 Plugins (enabled):
 
 - Homepage 4.2.2
+- Notebook Navigator 3.5.1
 
 Themes (Minimal is active):
 
 - Minimal 7.7.19
+
+Notebook Navigator replaces the file explorer and shows the vault logo (`学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg`) as its banner.
 
 CSS snippets (enabled):
 

@@ -5,6 +5,7 @@ Dev-only scripts, run with vite-node or node. None of them is part of the plugin
 | Script | npm | Purpose |
 | --- | --- | --- |
 | `build-demo-vault.ts` | `npm run demo:build` | Builds the committed demo vault `manabi-demo/` (below) |
+| `vendor-plugins.ts` | `npm run vendor` | Downloads the pinned plugin releases the demo vault ships into `vendor/` (below) |
 | `check-demo-links.ts` | `npm run demo:check-links` | Reports dead and redirected web links in `manabi-demo/` (below) |
 | `seed-test-vault.ts` | `npm run vault:seed` | Sample notes into the dev vault `test/Manabi-Test` |
 | `live-open.ts` | `npm run live:open` | Opens a live-test Obsidian session (`docs/live-testing.md`) |
@@ -13,6 +14,7 @@ Dev-only scripts, run with vite-node or node. None of them is part of the plugin
 ## build-demo-vault
 
 ```bash
+npm run vendor                                       # once: pinned plugin releases into vendor/ (gitignored)
 npm run demo:build                                   # ../manabi-privat/vault → manabi-demo/
 npm run demo:build -- --vault <vault> --out <dir>    # other paths
 ```
@@ -60,7 +62,8 @@ file `writeVault` copies, before the target is emptied. The ids are checked when
 segment, never `translate`).
 
 - `appearance.json`, `themes/{Catppuccin,Minimal}/{theme.css,manifest.json}`;
-- `snippets/{Vault_Japanese_Icon,Vault_Japanese_Logo,supercharged-links-gen}.css`;
+- `snippets/{Vault_Japanese_Icon,supercharged-links-gen}.css`, and `snippets/Vault_Japanese_Logo.css`, read for the
+  logo only and never shipped (below);
 - `plugins/<id>/{main.js,manifest.json,styles.css,data.json}` for `obsidian-spaced-repetition`,
   `obsidian-style-settings`, `obsidian-minimal-settings`, `iconic`, `homepage`, `supercharged-links-obsidian`.
 
@@ -82,14 +85,30 @@ a JWT, 32+ hex characters, or a 32+ character run with letters and digits). Hex 
 - Style Settings: only the sections of the shipped themes (`catppuccin-…`, `minimal-…`).
 - Minimal Settings: unchanged. Supercharged Links: the source has no `data.json`; its generated snippet is empty.
 
-`Vault_Japanese_Logo.css` draws the vault logo in place of a folder `0-Vault-Logo`, so the build writes
-`0-Vault-Logo/.gitkeep`. `THIRD-PARTY-NOTICES.md` lists name, version, repository (at the version's tag),
+Notebook Navigator (user decision, 2026-11-19, replacing File Tree Alternative and the logo snippet) is not in
+the source vault: it ships from its GitHub release 3.5.1 (`main.js`, `manifest.json`, `styles.css`,
+`languages.json`), pinned by SHA-256 in `demo-vault/vendor.ts`. `npm run vendor` downloads it into `vendor/`
+(gitignored; a file with another hash is not saved); the build reads it from there, checks every hash again
+and stops when a file is missing or differs. Its files are checked by hash, so the guards do not scan them for
+secrets (its UI strings name "keys"); its `data.json` is scanned like every other. The logo snippet drew the
+vault logo, a base64 JPEG, over an empty folder `0-Vault-Logo`; the build extracts it to
+`学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg`
+(`demo-vault/navigator.ts`) and makes it Notebook Navigator's navigation banner. The guards count that banner
+as a used image and report a banner the vault lacks. Notebook Navigator's `data.json` holds only the author's
+choices (start view navigation, tooltips and indent guides on, root folder, tags and properties hidden, dates
+`D MMM YYYY` / `hh:mm`, rainbow folder text colours); the plugin fills in its defaults for everything else. The
+same settings and pins are used by the migration of the author's vault in manabi-privat. `--vendor <dir>` reads
+the releases from another folder without checking the pins (only for the golden fixture's synthetic plugin,
+`test/fixtures/demo/vendor`).
+
+`THIRD-PARTY-NOTICES.md` lists name, version, repository (at the version's tag),
 licence and copyright of each shipped theme and plugin, followed by its upstream LICENSE text, kept in
 `demo-vault/licenses/`. The repositories come from `obsidianmd/obsidian-releases`
 (`community-plugins.json`, `community-css-themes.json`); a component without a licence entry is never
-shipped. Licences (checked 2026-11-17): MIT, except Iconic (MIT-0) and Style Settings (GPL-3.0; the notices
-point to its source at the shipped tag; shipping it was approved by the user on 2026-11-17). The notices also
-credit the vault icon and logo images embedded in the two `Vault_Japanese_*` snippets as the author's own work
+shipped. Licences (checked 2026-11-17, Notebook Navigator 2026-11-20): MIT, except Iconic (MIT-0), Style Settings
+and Notebook Navigator (GPL-3.0; the notices point to their source at the shipped tag; shipping Style Settings
+was approved by the user on 2026-11-17, Notebook Navigator came with the decision of 2026-11-19). The notices also
+credit the vault icon embedded in `Vault_Japanese_Icon.css` and the logo image as the author's own work
 ("© the author, included with permission"). The root `.gitignore` re-includes the plugins' `main.js` and
 `data.json`; `manabi-demo/.gitignore` keeps ignoring Manabi's own hand-copied files.
 
@@ -112,9 +131,9 @@ values), `convert.ts` (Manabi rendering and section placement), `cleanup.ts` (bo
 (embedded and linked images), `config.ts` (theme, snippets, plugins, settings), `notices.ts` (licences),
 `vault.ts` (Manabi's data.json, templates, home note, README, support notes), `guards.ts`, `markdown.ts`,
 `report.ts` (change counts, shipped components and adapted settings, printed after each run), `links.ts`
-(the link check). Tests: `test/scripts/demo-vault/`, golden fixtures (synthetic notes) in
+(the link check), `navigator.ts` (logo and Notebook Navigator settings), `vendor.ts` (pinned releases). Tests: `test/scripts/demo-vault/`, golden fixtures (synthetic notes) in
 `test/fixtures/demo/vault` → `test/fixtures/demo/expected`. After changing the conversion, rebuild the
-expected vault with `npm run demo:build -- --vault test/fixtures/demo/vault --out test/fixtures/demo/expected`
+expected vault with `npm run demo:build -- --vault test/fixtures/demo/vault --out test/fixtures/demo/expected --vendor test/fixtures/demo/vendor`
 and review its diff.
 
 ### The old format (survey of the 136 demo notes, 2026-11-17)

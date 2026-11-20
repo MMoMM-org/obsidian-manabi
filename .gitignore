@@ -58,6 +58,9 @@ _archive/
 /begin-code.sh
 /generated-images/
 
+# Pinned third-party plugin releases for the demo vault (npm run vendor)
+/vendor/
+
 # Obsidian app asars for live tests (scripts/fetch-obsidian-asar.mjs)
 /.obsidian-cache/
 
@@ -73,3 +76,5 @@ test/live/output/
 # The golden fixture of the demo-vault build (synthetic plugin files)
 !test/fixtures/demo/*/.obsidian/plugins/*/main.js
 !test/fixtures/demo/*/.obsidian/plugins/*/data.json
+# Its synthetic vendored plugin (npm run demo:build -- --vendor test/fixtures/demo/vendor)
+!test/fixtures/demo/vendor/*/main.js
