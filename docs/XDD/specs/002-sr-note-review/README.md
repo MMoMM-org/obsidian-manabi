@@ -48,6 +48,8 @@
 | 2026-11-20 | Settings mockup (states General, Spaced Repetition missing, Reviews, Reviews tag clash) approved | User; unblocks Phase 3 (CON-6) |
 | 2026-11-20 | Edge case: when no valid review root exists (Manabi's tag root is itself the default `fukushuu`), Manabi writes no review tags and the settings say why; `ReviewRoot` gets a "no root" case | User choice |
 | 2026-11-20 | Phase 1 completed (T1.1–T1.5); suite 3982 passed, 0 failing (baseline 0) | Phase checkpoint |
+| 2026-11-20 | Phase 2 completed (T2.1–T2.4); suite 4036 passed, 0 failing; drift: 0 FAIL, SDD updated (ReviewRoot union, edit keeps matching review tags in place for AC-11.4, book/chapter untouched, re-align while disabled, toggle data sources and no-root notice) | Phase checkpoint |
+| 2026-11-20 | Found outside scope: editing a chapter note fails with path-invalid (chapter_no is create-only and not read back on open) | To be filed as its own issue (user decides) |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context

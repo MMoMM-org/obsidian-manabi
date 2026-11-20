@@ -329,16 +329,17 @@ commands:
 // src/core/review.ts
 REVIEW_KINDS = ["vocab", "kanji", "grammar", "note"]
 
-ReviewRoot { tag: string; source: "sr" | "manabi"; reason?: "sr-collides" }
+ReviewRoot = { tag: string; source: "sr" | "manabi"; reason?: "sr-collides" }
+           | { tag: null; source: "manabi"; reason: "no-root" }
 
-reviewTags(tags: string[], kind: KindId, root: ReviewRoot["tag"], tagRoot: string): string[]
+reviewTags(tags: string[], kind: KindId, root: string, tagRoot: string): string[]   // callers skip when the root is null
   // [] unless kind ∈ REVIEW_KINDS
   // kind tag: the first tag starting with `<tagRoot>/<kind>` → `<root>/<rest after tagRoot/>`
   // chapter tags: every `<tagRoot>/chapter/<code>` → `<root>/chapter/<code>`
   // deduplicated (tagKey), order: kind first, chapters in input order
 
 reviewTagsIn(tags: string[], root: string): string[]       // tags equal to root or under `root/` (tagKey)
-validateReviewTag(input: string): { ok: true; value } | { ok: false; reason: "empty"|"whitespace"|"hash"|"slash-edge"|"tag-root" }
+validateReviewTag(input: string, tagRoot: string): { ok: true; value } | { ok: false; reason: "empty"|"whitespace"|"hash"|"slash-edge"|"tag-root" }
 
 // src/adapters/SrSettings.ts
 SrSettings += reviewTag?: string                           // firstTag(settings.tagsToReview)
@@ -421,7 +422,7 @@ describe("reviewTags", () => {
 1. NoteCreator.create computes `cardFormat` and `reviewRoot` once per pass.
 2. `render()` builds `contextSystemKeys`; the template engine receives `kindSystemKeys` (via TemplateStore) and
    the context keys. NoteCreator collects the tags of both (kind tags + context tags) and, when
-   `reviews.enabled && reviews.kinds[kind]`, appends `{ key: "tags", value: reviewTags(…) }`.
+   a review root exists and `reviews.enabled && reviews.kinds[kind]`, appends `{ key: "tags", value: reviewTags(…) }`.
 3. The engine merges the `tags` keys into one `tags:` list (existing behaviour), deduplicated.
 
 ```mermaid
@@ -448,6 +449,11 @@ sequenceDiagram
 - Invalid `reviews.tag` typed in the settings → rejected by `validateReviewTag`, previous value kept (RV-2.4).
 - Invalid `reviews.tag` stored by hand in data.json (empty, the tag root, spaces) → `reviewRoot` uses the default
   `fukushuu` (migration checks types only).
+- Command without a review root (`no-root`) → notice "There is no valid review tag, so nothing was changed. Choose a
+  review tag in the settings."; nothing written.
+- Command on a note whose cached tags do not classify as a review kind (defensive re-check) → notice, nothing written.
+- The command derives the kind from the cached tags (inline included) and finds/derives review tags from the
+  frontmatter `tags` only.
 - Command on a `handsoff` note → notice "This note is tagged handsoff. Manabi never changes it." (CON-3).
 - Command when `processFrontMatter` throws (invalid YAML) → note unchanged, notice with the reason (RV-3.5).
 - A kind without a kind tag in its tags (hand-edited note) → only chapter review tags are derived; the command
@@ -457,8 +463,11 @@ sequenceDiagram
 
 NoteEditor re-alignment (RV-5.1/5.2): after the existing tag merge (`mergeTags(tags, staleTags, next tags)`),
 `alignReviewTags(merged, root)`:
-1. `present = reviewTagsIn(merged, root)`; if empty → return merged unchanged (RV-5.2).
-2. Otherwise remove `present` and append `reviewTags(mergedWithoutPresent, kind, root, tagRoot)`.
+1. No review root, or the kind is not a review kind (book, chapter keep hand-added review tags) → unchanged.
+2. `present = reviewTagsIn(merged, root)`; if empty → return merged unchanged (RV-5.2).
+3. If `present` equals the derived set (by tag key) → unchanged, so an unchanged save writes nothing (spec 001
+   AC-11.4); otherwise remove `present` and append `reviewTags(mergedWithoutPresent, kind, root, tagRoot)`.
+Re-alignment also runs while reviews are disabled (only notes that already carry review tags are touched).
 The snapshot used for edit-conflict detection ignores review tags (like the card tag), so a toggle between
 open and save is not a conflict.
 
