@@ -446,6 +446,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await settingsAt(ui, /^Automatic links$/);
 	},
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
+	"settings:reviews": (ui) => settingsAt(ui, /note review/i),
 	"settings:templates": async (ui) => {
 		await templateMix(ui);
 		await settingsAt(ui, /^Templates$/);
