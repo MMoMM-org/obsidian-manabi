@@ -6,8 +6,8 @@
 |-------|-------|
 | **Created** | 2026-11-20 |
 | **Current Phase** | PLAN |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-11-20 |
 
 ## Documents
@@ -40,6 +40,8 @@
 | 2026-11-20 | Derivation confirmed: full kind tag path (`fukushuu/vocab/noun`); plus one chapter review tag per chapter (`fukushuu/chapter/<code>`) so a single chapter can be reviewed as its own SR deck | User: "1 aber können wir auch die kapitel als tag mitnehmen? so kann man dann direkt nur das kapitel x machen" |
 | 2026-11-20 | PRD approved; continue to SDD | User |
 | 2026-11-20 | SDD ADR-1…5 confirmed as proposed (one rule over the final tag list; `reviews` section; one Follow Spaced Repetition switch; root = tag root refused; toggle removes all under the root, edit re-aligns only existing review tags) | User |
+| 2026-11-20 | Decomposition tier: Incremental | Classifier recommended Incremental (4 Must-Have features, 21 ACs, 3 new components: core/review, ReviewTagToggle, settings definitions reviews). Accepted. |
+| 2026-11-20 | Model tier: hard | Classifier recommended hard (novel_pattern=true: nested per-kind settings record; high_risks=1; adr_count=5). Accepted. |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context
