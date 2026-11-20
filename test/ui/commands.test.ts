@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Notice } from "../__mocks__/obsidian";
 import { PLUGIN_ID, choose, commandEnv, pickerRows, settle, type CommandEnv } from "./commandsHarness";
 import { CH1, chapter, tagged, vocabIn } from "./views/fixtures";
-import { KIND_IDS } from "../../src/core/schema";
+import { HANDSOFF_MESSAGE, KIND_IDS } from "../../src/core/schema";
 import { SIDE_PANEL_VIEW_TYPE } from "../../src/ui/SidePanelView";
 
 afterEach(() => {
@@ -197,7 +197,7 @@ describe("toggle-review-tag (RV-3)", () => {
 		await env.openNote(GRAMMAR);
 		const before = tagsOf(env, GRAMMAR);
 		await env.run("toggle-review-tag");
-		expect(notices()).toContain("This note is tagged handsoff. Manabi never changes it.");
+		expect(notices()).toContain(HANDSOFF_MESSAGE);
 		expect(tagsOf(env, GRAMMAR)).toBe(before);
 	});
 });

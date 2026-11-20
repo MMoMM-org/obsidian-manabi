@@ -11,7 +11,7 @@ import { getAllTags, type FileManager, type MetadataCache, type TFile } from "ob
 import type { PluginShim } from "../adapters/PluginShim";
 import { reviewRoot } from "../adapters/SrSettings";
 import { isReviewKind, reviewTags, reviewTagsIn, type ReviewKind } from "../core/review";
-import { PROP, frontmatterTags, isHandsoffTag } from "../core/schema";
+import { HANDSOFF_MESSAGE, PROP, frontmatterList, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { errorText, tagKey } from "../core/text";
 import { classify } from "../kinds/registry";
@@ -42,7 +42,7 @@ class Stop extends Error {
 	}
 }
 
-const HANDSOFF: ToggleResult = { ok: false, reason: "handsoff", message: "This note is tagged handsoff. Manabi never changes it." };
+const HANDSOFF: ToggleResult = { ok: false, reason: "handsoff", message: HANDSOFF_MESSAGE };
 const NOT_REVIEWABLE: ToggleResult = { ok: false, reason: "not-reviewable", message: "Only vocab, kanji, grammar and personal notes carry review tags." };
 const NO_ROOT: ToggleResult = {
 	ok: false,
@@ -88,7 +88,7 @@ export class ReviewTagToggle {
 
 /** The toggle on one frontmatter object; throws Stop to leave it unwritten. */
 function applyToggle(fm: Frontmatter, kind: ReviewKind, root: string, tagRoot: string): ToggleResult {
-	const tags = frontmatterTags(fm[PROP.tags]);
+	const tags = frontmatterList(fm[PROP.tags]);
 	if (tags.some(isHandsoffTag)) throw new Stop(HANDSOFF);
 	const present = reviewTagsIn(tags, root);
 	if (present.length > 0) {

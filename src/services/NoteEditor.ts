@@ -15,7 +15,7 @@ import { cardFormat, reviewRoot, withCardTag, type CardFormat } from "../adapter
 import { mergeAliases } from "../core/aliases";
 import { DEFAULT_SEPARATORS, planCard } from "../core/flashcard";
 import { isReviewKind, reviewTags, reviewTagsIn } from "../core/review";
-import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
+import { HANDSOFF_MESSAGE, PROP, frontmatterList, hasHandsoffTag, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
 import type { EditSession, FieldDef, KindId, ManabiError, Value } from "../core/types";
@@ -96,8 +96,6 @@ const MD = ".md";
 const OK: SaveResult = { ok: true };
 const CARD_NOT_UPDATED = "Properties saved; flashcard line not updated.";
 const RENAME_FAILED = "Properties saved; the note could not be renamed.";
-const HANDSOFF_MESSAGE = "This note is tagged handsoff. Manabi never changes it.";
-const TAG_SEPARATOR = /[,\s]+/;
 
 /** The configured separators plus Manabi's defaults: a line written with either is found. */
 function knownSeparators(format: CardFormat): string[] {
@@ -144,11 +142,6 @@ function toValue(raw: unknown): Value | undefined {
 function formValue(field: FieldDef, raw: unknown): Value | undefined {
 	const v = toValue(raw);
 	return field.type === "multi" && Array.isArray(v) ? v.join(", ") : v;
-}
-
-function stringList(raw: unknown): string[] {
-	if (typeof raw === "string") return raw.split(TAG_SEPARATOR).filter((t) => t !== "");
-	return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string") : [];
 }
 
 /** Fields the edit form shows that write a property; create-only properties are never touched. */
@@ -256,7 +249,7 @@ interface Edit {
 /** Applies `edit` to `fm`; throws Conflict when managed fields changed since open and `overwrite` is off (ADR-7). */
 function applyEdit(fm: Frontmatter, edit: Edit): void {
 	const { kind, root, baseline, next } = edit;
-	const tags = stringList(fm[PROP.tags]);
+	const tags = frontmatterList(fm[PROP.tags]);
 	const current = snapshot(kind, readValues(kind, fm, tags, edit.oldTitle, root), root, edit.cardTag?.tag ?? "");
 	const changed = conflicts(baseline, current);
 	if (changed.length > 0 && !edit.overwrite) throw new Conflict(changed);
@@ -264,7 +257,7 @@ function applyEdit(fm: Frontmatter, edit: Edit): void {
 	const staleTags = [...listOf(baseline[PROP.tags]), ...listOf(current[PROP.tags])];
 	const merged = alignReviewTags(mergeTags(tags, staleTags, listOf(next[PROP.tags])), edit);
 	setIfChanged(fm, PROP.tags, alignCardTag(merged, edit.cardTag), tags);
-	const aliases = stringList(fm[PROP.aliases]);
+	const aliases = frontmatterList(fm[PROP.aliases]);
 	setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
 }
 

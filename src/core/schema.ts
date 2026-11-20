@@ -137,6 +137,9 @@ export function validateTagRoot(input: string): TagRootResult {
 	return { ok: true, value };
 }
 
+/** The refusal shown when a write targets a `handsoff` note (AC-10.9). */
+export const HANDSOFF_MESSAGE = "This note is tagged handsoff. Manabi never changes it.";
+
 /** The `handsoff` tag (AC-10.9), with or without `#`, any Latin case. */
 export function isHandsoffTag(tag: string): boolean {
 	return tagKey(tag) === nk(HANDSOFF_TAG);
@@ -148,8 +151,8 @@ export function hasHandsoffTag(tags: unknown): boolean {
 	return list.some((t) => typeof t === "string" && isHandsoffTag(t));
 }
 
-/** A frontmatter `tags` value as a list: a YAML list (strings only) or a comma/space separated string. */
-export function frontmatterTags(raw: unknown): string[] {
+/** A frontmatter list value (`tags`, `aliases`) as a list: a YAML list (strings only) or a comma/space separated string. */
+export function frontmatterList(raw: unknown): string[] {
 	if (typeof raw === "string") return raw.split(/[,\s]+/).filter((t) => t !== "");
 	return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string") : [];
 }
