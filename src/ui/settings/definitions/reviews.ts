@@ -60,12 +60,14 @@ function fillTagFormat(ctx: SettingsContext, el: HTMLElement): void {
 	el.appendText(" Spaced Repetition lists new notes after its next sync.");
 }
 
-/** The help line, refilled in place when a review tag is saved (the text field keeps focus). */
+/** The help line, refilled in place when a review tag or the tag root is saved (the text field keeps focus). */
 function tagFormatLine(ctx: SettingsContext): Row {
 	let line: HTMLElement | null = null;
-	ctx.onValueChange("reviews.tag", () => {
+	const refill = (): void => {
 		if (line) fillTagFormat(ctx, line);
-	});
+	};
+	ctx.onValueChange("reviews.tag", refill);
+	ctx.onValueChange("tagRoot", refill);
 	return helpItem("Review tag format", (el) => {
 		line = el;
 		fillTagFormat(ctx, el);

@@ -122,6 +122,22 @@ describe("SettingsTab reviews", () => {
 		expect(helpText(h)).toContain("#kioku/<type>");
 	});
 
+	it("RV-2.3 the help line follows a newly saved tag root", async () => {
+		const h = await openTab();
+		const tagRoot = groupRow(h.tab.containerEl, "Notes", "Tag root");
+		typeInto(tagRoot, "fukushuu");
+		await h.flush();
+		expect(h.plugin.settings.tagRoot).toBe("fukushuu");
+		expect(helpText(h)).toBe(
+			"No review tags are added: the review tag is not valid with the tag root #fukushuu. Choose another review tag.",
+		);
+
+		typeInto(groupRow(h.tab.containerEl, "Notes", "Tag root"), "manabi");
+		await h.flush();
+		expect(h.plugin.settings.tagRoot).toBe("manabi");
+		expect(helpText(h)).toContain("Tags in use: #fukushuu/<type>");
+	});
+
 	it.each([
 		["", "Enter a review tag."],
 		["a b", "The review tag must not contain spaces."],
