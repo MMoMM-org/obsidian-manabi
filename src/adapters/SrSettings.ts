@@ -62,26 +62,28 @@ export function cardFormat(settings: Settings, shim: PluginShim): CardFormat {
  * under the tag root falls back with `sr-collides` (ADR-4); any other invalid
  * SR tag falls back silently. Manabi's own tag is checked too (RV-1.4), since
  * a hand-edited data.json passes migration's type check: an invalid one falls
- * back to the default review tag.
+ * back to the default review tag. When the default is invalid as well, there
+ * is no root (`no-root`), and that wins over `sr-collides`: there is nothing
+ * to fall back to.
  */
 export function reviewRoot(settings: Settings, shim: PluginShim): ReviewRoot {
-	const manabi: ReviewRoot = { tag: manabiReviewTag(settings), source: "manabi" };
+	const manabiTag = manabiReviewTag(settings);
+	const manabi: ReviewRoot =
+		manabiTag === null ? { tag: null, source: "manabi", reason: "no-root" } : { tag: manabiTag, source: "manabi" };
 	const srTag = settings.flashcards.followSr ? readSrSettings(shim)?.reviewTag : undefined;
 	if (srTag === undefined) return manabi;
 	const checked = validateReviewTag(srTag, settings.tagRoot);
 	if (checked.ok) return { tag: checked.value, source: "sr" };
-	return checked.reason === "tag-root" ? { ...manabi, reason: "sr-collides" } : manabi;
+	if (manabi.tag === null || checked.reason !== "tag-root") return manabi;
+	return { ...manabi, reason: "sr-collides" };
 }
 
-/**
- * Manabi's stored review tag, or the default when it is invalid. A tag root
- * equal to the default (or above it) makes the default collide as well; it
- * is still returned, so review tags then read as classification tags. Open
- * decision: ReviewRoot has no "no root" case to let callers skip.
- */
-function manabiReviewTag(settings: Settings): string {
-	const checked = validateReviewTag(settings.reviews.tag, settings.tagRoot);
-	return checked.ok ? checked.value : defaultData().settings.reviews.tag;
+/** Manabi's stored review tag, else the default, else null when the default is invalid for this tag root too. */
+function manabiReviewTag(settings: Settings): string | null {
+	const stored = validateReviewTag(settings.reviews.tag, settings.tagRoot);
+	if (stored.ok) return stored.value;
+	const fallback = validateReviewTag(defaultData().settings.reviews.tag, settings.tagRoot);
+	return fallback.ok ? fallback.value : null;
 }
 
 /** Settings whose card tag is the format's, so the kinds' tags carry it (AC-9.2). */

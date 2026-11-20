@@ -12,12 +12,14 @@ export const REVIEW_KINDS = ["vocab", "kanji", "grammar", "note"] as const satis
 
 export type ReviewKind = (typeof REVIEW_KINDS)[number];
 
-/** The review root in use: Spaced Repetition's own tag, or Manabi's setting when that collides. */
-export interface ReviewRoot {
-	tag: string;
-	source: "sr" | "manabi";
-	reason?: "sr-collides";
-}
+/**
+ * The review root in use: Spaced Repetition's own tag, or Manabi's setting
+ * when that collides. `tag: null` (reason `no-root`) means no valid root
+ * exists, not even the default: callers write no review tags.
+ */
+export type ReviewRoot =
+	| { tag: string; source: "sr" | "manabi"; reason?: "sr-collides" }
+	| { tag: null; source: "manabi"; reason: "no-root" };
 
 export type ReviewTagResult =
 	| { ok: true; value: string }
@@ -44,7 +46,7 @@ function isAtOrUnder(key: string, prefixKey: string): boolean {
  * `<tagRoot>/chapter/<code>` becomes `<root>/chapter/<code>`. Book and foreign
  * tags are ignored. Deduplicated by `tagKey`; kind tag first, chapters in input order.
  */
-export function reviewTags(tags: readonly string[], kind: KindId, root: ReviewRoot["tag"], tagRoot: string): string[] {
+export function reviewTags(tags: readonly string[], kind: KindId, root: string, tagRoot: string): string[] {
 	if (!isReviewKind(kind)) return [];
 	const rootSegments = bareTag(tagRoot).split("/").length;
 	const kindKey = tagKey(`${tagRoot}/${kind}`);

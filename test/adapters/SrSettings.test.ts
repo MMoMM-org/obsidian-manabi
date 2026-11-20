@@ -176,8 +176,19 @@ describe("reviewRoot", () => {
 		});
 	});
 
-	it("keeps the default review tag even when it collides with the tag root (open decision)", () => {
+	const NO_ROOT = { tag: null, source: "manabi", reason: "no-root" };
+
+	it("RV-1.4 has no review root when the default review tag is the tag root", () => {
 		const base = settings({ followSr: false });
-		expect(reviewRoot({ ...base, tagRoot: "fukushuu" }, shimWith())).toEqual(MANABI_ROOT);
+		expect(reviewRoot({ ...base, tagRoot: "fukushuu" }, shimWith())).toEqual(NO_ROOT);
+	});
+
+	it("RV-1.4 keeps a valid stored review tag when the default review tag is the tag root", () => {
+		const base = settings({ followSr: false }, { tag: "wiederholen" });
+		expect(reviewRoot({ ...base, tagRoot: "fukushuu" }, shimWith())).toEqual({ tag: "wiederholen", source: "manabi" });
+	});
+
+	it("RV-1.4 has no review root, not sr-collides, when SR collides and no Manabi review tag is valid", () => {
+		expect(reviewRoot({ ...settings(), tagRoot: "fukushuu" }, shimWith({ tagsToReview: ["#fukushuu/sr"] }))).toEqual(NO_ROOT);
 	});
 });
