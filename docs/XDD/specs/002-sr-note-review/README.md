@@ -1,0 +1,52 @@
+# Specification: 002-sr-note-review
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-11-20 |
+| **Current Phase** | PRD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-11-20 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | in_progress | Draft v1.0, 21 ACs (RV-1.1…RV-5.2), awaiting approval |
+| solution.md | pending | |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-11-20 | Spec created for GitHub issue #16 (Spaced Repetition note review); start with PRD, Standard research mode | User choice |
+| 2026-11-20 | The review tag is added automatically when a note is created, if reviews are enabled in Manabi (per kind, as proposed in #16); adding or removing it on an existing note is left to Spaced Repetition's own command | User decision; no Manabi command needed |
+| 2026-11-20 | Same pattern as the flashcard tag (`ankikaado`): Manabi has its own review-tag setting, default `fukushuu`; with `flashcards.followSr` it follows Spaced Repetition's `tagsToReview` (first tag) | User decision ("so wie Anki … und nehmen fukushuu") |
+| 2026-11-20 | Demo vault / `adaptPluginData` keep `tagsToReview` consistent with what the notes carry | From #16 |
+| 2026-11-20 | Research: Spaced Repetition 1.15.4 has **no** command that adds the review tag (it only removes it via "Delete note scheduling data"); reviewing an untagged note shows "Please tag the note appropriately…" | Source at tag 1.15.4 (`data-manager.ts` `saveNoteReviewResponse`, `command-manager.ts`) contradicts the earlier assumption |
+| 2026-11-20 | Manabi gets its own command that toggles the review tag on the active Manabi note | User choice after the research finding |
+| 2026-11-20 | Kinds with the review tag on create: vocab, kanji, grammar and own notes, each switchable; the review tag is derived from the note's kind tag under the review root (`fukushuu/…`, e.g. `manabi/vocab/noun` → `fukushuu/vocab/noun`) | User: "die tags leiten wir automatisch ab und packen die dann unter #fukushuu/"; the exact mapping (mirroring the kind tag path) is an interpretation, to confirm in the PRD. SR matches subtags into the `#fukushuu` deck |
+| 2026-11-20 | Reviews on by default | User choice (like flashcards) |
+| 2026-11-20 | Acceptance criteria numbered `RV-N.k` | The traceability gate counts `AC-N.k` in test titles against spec 001; colliding ids would fake its coverage |
+| 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
+
+## Context
+
+GitHub issue #16: Manabi integrates only Spaced Repetition's flashcards (`flashcardTags`, separators via
+`src/adapters/SrSettings.ts`). SR's note review selects notes by `settings.tagsToReview` (default `#review`);
+Manabi never writes that tag, so SR's review queue stays empty in a Manabi vault (seen in the migrated author
+vault: `tagsToReview` was `#fukushuu`, no note had it; the demo adapter reset it to `#review`).
+
+Branch: `feat/002-sr-note-review` (from `main` `b4c4cd7`). Related: PR #17 (demo vault, Notebook Navigator).
+
+---
+*This file is managed by the xdd-meta skill.*
