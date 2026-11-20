@@ -2,6 +2,7 @@
  * `data.json` shape, defaults and `migrate()` (SDD "Data Storage Changes").
  */
 
+import type { ReviewKind } from "./review";
 import { DEFAULT_TAG_ROOT, KIND_IDS, VOCAB_TYPES } from "./schema";
 import { nfc } from "./text";
 import type { TemplateId, VocabType } from "./types";
@@ -39,11 +40,12 @@ export interface Settings {
 	templateNotices: boolean;
 	ribbon: boolean;
 	copyBookProperties: string[];
-	/** `tag`: review root while Spaced Repetition is not followed; `kinds`: which note kinds get the review tag. */
+	/**
+	 * `enabled`: master switch for review tags; `tag`: review root while Spaced
+	 * Repetition is not followed (or its tag collides); `kinds`: which note kinds get the review tag.
+	 */
 	reviews: { enabled: boolean; tag: string; kinds: Record<ReviewKind, boolean> };
 }
-
-export type ReviewKind = "vocab" | "kanji" | "grammar" | "note";
 
 export interface TemplateManifest {
 	/** Plugin version of the last update notice. */

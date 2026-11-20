@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createPluginShim, type PluginShim } from "../../src/adapters/PluginShim";
-import { cardFormat, readSrSettings, withCardTag } from "../../src/adapters/SrSettings";
+import { cardFormat, readSrSettings, reviewRoot, withCardTag } from "../../src/adapters/SrSettings";
 import { defaultData, type Settings } from "../../src/core/settings";
 import { makeApp, type FakeSpacedRepetitionOptions } from "../helpers/makeApp";
 
@@ -12,9 +12,9 @@ function shimWith(sr?: FakeSpacedRepetitionOptions): PluginShim {
 	return createPluginShim(makeApp(sr ? { plugins: { spacedRepetition: sr } } : {}) as never);
 }
 
-function settings(flashcards: Partial<Settings["flashcards"]> = {}): Settings {
+function settings(flashcards: Partial<Settings["flashcards"]> = {}, reviews: Partial<Settings["reviews"]> = {}): Settings {
 	const base = defaultData().settings;
-	return { ...base, flashcards: { ...base.flashcards, ...flashcards } };
+	return { ...base, flashcards: { ...base.flashcards, ...flashcards }, reviews: { ...base.reviews, ...reviews } };
 }
 
 const CUSTOM_SR = { singleLineCardSeparator: ";;", singleLineReversedCardSeparator: ";=;", flashcardTags: ["#karte"] };
@@ -90,6 +90,22 @@ describe("readSrSettings", () => {
 		expect(read).not.toHaveProperty(field);
 	});
 
+	it("reads the first review tag without the #", () => {
+		expect(readSrSettings(shimWith({ tagsToReview: ["#lernen", "#other"] }))?.reviewTag).toBe("lernen");
+	});
+
+	it.each([
+		["an empty review tag list", { tagsToReview: [] }],
+		["an empty first review tag", { tagsToReview: ["", "#other"] }],
+		["a bare # review tag", { tagsToReview: ["#"] }],
+		["a review tag list that is not an array", { tagsToReview: "#review" }],
+	])("drops %s", (_name, override) => {
+		const read = readSrSettings(shimWith({ ...CUSTOM_SR, ...override }));
+
+		expect(read).not.toBeNull();
+		expect(read).not.toHaveProperty("reviewTag");
+	});
+
 	it.each([
 		["no data", { data: undefined }],
 		["no settings", { data: {} }],
@@ -112,5 +128,40 @@ describe("withCardTag", () => {
 		const out = withCardTag(base, format);
 		expect(out.flashcards).toEqual({ ...base.flashcards, tag: "karte" });
 		expect(base.flashcards.tag).toBe("ankikaado");
+	});
+});
+
+describe("reviewRoot", () => {
+	const MANABI_ROOT = { tag: "fukushuu", source: "manabi" };
+
+	it("RV-2.2 uses Spaced Repetition's first review tag while it is followed", () => {
+		expect(reviewRoot(settings(), shimWith({ tagsToReview: ["#lernen/jp"] }))).toEqual({ tag: "lernen/jp", source: "sr" });
+	});
+
+	it("RV-2.3 uses Manabi's review tag when Spaced Repetition is not followed", () => {
+		expect(reviewRoot(settings({ followSr: false }, { tag: "wiederholen" }), shimWith({ tagsToReview: ["#lernen"] }))).toEqual({
+			tag: "wiederholen",
+			source: "manabi",
+		});
+	});
+
+	it("RV-1.5 uses Manabi's review tag without Spaced Repetition", () => {
+		expect(reviewRoot(settings(), shimWith())).toEqual(MANABI_ROOT);
+	});
+
+	it("RV-1.5 uses Manabi's review tag when Spaced Repetition is disabled", () => {
+		expect(reviewRoot(settings(), shimWith({ tagsToReview: ["#lernen"], enabled: false }))).toEqual(MANABI_ROOT);
+	});
+
+	it("RV-2.3 uses Manabi's review tag when Spaced Repetition has no review tag", () => {
+		expect(reviewRoot(settings(), shimWith({ tagsToReview: [""] }))).toEqual(MANABI_ROOT);
+	});
+
+	it.each([["#manabi"], ["#Manabi/review"]])("ADR-4 falls back with sr-collides when the SR review tag is %s", (tag) => {
+		expect(reviewRoot(settings(), shimWith({ tagsToReview: [tag] }))).toEqual({ ...MANABI_ROOT, reason: "sr-collides" });
+	});
+
+	it.each([["#fuku shuu"], ["#study//review"]])("falls back without a reason for an invalid SR review tag %s", (tag) => {
+		expect(reviewRoot(settings(), shimWith({ tagsToReview: [tag] }))).toEqual(MANABI_ROOT);
 	});
 });

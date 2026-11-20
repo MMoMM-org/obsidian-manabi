@@ -75,6 +75,11 @@ describe("reviewTags", () => {
 		expect(reviewTags(tags, "vocab", ROOT, TAG_ROOT)).toEqual(["fukushuu/Vocab/noun", "fukushuu/chapter/msa1c01"]);
 	});
 
+	it("RV-1.1 cuts the tag root by path segments under a nested, differently written tag root", () => {
+		const tags = ["Study/MANABI/vocab/noun", "study/manabi/chapter/msa1c01"];
+		expect(reviewTags(tags, "vocab", ROOT, "#study/manabi")).toEqual(["fukushuu/vocab/noun", "fukushuu/chapter/msa1c01"]);
+	});
+
 	it("needs a segment boundary after the kind (manabi/vocabx is not vocab)", () => {
 		expect(reviewTags(["manabi/vocabx", "manabi/vocab/noun"], "vocab", ROOT, TAG_ROOT)).toEqual(["fukushuu/vocab/noun"]);
 		expect(reviewTags(["manabi/notes/tips"], "note", ROOT, TAG_ROOT)).toEqual([]);
@@ -119,6 +124,10 @@ describe("validateReviewTag", () => {
 		expect(validateReviewTag("/fukushuu", TAG_ROOT)).toEqual({ ok: false, reason: "slash-edge" });
 		expect(validateReviewTag("fukushuu/", TAG_ROOT)).toEqual({ ok: false, reason: "slash-edge" });
 		expect(validateReviewTag("/", TAG_ROOT)).toEqual({ ok: false, reason: "slash-edge" });
+	});
+
+	it("RV-2.4 rejects an empty inner segment", () => {
+		expect(validateReviewTag("study//review", TAG_ROOT)).toEqual({ ok: false, reason: "slash-edge" });
 	});
 
 	it("RV-2.4 rejects the tag root and paths under it", () => {

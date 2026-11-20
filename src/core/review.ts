@@ -8,7 +8,9 @@ import { nfc, tagKey } from "./text";
 import type { KindId } from "./types";
 
 /** Kinds whose notes are reviewed; every other kind gets no review tags (RV-1.3). */
-export const REVIEW_KINDS: readonly KindId[] = ["vocab", "kanji", "grammar", "note"];
+export const REVIEW_KINDS = ["vocab", "kanji", "grammar", "note"] as const satisfies readonly KindId[];
+
+export type ReviewKind = (typeof REVIEW_KINDS)[number];
 
 /** The review root in use: Spaced Repetition's own tag, or Manabi's setting when that collides. */
 export interface ReviewRoot {
@@ -27,6 +29,10 @@ function bareTag(tag: string): string {
 	return trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
 }
 
+function isReviewKind(kind: KindId): kind is ReviewKind {
+	return (REVIEW_KINDS as readonly KindId[]).includes(kind);
+}
+
 /** Whether `key` is `prefixKey` itself or lies below it (segment boundary). */
 function isAtOrUnder(key: string, prefixKey: string): boolean {
 	return key === prefixKey || key.startsWith(`${prefixKey}/`);
@@ -39,8 +45,8 @@ function isAtOrUnder(key: string, prefixKey: string): boolean {
  * tags are ignored. Deduplicated by `tagKey`; kind tag first, chapters in input order.
  */
 export function reviewTags(tags: readonly string[], kind: KindId, root: ReviewRoot["tag"], tagRoot: string): string[] {
-	if (!REVIEW_KINDS.includes(kind)) return [];
-	const rootPrefixLength = bareTag(tagRoot).length + 1;
+	if (!isReviewKind(kind)) return [];
+	const rootSegments = bareTag(tagRoot).split("/").length;
 	const kindKey = tagKey(`${tagRoot}/${kind}`);
 	const chapterPrefixKey = tagKey(`${tagRoot}/chapter/`);
 	const bare = tags.map(bareTag);
@@ -54,7 +60,7 @@ export function reviewTags(tags: readonly string[], kind: KindId, root: ReviewRo
 	const result: string[] = [];
 	const seen = new Set<string>();
 	for (const tag of kindTag === undefined ? chapterTags : [kindTag, ...chapterTags]) {
-		const review = `${root}/${tag.slice(rootPrefixLength)}`;
+		const review = `${root}/${tag.split("/").slice(rootSegments).join("/")}`;
 		const key = tagKey(review);
 		if (seen.has(key)) continue;
 		seen.add(key);
@@ -70,7 +76,8 @@ export function reviewTagsIn(tags: readonly string[], root: string): string[] {
 }
 
 /**
- * A review root typed in settings (RV-2.4). Inner `/` is allowed; a value equal
+ * A review root typed in settings (RV-2.4). Inner `/` is allowed, an empty
+ * segment (leading, trailing or `a//b`) is `slash-edge`; a value equal
  * to `tagRoot` or under `<tagRoot>/` is rejected as `tag-root`, since its review
  * tags would read as Manabi classification tags (ADR-4).
  */
@@ -79,7 +86,7 @@ export function validateReviewTag(input: string, tagRoot: string): ReviewTagResu
 	if (value === "") return { ok: false, reason: "empty" };
 	if (/\s/.test(value)) return { ok: false, reason: "whitespace" };
 	if (value.includes("#")) return { ok: false, reason: "hash" };
-	if (value.startsWith("/") || value.endsWith("/")) return { ok: false, reason: "slash-edge" };
+	if (value.split("/").includes("")) return { ok: false, reason: "slash-edge" };
 	if (isAtOrUnder(tagKey(value), tagKey(tagRoot))) return { ok: false, reason: "tag-root" };
 	return { ok: true, value };
 }

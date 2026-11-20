@@ -3,9 +3,12 @@
  * PRD AC-9.2). The runtime path `plugins["obsidian-spaced-repetition"]
  * .data.settings` is unverified, so each field is guarded and falls back on
  * its own: `:::` (one way), `:=:` (both ways) and Manabi's tag setting.
+ * The review root (spec 002 ADR-3, ADR-4) comes from SR's first `tagsToReview`
+ * entry, else from Manabi's review tag.
  */
 
 import { DEFAULT_SEPARATORS, type CardSeparators } from "../core/flashcard";
+import { validateReviewTag, type ReviewRoot } from "../core/review";
 import type { Settings } from "../core/settings";
 import { isObject, type PluginShim } from "./PluginShim";
 
@@ -16,6 +19,8 @@ export interface SrCardSettings {
 	bothWays?: string;
 	/** First flashcard tag without the leading `#`. */
 	tag?: string;
+	/** First review tag (`tagsToReview`) without the leading `#`. */
+	reviewTag?: string;
 }
 
 export interface CardFormat {
@@ -35,9 +40,11 @@ export function readSrSettings(shim: PluginShim): SrCardSettings | null {
 	const oneWay = separator(settings["singleLineCardSeparator"]);
 	const bothWays = separator(settings["singleLineReversedCardSeparator"]);
 	const tag = firstTag(settings["flashcardTags"]);
+	const reviewTag = firstTag(settings["tagsToReview"]);
 	if (oneWay !== undefined) read.oneWay = oneWay;
 	if (bothWays !== undefined) read.bothWays = bothWays;
 	if (tag !== undefined) read.tag = tag;
+	if (reviewTag !== undefined) read.reviewTag = reviewTag;
 	return read;
 }
 
@@ -47,6 +54,21 @@ export function cardFormat(settings: Settings, shim: PluginShim): CardFormat {
 	const sr = settings.flashcards.followSr ? readSrSettings(shim) : null;
 	if (sr === null) return { separators: { ...DEFAULT_SEPARATORS }, tag: manabiTag, source: "manabi" };
 	return { separators: distinct(sr), tag: sr.tag ?? manabiTag, source: "sr" };
+}
+
+/**
+ * The review root to write (RV-1.5, RV-2.2, RV-2.3): SR's review tag while
+ * `followSr` is on (ADR-3) and SR is enabled, else Manabi's. An SR tag at or
+ * under the tag root falls back with `sr-collides` (ADR-4); any other invalid
+ * SR tag falls back silently.
+ */
+export function reviewRoot(settings: Settings, shim: PluginShim): ReviewRoot {
+	const manabi: ReviewRoot = { tag: settings.reviews.tag, source: "manabi" };
+	const srTag = settings.flashcards.followSr ? readSrSettings(shim)?.reviewTag : undefined;
+	if (srTag === undefined) return manabi;
+	const checked = validateReviewTag(srTag, settings.tagRoot);
+	if (checked.ok) return { tag: checked.value, source: "sr" };
+	return checked.reason === "tag-root" ? { ...manabi, reason: "sr-collides" } : manabi;
 }
 
 /** Settings whose card tag is the format's, so the kinds' tags carry it (AC-9.2). */
