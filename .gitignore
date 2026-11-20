@@ -41,6 +41,8 @@ data.json
 
 # Workspace scratch / inter-project message channels — local-only, not committed
 temp/
+# Replies to the manabi-privat session (that repo is mounted read-only here)
+/manabi-privat/
 _inbox/
 _outbox/
 _archive/
