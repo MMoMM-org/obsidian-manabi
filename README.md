@@ -31,6 +31,8 @@ on desktop and mobile and makes no network requests of its own.
   updates are offered with a diff, and **Validate templates** reports problems.
 - **Flashcards and links.** An optional flashcard line in Spaced Repetition format, and automatic links from words,
   forms and readings to their notes while you read (the note text is never changed).
+- **Note review.** New vocab, kanji, grammar and own notes get review tags, so Spaced Repetition's note review lists
+  them, also per chapter. See [Note review with Spaced Repetition](#note-review-with-spaced-repetition).
 
 All settings are described in [docs/configuration.md](docs/configuration.md).
 
@@ -41,9 +43,29 @@ None of these plugins is required; Manabi detects them and adapts.
 | Plugin | What Manabi does with it |
 |--------|--------------------------|
 | [Translate](https://community.obsidian.md/plugins/translate) | Suggests English and native-language meanings and sentence translations in the forms. Suggestions are always editable and never delay Create. |
-| [Spaced Repetition](https://community.obsidian.md/plugins/obsidian-spaced-repetition) | Reviews the flashcard lines Manabi writes. Manabi follows its separators and flashcard tag and keeps its review comments untouched. |
+| [Spaced Repetition](https://community.obsidian.md/plugins/obsidian-spaced-repetition) | Reviews the flashcard lines Manabi writes. Manabi follows its separators and flashcard tag and keeps its review comments untouched. Its note review lists the notes Manabi tags for review. |
 | Banner and icon plugins (for example Pixel Banner, Iconic) | Book properties starting with `banner` and `icon` are copied to new chapters and exercises (configurable). |
 | Virtual Linker | Manabi writes the `linker-include` tag and the forms as aliases, so Virtual Linker can link them. While Virtual Linker is enabled, Manabi's own automatic links are off by default, to avoid linking words twice; you can still turn them on. |
+
+## Note review with Spaced Repetition
+
+With **Note review** on (the default), new vocab, kanji, grammar and own notes get review tags
+([#16](https://github.com/MMoMM-org/obsidian-manabi/issues/16)): the note's kind tag mirrored under the review
+root (`manabi/vocab/noun` becomes `fukushuu/vocab/noun`) plus one tag per chapter (`fukushuu/chapter/<code>`).
+Collections, books, chapters and exercises get none. Turn review tags off per note type in Settings → Reviews.
+
+1. In Spaced Repetition's settings, add `#fukushuu` to "Tags to review". Manabi never changes Spaced Repetition's
+   settings. The review root is Manabi's **Review tag** setting (`fukushuu`), or Spaced Repetition's first
+   "Tags to review" entry while **Follow Spaced Repetition** (Settings → Flashcards) is on.
+2. Create notes as usual. Spaced Repetition lists new notes after its next sync, for example when you click its status
+   bar item or run **Review a note**.
+3. For a chapter deck, add `#fukushuu/chapter/<code>` (for example `#fukushuu/chapter/msa1c01`) as another entry to
+   "Tags to review". That chapter's notes form their own deck and stay in the `#fukushuu` deck too.
+
+**Toggle review tag** on the active vocab, kanji, grammar or own note adds its review tags, or removes every tag under
+the review root. Spaced Repetition's scheduling properties (`sr-due`, `sr-interval`, `sr-ease`) stay. Changed review
+settings apply to new notes only; saving a note in Manabi's edit form keeps its review tags in line with its kind and
+chapters.
 
 ## Privacy
 

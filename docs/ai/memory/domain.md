@@ -50,3 +50,7 @@
 
 ## Flashcard format (2026-11-11)
 - Default separators stay `:::` / `:=:`: `::` collides with Dataview inline fields. Spaced Repetition is the only review plugin in the MVP; format profiles + rewrite command are post-MVP (requirements "Could Have").
+
+## Review tags (2026-11-21, spec 002, #16)
+- One rule `reviewTags` (src/core/review.ts): kind tag mirrored under the review root + `<root>/chapter/<code>` per chapter. Used by create (NoteCreator via `reviewSystemKeys`, src/kinds/systemKeys.ts), edit (NoteEditor `alignReviewTags`), the toggle (ReviewTagToggle) and the demo build. Never a second derivation.
+- Root via `reviewRoot` (src/adapters/SrSettings.ts): Manabi's `reviews.tag`, or SR's first `tagsToReview` entry while `flashcards.followSr` and SR is enabled; no root → no tags. The review root must not be or lie under the tag root (an SR tag that does → Manabi's, `sr-collides`). Manabi never writes SR settings.
