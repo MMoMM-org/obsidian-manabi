@@ -117,7 +117,7 @@ const ROLE: Readonly<Record<Exclude<TargetKind, "plain">, FolderRole>> = {
 };
 
 /** The build has no plugins: the review root is always Manabi's own review tag (spec 002 RV-4.1). */
-const NO_PLUGINS: PluginShim = { isEnabled: () => false, getPlugin: () => null, canOpenPluginSettings: () => false, openPluginSettings: () => false };
+export const NO_PLUGINS: PluginShim = { isEnabled: () => false, getPlugin: () => null, canOpenPluginSettings: () => false, openPluginSettings: () => false };
 
 /** Old properties a plain note loses (as for Manabi notes); banners only without `keepBannerProps`. */
 const PLAIN_DROPPED = /^(?:VaultVersion|EnglishEnabled|RomajiEnabled|NativeLanguage|NativePreferred|obsidianUIMode)$/;
@@ -187,9 +187,11 @@ function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], ba
 		...contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] }),
 		{ key: PROP.tags, value: [...mapped.tags, ...cardTag] },
 	];
+	const reviewKeys = reviewSystemKeys(kind, tagKeys, settings, reviewRoot(settings, NO_PLUGINS).tag);
+	if (reviewKeys.length > 0) counts.add("review-tagged", 1, kind.id);
 	const systemKeys: SystemKey[] = [
 		...tagKeys,
-		...reviewSystemKeys(kind, tagKeys, settings, reviewRoot(settings, NO_PLUGINS).tag),
+		...reviewKeys,
 		...(mapped.aliases.length > 0 ? [{ key: PROP.aliases, value: mapped.aliases }] : []),
 		...Object.entries(banners).map(([key, value]) => ({ key, value })),
 	];

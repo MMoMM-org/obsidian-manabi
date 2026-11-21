@@ -140,6 +140,16 @@ describe("convertNote review tags", () => {
 		expect(tagsOf(CHAPTER_VERB, vocabOff).filter((t) => t.startsWith("fukushuu"))).toEqual([]);
 	});
 
+	it("RV-4.1 counts the review-tagged notes per kind", () => {
+		const e = env([CHAPTER_VERB]);
+		convertNote(CHAPTER_VERB, e);
+		expect(e.counts.lines()).toContain("review-tagged: vocab 1");
+		const off = env([CHAPTER_VERB]);
+		off.settings.reviews.enabled = false;
+		convertNote(CHAPTER_VERB, off);
+		expect(off.counts.get("review-tagged")).toBe(0);
+	});
+
 	it("RV-4.1 uses Manabi's review tag setting as the root", () => {
 		const own = env([CHAPTER_VERB]);
 		own.settings.reviews.tag = "drill/jp";

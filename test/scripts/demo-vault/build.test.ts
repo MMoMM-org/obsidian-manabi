@@ -184,6 +184,19 @@ describe("buildDemoVault", () => {
 		expect(data.settings).toMatchObject({ flashcardTags: ["#ankikaado"], tagsToReview: ["#fukushuu"] });
 	});
 
+	it("RV-4.2 an invalid stored review tag gives the notes and tagsToReview the same fallback root", async () => {
+		const source = await readSourceVault(path.join(FIXTURES, "vault"));
+		const present = new Set([...source.config.present, "plugins/obsidian-spaced-repetition/main.js"]);
+		const settings = demoSettings();
+		settings.reviews.tag = `${settings.tagRoot}/review`;
+		const result = buildDemoVault({ ...source, config: { ...source.config, present } }, settings);
+		const data = JSON.parse(result.files.get(".obsidian/plugins/obsidian-spaced-repetition/data.json") ?? "{}") as { settings?: Record<string, unknown> };
+		expect(data.settings).toMatchObject({ tagsToReview: ["#fukushuu"] });
+		const notes = [...result.files.values()].join("\n");
+		expect(notes).toContain("fukushuu/vocab/verb");
+		expect(notes).not.toContain(`${settings.tagRoot}/review/`);
+	});
+
 	it("is deterministic: the same notes in another order give the same files", async () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
 		const reversed = { ...source, notes: new Map([...source.notes.entries()].reverse()), images: [...source.images].reverse() };
