@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Demo vault, docs and final validation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 4
 ---
@@ -28,7 +28,7 @@ phase: 4
 
 Makes note review work in the demo vault and closes the feature with docs and end-to-end checks.
 
-- [ ] **T4.1 Demo vault review tags** `[activity: backend-service]`
+- [x] **T4.1 Demo vault review tags** `[activity: backend-service]`
 
   1. Prime: demo convert render and SR adaptation `[ref: SDD/Components]`
   2. Test: `test/scripts/demo-vault/convert.test.ts`, `config.test.ts`, golden `build.test.ts` — RV-4.1 vocab/kanji/grammar/note demo notes carry kind and chapter review tags, others none; RV-4.2 `tagsToReview` = `["#fukushuu"]` from `DemoFacts.reviewTag`; deterministic rebuild; `migration.test.ts` export list unchanged
@@ -36,7 +36,7 @@ Makes note review work in the demo vault and closes the feature with docs and en
   4. Validate: `npm test`; review the `manabi-demo/` diff (only tags and SR data.json)
   5. Success: `[ref: PRD/RV-4.1, RV-4.2]`
 
-- [ ] **T4.2 User documentation** `[activity: documentation]` `[parallel: true]`
+- [x] **T4.2 User documentation** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: README feature list, `scripts/README.md` SR adaptation, `docs/ai/memory/domain.md`
   2. Test: doc tests pass (`test/docs/*`)

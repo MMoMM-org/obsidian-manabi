@@ -85,7 +85,7 @@ describe.skipIf(!liveAvailable)(`live settings search (Obsidian ${liveConfig.lab
 		["book folder pattern", "Book folder pattern"],
 		["note review", "Note review"],
 		["review", "Note review"],
-	])("AC-17.5: searching %j finds Manabi's %j setting", async (term, name) => {
+	])("AC-17.5 RV-2.6: searching %j finds Manabi's %j setting", async (term, name) => {
 		await ui.closeAll();
 		await ui.openSettings("first");
 		const typed = await ui.until(() => ui.eval<boolean>(typeInModalSnippet(SEARCH_INPUT, term, "settings")), Boolean, "a settings search input").catch(async (e: unknown) => {
