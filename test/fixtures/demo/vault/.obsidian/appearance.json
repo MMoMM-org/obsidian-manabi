@@ -1,5 +1,5 @@
 {
   "cssTheme": "Minimal",
-  "enabledCssSnippets": ["MetaBind", "Vault_Japanese_Icon"],
+  "enabledCssSnippets": ["MetaBind", "Vault_Japanese_Icon", "Vault_Japanese_Logo"],
   "baseFontSize": 16
 }

@@ -43,14 +43,23 @@ describe("readmeText", () => {
 	const theme = { kind: "theme" as const, id: "Catppuccin", name: "Catppuccin", version: "0.4.42" };
 
 	it("lists the shipped plugins, theme and snippets and says that Manabi's own files are copied by hand", () => {
-		const text = readmeText({ components: [homepage, theme], images: [], snippets: ["Vault_Japanese_Logo"] });
+		const text = readmeText({ components: [homepage, theme], images: [], snippets: ["Vault_Japanese_Icon"] });
 		expect(text.split("\n", 1)[0]).toBe(README_TITLE);
 		expect(text).toContain("- Homepage 4.2.2");
 		expect(text).toContain("Themes (Catppuccin is active)");
-		expect(text).toContain("`Vault_Japanese_Logo`: the vault logo");
+		expect(text).toContain("`Vault_Japanese_Icon`: the vault icon");
+		expect(text).not.toContain("Notebook Navigator");
 		expect(text).toContain("THIRD-PARTY-NOTICES.md");
 		expect(text).toContain("## Install Manabi by hand");
 		expect(text).not.toContain("Icons8");
+	});
+
+	it("says that Notebook Navigator replaces the file explorer and shows the logo as its banner", () => {
+		const navigator = { kind: "plugin" as const, id: "notebook-navigator", name: "Notebook Navigator", version: "3.5.1" };
+		const text = readmeText({ components: [navigator, theme], images: [], snippets: [], logo: "Media/Vault Logo.jpg" });
+		expect(text).toContain("- Notebook Navigator 3.5.1");
+		expect(text).toContain("(Notebook Navigator from its release)");
+		expect(text).toContain("Notebook Navigator replaces the file explorer and shows the vault logo (`Media/Vault Logo.jpg`) as its banner.");
 	});
 
 	it("credits Icons8 when an icons8 image is copied", () => {

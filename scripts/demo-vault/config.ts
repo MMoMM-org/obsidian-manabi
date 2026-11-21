@@ -11,12 +11,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_SEPARATORS } from "../../src/core/flashcard";
 import { nk } from "../../src/core/text";
+import { LOGO_IMAGE, LOGO_SNIPPET, NAVIGATOR_ID, logoImage, navigatorSettings } from "./navigator";
 import { plainFile } from "./safefs";
+import { RELEASES, type VendorPlugins } from "./vendor";
 
 export const CONFIG_DIR = ".obsidian";
 export const THEMES: readonly string[] = ["Catppuccin", "Minimal"];
 const THEME_FILES = ["theme.css", "manifest.json"];
-export const SNIPPETS: readonly string[] = ["Vault_Japanese_Icon", "Vault_Japanese_Logo", "supercharged-links-gen"];
+export const SNIPPETS: readonly string[] = ["Vault_Japanese_Icon", "supercharged-links-gen"];
 export const PLUGINS: readonly string[] = [
 	"obsidian-spaced-repetition",
 	"obsidian-style-settings",
@@ -29,8 +31,8 @@ export const PLUGINS: readonly string[] = [
 const PLUGIN_CODE = ["main.js", "manifest.json", "styles.css"];
 /** A plugin without these does not load; it is not shipped. */
 const PLUGIN_REQUIRED = ["main.js", "manifest.json"];
-/** `Vault_Japanese_Logo.css` shows the vault logo in place of this (empty) folder in the file explorer. */
-export const LOGO_FOLDER = "0-Vault-Logo";
+/** Shipped from a pinned release (vendor.ts), not from the source vault. */
+export const VENDORED_PLUGINS: readonly string[] = RELEASES.map((r) => r.id);
 /** Style Settings section ids of the shipped themes; other sections are settings of themes the demo lacks. */
 const THEME_SETTINGS_PREFIX: Readonly<Record<string, string>> = { Catppuccin: "catppuccin-", Minimal: "minimal-" };
 /** Spaced Repetition's own default for `tagsToReview`. */
@@ -47,7 +49,7 @@ export function assertSafeIds(ids: readonly string[]): void {
 	}
 }
 
-assertSafeIds([...THEMES, ...SNIPPETS, ...PLUGINS]);
+assertSafeIds([...THEMES, ...SNIPPETS, LOGO_SNIPPET, ...PLUGINS, ...VENDORED_PLUGINS]);
 
 /** Every path below `.obsidian/` the build may open, in a fixed order. */
 export function allowlistedPaths(): string[] {
@@ -55,13 +57,14 @@ export function allowlistedPaths(): string[] {
 		"appearance.json",
 		...THEMES.flatMap((t) => THEME_FILES.map((f) => `themes/${t}/${f}`)),
 		...SNIPPETS.map((s) => `snippets/${s}.css`),
+		`snippets/${LOGO_SNIPPET}.css`,
 		...PLUGINS.flatMap((id) => [...PLUGIN_CODE, "data.json"].map((f) => `plugins/${id}/${f}`)),
 	];
 }
 
-/** Read as text (settings, manifests); the rest is only checked for existence and copied. */
+/** Read as text (settings, manifests, the logo snippet); the rest is only checked for existence and copied. */
 function isText(rel: string): boolean {
-	return rel.endsWith(".json");
+	return rel.endsWith(".json") || rel === `snippets/${LOGO_SNIPPET}.css`;
 }
 
 export interface SourceConfig {
@@ -110,6 +113,8 @@ export interface ConfigOutput {
 	files: Map<string, string>;
 	/** Vault-relative paths copied from the source. */
 	copies: string[];
+	/** Vault-relative path → bytes written as they are: vendored plugin files, the logo image. */
+	assets: Map<string, Uint8Array>;
 	components: Component[];
 	/** Shipped CSS snippets (names). */
 	snippets: string[];
@@ -134,9 +139,13 @@ function manifestOf(config: SourceConfig, rel: string): { name: string; version:
 	return { name: typeof m["name"] === "string" ? m["name"] : "", version: typeof m["version"] === "string" ? m["version"] : "" };
 }
 
-/** The demo's config files: the shipped themes, snippets and plugins, their adapted settings and the plugin list. */
-export function configFiles(config: SourceConfig, facts: DemoFacts): ConfigOutput {
-	const out: ConfigOutput = { files: new Map(), copies: [], components: [], snippets: [], changes: [], skipped: [] };
+/**
+ * The demo's config files: the shipped themes, snippets and plugins (from the
+ * source vault and from `vendor`), their adapted settings and the plugin list.
+ * With Notebook Navigator, the logo of the logo snippet becomes its banner.
+ */
+export function configFiles(config: SourceConfig, facts: DemoFacts, vendor: VendorPlugins = new Map()): ConfigOutput {
+	const out: ConfigOutput = { files: new Map(), copies: [], assets: new Map(), components: [], snippets: [], changes: [], skipped: [] };
 	const at = (rel: string): string => `${CONFIG_DIR}/${rel}`;
 	const themes = THEMES.filter((t) => {
 		const ok = THEME_FILES.every((f) => config.present.has(`themes/${t}/${f}`));
@@ -168,12 +177,31 @@ export function configFiles(config: SourceConfig, facts: DemoFacts): ConfigOutpu
 		const data = adaptPluginData(id, parse(dataRel, raw), { facts, themes, note: (c) => out.changes.push(`${id}: ${c}`) });
 		out.files.set(at(dataRel), json(data));
 	}
+	const vendored = VENDORED_PLUGINS.filter((id) => {
+		const files = vendor.get(id);
+		const missing = files === undefined ? [] : PLUGIN_REQUIRED.filter((f) => !files.has(f));
+		if (files === undefined) out.skipped.push(`plugin ${id}: not vendored (npm run vendor)`);
+		else if (missing.length > 0) out.skipped.push(`plugin ${id}: ${missing.join(", ")} missing in the vendored release`);
+		return files !== undefined && missing.length === 0;
+	});
+	for (const id of vendored) {
+		const files = vendor.get(id) ?? new Map<string, Uint8Array>();
+		for (const [name, bytes] of files) out.assets.set(at(`plugins/${id}/${name}`), bytes);
+		const manifest = parse(`plugins/${id}/manifest.json`, Buffer.from(files.get("manifest.json") ?? new Uint8Array()).toString("utf8") || "{}");
+		const str = (k: string): string => (typeof manifest[k] === "string" ? (manifest[k] as string) : "");
+		out.components.push({ kind: "plugin", id, name: str("name"), version: str("version") });
+	}
+	if (vendored.includes(NAVIGATOR_ID)) {
+		const css = config.texts.get(`snippets/${LOGO_SNIPPET}.css`);
+		if (css === undefined) out.skipped.push(`logo banner: snippet ${LOGO_SNIPPET} missing in the source vault`);
+		else out.assets.set(LOGO_IMAGE, logoImage(css));
+		out.files.set(at(`plugins/${NAVIGATOR_ID}/data.json`), json(navigatorSettings(css === undefined ? null : LOGO_IMAGE)));
+	}
 	const appearance = adaptAppearance(parse("appearance.json", config.texts.get("appearance.json") ?? "{}"), themes, snippets, (c) =>
 		out.changes.push(`appearance.json: ${c}`),
 	);
 	out.files.set(at("appearance.json"), json(appearance));
-	out.files.set(at("community-plugins.json"), json(["manabi", ...plugins]));
-	if (snippets.includes("Vault_Japanese_Logo")) out.files.set(`${LOGO_FOLDER}/.gitkeep`, "");
+	out.files.set(at("community-plugins.json"), json(["manabi", ...plugins, ...vendored]));
 	for (const [rel, text] of out.files) {
 		if (!rel.endsWith(".json")) continue;
 		const findings = settingsFindings(JSON.parse(text));

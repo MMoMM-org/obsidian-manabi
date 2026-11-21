@@ -18,6 +18,8 @@ import { nfc, nk } from "../../src/core/text";
 import { cleanBody } from "./cleanup";
 import { convertNote } from "./convert";
 import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
+import { LOGO_IMAGE } from "./navigator";
+import type { VendorPlugins } from "./vendor";
 import { vaultProblems } from "./guards";
 import { ImageIndex, isImageFile } from "./images";
 import { plainFile } from "./safefs";
@@ -46,6 +48,8 @@ export interface SourceVault {
 	images: readonly string[];
 	/** The allowlisted `.obsidian/` files. */
 	config: SourceConfig;
+	/** Pinned plugin releases the source vault lacks (vendor.ts); none when absent. */
+	vendor?: VendorPlugins;
 }
 
 export interface BuildResult {
@@ -53,6 +57,8 @@ export interface BuildResult {
 	files: Map<string, string>;
 	/** Vault-relative paths copied as they are from the same path of the source vault, sorted. */
 	copies: string[];
+	/** Vault-relative path → bytes written as they are (vendored plugin files, the logo image), sorted by path. */
+	assets: Map<string, Uint8Array>;
 	/** Converted notes per target kind. */
 	kinds: Record<TargetKind, number>;
 	counts: Counter;
@@ -118,15 +124,18 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 		tags: tagsIn(files),
 		flashcardTag: settings.flashcards.tag,
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
-	});
+	}, source.vendor);
+	const logo = config.assets.has(LOGO_IMAGE) ? LOGO_IMAGE : null;
 	for (const [p, text] of config.files) add(files, p, text);
-	if (config.components.length > 0 || config.snippets.length > 0) add(files, NOTICES_FILE, noticesText(config.components, config.snippets));
+	if (config.components.length > 0 || config.snippets.length > 0) add(files, NOTICES_FILE, noticesText(config.components, config.snippets, logo));
 	const copies = [...images.used(), ...config.copies].sort(byPath);
-	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets }));
-	const problems = vaultProblems(files, settings.folders.templates, copies);
+	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets, logo }));
+	const assets = new Map([...config.assets.entries()].sort(([a], [b]) => byPath(a, b)));
+	for (const p of assets.keys()) if ([...files.keys(), ...copies].some((q) => nk(q) === nk(p))) throw new Error(`${p} is written twice`);
+	const problems = vaultProblems(files, settings.folders.templates, copies, [...assets.keys()]);
 	if (problems.length > 0) throw new Error(`The demo vault has problems:\n${problems.join("\n")}`);
 	const sorted = new Map([...files.entries()].sort(([a], [b]) => byPath(a, b)));
-	return { files: sorted, copies, kinds, counts, components: config.components, changes: config.changes, skipped: config.skipped };
+	return { files: sorted, copies, assets, kinds, counts, components: config.components, changes: config.changes, skipped: config.skipped };
 }
 
 /** Adds a file; a second file at the same path (Unicode- and case-insensitive) is an error. */
@@ -233,10 +242,16 @@ export async function assertWritableTarget(target: string, source: string): Prom
 /**
  * Checks `target` (`assertWritableTarget`) and every copy (a plain file below
  * `source`, no symlink: safefs.ts), empties the target except the hand-copied
- * plugin files, then writes `files` and copies `copies` from the same path
- * below `source`.
+ * plugin files, then writes `files` and `assets` and copies `copies` from the
+ * same path below `source`.
  */
-export async function writeVault(target: string, files: ReadonlyMap<string, string>, source: string, copies: readonly string[] = []): Promise<void> {
+export async function writeVault(
+	target: string,
+	files: ReadonlyMap<string, string>,
+	source: string,
+	copies: readonly string[] = [],
+	assets: ReadonlyMap<string, Uint8Array> = new Map(),
+): Promise<void> {
 	await assertWritableTarget(target, source);
 	for (const rel of copies) if ((await plainFile(source, rel)) === null) throw new Error(`${rel} is missing in the source vault`);
 	await mkdir(target, { recursive: true });
@@ -246,7 +261,7 @@ export async function writeVault(target: string, files: ReadonlyMap<string, stri
 		if (existsSync(file)) keep.set(rel, await readFile(file));
 	}
 	for (const entry of await readdir(target)) await rm(path.join(target, entry), { recursive: true, force: true });
-	for (const [rel, content] of [...keep.entries(), ...files.entries()]) {
+	for (const [rel, content] of [...keep.entries(), ...files.entries(), ...assets.entries()]) {
 		const file = path.join(target, ...rel.split("/"));
 		await mkdir(path.dirname(file), { recursive: true });
 		await writeFile(file, content);

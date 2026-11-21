@@ -14,6 +14,7 @@
 		"test:coverage": "vitest run --coverage",
 		"test:live": "vitest run --config vitest.live.config.ts",
 		"live:open": "vite-node scripts/live-open.ts --",
+		"demo:open": "vite-node scripts/live-open.ts -- --demo",
 		"vault:seed": "vite-node scripts/seed-test-vault.ts --",
 		"test:mutation": "stryker run stryker.config.mjs",
 		"test:mutation:core": "stryker run stryker.core.config.mjs",
@@ -26,7 +27,8 @@
 		"lint:fix": "eslint src/ --fix && stylelint styles.css --fix",
 		"audit": "npm audit --audit-level=high --omit=dev",
 		"demo:build": "vite-node scripts/build-demo-vault.ts --",
-		"demo:check-links": "vite-node scripts/check-demo-links.ts --"
+		"demo:check-links": "vite-node scripts/check-demo-links.ts --",
+		"vendor": "vite-node scripts/vendor-plugins.ts"
 	},
 	"keywords": [],
 	"license": "MIT",

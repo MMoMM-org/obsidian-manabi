@@ -1,12 +1,12 @@
 /** Licence notices of the shipped themes and plugins (scripts/demo-vault/notices.ts). */
 
 import { describe, expect, it } from "vitest";
-import { PLUGINS, THEMES } from "../../../scripts/demo-vault/config";
+import { PLUGINS, THEMES, VENDORED_PLUGINS } from "../../../scripts/demo-vault/config";
 import { LICENSES, noticesText } from "../../../scripts/demo-vault/notices";
 
 describe("LICENSES", () => {
 	it("has an entry with a redistributable licence for every allowlisted theme and plugin", () => {
-		for (const id of [...THEMES, ...PLUGINS]) expect(["MIT", "MIT-0", "GPL-3.0"]).toContain(LICENSES[id]?.license);
+		for (const id of [...THEMES, ...PLUGINS, ...VENDORED_PLUGINS]) expect(["MIT", "MIT-0", "GPL-3.0"]).toContain(LICENSES[id]?.license);
 	});
 });
 
@@ -24,10 +24,19 @@ describe("noticesText", () => {
 		expect(text).toContain("Permission is hereby granted, free of charge");
 	});
 
-	it("credits the author's logo images when a vault-image snippet ships, with no licence beyond permission", () => {
-		const line = "The vault icon and logo images embedded in `Vault_Japanese_Icon.css` and `Vault_Japanese_Logo.css` are the author's own work: © the author, included with permission.";
-		expect(noticesText([], ["Vault_Japanese_Logo"])).toContain(line);
+	it("credits the author's vault icon and logo when they ship, with no licence beyond permission", () => {
+		expect(noticesText([], ["Vault_Japanese_Icon"], "Media/Vault Logo.jpg")).toContain(
+			"The vault icon embedded in `Vault_Japanese_Icon.css` and the vault logo `Media/Vault Logo.jpg` are the author's own work: © the author, included with permission.",
+		);
+		expect(noticesText([], [], "Media/Vault Logo.jpg")).toContain("The vault logo `Media/Vault Logo.jpg` is the author's own work");
 		expect(noticesText([], ["supercharged-links-gen"])).not.toContain("the author's own work");
+	});
+
+	it("says Notebook Navigator comes from its release and links its source at the tag", () => {
+		const text = noticesText([{ kind: "plugin", id: "notebook-navigator", name: "Notebook Navigator", version: "3.5.1" }]);
+		expect(text).toContain("(Notebook Navigator from its release)");
+		expect(text).toContain("[johansan/notebook-navigator](https://github.com/johansan/notebook-navigator/tree/3.5.1) | GPL-3.0 | Copyright (c) 2025 Johan Sanneblad |");
+		expect(text).toContain("GNU GENERAL PUBLIC LICENSE");
 	});
 
 	it("refuses a component without a licence entry", () => {

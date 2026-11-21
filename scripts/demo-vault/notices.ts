@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Component } from "./config";
+import { NAVIGATOR_ID } from "./navigator";
 
 const LICENSE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "licenses");
 
@@ -63,6 +64,13 @@ export const LICENSES: Readonly<Record<string, LicenseInfo>> = {
 		file: "mirnovov_obsidian-homepage.txt",
 		tag: (v) => v,
 	},
+	"notebook-navigator": {
+		repo: "johansan/notebook-navigator",
+		license: "GPL-3.0",
+		copyright: "Copyright (c) 2025 Johan Sanneblad",
+		file: "johansan_notebook-navigator.txt",
+		tag: (v) => v,
+	},
 	"supercharged-links-obsidian": {
 		repo: "mdelobelle/obsidian_supercharged_links",
 		license: "MIT",
@@ -71,6 +79,10 @@ export const LICENSES: Readonly<Record<string, LicenseInfo>> = {
 		tag: (v) => v,
 	},
 };
+
+function capitalized(s: string): string {
+	return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 export const NOTICES_FILE = "THIRD-PARTY-NOTICES.md";
 
@@ -85,11 +97,17 @@ function sourceUrl(c: Component, info: LicenseInfo): string {
 	return info.tag === undefined || c.version === "" ? base : `${base}/tree/${info.tag(c.version)}`;
 }
 
-/** The notices file: a table of the components, then each upstream LICENSE text. */
-/** CSS snippets that embed the author's own images (the vault icon and logo). */
-const AUTHOR_IMAGE_SNIPPETS = ["Vault_Japanese_Icon", "Vault_Japanese_Logo"];
+/** The CSS snippet that embeds the author's vault icon. */
+const ICON_SNIPPET = "Vault_Japanese_Icon";
 
-export function noticesText(components: readonly Component[], snippets: readonly string[] = []): string {
+/** The author's own images in the vault: the icon snippet and the logo file, when shipped. */
+function authorImages(snippets: readonly string[], logo: string | null): string[] {
+	return [...(snippets.includes(ICON_SNIPPET) ? [`the vault icon embedded in \`${ICON_SNIPPET}.css\``] : []), ...(logo === null ? [] : [`the vault logo \`${logo}\``])];
+}
+
+/** The notices file: a table of the components, then each upstream LICENSE text. */
+export function noticesText(components: readonly Component[], snippets: readonly string[] = [], logo: string | null = null): string {
+	const images = authorImages(snippets, logo);
 	const rows = components.map((c) => {
 		const info = infoOf(c);
 		return `| ${c.name || c.id} | ${c.kind} | ${c.version} | [${info.repo}](${sourceUrl(c, info)}) | ${info.license} | ${info.copyright} |`;
@@ -102,16 +120,11 @@ export function noticesText(components: readonly Component[], snippets: readonly
 	return [
 		"# Third-party notices",
 		"",
-		"The demo vault ships these themes and Obsidian plugins unchanged, copied from the author's vault. Their",
+		`The demo vault ships these themes and Obsidian plugins unchanged, copied from the author's vault${components.some((c) => c.id === NAVIGATOR_ID) ? " (Notebook Navigator from its release)" : ""}. Their`,
 		"settings (`data.json`) are adapted to the demo. Each keeps its own licence; the full texts follow the table.",
 		"The source code of every component is at its repository, at the tag of the shipped version where it has one.",
 		"",
-		...(snippets.some((s) => AUTHOR_IMAGE_SNIPPETS.includes(s))
-			? [
-					"The vault icon and logo images embedded in `Vault_Japanese_Icon.css` and `Vault_Japanese_Logo.css` are the author's own work: © the author, included with permission.",
-					"",
-				]
-			: []),
+		...(images.length > 0 ? [`${capitalized(images.join(" and "))} ${images.length > 1 ? "are" : "is"} the author's own work: © the author, included with permission.`, ""] : []),
 		"| Component | Type | Version | Repository | Licence | Copyright |",
 		"| --- | --- | --- | --- | --- | --- |",
 		...rows,

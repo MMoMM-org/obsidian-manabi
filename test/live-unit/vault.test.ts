@@ -7,7 +7,8 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from "node:fs/
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createTempVault, newVaultId, writeProfile } from "../live/vault";
+import { symlink } from "node:fs/promises";
+import { copyTempVault, createTempVault, newVaultId, writeProfile } from "../live/vault";
 
 let scratch: string;
 let pluginDir: string;
@@ -67,6 +68,51 @@ describe("createTempVault", () => {
 	it.each(["../escape.md", "/abs.md", "a/../../b.md", ""])("rejects the unsafe path %j", async (bad) => {
 		await expect(createTempVault({ [bad]: "x" }, { pluginDir, tmpRoot: scratch })).rejects.toThrow(/vault-relative/);
 		expect((await readdir(scratch)).filter((n) => n.startsWith("manabi-live-vault-"))).toEqual([]);
+	});
+});
+
+describe("copyTempVault", () => {
+	async function sourceVault(): Promise<string> {
+		const source = path.join(scratch, "demo");
+		const put = async (rel: string, text: string): Promise<void> => {
+			await mkdir(path.dirname(path.join(source, rel)), { recursive: true });
+			await writeFile(path.join(source, rel), text);
+		};
+		await put(".obsidian/community-plugins.json", JSON.stringify(["manabi", "homepage"]));
+		await put(".obsidian/plugins/manabi/data.json", "{}");
+		await put(".obsidian/plugins/manabi/main.js", "old build");
+		await put(".obsidian/plugins/homepage/main.js", "homepage");
+		await put(".obsidian/workspace.json", "{}");
+		await put(".obsidian/workspace-mobile.json", "{}");
+		await put(".trash/old.md", "x");
+		await put("Notes/A.md", "# A");
+		return source;
+	}
+
+	it("copies the vault with its own config and plugins, installs the build over Manabi's files and leaves the source alone", async () => {
+		const source = await sourceVault();
+		const vault = await copyTempVault(source, { pluginDir, tmpRoot: scratch });
+		expect(await read(vault, "Notes/A.md")).toBe("# A");
+		expect(JSON.parse(await read(vault, ".obsidian/community-plugins.json"))).toEqual(["manabi", "homepage"]);
+		expect(await read(vault, ".obsidian/plugins/homepage/main.js")).toBe("homepage");
+		expect(await read(vault, ".obsidian/plugins/manabi/main.js")).toBe("module.exports = {};");
+		expect(await read(vault, ".obsidian/plugins/manabi/data.json")).toBe("{}");
+		expect(await read(source, ".obsidian/plugins/manabi/main.js")).toBe("old build");
+	});
+
+	it("leaves out the workspace state and the trash", async () => {
+		const vault = await copyTempVault(await sourceVault(), { pluginDir, tmpRoot: scratch });
+		expect((await readdir(path.join(vault, ".obsidian"))).sort()).toEqual(["community-plugins.json", "plugins"]);
+		expect((await readdir(vault)).sort()).toEqual([".obsidian", "Notes"]);
+	});
+
+	it("refuses a folder without .obsidian and a symbolic link, leaving nothing behind", async () => {
+		await expect(copyTempVault(path.join(scratch, "build"), { pluginDir, tmpRoot: scratch })).rejects.toThrow(/Not a vault/);
+		const source = await sourceVault();
+		await symlink(path.join(scratch, "build"), path.join(source, "Linked"));
+		const before = await readdir(scratch);
+		await expect(copyTempVault(source, { pluginDir, tmpRoot: scratch })).rejects.toThrow(/symbolic link/);
+		expect(await readdir(scratch)).toEqual(before);
 	});
 });
 

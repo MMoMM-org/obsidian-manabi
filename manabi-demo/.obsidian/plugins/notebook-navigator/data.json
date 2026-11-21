@@ -1,0 +1,21 @@
+{
+  "startView": "navigation",
+  "showTooltips": true,
+  "dateFormat": "D MMM YYYY",
+  "timeFormat": "hh:mm",
+  "showIndentGuides": true,
+  "showRootFolder": false,
+  "showTags": false,
+  "showProperties": false,
+  "vaultProfile": "default",
+  "vaultProfiles": [
+    {
+      "id": "default",
+      "name": "",
+      "navigationBanner": "学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg",
+      "navRainbow": {
+        "mode": "foreground"
+      }
+    }
+  ]
+}

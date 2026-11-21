@@ -15,6 +15,8 @@ import { classify } from "../../../src/kinds/registry";
 import { assertWritableTarget, buildDemoVault, readSourceVault, writeVault, type SourceVault } from "../../../scripts/demo-vault/build";
 import { vaultProblems } from "../../../scripts/demo-vault/guards";
 import { README_TITLE, demoSettings } from "../../../scripts/demo-vault/vault";
+import { LOGO_IMAGE } from "../../../scripts/demo-vault/navigator";
+import { RELEASES, readVendor } from "../../../scripts/demo-vault/vendor";
 
 const FIXTURES = path.resolve(__dirname, "../../fixtures/demo");
 const REPO = path.resolve(__dirname, "../../..");
@@ -39,10 +41,14 @@ async function readBytes(root: string, rel = ""): Promise<Map<string, Buffer>> {
 	return out;
 }
 
-/** A build's files and copies (read from `source`) as bytes, like `readBytes` of the written vault. */
-async function builtBytes(result: { files: ReadonlyMap<string, string>; copies: readonly string[] }, source: string): Promise<Map<string, Buffer>> {
+/** A build's files, assets and copies (read from `source`) as bytes, like `readBytes` of the written vault. */
+async function builtBytes(
+	result: { files: ReadonlyMap<string, string>; assets: ReadonlyMap<string, Uint8Array>; copies: readonly string[] },
+	source: string,
+): Promise<Map<string, Buffer>> {
 	const out = new Map<string, Buffer>();
 	for (const [k, v] of result.files) out.set(k, Buffer.from(v, "utf8"));
+	for (const [k, v] of result.assets) out.set(k, Buffer.from(v));
 	for (const rel of result.copies) out.set(rel, await readFile(path.join(source, rel)));
 	return out;
 }
@@ -85,6 +91,7 @@ describe("readSourceVault", () => {
 			"plugins/obsidian-spaced-repetition/data.json",
 			"plugins/obsidian-spaced-repetition/manifest.json",
 			"snippets/Vault_Japanese_Icon.css",
+			"snippets/Vault_Japanese_Logo.css",
 			"themes/Minimal/manifest.json",
 			"themes/Minimal/theme.css",
 		]);
@@ -113,7 +120,10 @@ describe("readSourceVault with symlinks", () => {
 describe("buildDemoVault", () => {
 	it("builds the expected vault from the synthetic old-format notes", async () => {
 		const source = path.join(FIXTURES, "vault");
-		const result = buildDemoVault(await readSourceVault(source));
+		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
+		const result = buildDemoVault({ ...(await readSourceVault(source)), vendor });
+		expect(result.assets.has(LOGO_IMAGE)).toBe(true);
+		expect(JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage", "notebook-navigator"]);
 		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
 		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, plain: 0 });
 	});

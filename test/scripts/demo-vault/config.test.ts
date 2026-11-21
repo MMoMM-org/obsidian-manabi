@@ -18,6 +18,16 @@ import {
 	type DemoFacts,
 	type SourceConfig,
 } from "../../../scripts/demo-vault/config";
+import { LOGO_IMAGE, navigatorSettings } from "../../../scripts/demo-vault/navigator";
+import type { VendorPlugins } from "../../../scripts/demo-vault/vendor";
+
+/** A logo snippet as the author's vault has it, with a tiny JPEG (only its header). */
+const LOGO_CSS = `div[data-path="0-Vault-Logo"] {\n  background-image: url("data:image/jpeg;base64,/9j/4AAQSkZJRg==");\n}\n`;
+
+function navigatorVendor(): VendorPlugins {
+	const manifest = new TextEncoder().encode(JSON.stringify({ id: "notebook-navigator", name: "Notebook Navigator", version: "3.5.1" }));
+	return new Map([["notebook-navigator", new Map([["main.js", new TextEncoder().encode("// nn")], ["manifest.json", manifest]])]]);
+}
 
 const FACTS: DemoFacts = {
 	notes: ["Manabi.md", "サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md", "個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Plan.md"],
@@ -43,7 +53,9 @@ describe("allowlistedPaths", () => {
 		const paths = allowlistedPaths();
 		expect(paths).toContain("appearance.json");
 		expect(paths).toContain("themes/Catppuccin/theme.css");
+		// Read for the logo only, never shipped.
 		expect(paths).toContain("snippets/Vault_Japanese_Logo.css");
+		expect(SNIPPETS).not.toContain("Vault_Japanese_Logo");
 		expect(paths).toContain("plugins/iconic/data.json");
 		expect(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).toEqual(
 			expect.arrayContaining(["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "iconic", "homepage", "supercharged-links-obsidian"]),
@@ -241,10 +253,11 @@ function source(entries: Record<string, string | null>): SourceConfig {
 describe("configFiles", () => {
 	const manifest = (name: string, version: string): string => JSON.stringify({ name, version });
 	const full = source({
-		"appearance.json": JSON.stringify({ cssTheme: "Catppuccin", enabledCssSnippets: ["MetaBind", "Vault_Japanese_Logo"] }),
+		"appearance.json": JSON.stringify({ cssTheme: "Catppuccin", enabledCssSnippets: ["MetaBind", "Vault_Japanese_Icon", "Vault_Japanese_Logo"] }),
 		"themes/Catppuccin/theme.css": null,
 		"themes/Catppuccin/manifest.json": manifest("Catppuccin", "0.4.42"),
-		"snippets/Vault_Japanese_Logo.css": null,
+		"snippets/Vault_Japanese_Icon.css": null,
+		"snippets/Vault_Japanese_Logo.css": LOGO_CSS,
 		"plugins/homepage/main.js": null,
 		"plugins/homepage/manifest.json": manifest("Homepage", "4.2.2"),
 		"plugins/homepage/styles.css": null,
@@ -253,13 +266,13 @@ describe("configFiles", () => {
 		"plugins/iconic/data.json": "{}",
 	});
 
-	it("ships complete components only, enables Manabi and them, and adds the logo folder", () => {
+	it("ships complete components only and enables Manabi and them, but never the logo snippet", () => {
 		const out = configFiles(full, FACTS);
 		expect(out.copies).toEqual([
 			".obsidian/plugins/homepage/main.js",
 			".obsidian/plugins/homepage/manifest.json",
 			".obsidian/plugins/homepage/styles.css",
-			".obsidian/snippets/Vault_Japanese_Logo.css",
+			".obsidian/snippets/Vault_Japanese_Icon.css",
 			".obsidian/themes/Catppuccin/manifest.json",
 			".obsidian/themes/Catppuccin/theme.css",
 		]);
@@ -268,11 +281,36 @@ describe("configFiles", () => {
 			{ kind: "plugin", id: "homepage", name: "Homepage", version: "4.2.2" },
 		]);
 		expect(JSON.parse(out.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage"]);
-		expect(JSON.parse(out.files.get(".obsidian/appearance.json") ?? "")).toEqual({ cssTheme: "Catppuccin", enabledCssSnippets: ["Vault_Japanese_Logo"] });
+		expect(JSON.parse(out.files.get(".obsidian/appearance.json") ?? "")).toEqual({ cssTheme: "Catppuccin", enabledCssSnippets: ["Vault_Japanese_Icon"] });
 		expect(JSON.parse(out.files.get(".obsidian/plugins/homepage/data.json") ?? "")).toEqual({ homepages: { Main: { value: "Manabi", kind: "File" } } });
 		expect(out.files.has(".obsidian/plugins/iconic/data.json")).toBe(false);
-		expect(out.files.get("0-Vault-Logo/.gitkeep")).toBe("");
+		expect([...out.files.keys()].some((p) => p.startsWith("0-Vault-Logo/"))).toBe(false);
+		expect(out.assets.size).toBe(0);
 		expect(out.skipped).toContain("plugin iconic: main.js missing in the source vault");
+		expect(out.skipped).toContain("plugin notebook-navigator: not vendored (npm run vendor)");
+	});
+
+	it("ships a vendored Notebook Navigator with the snippet's logo as its banner, enabled after the source plugins", () => {
+		const out = configFiles(full, FACTS, navigatorVendor());
+		expect([...out.assets.keys()]).toEqual([
+			".obsidian/plugins/notebook-navigator/main.js",
+			".obsidian/plugins/notebook-navigator/manifest.json",
+			LOGO_IMAGE,
+		]);
+		expect([...(out.assets.get(LOGO_IMAGE) ?? [])].slice(0, 2)).toEqual([0xff, 0xd8]);
+		expect(out.components).toContainEqual({ kind: "plugin", id: "notebook-navigator", name: "Notebook Navigator", version: "3.5.1" });
+		expect(JSON.parse(out.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage", "notebook-navigator"]);
+		const data = JSON.parse(out.files.get(".obsidian/plugins/notebook-navigator/data.json") ?? "");
+		expect(data).toEqual(navigatorSettings(LOGO_IMAGE));
+		expect(data.vaultProfiles[0].navigationBanner).toBe(LOGO_IMAGE);
+	});
+
+	it("ships Notebook Navigator without a banner when the source lacks the logo snippet", () => {
+		const noLogo = source({ "appearance.json": "{}" });
+		const out = configFiles(noLogo, FACTS, navigatorVendor());
+		expect(out.assets.has(LOGO_IMAGE)).toBe(false);
+		expect(JSON.parse(out.files.get(".obsidian/plugins/notebook-navigator/data.json") ?? "").vaultProfiles[0].navigationBanner).toBeUndefined();
+		expect(out.skipped).toContain("logo banner: snippet Vault_Japanese_Logo missing in the source vault");
 	});
 
 	it("refuses settings that still hold a secret, a path or an email address after adapting", () => {
