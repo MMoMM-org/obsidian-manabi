@@ -1,6 +1,7 @@
 ---
 tags:
   - manabi/note/grammar
+  - fukushuu/note/grammar
 aliases: []
 created: 2025-04-15
 description: A lot of information about japanese verbs

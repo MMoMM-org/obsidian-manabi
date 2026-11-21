@@ -2,6 +2,7 @@
 tags:
   - manabi/grammar
   - linker-include
+  - fukushuu/grammar
 aliases:
   - を
 created: 2025-01-04

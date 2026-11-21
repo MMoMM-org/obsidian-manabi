@@ -1,6 +1,7 @@
 ---
 tags:
   - manabi/note/grammar
+  - fukushuu/note/grammar
 aliases:
   - Irregular
 created: 2025-04-16

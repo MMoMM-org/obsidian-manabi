@@ -123,6 +123,7 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 		notes: [...files.keys()].filter((p) => p.endsWith(".md") && !p.startsWith(`${settings.folders.templates}/`)),
 		tags: tagsIn(files),
 		flashcardTag: settings.flashcards.tag,
+		reviewTag: settings.reviews.tag,
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
 	}, source.vendor);
 	const logo = config.assets.has(LOGO_IMAGE) ? LOGO_IMAGE : null;

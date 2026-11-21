@@ -67,7 +67,7 @@ describe("convertNote", () => {
 		const out = convertNote(VERB, env());
 		expect(out.path).toBe(VERB.path);
 		expect(frontmatter(out.text)).toEqual({
-			tags: ["manabi/vocab/verb", "linker-include", "ankikaado"],
+			tags: ["manabi/vocab/verb", "linker-include", "ankikaado", "fukushuu/vocab/verb"],
 			aliases: ["たべて"],
 			created: "2025-01-02",
 			reading: "たべる",
@@ -116,6 +116,34 @@ describe("convertNote", () => {
 	it("keeps a note of no Manabi kind as it is, minus the demo tag and dropped properties", () => {
 		const doc: OldNote = { path: "Support/Doc.md", title: "Doc", fm: { tags: ["kinko/demo", "own/doc"], obsidianUIMode: "source" }, body: "Text `BUTTON[x]`\n" };
 		expect(convertNote(doc, env([doc])).text).toBe("---\ntags:\n  - own/doc\n---\n\nText\n");
+	});
+});
+
+describe("convertNote review tags", () => {
+	const CHAPTER_VERB: OldNote = { ...VERB, fm: { ...VERB.fm, tags: [...(VERB.fm["tags"] as string[]), "gakushuu/chapter/sample/scsa1c01"] } };
+
+	function tagsOf(note: OldNote, e: ConvertEnv): string[] {
+		return frontmatter(convertNote(note, e).text)["tags"] as string[];
+	}
+
+	it("RV-4.1 a vocab note carries its kind review tag and one per chapter tag, none for the book tag", () => {
+		const tags = tagsOf(CHAPTER_VERB, env([CHAPTER_VERB]));
+		expect(tags).toEqual(["manabi/vocab/verb", "linker-include", "ankikaado", "manabi/book/scsa1", "manabi/chapter/scsa1c01", "fukushuu/vocab/verb", "fukushuu/chapter/scsa1c01"]);
+	});
+
+	it("RV-4.1 writes no review tags while reviews or the kind are off", () => {
+		const off = env([CHAPTER_VERB]);
+		off.settings.reviews.enabled = false;
+		expect(tagsOf(CHAPTER_VERB, off).filter((t) => t.startsWith("fukushuu"))).toEqual([]);
+		const vocabOff = env([CHAPTER_VERB]);
+		vocabOff.settings.reviews.kinds.vocab = false;
+		expect(tagsOf(CHAPTER_VERB, vocabOff).filter((t) => t.startsWith("fukushuu"))).toEqual([]);
+	});
+
+	it("RV-4.1 uses Manabi's review tag setting as the root", () => {
+		const own = env([CHAPTER_VERB]);
+		own.settings.reviews.tag = "drill/jp";
+		expect(tagsOf(CHAPTER_VERB, own).filter((t) => t.startsWith("drill/"))).toEqual(["drill/jp/vocab/verb", "drill/jp/chapter/scsa1c01"]);
 	});
 });
 

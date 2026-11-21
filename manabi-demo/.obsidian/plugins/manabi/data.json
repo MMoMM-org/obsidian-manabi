@@ -58,7 +58,17 @@
     "copyBookProperties": [
       "banner",
       "icon"
-    ]
+    ],
+    "reviews": {
+      "enabled": true,
+      "tag": "fukushuu",
+      "kinds": {
+        "vocab": true,
+        "kanji": true,
+        "grammar": true,
+        "note": true
+      }
+    }
   },
   "initState": "done",
   "templates": {

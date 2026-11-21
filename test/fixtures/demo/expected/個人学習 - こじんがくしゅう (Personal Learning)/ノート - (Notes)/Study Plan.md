@@ -3,6 +3,8 @@ tags:
   - manabi/note/plan
   - manabi/book/scsa1
   - manabi/chapter/scsa1c01
+  - fukushuu/note/plan
+  - fukushuu/chapter/scsa1c01
 aliases:
   - Plan
 created: 2025-01-08

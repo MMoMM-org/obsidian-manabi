@@ -1,6 +1,7 @@
 ---
 tags:
   - manabi/note/grammar
+  - fukushuu/note/grammar
 aliases:
   - Godan
   - う-verbs

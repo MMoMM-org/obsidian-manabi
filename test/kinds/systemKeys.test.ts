@@ -6,7 +6,7 @@ import type { FieldDef } from "../../src/core/types";
 import { kanjiKind } from "../../src/kinds/kanji";
 import { chapterKind } from "../../src/kinds/chapter";
 import { chapterContext } from "./fixtures";
-import { cardLine, contextSystemKeys, definedValues, isAutoKey, kindSystemKeys, propertyValue, typedValue } from "../../src/kinds/systemKeys";
+import { cardLine, contextSystemKeys, definedValues, isAutoKey, kindSystemKeys, propertyValue, reviewSystemKeys, typedValue } from "../../src/kinds/systemKeys";
 import { vocabKind } from "../../src/kinds/vocab";
 
 const settings = defaultData().settings;
@@ -99,6 +99,26 @@ describe("contextSystemKeys", () => {
 	it("gives an inheriting kind its context tags", () => {
 		const keys = contextSystemKeys(vocabKind(settings), { computed: {}, context: chapterContext(), settings, created: "2026-11-11", autoKeys: [] });
 		expect(keys[0]).toEqual({ key: "tags", value: ["manabi/book/gensv1", "manabi/chapter/gensv1c01"] });
+	});
+});
+
+describe("reviewSystemKeys", () => {
+	const keys = [
+		{ key: "tags", value: ["manabi/vocab/verb", "own"] },
+		{ key: "created", value: "2026-01-01" },
+		{ key: "tags", value: ["manabi/book/scsa1", "manabi/chapter/scsa1c01"] },
+	];
+
+	it("RV-1.1 derives one tags key from every tags key, under the review root", () => {
+		expect(reviewSystemKeys(vocabKind(settings), keys, settings, "fukushuu")).toEqual([{ key: "tags", value: ["fukushuu/vocab/verb", "fukushuu/chapter/scsa1c01"] }]);
+	});
+
+	it("RV-1.3 writes nothing without a root, with reviews or the kind off, or for a kind not reviewed", () => {
+		expect(reviewSystemKeys(vocabKind(settings), keys, settings, null)).toEqual([]);
+		expect(reviewSystemKeys(vocabKind(settings), keys, { ...settings, reviews: { ...settings.reviews, enabled: false } }, "fukushuu")).toEqual([]);
+		expect(reviewSystemKeys(vocabKind(settings), keys, { ...settings, reviews: { ...settings.reviews, kinds: { ...settings.reviews.kinds, vocab: false } } }, "fukushuu")).toEqual([]);
+		expect(reviewSystemKeys(chapterKind(settings), keys, settings, "fukushuu")).toEqual([]);
+		expect(reviewSystemKeys(vocabKind(settings), [{ key: "tags", value: ["own"] }], settings, "fukushuu")).toEqual([]);
 	});
 });
 
