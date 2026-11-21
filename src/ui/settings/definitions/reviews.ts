@@ -74,13 +74,41 @@ function tagFormatLine(ctx: SettingsContext): Row {
 	});
 }
 
+/**
+ * The Review tag row. Its description and disabled state follow `reviewRoot().source`; a saved
+ * tag root can flip it (collision with Spaced Repetition's entry), so both are updated in place
+ * rather than by re-rendering the tab, which would take the focus from the Tag root field.
+ */
+function reviewTagRow(ctx: SettingsContext): Row {
+	const desc = createFragment((f) => {
+		const text = f.createSpan();
+		const fill = (): void => {
+			text.setText(rootFromSr(ctx) ? "Used only while Spaced Repetition is not followed." : "Root tag for new review tags.");
+		};
+		fill();
+		ctx.onValueChange("tagRoot", () => {
+			fill();
+			ctx.refreshDomState();
+		});
+	});
+	return {
+		name: "Review tag",
+		desc,
+		control: {
+			type: "text",
+			key: "reviews.tag",
+			validate: (value: string) => checkReviewTag(ctx, value),
+			disabled: () => rootFromSr(ctx),
+		},
+	};
+}
+
 function checkReviewTag(ctx: SettingsContext, value: string): string | void {
 	const result = validateReviewTag(value, ctx.settings().tagRoot);
 	if (!result.ok) return REVIEW_TAG_ERRORS[result.reason];
 }
 
 export function reviewItems(ctx: SettingsContext): Item[] {
-	const fromSr = rootFromSr(ctx);
 	return [
 		{
 			type: "group",
@@ -99,16 +127,7 @@ export function reviewItems(ctx: SettingsContext): Item[] {
 					}),
 				),
 				tagFormatLine(ctx),
-				{
-					name: "Review tag",
-					desc: fromSr ? "Used only while Spaced Repetition is not followed." : "Root tag for new review tags.",
-					control: {
-						type: "text",
-						key: "reviews.tag",
-						validate: (value: string) => checkReviewTag(ctx, value),
-						disabled: () => rootFromSr(ctx),
-					},
-				},
+				reviewTagRow(ctx),
 			],
 		},
 	];

@@ -70,7 +70,7 @@ soon as you install it. The settings show the format in use.
 | Kanji | `reviews.kinds.kanji` | On | Gets review tags when created. |
 | Grammar | `reviews.kinds.grammar` | On | Gets review tags when created. |
 | Personal notes | `reviews.kinds.note` | On | Gets review tags when created. |
-| Review tag | `reviews.tag` | `fukushuu` | Root tag for new review tags. Used only while Spaced Repetition is not followed. |
+| Review tag | `reviews.tag` | `fukushuu` | Root tag for new review tags. Used only while Spaced Repetition is not followed. No spaces, no `#`, no `/` at the start or end and no `//`; not the tag root or a tag under it. |
 
 ## Linking
 

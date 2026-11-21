@@ -100,11 +100,14 @@ describe("SettingsTab reviews", () => {
 			"Tags in use: #fukushuu/<type> and #fukushuu/chapter/<code> (from Manabi's settings). Spaced Repetition's first “Tags to review” entry #manabi is Manabi's tag root, so Manabi's review tag is used. Spaced Repetition lists new notes after its next sync.",
 		);
 		expect(isDisabled(reviewRow(h, "Review tag"))).toBe(false);
+		expect(descOf(reviewRow(h, "Review tag"))).toBe("Root tag for new review tags.");
 	});
 
 	it("RV-2.3 Spaced Repetition's review tag under the tag root: the collision reason says so", async () => {
 		const h = await openTab({ plugins: { spacedRepetition: { tagsToReview: ["#manabi/review"] } } });
 		expect(helpText(h)).toContain("Spaced Repetition's first “Tags to review” entry #manabi/review is under Manabi's tag root, so Manabi's review tag is used.");
+		expect(isDisabled(reviewRow(h, "Review tag"))).toBe(false);
+		expect(descOf(reviewRow(h, "Review tag"))).toBe("Root tag for new review tags.");
 	});
 
 	it("RV-2.3 no valid review root: the help line says why and asks for another review tag", async () => {
@@ -136,6 +139,21 @@ describe("SettingsTab reviews", () => {
 		await h.flush();
 		expect(h.plugin.settings.tagRoot).toBe("manabi");
 		expect(helpText(h)).toContain("Tags in use: #fukushuu/<type>");
+	});
+
+	it("RV-2.2 the review tag field follows a tag root that collides with Spaced Repetition's entry", async () => {
+		const h = await openTab(SR_WITH_REVIEW);
+		typeInto(groupRow(h.tab.containerEl, "Notes", "Tag root"), "review");
+		await h.flush();
+		expect(h.plugin.settings.tagRoot).toBe("review");
+		expect(isDisabled(reviewRow(h, "Review tag"))).toBe(false);
+		expect(descOf(reviewRow(h, "Review tag"))).toBe("Root tag for new review tags.");
+
+		typeInto(groupRow(h.tab.containerEl, "Notes", "Tag root"), "manabi");
+		await h.flush();
+		expect(h.plugin.settings.tagRoot).toBe("manabi");
+		expect(isDisabled(reviewRow(h, "Review tag"))).toBe(true);
+		expect(descOf(reviewRow(h, "Review tag"))).toBe("Used only while Spaced Repetition is not followed.");
 	});
 
 	it.each([
