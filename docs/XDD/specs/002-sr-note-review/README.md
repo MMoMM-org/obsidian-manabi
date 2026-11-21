@@ -49,7 +49,9 @@
 | 2026-11-20 | Edge case: when no valid review root exists (Manabi's tag root is itself the default `fukushuu`), Manabi writes no review tags and the settings say why; `ReviewRoot` gets a "no root" case | User choice |
 | 2026-11-20 | Phase 1 completed (T1.1–T1.5); suite 3982 passed, 0 failing (baseline 0) | Phase checkpoint |
 | 2026-11-20 | Phase 2 completed (T2.1–T2.4); suite 4036 passed, 0 failing; drift: 0 FAIL, SDD updated (ReviewRoot union, edit keeps matching review tags in place for AC-11.4, book/chapter untouched, re-align while disabled, toggle data sources and no-root notice) | Phase checkpoint |
-| 2026-11-20 | Found outside scope: editing a chapter note fails with path-invalid (chapter_no is create-only and not read back on open) | To be filed as its own issue (user decides) |
+| 2026-11-20 | Found outside scope: editing a chapter note fails with path-invalid (chapter_no is create-only and not read back on open) | Filed as #18 |
+| 2026-11-21 | Phase 3 completed (T3.1–T3.3, 737457b, 03a5c54, 21ff1eb); suite 4063 passed, 0 failing; wording not covered by the mockup approved by the user (no-root help line, "under Manabi's tag root" collision, five RV-2.4 messages); an SR entry invalid for other reasons falls back without an extra reason (accepted, no new wording) | Phase checkpoint, user approval |
+| 2026-11-21 | PR #17 merged before Phase 4; feat/002 rebased on main | User choice (Phase 4 and PR #17 both change scripts/demo-vault/config.ts) |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context

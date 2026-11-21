@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Reviews settings group"
-status: pending
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -28,7 +28,7 @@ phase: 3
 
 Lets the learner switch reviews and kinds, see the root in use, and set Manabi's own review tag.
 
-- [ ] **T3.1 Reviews group in the settings tab** `[activity: frontend-ui]`
+- [x] **T3.1 Reviews group in the settings tab** `[activity: frontend-ui]`
 
   1. Prime: approved mockup; flashcards group code and tests (`test/ui/settings/SettingsTab.linking.test.ts`)
   2. Test: `test/ui/settings/SettingsTab.reviews.test.ts` — controls `reviews.enabled`, `reviews.kinds.{vocab,kanji,grammar,note}`, `reviews.tag` declared; kind toggles disabled while reviews off; RV-2.2 with SR followed: tag field disabled, help line names SR's root "(from Spaced Repetition)"; RV-2.3 follow off / SR missing / no SR entry: Manabi's root "(Manabi's settings)"; collision reason shown; RV-2.4 invalid tag rejected with the message, value kept; Flashcards' "Follow Spaced Repetition" description mentions the review tag; read-only mode disables the group
@@ -36,7 +36,7 @@ Lets the learner switch reviews and kinds, see the root in use, and set Manabi's
   4. Validate: dom tests; lint (sentence case); typecheck; matches the mockup
   5. Success: `[ref: PRD/RV-2.2, RV-2.3, RV-2.4]`; mockup match `[ref: SDD/CON-6]`
 
-- [ ] **T3.2 Configuration docs and settings search** `[activity: documentation]` `[parallel: true]`
+- [x] **T3.2 Configuration docs and settings search** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `docs/configuration.md` Flashcards table; `test/live/settingsSearch.test.ts`
   2. Test: `test/docs/configuration.test.ts` passes with the new keys; live search term "note review" added to `settingsSearch.test.ts` (runs on the host)
@@ -44,6 +44,6 @@ Lets the learner switch reviews and kinds, see the root in use, and set Manabi's
   4. Validate: `npm test`
   5. Success: every new key documented; `[ref: PRD/RV-2.6]`
 
-- [ ] **T3.3 Phase Validation** `[activity: validate]`
+- [x] **T3.3 Phase Validation** `[activity: validate]`
 
   - Run all tests, lint, typecheck. Compare the tab with the approved mockup (screenshot run on the host optional: `MANABI_LIVE_SCREENSHOTS=1`, state `settings:reviews`).
