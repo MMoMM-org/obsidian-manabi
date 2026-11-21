@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Demo vault, docs and final validation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -44,7 +44,7 @@ Makes note review work in the demo vault and closes the feature with docs and en
   4. Validate: `npm test`
   5. Success: a learner can set up a chapter deck from the README alone `[ref: PRD/Secondary User Journeys]`
 
-- [ ] **T4.3 Final integration and validation** `[activity: validate]`
+- [x] **T4.3 Final integration and validation** `[activity: validate]`
 
   - Full run: `npm run build && npm test && npm run lint && npm run typecheck`, `npm run demo:build` clean diff on rebuild.
   - Host (user's machine, real Obsidian with Spaced Repetition 1.15.4): `npm run demo:open`; create a vocab note from a chapter; after "Review a note" or a status bar click it appears as "New" in `#fukushuu`; with `#fukushuu/chapter/<code>` added to SR's "Tags to review" only that chapter's notes form the second deck; "Toggle review tag" removes and re-adds without touching `sr-*`.

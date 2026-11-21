@@ -223,7 +223,7 @@ Live:    npm run test:live   # macOS host, settings search
 graph TD
     Settings[core/settings: reviews section] --> Root[adapters/SrSettings: reviewRoot]
     SRdata[SR tagsToReview] --> Root
-    Root --> Rule[core/review: reviewTags, isReviewTag]
+    Root --> Rule[core/review: reviewTags, reviewTagsIn]
     Rule --> Creator[services/NoteCreator]
     Rule --> Editor[services/NoteEditor]
     Rule --> Toggle[services/ReviewTagToggle]

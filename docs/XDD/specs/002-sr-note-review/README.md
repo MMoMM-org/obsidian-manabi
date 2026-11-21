@@ -52,6 +52,9 @@
 | 2026-11-20 | Found outside scope: editing a chapter note fails with path-invalid (chapter_no is create-only and not read back on open) | Filed as #18 |
 | 2026-11-21 | Phase 3 completed (T3.1–T3.3, 737457b, 03a5c54, 21ff1eb); suite 4063 passed, 0 failing; wording not covered by the mockup approved by the user (no-root help line, "under Manabi's tag root" collision, five RV-2.4 messages); an SR entry invalid for other reasons falls back without an extra reason (accepted, no new wording) | Phase checkpoint, user approval |
 | 2026-11-21 | PR #17 merged before Phase 4; feat/002 rebased on main | User choice (Phase 4 and PR #17 both change scripts/demo-vault/config.ts) |
+| 2026-11-21 | Phase 4 completed (T4.1 13d84b4, T4.2 6b723c5 + 8bcc9f5, T4.3 d89e385 + ef55611); suite 4099 passed, 0 failing; demo build deterministic (review-tagged: vocab 110, grammar 8, note 5; tagsToReview #fukushuu); final validation: all 21 RV ids implemented and tested, CON-1/5/7 and Won't Have hold | Phase checkpoint, final validation |
+| 2026-11-21 | Open host checks (macOS, real Obsidian + Spaced Repetition 1.15.4): demo:open, note appears as New after a sync, chapter deck, Toggle review tag keeps sr-*; npm run test:live for the settings search | Cannot run in the container |
+| 2026-11-21 | Design consequence made explicit in the README: with Follow Spaced Repetition on (default) and a fresh SR (`#review`), the review root is `review`, not `fukushuu` | Spec review of T4.2 |
 | 2026-11-20 | Research: standard mode, three perspectives (technical, integration with Spaced Repetition, UX/settings) | Security and performance not material: a tag on create, no I/O beyond the existing create path |
 
 ## Context

@@ -148,7 +148,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Core rule, settings, review root and mockup](phase-1.md)
 - [x] [Phase 2: Create, edit and toggle command](phase-2.md)
 - [x] [Phase 3: Reviews settings group](phase-3.md)
-- [ ] [Phase 4: Demo vault, docs and final validation](phase-4.md)
+- [x] [Phase 4: Demo vault, docs and final validation](phase-4.md)
 
 ---
 
