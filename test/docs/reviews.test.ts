@@ -22,10 +22,24 @@ describe("note review documentation", () => {
 		expect(readme).toMatch(/`sr-due`/);
 	});
 
-	it("RV-1.6 the README explains a chapter deck via #fukushuu/chapter/<code> in Spaced Repetition's Tags to review", () => {
-		expect(readme).toContain("`#fukushuu/chapter/<code>`");
+	it("RV-1.6 the README explains a chapter deck via #<root>/chapter/<code> in Spaced Repetition's Tags to review", () => {
+		expect(readme).toContain("`#<root>/chapter/<code>`");
+		expect(readme).toContain("`#fukushuu/chapter/msa1c01`");
 		expect(readme).toMatch(/chapter deck/i);
 		expect(readme).toContain('"Tags to review"');
+	});
+
+	it("RV-2.2 the README setup steps start from the review root shown under Tags in use", () => {
+		const setup = readme.slice(readme.indexOf("## Note review with Spaced Repetition"), readme.indexOf("## Privacy"));
+		expect(setup).toContain("Tags in use");
+		expect(setup).toContain("Review tag format");
+		expect(setup).toMatch(/\*\*Follow Spaced Repetition\*\*[\s\S]*first "Tags to review" entry[\s\S]*`#review`/);
+		expect(setup).toMatch(/put `#fukushuu` first/);
+		expect(setup).not.toMatch(/add `#fukushuu` to "Tags to review"/);
+	});
+
+	it("RV-3.4 the README states Toggle review tag is offered only while Note review is on", () => {
+		expect(readme).toMatch(/\*\*Toggle review tag\*\*[^.]*only while \*\*Note review\*\* is on/);
 	});
 
 	it("RV-1.1 the README describes review tags on create and that Spaced Repetition lists notes after its next sync", () => {

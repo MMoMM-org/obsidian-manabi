@@ -54,18 +54,21 @@ With **Note review** on (the default), new vocab, kanji, grammar and own notes g
 root (`manabi/vocab/noun` becomes `fukushuu/vocab/noun`) plus one tag per chapter (`fukushuu/chapter/<code>`).
 Collections, books, chapters and exercises get none. Turn review tags off per note type in Settings → Reviews.
 
-1. In Spaced Repetition's settings, add `#fukushuu` to "Tags to review". Manabi never changes Spaced Repetition's
-   settings. The review root is Manabi's **Review tag** setting (`fukushuu`), or Spaced Repetition's first
-   "Tags to review" entry while **Follow Spaced Repetition** (Settings → Flashcards) is on.
+1. Look up the review root in Settings → Reviews: the "Review tag format" help line shows "Tags in use". While
+   **Follow Spaced Repetition** (Settings → Flashcards) is on and Spaced Repetition has a "Tags to review" entry, the
+   root is Spaced Repetition's first "Tags to review" entry (`#review` in a fresh install), so there is nothing to add
+   there. Otherwise the root is Manabi's **Review tag** (default `fukushuu`); add it to "Tags to review". To use
+   `fukushuu` while following Spaced Repetition, either put `#fukushuu` first in "Tags to review", or turn **Follow
+   Spaced Repetition** off and add `#fukushuu`. Manabi never changes Spaced Repetition's settings.
 2. Create notes as usual. Spaced Repetition lists new notes after its next sync, for example when you click its status
    bar item or run **Review a note**.
-3. For a chapter deck, add `#fukushuu/chapter/<code>` (for example `#fukushuu/chapter/msa1c01`) as another entry to
-   "Tags to review". That chapter's notes form their own deck and stay in the `#fukushuu` deck too.
+3. For a chapter deck, add `#<root>/chapter/<code>` as another entry to "Tags to review" (for the root `fukushuu`:
+   `#fukushuu/chapter/msa1c01`). That chapter's notes form their own deck and stay in the root's deck too.
 
-**Toggle review tag** on the active vocab, kanji, grammar or own note adds its review tags, or removes every tag under
-the review root. Spaced Repetition's scheduling properties (`sr-due`, `sr-interval`, `sr-ease`) stay. Changed review
-settings apply to new notes only; saving a note in Manabi's edit form keeps its review tags in line with its kind and
-chapters.
+**Toggle review tag**, offered only while **Note review** is on, adds the active vocab, kanji, grammar or own note's
+review tags, or removes every tag under the review root. Spaced Repetition's scheduling properties (`sr-due`,
+`sr-interval`, `sr-ease`) stay. Changed review settings apply to new notes only; saving a note in Manabi's edit form
+keeps its review tags in line with its kind and chapters.
 
 ## Privacy
 
