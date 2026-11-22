@@ -175,6 +175,15 @@ export function textValue(v: unknown): string {
 	return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * The title of a `<code> - <title>` file name (chapter, exercise; #18); the
+ * whole name when it lacks that prefix, e.g. after a rename by hand.
+ */
+export function titleAfterCode(basename: string, code: string): string {
+	const prefix = `${code} - `;
+	return code !== "" && basename.startsWith(prefix) ? basename.slice(prefix.length) : basename;
+}
+
 /** The trimmed title, "" when missing; the filename of title-named kinds. */
 export function titleOf(v: Values): string {
 	return textValue(v[TITLE_FIELD]);

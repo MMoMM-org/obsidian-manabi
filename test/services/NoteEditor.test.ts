@@ -451,10 +451,9 @@ describe("NoteEditor.save — review tags", () => {
 		const settings = settingsWith();
 		const kinds = createRegistry({ book: bookKind, chapter: chapterKind });
 		const editor = new NoteEditor({ app: app as never, kinds, shim: createPluginShim(app as never), settings: () => settings });
-		// The edit form does not read chapter_no (create-only) back, so the chapter's file name is given as the form would build it.
 		const saves: Array<[string, Record<string, Value>]> = [
 			[bookPath, { description: "edited" }],
-			[chapterPath, { description: "edited", title: "Shopping", chapter_no: "3" }],
+			[chapterPath, { description: "edited" }],
 		];
 		for (const [path, change] of saves) {
 			const note = opened(await editor.open(app.vault.getFileByPath(path) as never));

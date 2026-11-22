@@ -11,7 +11,7 @@ import type { Settings } from "../core/settings";
 import { WHOLE_NUMBER } from "../core/text";
 import type { ContextNote, DupKey, FieldDef, FormState, FrontmatterPatch, IndexReader, NoteSummary, Problem, Value } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
-import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
+import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleAfterCode, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
 const NUMBER_PROBLEM: Problem = { code: "number", message: "Enter a whole number, 0 or more.", severity: "error" };
@@ -98,6 +98,14 @@ function fileName(v: Values): string {
 	return parts === null || title === "" ? "" : chapterTitle(parts.code, parts.n, title);
 }
 
+/** The number and the title of a `<code>C<NN> - <title>` chapter file (#18). */
+function fromFile(basename: string, fm: Readonly<Record<string, unknown>>): Values {
+	const n = parseChapterNo(fm[PROP.chapterNo]);
+	const code = textValue(fm[PROP.bookCode]);
+	if (n === null || code === "") return {};
+	return { [PROP.chapterNo]: n, [TITLE_FIELD]: titleAfterCode(basename, chapterCode(code, n)) };
+}
+
 function subFolder(ctx: ContextNote | null, settings: Settings): string {
 	return ctx === null ? "" : bookSubFolder(ctx.props, settings);
 }
@@ -163,6 +171,7 @@ export function chapterKind(settings: Settings): NoteKind {
 		kindTags,
 		folder: { role: "books", sub: (_v, ctx, s) => subFolder(ctx, s) },
 		filename: fileName,
+		fromFile,
 		context: { inherit: false, require: "book", copyBookProperties: true },
 		duplicate: duplicateKeys,
 		computed,
