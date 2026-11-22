@@ -82,8 +82,9 @@ camelCase, snake or kebab words include `key`, `token`, `secret`, `password`, `a
 a JWT, 32+ hex characters, or a 32+ character run with letters and digits). Hex digests under a `…Hash` key
 (Manabi's template hashes) pass. The adaptations:
 
-- Spaced Repetition: Manabi's flashcard tag (`#ankikaado`) and separators (`:::`, `:=:`); review tags only
-  when a demo note has them, else its default `#review`; no bury state.
+- Spaced Repetition: Manabi's flashcard tag (`#ankikaado`) and separators (`:::`, `:=:`); `tagsToReview` is
+  Manabi's review tag `#fukushuu` (`DemoFacts.reviewTag`), which the vocab, grammar and own notes carry; no
+  bury state.
 - Homepage: every homepage opens `Manabi.md`.
 - Iconic: only rules whose conditions match a demo note, folder or tag; icons only for existing paths and tags.
 - Style Settings: only the sections of the shipped themes (`catppuccin-…`, `minimal-…`).
@@ -184,6 +185,10 @@ the frame (`manabi-vocab`, `manabi-forms`, `manabi-actions`, `manabi-chapters`, 
 - Context tags: `gakushuu/chapter/<f>/<c>` → `manabi/book/<book>` + `manabi/chapter/<c>`,
   `gakushuu/book/<f>/<c>` → `manabi/book/<c>`, `goishuu/<c>` → `manabi/collection/<c>` when that collection
   is in the demo set, else dropped. Inline body tags the same (a chapter tag becomes the chapter tag only).
+- Review tags (spec 002): vocab, kanji, grammar and own notes get Manabi's review tags through the app's
+  `reviewSystemKeys` (`fukushuu/<kind>[/<type>]` plus `fukushuu/chapter/<c>` per chapter tag), with the root
+  from `reviewRoot` (Manabi's `reviews.tag`; the build has no Spaced Repetition to follow) and `reviews.enabled`
+  / `reviews.kinds` of the demo settings. Collections, books, chapters and plain notes get none.
 - Dropped: `kinko/demo`, `VaultVersion`, `EnglishEnabled`, `RomajiEnabled`, `NativeLanguage`,
   `NativePreferred`, `obsidianUIMode`, `banner*`. The demo's settings take German as the native language
   (all notes had `NativeLanguage: de`, `NativePreferred: true`).
@@ -230,6 +235,10 @@ and calls `convertNote` per note; keep the names it imports exported and their s
 - `convertNote(note, env, mapped)`: a caller-built `MappedNote` replaces `mapNote`. This is how the old kanji note
   is converted (`kanji` target kind, folder role `kanji`, template sections Notes and Flashcard); `targetKind` never
   detects kanji and `mapNote` refuses them.
+- `convertNote` writes review tags as configured in `env.settings.reviews` (on by default); a caller turns them
+  off with `reviews.enabled: false`.
+- `DemoFacts.reviewTag` is optional: without it Spaced Repetition's `tagsToReview` keeps the entries a note
+  has, else its default `#review` (the behaviour before spec 002); the demo build always sets it.
 - `AdaptContext` is exported; `keepReviewState` keeps Spaced Repetition's `buryDate` / `buryList` (the demo resets
   them). Iconic entries for paths and tags outside `facts` are removed, so the facts must name the converted paths.
 - `romajiTableFile()`: path and text of the generated romaji input table.

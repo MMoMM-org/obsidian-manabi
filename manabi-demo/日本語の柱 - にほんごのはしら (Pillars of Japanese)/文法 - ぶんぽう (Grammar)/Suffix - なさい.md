@@ -2,6 +2,7 @@
 tags:
   - manabi/grammar
   - linker-include
+  - fukushuu/grammar
 aliases:
   - なさい
 created: 2025-04-13

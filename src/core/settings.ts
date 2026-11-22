@@ -2,6 +2,7 @@
  * `data.json` shape, defaults and `migrate()` (SDD "Data Storage Changes").
  */
 
+import type { ReviewKind } from "./review";
 import { DEFAULT_TAG_ROOT, KIND_IDS, VOCAB_TYPES } from "./schema";
 import { nfc } from "./text";
 import type { TemplateId, VocabType } from "./types";
@@ -39,6 +40,11 @@ export interface Settings {
 	templateNotices: boolean;
 	ribbon: boolean;
 	copyBookProperties: string[];
+	/**
+	 * `enabled`: master switch for review tags; `tag`: review root while Spaced
+	 * Repetition is not followed (or its tag collides); `kinds`: which note kinds get the review tag.
+	 */
+	reviews: { enabled: boolean; tag: string; kinds: Record<ReviewKind, boolean> };
 }
 
 export interface TemplateManifest {
@@ -102,6 +108,7 @@ export function defaultData(): ManabiData {
 			templateNotices: true,
 			ribbon: true,
 			copyBookProperties: ["banner", "icon"],
+			reviews: { enabled: true, tag: "fukushuu", kinds: { vocab: true, kanji: true, grammar: true, note: true } },
 		},
 		initState: "never",
 		templates: { lastNotifiedVersion: "", entries: {} },
@@ -170,6 +177,7 @@ function readSettings(raw: unknown, defaults: Settings): Settings {
 		openAfterCreate: oneOf(OPEN_MODES),
 		icons: section(),
 		sentenceOrder: listOf((item): item is SentencePart => (SENTENCE_PARTS as readonly unknown[]).includes(item)),
+		reviews: section({ kinds: section() }),
 	});
 }
 

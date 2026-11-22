@@ -4,11 +4,13 @@
  * field properties and contributed aliases. Keys that need the context or the
  * card format (context tags, `computed`, banners, card tag) are added by the
  * caller with `contextSystemKeys`. Also the values and the card line a written
- * note gets. Shared by TemplateStore, NoteCreator and NoteEditor.
+ * note gets, and its review tags (`reviewSystemKeys`). Shared by TemplateStore,
+ * NoteCreator, NoteEditor and the demo-vault build.
  */
 
 import { buildCardLine, cardSeparator, type CardSeparators } from "../core/flashcard";
 import { isEmptyValue } from "../core/form/store";
+import { isReviewKind, reviewTags } from "../core/review";
 import { PROP } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { BASE_PROPERTY_RULES, type SystemKey } from "../core/template/engine";
@@ -83,6 +85,20 @@ export function contextSystemKeys(kind: NoteKind, input: ContextKeyInput): Syste
 	for (const [key, value] of Object.entries(input.computed)) if (isAutoKey(input.autoKeys, key)) keys.push({ key, value });
 	for (const [key, value] of Object.entries(inheritedProps(kind, input.context, input.settings))) keys.push({ key, value });
 	return keys;
+}
+
+/**
+ * The review `tags` key (spec 002 RV-1.1, RV-1.2, RV-1.3, RV-1.6): derived
+ * from the `tags` of `keys` (the kind and context tags a note is written with),
+ * while reviews and the kind are on and a review root exists (`rootTag` null:
+ * none). The engine merges and deduplicates it.
+ */
+export function reviewSystemKeys(kind: NoteKind, keys: readonly SystemKey[], settings: Settings, rootTag: string | null): SystemKey[] {
+	const { reviews, tagRoot } = settings;
+	if (rootTag === null || !reviews.enabled || !isReviewKind(kind.id) || !reviews.kinds[kind.id]) return [];
+	const tags = keys.flatMap(({ key, value }) => (key === PROP.tags && Array.isArray(value) ? value : []));
+	const review = reviewTags(tags, kind.id, rootTag, tagRoot);
+	return review.length === 0 ? [] : [{ key: PROP.tags, value: review }];
 }
 
 /**

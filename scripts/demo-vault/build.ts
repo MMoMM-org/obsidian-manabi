@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { nfc, nk } from "../../src/core/text";
 import { cleanBody } from "./cleanup";
-import { convertNote } from "./convert";
+import { reviewRoot } from "../../src/adapters/SrSettings";
+import { NO_PLUGINS, convertNote } from "./convert";
 import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
 import { LOGO_IMAGE } from "./navigator";
 import type { VendorPlugins } from "./vendor";
@@ -40,6 +41,7 @@ import {
 } from "./vault";
 import { HOME_NOTE_NAME } from "../../src/core/init";
 import { joinPath } from "../../src/core/plan";
+import type { Settings } from "../../src/core/settings";
 
 export interface SourceVault {
 	/** Vault-relative `.md` path → text. */
@@ -90,8 +92,8 @@ function byPath(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Converts the demo notes of `source`, adds the vault's own files and the embedded images; throws on a guard problem. */
-export function buildDemoVault(source: SourceVault): BuildResult {
+/** Converts the demo notes of `source` with `settings`, adds the vault's own files and the embedded images; throws on a guard problem. */
+export function buildDemoVault(source: SourceVault, settings: Settings = demoSettings()): BuildResult {
 	const counts = new Counter();
 	const notes = [...source.notes.entries()]
 		.sort(([a], [b]) => byPath(a, b))
@@ -102,7 +104,6 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 			if (support) counts.add("support-note-excluded", 1, n.title);
 			return !support;
 		});
-	const settings = demoSettings();
 	const templates = defaultTemplates();
 	const images = new ImageIndex(source.images);
 	const docs = documentationNotes();
@@ -123,6 +124,7 @@ export function buildDemoVault(source: SourceVault): BuildResult {
 		notes: [...files.keys()].filter((p) => p.endsWith(".md") && !p.startsWith(`${settings.folders.templates}/`)),
 		tags: tagsIn(files),
 		flashcardTag: settings.flashcards.tag,
+		reviewTag: reviewRoot(settings, NO_PLUGINS).tag ?? undefined,
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
 	}, source.vendor);
 	const logo = config.assets.has(LOGO_IMAGE) ? LOGO_IMAGE : null;

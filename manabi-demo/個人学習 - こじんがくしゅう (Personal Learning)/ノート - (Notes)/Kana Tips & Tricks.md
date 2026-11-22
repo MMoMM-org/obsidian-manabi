@@ -4,6 +4,9 @@ tags:
   - manabi/book/msa1
   - manabi/chapter/msa1c01
   - manabi/chapter/msa1c02
+  - fukushuu/note/tips_tricks
+  - fukushuu/chapter/msa1c01
+  - fukushuu/chapter/msa1c02
 aliases: []
 created: 2025-03-29
 description: Tips & Tricks for Hiragana and Katakana

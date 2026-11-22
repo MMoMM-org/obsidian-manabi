@@ -130,7 +130,7 @@ describe("adaptAppearance", () => {
 });
 
 describe("adaptPluginData", () => {
-	it("Spaced Repetition: Manabi's flashcard tag and separators; review tags only when the demo has them", () => {
+	it("Spaced Repetition: Manabi's flashcard tag and separators; without a review tag fact, review tags only when the demo has them", () => {
 		const { data, changes } = adapt("obsidian-spaced-repetition", {
 			settings: { flashcardTags: ["#cards"], singleLineCardSeparator: "::", singleLineReversedCardSeparator: ":=:", tagsToReview: ["#fukushuu"], baseEase: 250 },
 			buryDate: "2026-11-17",
@@ -143,6 +143,15 @@ describe("adaptPluginData", () => {
 		});
 		expect(changes).toHaveLength(5);
 		expect(adapt("obsidian-spaced-repetition", { settings: { tagsToReview: ["#manabi"] } }).data["settings"]).toMatchObject({ tagsToReview: ["#manabi"] });
+	});
+
+	it("RV-4.2 Spaced Repetition reviews Manabi's review tag from DemoFacts.reviewTag", () => {
+		const changes: string[] = [];
+		const facts: DemoFacts = { ...FACTS, reviewTag: "fukushuu" };
+		const settings = { tagsToReview: ["#review", "#manabi"], baseEase: 250 };
+		const data = adaptPluginData("obsidian-spaced-repetition", { settings }, { facts, themes: [], note: (c) => changes.push(c) });
+		expect(data["settings"]).toMatchObject({ tagsToReview: ["#fukushuu"], baseEase: 250 });
+		expect(changes).toContain('tagsToReview ["#review","#manabi"] → ["#fukushuu"]');
 	});
 
 	it("Homepage: every homepage opens the home note", () => {

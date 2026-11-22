@@ -21,6 +21,17 @@ describe("readSetting", () => {
 		},
 	);
 
+	it.each(["reviews.enabled", "reviews.tag", "reviews.kinds.vocab", "reviews.kinds.kanji", "reviews.kinds.grammar", "reviews.kinds.note"])(
+		"resolves the reviews leaf %s",
+		(key) => {
+			expect(readSetting(defaultData().settings, key)).toBeDefined();
+		},
+	);
+
+	it("does not hand out the reviews kinds record", () => {
+		expect(readSetting(defaultData().settings, "reviews.kinds")).toBeUndefined();
+	});
+
 	it("does not hand out a whole section", () => {
 		expect(readSetting(defaultData().settings, "romaji")).toBeUndefined();
 	});

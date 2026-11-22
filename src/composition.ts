@@ -19,6 +19,7 @@ import { Initializer } from "./services/Initializer";
 import { Linker } from "./services/Linker";
 import { NoteCreator } from "./services/NoteCreator";
 import { NoteEditor } from "./services/NoteEditor";
+import { ReviewTagToggle } from "./services/ReviewTagToggle";
 import { TemplateStore } from "./services/TemplateStore";
 import { VaultIndexService } from "./services/VaultIndexService";
 import { createAddExampleSentence, openTypePicker, type CommandDeps } from "./ui/commands";
@@ -122,6 +123,7 @@ export function createServices(host: CompositionHost, base: BaseServices): Manab
 		forms,
 		templates,
 		folders,
+		reviewTags: new ReviewTagToggle({ app, shim, settings: host.settings }),
 		initialize: () => openSetup("preview"),
 		checkTemplateUpdates: base.onCheckUpdates,
 	};

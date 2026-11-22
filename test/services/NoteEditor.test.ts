@@ -14,6 +14,8 @@ import { settingsWith } from "../kinds/fixtures";
 import { createPluginShim } from "../../src/adapters/PluginShim";
 import type { Settings } from "../../src/core/settings";
 import type { Value } from "../../src/core/types";
+import { bookKind } from "../../src/kinds/book";
+import { chapterKind } from "../../src/kinds/chapter";
 import { kanjiKind } from "../../src/kinds/kanji";
 import { noteKind } from "../../src/kinds/note";
 import { createRegistry } from "../../src/kinds/registry";
@@ -334,6 +336,144 @@ describe("NoteEditor.save — conflict", () => {
 		expect(fmOf(s.app)).toMatchObject({ custom: "changed", description: "eat" });
 		expect(fmOf(s.app)["aliases"]).toContain("another");
 		expect(bodyOf(s.app)).toContain("appended");
+	});
+});
+
+describe("NoteEditor.save — review tags", () => {
+	const REVIEWED_FM = TABERU_FM.replace("  - mine\n", "  - mine\n  - manabi/chapter/gen1c03\n  - fukushuu/vocab/verb\n  - fukushuu/chapter/gen1c03\n");
+
+	function reviewed(fm = REVIEWED_FM, opts: Omit<SetupOptions, "files"> = {}): Setup {
+		return setup({ ...opts, files: { [PATH]: vocabNote(fm) } });
+	}
+
+	function tagsOf(app: App): string[] {
+		return fmOf(app)["tags"] as string[];
+	}
+
+	it("RV-5.1 a vocab type change from verb to noun moves the review tag to fukushuu/vocab/noun", async () => {
+		const s = reviewed();
+		expect(await openAndSave(s, { type: "noun" })).toEqual({ ok: true });
+		const tags = tagsOf(s.app);
+		expect(tags).toContain("manabi/vocab/noun");
+		expect(tags).toContain("fukushuu/vocab/noun");
+		expect(tags).not.toContain("fukushuu/vocab/verb");
+		expect(tags).toContain("fukushuu/chapter/gen1c03");
+	});
+
+	it("RV-5.1 chapter review tags follow the note's chapter tags on save", async () => {
+		const fm = REVIEWED_FM.replace("  - manabi/chapter/gen1c03\n", "  - manabi/chapter/gen1c04\n");
+		const s = reviewed(fm);
+		await openAndSave(s, { description: "eat" });
+		const tags = tagsOf(s.app);
+		expect(tags).toContain("fukushuu/chapter/gen1c04");
+		expect(tags).not.toContain("fukushuu/chapter/gen1c03");
+		expect(tags).toContain("fukushuu/vocab/verb");
+	});
+
+	it("RV-5.1 a hand-made sub-tag under the review root is replaced on save (ADR-5)", async () => {
+		const s = reviewed(REVIEWED_FM.replace("  - fukushuu/chapter/gen1c03\n", "  - fukushuu/hard\n"));
+		await openAndSave(s, { description: "eat" });
+		const tags = tagsOf(s.app);
+		expect(tags).not.toContain("fukushuu/hard");
+		expect(tags.filter((t) => t.startsWith("fukushuu/"))).toEqual(["fukushuu/vocab/verb", "fukushuu/chapter/gen1c03"]);
+	});
+
+	it("RV-5.1 review tags that already match leave an unchanged save unwritten", async () => {
+		const s = reviewed();
+		expect(await openAndSave(s, {})).toEqual({ ok: true });
+		expect(s.app.vault.writeLog).toEqual([]);
+	});
+
+	it("RV-5.1 review tags are re-aligned while reviews are disabled", async () => {
+		const s = reviewed(REVIEWED_FM, { settings: { reviews: { enabled: false } } });
+		await openAndSave(s, { type: "noun" });
+		expect(tagsOf(s.app)).toContain("fukushuu/vocab/noun");
+		expect(tagsOf(s.app)).not.toContain("fukushuu/vocab/verb");
+	});
+
+	it("RV-5.2 a note without review tags gets none on save", async () => {
+		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM.replace("  - mine\n", "  - mine\n  - manabi/chapter/gen1c03\n")) } });
+		await openAndSave(s, { type: "noun" });
+		expect(tagsOf(s.app).filter((t) => t.startsWith("fukushuu"))).toEqual([]);
+	});
+
+	it("RV-5.1 review tags toggled between open and save are not an edit conflict", async () => {
+		const s = setup({ files: { [PATH]: vocabNote(TABERU_FM) } });
+		const note = opened(await s.editor.open(s.file as never));
+		await touch(s.app, (fm) => {
+			fm["tags"] = [...(fm["tags"] as string[]), "fukushuu/vocab/verb"];
+		});
+		const res = await s.editor.save(note, { ...note.values, type: "noun" }, { overwrite: false });
+		expect(res).toEqual({ ok: true });
+		expect(tagsOf(s.app)).toContain("fukushuu/vocab/noun");
+		expect(tagsOf(s.app)).not.toContain("fukushuu/vocab/verb");
+	});
+
+	it("RV-5.1 review tags removed between open and save are not an edit conflict and stay removed", async () => {
+		const s = reviewed();
+		const note = opened(await s.editor.open(s.file as never));
+		await touch(s.app, (fm) => {
+			fm["tags"] = (fm["tags"] as string[]).filter((t) => !t.startsWith("fukushuu"));
+		});
+		const res = await s.editor.save(note, { ...note.values, type: "noun" }, { overwrite: false });
+		expect(res).toEqual({ ok: true });
+		expect(tagsOf(s.app).filter((t) => t.startsWith("fukushuu"))).toEqual([]);
+	});
+
+	it("RV-5.1 a handsoff note with review tags is still refused and left unchanged", async () => {
+		const s = reviewed();
+		const note = opened(await s.editor.open(s.file as never));
+		await touch(s.app, (fm) => {
+			fm["tags"] = [...(fm["tags"] as string[]), "handsoff"];
+		});
+		const before = s.app.vault.contentOf(PATH);
+		const res = await s.editor.save(note, { ...note.values, type: "noun" }, { overwrite: true });
+		expect(res).toMatchObject({ ok: false, error: { code: "handsoff" } });
+		expect(s.app.vault.contentOf(PATH)).toBe(before);
+	});
+
+	it("RV-5.1 review tags under a Spaced Repetition review root follow edits too", async () => {
+		const fm = REVIEWED_FM.replace(/fukushuu\//g, "review/");
+		const s = reviewed(fm, { plugins: { spacedRepetition: { tagsToReview: ["#review"] } } });
+		await openAndSave(s, { type: "noun" });
+		expect(tagsOf(s.app)).toContain("review/vocab/noun");
+		expect(tagsOf(s.app)).not.toContain("review/vocab/verb");
+	});
+
+	it("RV-5.1 book and chapter notes keep hand-added review tags on save", async () => {
+		const bookPath = "Books/Genki 1.md";
+		const chapterPath = "Books/Gen1C03 - Shopping.md";
+		const files = {
+			[bookPath]: `---\ntags:\n  - manabi/book\n  - manabi/book/gen1\n  - fukushuu/x\nbook_code: Gen1\ndescription: a book\n---\nBook body.\n`,
+			[chapterPath]: `---\ntags:\n  - manabi/chapter\n  - manabi/book/gen1\n  - manabi/chapter/gen1c03\n  - fukushuu/x\nbook_code: Gen1\nchapter_no: 3\nchapter_code: Gen1C03\ndescription: a chapter\n---\nChapter body.\n`,
+		};
+		const app = makeApp({ files });
+		const settings = settingsWith();
+		const kinds = createRegistry({ book: bookKind, chapter: chapterKind });
+		const editor = new NoteEditor({ app: app as never, kinds, shim: createPluginShim(app as never), settings: () => settings });
+		// The edit form does not read chapter_no (create-only) back, so the chapter's file name is given as the form would build it.
+		const saves: Array<[string, Record<string, Value>]> = [
+			[bookPath, { description: "edited" }],
+			[chapterPath, { description: "edited", title: "Shopping", chapter_no: "3" }],
+		];
+		for (const [path, change] of saves) {
+			const note = opened(await editor.open(app.vault.getFileByPath(path) as never));
+			expect(await editor.save(note, { ...note.values, ...change }, { overwrite: false })).toEqual({ ok: true });
+			expect(fmOf(app, path)["description"]).toBe("edited");
+			expect(fmOf(app, path)["tags"]).toContain("fukushuu/x");
+		}
+	});
+
+	it("RV-5.1 without a review root review-like tags are left alone", async () => {
+		const fm = TABERU_FM.replace(/manabi\//g, "fukushuu/").replace("  - mine\n", "  - mine\n  - fukushuu/chapter/gen1c03\n  - fukushuu/hard\n");
+		const s = setup({ files: { [PATH]: vocabNote(fm) }, settings: { tagRoot: "fukushuu" } });
+		expect(await openAndSave(s, {})).toEqual({ ok: true });
+		expect(s.app.vault.writeLog).toEqual([]);
+		expect(await openAndSave(s, { description: "eat" })).toEqual({ ok: true });
+		const tags = tagsOf(s.app);
+		expect(tags).toContain("fukushuu/hard");
+		expect(tags).toContain("fukushuu/chapter/gen1c03");
+		expect(tags).toContain("fukushuu/vocab/verb");
 	});
 });
 

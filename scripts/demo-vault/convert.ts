@@ -8,6 +8,8 @@
  * the demo build's behaviour. Dev-only.
  */
 
+import type { PluginShim } from "../../src/adapters/PluginShim";
+import { reviewRoot } from "../../src/adapters/SrSettings";
 import { DEFAULT_SEPARATORS, hasCardLine } from "../../src/core/flashcard";
 import { PROP } from "../../src/core/schema";
 import { DEFAULT_FOLDERS, type FolderRole, type Settings } from "../../src/core/settings";
@@ -16,7 +18,7 @@ import { nk } from "../../src/core/text";
 import type { TemplateId, Value } from "../../src/core/types";
 import type { Yaml } from "../../src/core/yaml";
 import { registry } from "../../src/kinds/registry";
-import { cardLine, contextSystemKeys, definedValues, kindSystemKeys } from "../../src/kinds/systemKeys";
+import { cardLine, contextSystemKeys, definedValues, kindSystemKeys, reviewSystemKeys } from "../../src/kinds/systemKeys";
 import { bannerCopy } from "../../src/kinds/context";
 import type { NoteKind } from "../../src/kinds/types";
 import { AUTO_KEYS, CARD_LINE_PLACEHOLDER, CREATED_PLACEHOLDER, PROPERTY_RULES, placeholdersFor } from "../../src/services/TemplateCatalogue";
@@ -114,6 +116,9 @@ const ROLE: Readonly<Record<Exclude<TargetKind, "plain">, FolderRole>> = {
 	chapter: "books",
 };
 
+/** The build has no plugins: the review root is always Manabi's own review tag (spec 002 RV-4.1). */
+export const NO_PLUGINS: PluginShim = { isEnabled: () => false, getPlugin: () => null, canOpenPluginSettings: () => false, openPluginSettings: () => false };
+
 /** Old properties a plain note loses (as for Manabi notes); banners only without `keepBannerProps`. */
 const PLAIN_DROPPED = /^(?:VaultVersion|EnglishEnabled|RomajiEnabled|NativeLanguage|NativePreferred|obsidianUIMode)$/;
 const BANNER = /^banner/;
@@ -168,7 +173,7 @@ function cleanContext(note: OldNote, env: ConvertEnv): Parameters<typeof cleanBo
 	};
 }
 
-/** NoteCreator's render step: placeholders, the kind's keys, the context keys; plus the old aliases, tags and kept banners. */
+/** NoteCreator's render step: placeholders, the kind's keys, the context keys, the review tags; plus the old aliases, tags and kept banners. */
 function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], banners: Readonly<Record<string, Value>>, env: ConvertEnv): string {
 	const { settings, counts } = env;
 	const { values, context, created } = mapped;
@@ -177,10 +182,16 @@ function render(mapped: MappedNote, kind: NoteKind, cards: readonly string[], ba
 	counts.add(cards.length > 0 ? "card-line-kept" : "card-line-generated", cards.length > 0 ? cards.length : card === "" ? 0 : 1);
 	const placeholders: Record<string, Value> = { ...definedValues(values), ...computed, [CREATED_PLACEHOLDER]: created, [CARD_LINE_PLACEHOLDER]: card };
 	const cardTag = cards.length > 0 ? [settings.flashcards.tag] : [];
-	const systemKeys: SystemKey[] = [
+	const tagKeys: SystemKey[] = [
 		...kindSystemKeys(kind, placeholders, settings.tagRoot),
 		...contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] }),
 		{ key: PROP.tags, value: [...mapped.tags, ...cardTag] },
+	];
+	const reviewKeys = reviewSystemKeys(kind, tagKeys, settings, reviewRoot(settings, NO_PLUGINS).tag);
+	if (reviewKeys.length > 0) counts.add("review-tagged", 1, kind.id);
+	const systemKeys: SystemKey[] = [
+		...tagKeys,
+		...reviewKeys,
 		...(mapped.aliases.length > 0 ? [{ key: PROP.aliases, value: mapped.aliases }] : []),
 		...Object.entries(banners).map(([key, value]) => ({ key, value })),
 	];

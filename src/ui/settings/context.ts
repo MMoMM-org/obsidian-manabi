@@ -32,6 +32,8 @@ export interface SettingsContext {
 	save(): Promise<void>;
 	/** Re-evaluates the definitions (`tab.update()`). */
 	refresh(): void;
+	/** Re-applies the `visible` / `disabled` predicates in place (`tab.refreshDomState()`; no re-render, focus stays). */
+	refreshDomState(): void;
 	/** Drops the cached template status (template folder changed, template restored). */
 	invalidateTemplates(): void;
 	/** Runs `listener` with each saved value of `key` until the definitions are rebuilt (no re-render, focus stays). */

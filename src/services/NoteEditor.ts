@@ -11,10 +11,11 @@
 
 import { getAllTags, normalizePath, type Editor, type FileManager, type MetadataCache, type TFile, type Vault } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
-import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
+import { cardFormat, reviewRoot, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { mergeAliases } from "../core/aliases";
 import { DEFAULT_SEPARATORS, planCard } from "../core/flashcard";
-import { PROP, hasHandsoffTag, isHandsoffTag } from "../core/schema";
+import { isReviewKind, reviewTags, reviewTagsIn } from "../core/review";
+import { HANDSOFF_MESSAGE, PROP, frontmatterList, hasHandsoffTag, isHandsoffTag } from "../core/schema";
 import type { Settings } from "../core/settings";
 import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
 import type { EditSession, FieldDef, KindId, ManabiError, Value } from "../core/types";
@@ -65,10 +66,12 @@ type Snapshot = Record<string, Value | undefined>;
 /** What a title change means for the file. */
 type RenameTarget = { kind: "keep" } | { kind: "rename"; path: string } | { kind: "refuse"; result: SaveResult };
 
-/** Settings, card format and kind of one call. */
+/** Settings, card format, review root and kind of one call. */
 interface Pass {
 	settings: Settings;
 	format: CardFormat;
+	/** The review root in use; null when no valid root exists (review tags are left as they are). */
+	reviewRootTag: string | null;
 	kind: NoteKind;
 }
 
@@ -93,8 +96,6 @@ const MD = ".md";
 const OK: SaveResult = { ok: true };
 const CARD_NOT_UPDATED = "Properties saved; flashcard line not updated.";
 const RENAME_FAILED = "Properties saved; the note could not be renamed.";
-const HANDSOFF_MESSAGE = "This note is tagged handsoff. Manabi never changes it.";
-const TAG_SEPARATOR = /[,\s]+/;
 
 /** The configured separators plus Manabi's defaults: a line written with either is found. */
 function knownSeparators(format: CardFormat): string[] {
@@ -143,11 +144,6 @@ function formValue(field: FieldDef, raw: unknown): Value | undefined {
 	return field.type === "multi" && Array.isArray(v) ? v.join(", ") : v;
 }
 
-function stringList(raw: unknown): string[] {
-	if (typeof raw === "string") return raw.split(TAG_SEPARATOR).filter((t) => t !== "");
-	return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string") : [];
-}
-
 /** Fields the edit form shows that write a property; create-only properties are never touched. */
 function managedFields(kind: NoteKind): Array<{ field: FieldDef; property: string }> {
 	const editable = kind.fields.filter((field) => field.modes.includes("edit"));
@@ -182,6 +178,9 @@ function readValues(kind: NoteKind, fm: Frontmatter, tags: readonly string[], ti
  * Managed properties as written, the kind-derived tags and the contributed
  * aliases. The flashcard tag (`cardTag`) is left out: on an edit it follows
  * the card line in the body, not the form values (see `cardTagWanted`).
+ * Review tags never enter it (only kind-derived tags do), so a review toggle
+ * between open and save is not a conflict; they follow on save
+ * (`alignReviewTags`).
  */
 function snapshot(kind: NoteKind, values: FieldValues, root: string, cardTag = ""): Snapshot {
 	const out: Snapshot = {};
@@ -243,20 +242,42 @@ interface Edit {
 	overwrite: boolean;
 	/** The flashcard tag and whether the body has the card line after this save (then the tag is added); null: flashcards off, the tag is not touched. */
 	cardTag: { tag: string; wanted: boolean } | null;
+	/** The review root review tags are re-aligned under; null: review tags are not touched. */
+	reviewRootTag: string | null;
 }
 
 /** Applies `edit` to `fm`; throws Conflict when managed fields changed since open and `overwrite` is off (ADR-7). */
 function applyEdit(fm: Frontmatter, edit: Edit): void {
 	const { kind, root, baseline, next } = edit;
-	const tags = stringList(fm[PROP.tags]);
+	const tags = frontmatterList(fm[PROP.tags]);
 	const current = snapshot(kind, readValues(kind, fm, tags, edit.oldTitle, root), root, edit.cardTag?.tag ?? "");
 	const changed = conflicts(baseline, current);
 	if (changed.length > 0 && !edit.overwrite) throw new Conflict(changed);
 	writeProperties(fm, kind, next);
 	const staleTags = [...listOf(baseline[PROP.tags]), ...listOf(current[PROP.tags])];
-	setIfChanged(fm, PROP.tags, alignCardTag(mergeTags(tags, staleTags, listOf(next[PROP.tags])), edit.cardTag), tags);
-	const aliases = stringList(fm[PROP.aliases]);
+	const merged = alignReviewTags(mergeTags(tags, staleTags, listOf(next[PROP.tags])), edit);
+	setIfChanged(fm, PROP.tags, alignCardTag(merged, edit.cardTag), tags);
+	const aliases = frontmatterList(fm[PROP.aliases]);
 	setIfChanged(fm, PROP.aliases, mergeAliases(aliases, listOf(baseline[PROP.aliases]), listOf(next[PROP.aliases])), aliases);
+}
+
+/**
+ * Re-derives the review tags from the merged tags (RV-5.1, RV-5.2, ADR-5):
+ * a note without review tags gets none; otherwise every tag under the review
+ * root, hand-made sub-tags included, is replaced by the derived set. Tags that
+ * already match stay in place, so a consistent save writes nothing. Kinds
+ * without review tags (book, chapter) are left alone.
+ */
+function alignReviewTags(tags: string[], edit: Edit): string[] {
+	const root = edit.reviewRootTag;
+	if (root === null || !isReviewKind(edit.kind.id)) return tags;
+	const present = reviewTagsIn(tags, root);
+	if (present.length === 0) return tags;
+	const presentKeys = new Set(present.map(tagKey));
+	const rest = tags.filter((t) => !presentKeys.has(tagKey(t)));
+	const wanted = reviewTags(rest, edit.kind.id, root, edit.root);
+	if (same([...presentKeys].sort(), wanted.map(tagKey).sort())) return tags;
+	return [...rest, ...wanted];
 }
 
 /**
@@ -352,7 +373,7 @@ export class NoteEditor {
 		const settings = withCardTag(base, format);
 		const kind = this.deps.kinds.get(id, settings);
 		if (kind === null) throw new Error(`No kind registered for ${id}`);
-		return { settings, format, kind };
+		return { settings, format, reviewRootTag: reviewRoot(base, this.deps.shim).tag, kind };
 	}
 
 	/** Keep the file, rename it to the sanitised title in its folder, or refuse an empty or taken name. */
@@ -382,7 +403,7 @@ export class NoteEditor {
 		const root = pass.settings.tagRoot;
 		const oldTitle = session.values[TITLE_FIELD];
 		const title = typeof oldTitle === "string" ? oldTitle : "";
-		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root, cardTag?.tag ?? ""), oldTitle: title, overwrite, cardTag };
+		return { kind: pass.kind, root, baseline: session.baseline, next: snapshot(pass.kind, values, root, cardTag?.tag ?? ""), oldTitle: title, overwrite, cardTag, reviewRootTag: pass.reviewRootTag };
 	}
 
 	/**

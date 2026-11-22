@@ -11,7 +11,7 @@
 
 import { TFile, TFolder, type FileManager, type Vault } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
-import { cardFormat, withCardTag, type CardFormat } from "../adapters/SrSettings";
+import { cardFormat, reviewRoot, withCardTag, type CardFormat } from "../adapters/SrSettings";
 import { isEmptyValue } from "../core/form/store";
 import { buildCreatePlan, joinPath, splitPath, type CreatePlan, type CreatePlanFile } from "../core/plan";
 import { PROP, hasHandsoffTag } from "../core/schema";
@@ -20,7 +20,7 @@ import { TemplateError } from "../core/template/engine";
 import { errorText, firstFreeName, isoDate, pathKey, sanitizeFileName } from "../core/text";
 import type { ContextNote, FrontmatterPatch, IndexReader, KindRequest, ManabiError, RenderResult, Value } from "../core/types";
 import type { KindRegistry } from "../kinds/registry";
-import { cardLine, contextSystemKeys, definedValues } from "../kinds/systemKeys";
+import { cardLine, contextSystemKeys, definedValues, kindSystemKeys, reviewSystemKeys } from "../kinds/systemKeys";
 import type { NoteKind } from "../kinds/types";
 import type { FolderRoles } from "./FolderRoles";
 import { AUTO_KEYS, CARD_LINE_PLACEHOLDER, CREATED_PLACEHOLDER } from "./TemplateCatalogue";
@@ -72,6 +72,8 @@ interface Pass {
 	/** Settings with the card tag to write. */
 	settings: Settings;
 	format: CardFormat;
+	/** Review root for the review tags; null writes none (spec 002 RV-1.5). */
+	reviewRootTag: string | null;
 	opts: CreateOptions;
 	/** `YYYY-MM-DD`. */
 	created: string;
@@ -131,7 +133,8 @@ export class NoteCreator {
 	async create(req: KindRequest, opts: CreateOptions): Promise<CreateResult> {
 		const settings = this.deps.settings();
 		const format = cardFormat(settings, this.deps.shim);
-		const pass: Pass = { settings: withCardTag(settings, format), format, opts, created: isoDate(this.now()) };
+		const reviewRootTag = reviewRoot(settings, this.deps.shim).tag;
+		const pass: Pass = { settings: withCardTag(settings, format), format, reviewRootTag, opts, created: isoDate(this.now()) };
 		let plan: CreatePlan;
 		try {
 			const notes = await this.renderAll(req, pass);
@@ -193,7 +196,9 @@ export class NoteCreator {
 		const card = cardLine(kind, values, pass.settings, pass.format.separators);
 		const placeholders = { ...definedValues(values), ...computed, [CREATED_PLACEHOLDER]: pass.created, [CARD_LINE_PLACEHOLDER]: card };
 		const { settings, created } = pass;
-		const systemKeys = contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] });
+		const contextKeys = contextSystemKeys(kind, { computed, context, settings, created, autoKeys: AUTO_KEYS[kind.id] });
+		// Same arguments as `templates.render` below passes, so the review tags derive from the tags actually written.
+		const systemKeys = [...contextKeys, ...reviewSystemKeys(kind, [...kindSystemKeys(kind, placeholders, settings.tagRoot), ...contextKeys], settings, pass.reviewRootTag)];
 		const result = await this.deps.templates.render(kind.id, kind, placeholders, settings.tagRoot, { useDefault: pass.opts.useDefaultTemplateOnce, systemKeys });
 		return { text: result.text, warnings: result.warnings.map((p) => `Template “${kind.id}” has an unknown placeholder {{${p}}}; it is left as written.`) };
 	}

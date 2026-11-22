@@ -36,6 +36,7 @@ describe("defaultData", () => {
 				templateNotices: true,
 				ribbon: true,
 				copyBookProperties: ["banner", "icon"],
+				reviews: { enabled: true, tag: "fukushuu", kinds: { vocab: true, kanji: true, grammar: true, note: true } },
 			},
 			initState: "never",
 			templates: { lastNotifiedVersion: "", entries: {} },
@@ -114,6 +115,7 @@ describe("migrate", () => {
 				templateNotices: false,
 				ribbon: false,
 				copyBookProperties: ["banner"],
+				reviews: { enabled: false, tag: "review", kinds: { vocab: false, kanji: true, grammar: false, note: true } },
 			},
 			initState: "done",
 			templates: {
@@ -283,5 +285,39 @@ describe("migrate", () => {
 		const result = migrate({ schemaVersion, settings: { tagRoot: "x" } });
 		expect(result.newerVersion).toBe(false);
 		expect(result.data).toMatchObject({ schemaVersion: 1, settings: { tagRoot: "x" } });
+	});
+});
+
+describe("reviews settings", () => {
+	const allKinds = { vocab: true, kanji: true, grammar: true, note: true };
+
+	it("RV-2.1 defaults to enabled, the fukushuu tag and all four kinds", () => {
+		expect(defaultData().settings.reviews).toEqual({ enabled: true, tag: "fukushuu", kinds: allKinds });
+	});
+
+	it("fills the reviews defaults when stored settings have no reviews section", () => {
+		const data = migrated({ schemaVersion: 1, settings: { tagRoot: "jp" } });
+		expect(data.settings.reviews).toEqual(defaultData().settings.reviews);
+		expect(data.schemaVersion).toBe(SCHEMA_VERSION);
+	});
+
+	it("merges partial kinds per key", () => {
+		const data = migrated({ settings: { reviews: { tag: "r", kinds: { grammar: false } } } });
+		expect(data.settings.reviews).toEqual({ enabled: true, tag: "r", kinds: { ...allKinds, grammar: false } });
+	});
+
+	it("falls back per key for wrong types", () => {
+		const data = migrated({ settings: { reviews: { enabled: "yes", tag: 3, kinds: { vocab: "no", kanji: false } } } });
+		expect(data.settings.reviews).toEqual({ enabled: true, tag: "fukushuu", kinds: { ...allKinds, kanji: false } });
+	});
+
+	it.each([["a non-object", "all"], ["an array", [false]], ["null", null]])("falls back to all kinds for %s", (_label, kinds) => {
+		expect(migrated({ settings: { reviews: { kinds } } }).settings.reviews.kinds).toEqual(allKinds);
+	});
+
+	it("drops unknown keys of reviews and kinds", () => {
+		const data = migrated({ settings: { reviews: { extra: 1, kinds: { exercise: false, note: false } } } });
+		expect(data.settings.reviews).not.toHaveProperty("extra");
+		expect(data.settings.reviews.kinds).toEqual({ ...allKinds, note: false });
 	});
 });

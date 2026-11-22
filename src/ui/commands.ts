@@ -10,12 +10,14 @@ import { MarkdownView, Notice, TFile, TFolder, type Editor, type EditorPosition,
 import { HOME_NOTE_NAME } from "../core/init";
 import { isSingleKanji } from "../core/kana";
 import { joinPath, splitPath } from "../core/plan";
+import { isReviewKind } from "../core/review";
 import { KIND_IDS } from "../core/schema";
 import type { FolderRole } from "../core/settings";
 import { errorText, pathKey } from "../core/text";
 import type { ContextNote, KindId, TemplateId, Value } from "../core/types";
 import { NOTE_FOLDER_FIELD } from "../kinds/note";
 import type { FolderRoles } from "../services/FolderRoles";
+import type { ReviewTagToggle } from "../services/ReviewTagToggle";
 import { TEMPLATE_IDS } from "../services/TemplateCatalogue";
 import type { TemplateStore } from "../services/TemplateStore";
 import { openForm, type FormServices, type FormTarget } from "./forms/FormView";
@@ -29,6 +31,8 @@ export interface CommandDeps {
 	forms: FormServices;
 	templates: Pick<TemplateStore, "validateAll" | "placeholders">;
 	folders: Pick<FolderRoles, "roleOf" | "folderOf">;
+	/** Adds or removes the active note's review tags (spec 002 RV-3). */
+	reviewTags: Pick<ReviewTagToggle, "toggle">;
 	/** Opens the set-up dialog at the preview (T7.1: `SetupModal` with `start: "preview"`). */
 	initialize(): void;
 	/** Opens the template update dialog (`TemplateStore.onCheckUpdates`). */
@@ -142,6 +146,19 @@ function activeVocab(deps: CommandDeps): string | null {
 	return file !== null && index.get(file.path)?.kind === "vocab" ? file.path : null;
 }
 
+/**
+ * The active note while reviews are on, the index is ready and the note is an
+ * indexed vocab, kanji, grammar or personal note (spec 002 RV-3.3, RV-3.4).
+ * The per-kind review switches govern creation only.
+ */
+function activeReviewNote(deps: CommandDeps): TFile | null {
+	const { app, index, settings } = deps.forms;
+	if (!settings().reviews.enabled || index.state !== "ready") return null;
+	const file = app.workspace.getActiveFile();
+	const kind = file === null ? null : (index.get(file.path)?.kind ?? null);
+	return kind !== null && isReviewKind(kind) ? file : null;
+}
+
 /** The template a file in the template folder holds (`vocab.md`, `vocab.new.md`); null otherwise. */
 function templateIdOf(deps: CommandDeps, file: TFile | null): TemplateId | null {
 	const folder = deps.folders.folderOf("templates");
@@ -200,6 +217,15 @@ function registerVaultCommands(plugin: CommandHost, deps: CommandDeps): void {
 	plugin.addCommand({ id: "check-template-updates", name: "Check for template updates", callback: () => deps.checkTemplateUpdates() });
 	plugin.addCommand({ id: "open-side-panel", name: "Open side panel", callback: () => void openSidePanel(deps.forms.app.workspace).catch(logError) });
 	plugin.addCommand({ id: "open-home", name: "Open home note", callback: () => openHome(deps) });
+	plugin.addCommand({
+		id: "toggle-review-tag",
+		name: "Toggle review tag",
+		checkCallback: (checking) => whenSome(activeReviewNote(deps), checking, (file) => void toggleReviewTag(deps, file)),
+	});
+}
+
+async function toggleReviewTag(deps: CommandDeps, file: TFile): Promise<void> {
+	new Notice((await deps.reviewTags.toggle(file)).message);
 }
 
 function fileOf(ctx: MarkdownView | MarkdownFileInfo): TFile | null {

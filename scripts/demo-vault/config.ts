@@ -35,7 +35,7 @@ const PLUGIN_REQUIRED = ["main.js", "manifest.json"];
 export const VENDORED_PLUGINS: readonly string[] = RELEASES.map((r) => r.id);
 /** Style Settings section ids of the shipped themes; other sections are settings of themes the demo lacks. */
 const THEME_SETTINGS_PREFIX: Readonly<Record<string, string>> = { Catppuccin: "catppuccin-", Minimal: "minimal-" };
-/** Spaced Repetition's own default for `tagsToReview`. */
+/** Spaced Repetition's own default for `tagsToReview`, used without `DemoFacts.reviewTag`. */
 const SR_DEFAULT_REVIEW_TAGS = ["#review"];
 
 const SAFE_ID = /^[A-Za-z0-9_.-]+$/;
@@ -95,6 +95,13 @@ export interface DemoFacts {
 	tags: ReadonlySet<string>;
 	/** Manabi's flashcard tag, without `#`. */
 	flashcardTag: string;
+	/**
+	 * Manabi's review tag, without `#` (spec 002 RV-4.2): Spaced Repetition's
+	 * `tagsToReview` becomes exactly this tag. The demo build always sets it;
+	 * without it (the migration of the author's vault) `tagsToReview` keeps the
+	 * entries a note has, else SR's default `#review`.
+	 */
+	reviewTag?: string;
 	/** The home note's vault path without `.md`. */
 	home: string;
 }
@@ -272,7 +279,11 @@ function setChanged(target: Record<string, unknown>, key: string, value: unknown
 	target[key] = value;
 }
 
-/** Manabi's flashcard tag and card separators; review tags only when a demo note has them; no bury state of the author's reviews. */
+/**
+ * Manabi's flashcard tag and card separators; Manabi's review tag when the
+ * facts name one, else the review tags a demo note has; no bury state of the
+ * author's reviews.
+ */
 function adaptSpacedRepetition(data: Record<string, unknown>, ctx: AdaptContext): Record<string, unknown> {
 	const out = { ...data };
 	if (ctx.keepReviewState !== true) {
@@ -283,11 +294,16 @@ function adaptSpacedRepetition(data: Record<string, unknown>, ctx: AdaptContext)
 	setChanged(settings, "flashcardTags", [`#${ctx.facts.flashcardTag}`], ctx.note);
 	setChanged(settings, "singleLineCardSeparator", DEFAULT_SEPARATORS.oneWay, ctx.note);
 	setChanged(settings, "singleLineReversedCardSeparator", DEFAULT_SEPARATORS.bothWays, ctx.note);
-	const review = (Array.isArray(settings["tagsToReview"]) ? (settings["tagsToReview"] as unknown[]) : []).filter(
-		(t): t is string => typeof t === "string" && hasTag(ctx.facts, t.replace(/^#/, "")),
-	);
-	setChanged(settings, "tagsToReview", review.length > 0 ? review : SR_DEFAULT_REVIEW_TAGS, ctx.note);
+	setChanged(settings, "tagsToReview", reviewTagsOf(settings, ctx.facts), ctx.note);
 	return { ...out, settings };
+}
+
+function reviewTagsOf(settings: Record<string, unknown>, facts: DemoFacts): string[] {
+	if (facts.reviewTag !== undefined) return [`#${facts.reviewTag}`];
+	const review = (Array.isArray(settings["tagsToReview"]) ? (settings["tagsToReview"] as unknown[]) : []).filter(
+		(t): t is string => typeof t === "string" && hasTag(facts, t.replace(/^#/, "")),
+	);
+	return review.length > 0 ? review : SR_DEFAULT_REVIEW_TAGS;
 }
 
 function hasTag(facts: DemoFacts, tag: string): boolean {
