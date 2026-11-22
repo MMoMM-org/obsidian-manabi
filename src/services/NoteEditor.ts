@@ -165,9 +165,11 @@ function tagOption(kind: NoteKind, field: FieldDef & { type: "segmented" }, valu
 	return match?.value;
 }
 
-function readValues(kind: NoteKind, fm: Frontmatter, tags: readonly string[], title: string, root: string): FieldValues {
-	const values: FieldValues = { [TITLE_FIELD]: title };
+/** Form values of the note; the title is the file name unless the kind reads it from there (`fromFile`). */
+function readValues(kind: NoteKind, fm: Frontmatter, tags: readonly string[], basename: string, root: string): FieldValues {
+	const values: FieldValues = { [TITLE_FIELD]: basename };
 	for (const { field, property } of managedFields(kind)) values[field.id] = formValue(field, fm[property]);
+	Object.assign(values, kind.fromFile?.(basename, fm));
 	for (const field of kind.fields) {
 		if (field.type === "segmented" && field.out?.property === undefined) values[field.id] = tagOption(kind, field, values, tags, root);
 	}

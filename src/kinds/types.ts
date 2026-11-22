@@ -35,6 +35,12 @@ export interface NoteKind extends FormSpec {
 	kindTags: (v: Values, root: string) => string[];
 	folder: { role: FolderRole; sub?: (v: Values, ctx: ContextNote | null, settings: Settings) => string };
 	filename: (v: Values) => string;
+	/**
+	 * Edit form values the file name holds beyond the title (#18): the title
+	 * without the name's code prefix, and stored parts of the name the form
+	 * does not edit (chapter_no). Absent: the file name is the title.
+	 */
+	fromFile?: (basename: string, frontmatter: Readonly<Record<string, unknown>>) => Values;
 	context: { inherit: boolean; require?: "book" | "chapter"; copyBookProperties?: boolean };
 	duplicate: (v: Values) => DupKey[];
 	flashcard?: (v: Values, settings: Settings) => { front: string; back: string } | null;

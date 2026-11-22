@@ -12,7 +12,7 @@ import type { Settings } from "../core/settings";
 import { nk } from "../core/text";
 import type { DupKey, FieldDef, FormState, IndexReader, NoteSummary, Problem } from "../core/types";
 import { bookSubFolder, folderPath } from "./book";
-import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleField } from "./shared";
+import { PREVIEW_FIELD, TITLE_FIELD, descriptionField, nameKey, textValue, titleAfterCode, titleField } from "./shared";
 import type { NoteKind, Values } from "./types";
 
 export const BOOK_FOLDER_FIELD = "book_folder";
@@ -112,6 +112,11 @@ function fileName(v: Values): string {
 	return chapter === "" || title === "" ? "" : `${chapter} - ${title}`;
 }
 
+/** The title of a `<chapter code> - <title>` exercise file (#18). */
+function fromFile(basename: string, fm: Readonly<Record<string, unknown>>): Values {
+	return { [TITLE_FIELD]: titleAfterCode(basename, textValue(fm[PROP.chapterCode])) };
+}
+
 function previewField(): FieldDef {
 	return {
 		id: PREVIEW_FIELD,
@@ -156,6 +161,7 @@ export function exerciseKind(settings: Settings): NoteKind {
 		kindTags,
 		folder: { role: "exercises", sub: (v) => textValue(v[BOOK_FOLDER_FIELD]) },
 		filename: fileName,
+		fromFile,
 		context: { inherit: false, copyBookProperties: true },
 		duplicate: duplicateKeys,
 	};
