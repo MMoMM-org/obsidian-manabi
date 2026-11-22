@@ -1,6 +1,6 @@
 {
 	"name": "manabi",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "Structured Japanese study notes for vocabulary, kanji, grammar and textbook chapters, with romaji, translations and flashcards.",
 	"main": "main.js",
 	"type": "module",
