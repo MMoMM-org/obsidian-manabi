@@ -1,3 +1,9 @@
+## [0.4.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.4.0...0.4.1) (2026-11-22)
+
+### Bug Fixes
+
+* **edit:** read chapter and exercise titles without the code prefix ([#18](https://github.com/MMoMM-org/obsidian-manabi/issues/18)) ([6ad817d](https://github.com/MMoMM-org/obsidian-manabi/commit/6ad817dff80a832fbde4c8ff78e398ce0541a567))
+
 ## [0.4.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.3.0...0.4.0) (2026-11-22)
 
 ### Features
