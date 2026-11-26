@@ -1,12 +1,13 @@
 # Context Memory
 
-## Current focus (2026-11-18)
+## Current focus (2026-11-26)
 - Spec 001 implemented: all 7 phases complete, `feat/001-manabi-core` merged to `main` (PR #6, merge 7cbf25c). Traceability strict, 115/115 ACs (manual rows: macOS IME + iOS, 2026-11-13/17). T7.4 perf 9/9 budgets met.
 - Repo stays **private** for now (user, 2026-11-17). Version line 0.x: pre-release GitHub releases are cut automatically on merges to `main` (user accepts this); 1.0.0 is set by hand for the real release (see tools.md, Release).
 - Demo vault done and on `main` (PR #9): `npm run demo:build` → committed `manabi-demo/`; mapping and decisions in `scripts/README.md`; ships Catppuccin/Minimal + 6 third-party plugins from an allowlist of source `.obsidian/` paths — never touch `plugins/translate/` (API key); `npm run demo:check-links` reports web links (Manabi repo URL 404s while the repo is private). Manabi's own `main.js`/`manifest.json`/`styles.css` are copied into it by hand until the plugin is registered.
-- Demo vault: Notebook Navigator 3.5.1 (pinned release, `npm run vendor`) replaces the logo snippet; the logo is `…/画像 - がぞう (Images)/Vault Logo.jpg`, NN's banner; `npm run demo:open` opens a copy in a throw-away Obsidian (PR #17, merged, 0.3.0). Live check of the banner in Obsidian is a host step.
-- Spec 002 (#16 SR note review) implemented, PR #19 open (host checks in the PR before merge): `docs/XDD/specs/002-sr-note-review/`, branch `feat/002-sr-note-review`, Incremental / hard; review tags `<root>/<kind path>` + `<root>/chapter/<code>`, root `fukushuu` or SR's first `tagsToReview`; ACs are `RV-N.k` (never `AC-`: traceability reads spec 001). Open bug #18: editing a chapter note fails with path-invalid.
-- Next: one-off migration of the author's vault (roadmap 4, a script in manabi-privat), then publishing (roadmap 6): plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
+- Demo vault: Notebook Navigator 3.5.1 (pinned release, `npm run vendor`) replaces the logo snippet; the logo is `…/画像 - がぞう (Images)/Vault Logo.jpg`, NN's banner; `npm run demo:open` opens a copy in a throw-away Obsidian (PR #17, merged, 0.3.0); host check passed 2026-11-22.
+- Spec 002 (#16 SR note review) shipped in 0.4.0 (PR #19, host checks passed 2026-11-22): `docs/XDD/specs/002-sr-note-review/`; review tags `<root>/<kind path>` + `<root>/chapter/<code>`, root `fukushuu` or SR's first `tagsToReview`; ACs are `RV-N.k` (never `AC-`: traceability reads spec 001). #18 (chapter/exercise edit, `NoteKind.fromFile`) fixed in 0.4.1 (PR #21).
+- Release pushes run as the `mmomm-release-bot` GitHub App (PR #22), ready for the #20 ruleset once the repo is public (bypass actor 5875904).
+- Next: one-off migration of the author's vault (roadmap 4, script in manabi-privat since 2026-11-19; bring it to 0.4.1 per `manabi-privat/2026-11-21-review-tags-for-the-migration.md`, then a dry run on a vault copy on the host), then publishing (roadmap 6): plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
 - Dev vault `test/Manabi-Test` is Obsidian-Sync-connected (Mac + iPhone); `npm run vault:seed` fills it; Hot Reload is committed.
 - Decisions: spec README Decisions Log — read it before proposing anything that might contradict it.
 
