@@ -26,7 +26,7 @@ Themes (Catppuccin is active):
 - Catppuccin 0.4.42
 - Minimal 7.7.19
 
-Notebook Navigator replaces the file explorer.
+Notebook Navigator replaces the file explorer and shows the vault logo (`学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg`) as its banner.
 
 CSS snippets (enabled):
 
