@@ -16,6 +16,14 @@ describe("scaffoldFiles", () => {
 		for (const p of [".obsidian/community-plugins.json", ".obsidian/appearance.json", "README.md"]) expect(files.has(p)).toBe(false);
 	});
 
+	it("writes the demo's Obsidian settings: properties hidden in notes, new notes in the inbox, core plugins, page preview", () => {
+		expect(JSON.parse(files.get(".obsidian/app.json") ?? "")).toEqual({ propertiesInDocument: "hidden", newFileLocation: "folder", newFileFolderPath: "受信箱 - じゅしんばこ (Inbox)" });
+		const core = JSON.parse(files.get(".obsidian/core-plugins.json") ?? "") as Record<string, boolean>;
+		for (const id of ["file-explorer", "backlink", "outgoing-link", "daily-notes", "templates", "properties", "page-preview", "bases"]) expect(core[id]).toBe(true);
+		for (const id of ["slash-command", "publish", "workspaces"]) expect(core[id]).toBe(false);
+		expect(JSON.parse(files.get(".obsidian/page-preview.json") ?? "")).toEqual({ editor: false });
+	});
+
 	it("writes a data.json that Manabi's migrate keeps unchanged, initialised and with the written template hashes", () => {
 		const data: unknown = JSON.parse(files.get(`${PLUGIN_DIR}/data.json`) ?? "");
 		expect(migrate(data)).toEqual({ newerVersion: false, data });

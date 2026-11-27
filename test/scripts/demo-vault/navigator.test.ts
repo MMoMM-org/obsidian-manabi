@@ -44,6 +44,7 @@ describe("navigatorSettings", () => {
 			showRootFolder: false,
 			showTags: false,
 			showProperties: false,
+			showReleaseNotes: false,
 			vaultProfile: "default",
 			vaultProfiles: [{ id: "default", name: "", navigationBanner: "Media/Vault Logo.jpg", navRainbow: { mode: "foreground" } }],
 		});

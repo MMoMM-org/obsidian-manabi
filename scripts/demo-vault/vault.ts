@@ -184,11 +184,56 @@ export function romajiTableFile(): { path: string; text: string } {
 	return { path: `${DOCUMENTATION_FOLDER}/${ROMAJI_TABLE_TITLE}.md`, text: romajiTableNote() };
 }
 
+/** The inbox folder of the author's vault; its note `About the Inbox` comes into the demo with the selected notes. */
+const INBOX_FOLDER = "受信箱 - じゅしんばこ (Inbox)";
+
+/** The demo's Obsidian settings (set by the author in the demo, 2026-11-27): properties hidden in notes, new notes in the inbox. */
+const APP_SETTINGS = { propertiesInDocument: "hidden", newFileLocation: "folder", newFileFolderPath: INBOX_FOLDER } as const;
+
+/** The demo's core plugins, as Obsidian writes them (set by the author in the demo, 2026-11-27). */
+const CORE_PLUGINS = {
+	"file-explorer": true,
+	"global-search": true,
+	switcher: true,
+	graph: true,
+	backlink: true,
+	canvas: true,
+	"outgoing-link": true,
+	"tag-pane": true,
+	footnotes: false,
+	properties: true,
+	"page-preview": true,
+	"daily-notes": true,
+	templates: true,
+	"note-composer": true,
+	"command-palette": true,
+	"slash-command": false,
+	"editor-status": true,
+	bookmarks: true,
+	"zk-prefixer": false,
+	"random-note": false,
+	outline: true,
+	"word-count": true,
+	slides: false,
+	"audio-recorder": false,
+	workspaces: false,
+	"file-recovery": true,
+	publish: false,
+	sync: true,
+	bases: true,
+	webviewer: false,
+} as const;
+
+/** Page preview's settings (set by the author in the demo, 2026-11-27). */
+const PAGE_PREVIEW = { editor: false } as const;
+
 /** The vault's own files besides the notes, the README and the third-party config, by vault-relative path. */
 export function scaffoldFiles(settings: Settings, templates: Readonly<Record<TemplateId, string>>, yaml: Yaml): Map<string, string> {
 	const files = new Map<string, string>([
 		[".gitignore", GITIGNORE],
-		[".obsidian/app.json", json({})],
+		[".obsidian/app.json", json(APP_SETTINGS)],
+		[".obsidian/core-plugins.json", json(CORE_PLUGINS)],
+		[".obsidian/page-preview.json", json(PAGE_PREVIEW)],
 		[`${PLUGIN_DIR}/data.json`, json(demoData(settings, templates))],
 		[joinPath(settings.folders.home, HOME_NOTE_NAME), homeNote(templates, yaml)],
 	]);

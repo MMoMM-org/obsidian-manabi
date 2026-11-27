@@ -23,6 +23,7 @@ const USER_SETTINGS = {
 	showRootFolder: false,
 	showTags: false,
 	showProperties: false,
+	showReleaseNotes: false,
 } as const;
 
 /**
