@@ -211,6 +211,16 @@ describe("buildDemoVault", () => {
 		expect(build).toThrow(`${cover}: an image from a banner or cover folder`);
 	});
 
+	it("DB-7.2 copies the Notebook Navigator banner once when a demo note also embeds it", async () => {
+		const source = await readSourceVault(path.join(FIXTURES, "vault"));
+		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
+		const note = "---\ntags:\n  - manabi/vocab/noun\n  - manabi/demo\nreading: x\n---\n\n![[Vault Logo.jpg]]\n";
+		const notes = new Map([...source.notes, ["Logo note.md", note]]);
+		const result = buildDemoVault({ ...source, notes, vendor });
+		expect(result.files.get("Logo note.md")).toContain("![[Vault Logo.jpg]]");
+		expect(result.copies.filter((p) => p === LOGO_IMAGE)).toEqual([LOGO_IMAGE]);
+	});
+
 	it("DB-6.1 ships no Iconic and no Supercharged Links, though the source vault has them complete", async () => {
 		const source = path.join(FIXTURES, "vault");
 		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);

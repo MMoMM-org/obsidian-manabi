@@ -49,7 +49,8 @@ export function navigatorBanners(data: unknown): string[] {
 /**
  * The demo's banner from the source vault's Notebook Navigator settings
  * (`data`, undefined without them) and its image files (`images`): the first
- * banner they name, spelled as the source vault spells the image; a reason
+ * banner they name (the first profile's when several profiles name one),
+ * spelled as the source vault spells the image; a reason
  * (for the build report) when there is none or the image is missing. Throws
  * on a banner that is no plain vault-relative path to an image file.
  */
