@@ -42,6 +42,7 @@
 | 2026-11-27 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature; 7 Must features, 26 ACs; 2 new components copy.ts, scan.ts). Accepted. |
 | 2026-11-27 | Model tier: hard | Classifier recommended hard (adr_count=7 >= 3; high_risks=1; novel_pattern=false). Accepted. |
 | 2026-11-27 | Plan: 3 phases (copy step and scan; build switch, old code removed, guards; plugins, docs, real rebuild). DB-5.2 and DB-7.2 are verified by the real rebuild (T3.3), not by unit tests | Plan written; references checked against the code |
+| 2026-11-27 | Phase 1 drift: spec updated | Check runs after cleanBody (inline tags checked); body leading blank lines kept; textFindings semantics (unanchored paths, URL-skipping long-run, linear-time anchors) shared with settings scan; inline stale tag counted once (stale-tag-removed) |
 
 ## Context
 

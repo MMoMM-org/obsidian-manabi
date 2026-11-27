@@ -261,7 +261,14 @@ copy.ts:
 
 scan.ts:
   textFindings(text: string): string[]   # absolute/file:// paths, e-mails, token shapes, long runs
-  # settingsFindings (config.ts) keeps its key-word rule and calls textFindings for string values
+    # absolute paths match anywhere in a value; a lookbehind excludes paths that follow a letter, digit, `:`,
+    # `/`, `.`, `~` or `-`, so URLs and relative paths are not matched
+    # each kind of finding is reported once per text; the finding quotes the matched substring
+    # `http(s)://` URLs are skipped by the long-run rule; token shapes are still checked inside them
+    # a UNC path needs a word character after `\\`
+    # all patterns are anchored at run boundaries, so the scan is linear-time on long input
+  # settingsFindings (config.ts) keeps its key-word rule and the `...Hash` hex exemption, shares these
+  # semantics and calls textFindings for string values
 
 cleanup.ts:
   cleanBody(body, ctx: CleanContext): string
@@ -322,18 +329,21 @@ Body has `![[Countries#^5f9265]]` and `[[Marugoto_Grammatik_A1_2020.pdf]]`.
 
 1. Strip: `banner`, `banner-height`, `banner-display` removed (counted `property-removed` ×3, DB-3.1); `manabi/demo`
    removed from `tags` (DB-1.4); no `sr-*`.
-2. Stale tags: `manabi/book/msa1` (book MSA1 is a demo note) and `manabi/chapter/msa1c02` (this note) are in
+2. Stale tags (removed before classify, from `tags`): `manabi/book/msa1` (book MSA1 is a demo note) and `manabi/chapter/msa1c02` (this note) are in
    `DemoIndex.tags` → kept.
-3. classify → `chapter`. Allowed: `tags, aliases, created, book, book_code, chapter_no, chapter_code, banner*,
+3. classify → `chapter`. (Order: strip properties, strip tags, classify, `cleanBody`, then this check.) Allowed: `tags, aliases, created, book, book_code, chapter_no, chapter_code, banner*,
    description` (+ placeholders) → every remaining key allowed (DB-4.1); every tag is `manabi/…` (DB-4.2).
-4. cleanBody: `Countries` is a demo note → embed kept; the PDF link is removed (DB-3.3).
+4. cleanBody: `Countries` is a demo note → embed kept; the PDF link is removed (DB-3.3); an inline
+   `#manabi/demo` is removed by `mapTag` (counted `tag-removed`) and the kept inline tags are collected. The
+   check in step 3 runs on the properties and the union of property tags and kept inline tags, after this step.
+   The source's blank lines between the frontmatter and the first body line are kept.
 5. Re-serialise with `yamlPort`: keys in source order, Manabi's quoting (DB-2.1).
 6. Guards (whole vault): no `banner:`, no `manabi/demo`, every wikilink resolves, path is a selected note,
    `textFindings` empty → written.
 
 Grammar note `Particle - か.md` with inline `#manabi/collection/particles`: `collectionTag(particles)` is not in
 `DemoIndex.tags` (Particles.md is not selected) → `mapTag` returns null → the tag and an emptied line are
-removed (`stale-tag-removed`, DB-3.5).
+removed (`stale-tag-removed`, counted once, DB-3.5, DB-3.7).
 
 A vocab note with a property `mood: tired` → `copyNote` returns `{ findings: ["…/x.md: property mood is not
 part of Manabi's vocab notes"] }`; the build collects all findings and throws before writing (DB-4.1, Rule 4).
@@ -437,7 +447,8 @@ change to the plugin bundle (`src/` unchanged, CON-3).
   source order.
   - Rationale: deterministic, Manabi-style output; no fragile line edits (e.g. the folded `banner` lines).
   - Trade-offs: YAML formatting of the source (quotes, folding) is normalised; values and order are kept
-    (DB-2.1).
+    (DB-2.1). `copyNote` keeps the source's blank lines between the frontmatter and the first body line, which
+    the fold in `cleanBody` would otherwise drop (DB-2.1, body text unchanged).
   - User confirmed: 2026-11-27
 
 - [x] **ADR-3 Strict check from the plugin's own definitions.** The kind comes from `classify`; allowed
@@ -450,11 +461,15 @@ change to the plugin bundle (`src/` unchanged, CON-3).
     tag root in the study vault would need the demo settings to follow.
   - User confirmed: 2026-11-27
 
-- [x] **ADR-4 Removals first, then check; all findings at once.** Order per note: remove `banner*`, `sr-*`,
-  `manabi/demo` and stale book/chapter/collection tags (and `<review root>/chapter/<code>` of chapters not in
-  the demo) → strict check → body cleanup. `buildDemoVault` collects every note finding and guard problem and
-  throws once.
-  - Rationale: PRD Rule 3 and Rule 4; one run shows the maintainer everything to fix.
+- [x] **ADR-4 Removals first, then check; all findings at once.** Order per note: remove `banner*` and `sr-*`
+  properties; remove `manabi/demo` and stale book/chapter/collection tags (and `<review root>/chapter/<code>`
+  of chapters not in the demo) from `tags`; `classify`; `cleanBody` (its `mapTag` removes the demo and stale
+  inline tags and collects the kept inline tags); strict check on the properties and the union of property tags
+  and kept inline tags; `yamlPort` stringify. All removals happen before the check, all findings are
+  collected, and nothing is written when any finding exists. `buildDemoVault` collects every note finding and
+  guard problem and throws once.
+  - Rationale: PRD Rule 3 and Rule 4; one run shows the maintainer everything to fix; inline foreign tags are
+  checked too (DB-4.2 says "a tag").
   - Trade-offs: none significant.
   - User confirmed: 2026-11-27
 
@@ -510,7 +525,7 @@ change to the plugin bundle (`src/` unchanged, CON-3).
 | DB-3.4 | only used, shippable images copied | cleanup, images |
 | DB-3.5 | stale book/chapter/collection tags removed (properties and inline) | copy, cleanup |
 | DB-3.6 | `sr-*` properties and `<!--SR:` comments removed | copy, cleanup |
-| DB-3.7 | report counts each removal kind | report |
+| DB-3.7 | report counts each removal kind; an inline stale tag counts once as `stale-tag-removed`, the demo tag removed from the body as `tag-removed` | report |
 | DB-4.1 | unknown property → finding | copy |
 | DB-4.2 | non-Manabi tag → finding | copy |
 | DB-4.3 | unclassifiable note → finding | copy |
