@@ -25,7 +25,9 @@ export type Change =
 	| "card-line-kept"
 	| "card-line-generated"
 	| "review-tagged"
-	| "review-data-removed";
+	| "review-data-removed"
+	| "property-removed"
+	| "stale-tag-removed";
 
 /** Counts per change and per detail (property names, tags), in a stable order. */
 export class Counter {
