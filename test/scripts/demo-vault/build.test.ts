@@ -1,6 +1,6 @@
 /**
  * The demo-vault build end to end (scripts/demo-vault/build.ts): a golden test
- * on synthetic old-format notes (test/fixtures/demo/vault → expected), the
+ * on synthetic Manabi-format notes (test/fixtures/demo/vault → expected), the
  * write step, and the guards on the committed `manabi-demo/`.
  */
 
@@ -77,7 +77,7 @@ describe("readSourceVault", () => {
 	it("reads the Markdown notes, lists the images and never takes a note from the .obsidian folder", async () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
 		expect([...source.notes.keys()].some((p) => p.startsWith(".obsidian/") || !p.endsWith(".md"))).toBe(false);
-		expect(source.notes.size).toBe(9);
+		expect(source.notes.size).toBe(10);
 		expect(source.images).toEqual(["Media/Banners/Cover A1.jpg", "Media/Images/RomajiEquivalents.jpg", "Media/Images/flag.png", "Media/Images/unused.png", "Media/map.svg"]);
 	});
 
@@ -105,7 +105,7 @@ describe("readSourceVault with symlinks", () => {
 		const outside = await tempDir();
 		await mkdir(path.join(outside, "Private"), { recursive: true });
 		await writeFile(path.join(outside, "Private/secret.png"), "x");
-		await writeFile(path.join(outside, "secret.md"), "---\ntags: [kinko/demo]\n---\n");
+		await writeFile(path.join(outside, "secret.md"), "---\ntags: [manabi/demo]\n---\n");
 		await mkdir(path.join(vault, "Media"), { recursive: true });
 		await writeFile(path.join(vault, "Media/flag.png"), "x");
 		await symlink(path.join(outside, "Private/secret.png"), path.join(vault, "Media/linked.png"));
@@ -117,19 +117,87 @@ describe("readSourceVault with symlinks", () => {
 	});
 });
 
+const PILLARS = "日本語の柱 - にほんごのはしら (Pillars of Japanese)";
+const BOOK_DIR = "学習資料 - がくしゅうしりょう (Learning Materials)/本 - ほん (Books)/Sample/A1";
+const SELECTED = [
+	`${PILLARS}/語彙 - ごい (Vocabulary)/たべる.md`,
+	`${PILLARS}/語彙 - ごい (Vocabulary)/みず.md`,
+	`${PILLARS}/文法 - ぶんぽう (Grammar)/Particle - を.md`,
+	`${PILLARS}/語彙集 - ごいしゅう (Collections)/Drinks.md`,
+	`${BOOK_DIR}/Sample Course A1.md`,
+	`${BOOK_DIR}/ScSA1C01 - Start.md`,
+	"個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Study Plan.md",
+];
+
+/**
+ * The fixture's report (DB-3.7): cover banner, review data, stale tag, PDFs, images, embeds, links to text
+ * (4 in the notes, 5 in the repo documentation notes, whose examples this vault lacks), support note; and the copied images.
+ */
+const REPORT = [
+	"embed-removed 1",
+	"image 3",
+	"image-copied 2",
+	"link-to-text 9",
+	"pdf-link 3",
+	"property-removed: banner 1",
+	"property-removed: banner-display 1",
+	"property-removed: banner-height 1",
+	"review-data-removed 1",
+	"review-data-removed: sr-due 1",
+	"review-data-removed: sr-ease 1",
+	"review-data-removed: sr-interval 1",
+	"stale-tag-removed: manabi/collection/elsewhere 1",
+	"support-note-excluded: Help 1",
+];
+
+async function fixtureBuild(): Promise<ReturnType<typeof buildDemoVault>> {
+	return buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
+}
+
+/** A Manabi-format vocab note tagged for the demo, with extra properties and tags. */
+function demoVocab(extra: string, tags: readonly string[] = []): string {
+	return `---\ntags:\n  - manabi/vocab/noun\n${tags.map((t) => `  - ${t}\n`).join("")}  - manabi/demo\nreading: x\n${extra}---\n\nText.\n`;
+}
+
 describe("buildDemoVault", () => {
-	it("builds the expected vault from the synthetic old-format notes", async () => {
+	it("DB-3.2 / DB-3.3 / DB-3.4 builds the expected vault, byte for byte, from the Manabi-format notes", async () => {
 		const source = path.join(FIXTURES, "vault");
 		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
 		const result = buildDemoVault({ ...(await readSourceVault(source)), vendor });
 		expect(result.assets.has(LOGO_IMAGE)).toBe(true);
 		expect(JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage", "notebook-navigator"]);
 		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
-		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, plain: 0 });
 	});
 
-	it("copies only the images a note embeds or links, never a banner, and only the complete allowlisted plugins", async () => {
-		const result = buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
+	it("DB-1.1 writes every note tagged manabi/demo at its path", async () => {
+		const result = await fixtureBuild();
+		for (const p of SELECTED) expect(result.files.has(p), p).toBe(true);
+	});
+
+	it("DB-1.2 writes no untagged or kinko/demo note; links to them become text, embeds of them go", async () => {
+		const result = await fixtureBuild();
+		expect(result.files.has("Not in the demo.md")).toBe(false);
+		expect(result.files.has("Old Demo Note.md")).toBe(false);
+		const vocab = result.files.get(`${PILLARS}/語彙 - ごい (Vocabulary)/たべる.md`) ?? "";
+		expect(vocab).toContain("Compare Not in the demo, Old Demo Note and the other verb.");
+		expect(vocab).not.toContain("![[Not in the demo]]");
+	});
+
+	it("DB-1.3 leaves out the source's tagged support notes, counts them, and adds the repo-authored ones", async () => {
+		const result = await fixtureBuild();
+		const docs = [...result.files.keys()].filter((p) => p.startsWith("サポート - (Support)/ドキュメント - (Documentation)/"));
+		expect(docs).toEqual([
+			"サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/Romaji input table.md",
+		]);
+		expect(result.counts.get("support-note-excluded")).toBe(1);
+		const plan = result.files.get(SELECTED[6] ?? "") ?? "";
+		expect(plan).toContain("[[Romaji input table]]");
+	});
+
+	it("DB-3.3 / DB-3.4 removes PDF links, copies only the images a note uses, never a cover or a denied image", async () => {
+		const result = await fixtureBuild();
 		expect(result.copies).toEqual([
 			".obsidian/plugins/homepage/main.js",
 			".obsidian/plugins/homepage/manifest.json",
@@ -139,30 +207,48 @@ describe("buildDemoVault", () => {
 			"Media/Images/flag.png",
 			"Media/map.svg",
 		]);
+		const notes = [...result.files.entries()].filter(([p]) => p.endsWith(".md")).map(([, t]) => t).join("\n");
+		expect(notes).not.toMatch(/\.pdf\]\]|Cover A1|RomajiEquivalents|stroke order/);
 		expect(result.skipped).toContain("plugin obsidian-spaced-repetition: main.js missing in the source vault");
-		// Denied by name (images.ts): its link in the fixture becomes text, the file never ships.
-		expect(result.copies.some((p) => p.endsWith("RomajiEquivalents.jpg"))).toBe(false);
 		expect(JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage"]);
 		expect(result.files.has(".obsidian/plugins/obsidian-spaced-repetition/data.json")).toBe(false);
 		expect(result.files.has("THIRD-PARTY-NOTICES.md")).toBe(true);
 	});
 
-	it("leaves out the source's support notes and adds the repo-authored ones to the documentation folder", async () => {
-		const result = buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
-		const docs = [...result.files.keys()].filter((p) => p.startsWith("サポート - (Support)/ドキュメント - (Documentation)/"));
-		expect(docs).toEqual([
-			"サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md",
-			"サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md",
-			"サポート - (Support)/ドキュメント - (Documentation)/Romaji input table.md",
+	it("DB-2.2 counts the written notes per Manabi kind", async () => {
+		const result = await fixtureBuild();
+		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, exercise: 0 });
+	});
+
+	it("DB-3.7 counts each kind of removal", async () => {
+		const { counts } = await fixtureBuild();
+		expect(counts.lines()).toEqual(REPORT);
+	});
+
+	it("DB-4.1 / DB-4.2 / ADR-4 throws one error naming every refused note and every guard problem, and writes nothing", async () => {
+		const notes = new Map([
+			[`${PILLARS}/語彙 - ごい (Vocabulary)/A.md`, demoVocab("mood: tired\n")],
+			[`${PILLARS}/語彙 - ごい (Vocabulary)/B.md`, demoVocab("", ["private/diary"])],
+			[`${PILLARS}/語彙 - ごい (Vocabulary)/C.md`, demoVocab("").replace("Text.", "banner: x")],
 		]);
-		expect(result.counts.get("support-note-excluded")).toBe(1);
-		const plan = result.files.get("個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Study Plan.md") ?? "";
-		expect(plan).toContain("[[Romaji input table]]");
+		const target = await tempDir();
+		const build = async (): Promise<void> => {
+			const result = buildDemoVault(sourceOf(notes));
+			await writeVault(target, result.files, await tempDir(), result.copies, result.assets);
+		};
+		const error = await build().then(
+			() => null,
+			(e: unknown) => (e instanceof Error ? e.message : String(e)),
+		);
+		expect(error).toContain("A.md: property mood");
+		expect(error).toContain("B.md: tag private/diary");
+		expect(error).toContain("C.md: contains “banner:”");
+		expect(await readdir(target)).toEqual([]);
 	});
 
 	it("RV-4.1 vocab, kanji, grammar and note notes carry their kind and chapter review tags, other notes none", async () => {
 		const settings = demoSettings();
-		const result = buildDemoVault(await readSourceVault(path.join(FIXTURES, "vault")));
+		const result = await fixtureBuild();
 		const review: Record<string, string[]> = {};
 		for (const [p, text] of result.files) {
 			if (!p.endsWith(".md") || p.startsWith(`${settings.folders.templates}/`)) continue;
@@ -197,19 +283,16 @@ describe("buildDemoVault", () => {
 		expect(notes).not.toContain(`${settings.tagRoot}/review/`);
 	});
 
-	it("is deterministic: the same notes in another order give the same files", async () => {
+	it("DB-8.1 two builds, also from notes and images in reverse order, give byte-identical files, copies and assets", async () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
-		const reversed = { ...source, notes: new Map([...source.notes.entries()].reverse()), images: [...source.images].reverse() };
+		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
+		const reversed = { ...source, vendor, notes: new Map([...source.notes.entries()].reverse()), images: [...source.images].reverse() };
 		const a = buildDemoVault(reversed);
-		const b = buildDemoVault(source);
-		expect(sorted(a.files)).toEqual(sorted(b.files));
+		const b = buildDemoVault({ ...source, vendor });
+		expect([...a.files.entries()]).toEqual([...b.files.entries()]);
 		expect(a.copies).toEqual(b.copies);
-	});
-
-	it("refuses a vault with a guard problem", () => {
-		const note = "---\nCreated: 2025-01-01\ntags:\n  - kinko/demo\n  - nihongo/grammar\n---\nSee `=this.x` and banner: x\n";
-		const sources = new Map([["日本語の柱 - にほんごのはしら (Pillars of Japanese)/文法 - ぶんぽう (Grammar)/G.md", note]]);
-		expect(() => buildDemoVault(sourceOf(sources))).toThrow(/banner:/);
+		expect([...a.assets.entries()].map(([k, v]) => [k, Buffer.from(v)])).toEqual([...b.assets.entries()].map(([k, v]) => [k, Buffer.from(v)]));
+		expect(a.assets.size).toBeGreaterThan(0);
 	});
 });
 

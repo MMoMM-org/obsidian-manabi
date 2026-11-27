@@ -1,6 +1,6 @@
 /**
  * `npm run demo:build`: builds the committed demo vault `manabi-demo/` from
- * the notes tagged `kinko/demo` in the private vault mirror (read-only).
+ * the notes tagged `manabi/demo` in the private vault mirror (read-only).
  * Run through vite-node, like `npm run vault:seed`. See scripts/README.md.
  *
  *   npm run demo:build [-- --vault <private vault> --out <dir> --vendor <dir>]
@@ -30,7 +30,7 @@ async function main(argv: readonly string[]): Promise<void> {
 	const result = buildDemoVault({ ...(await readSourceVault(source)), vendor: await readVendor(vendorDir, RELEASES, checked) });
 	await writeVault(target, result.files, source, result.copies, result.assets);
 	console.log(`[demo:build] ${target}: ${result.files.size + result.assets.size} files written, ${result.copies.length} copied`);
-	console.log(`notes per kind: ${Object.entries(result.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+	console.log(`notes per Manabi kind: ${Object.entries(result.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
 	for (const line of result.counts.lines()) console.log(`  ${line}`);
 	console.log(`shipped: ${result.components.map((c) => `${c.id} ${c.version}`).join(", ") || "nothing"}`);
 	for (const line of result.skipped) console.log(`  not shipped: ${line}`);

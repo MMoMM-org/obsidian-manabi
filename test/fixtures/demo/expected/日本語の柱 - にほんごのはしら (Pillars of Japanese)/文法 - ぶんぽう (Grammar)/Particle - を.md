@@ -6,6 +6,7 @@ tags:
 aliases:
   - を
 created: 2025-01-04
+pattern: を
 description: を marks the direct object.
 ---
 

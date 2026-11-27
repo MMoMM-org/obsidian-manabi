@@ -1,46 +1,45 @@
 ---
-banner: "[[Sample cover.jpg]]"
-Created: 2025-01-06
-VaultVersion: 0.1
 tags:
-  - gakushuu/book/sample/scsa1
-  - kinko/demo
-BookType: Study
-BookLevel: A1
-BookName: Sample Course
-BookFamily: Sample
-BookCode: ScSA1
-NextBookChapter: "2"
+  - manabi/book
+  - manabi/book/scsa1
+  - manabi/demo
+created: 2025-01-06
+book_type: study
+book_family: Sample
+book_level: A1
+book_code: ScSA1
 description: Sample Course Textbook
-obsidianUIMode: preview
+next_chapter: 2
+book_name: Sample Course A1
+banner: "[[Cover A1.jpg]]"
+banner-height: 480
 banner-display: cover
 ---
+
+> [!abstract] Sample Course Textbook
+
+```manabi-actions
+```
+
 ## About the course
 
 A made-up course for the build's tests.
 
-## Learning Material
+## Learning material
+
+> [!info]- Links
+> Add links to the website, workbook or audio of this book.
 
 Main Website: https://example.org/sample/
 Grammar: [[Sample_Grammar_A1.pdf]]
-Vocabulary: [[Sample_Vocabulary_A1.pdf]]
-
-## Get working
-
-`BUTTON[newChapter, newCollection, newNote]`
+Workbook: [[book.pdf]]
 
 ## Chapters
 
-```dataviewjs
-dv.view("dv_bookChapters",dv.current())
+```manabi-chapters
 ```
+
 ## Collections
 
-```dataviewjs
-dv.view("dv_bookCollections",dv.current())
-```
-## Notes
-
-```dataviewjs
-dv.view("dv_bookNotes",dv.current())
+```manabi-collection
 ```

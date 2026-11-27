@@ -1,41 +1,36 @@
 ---
-Created: 2025-01-07
-VaultVersion: 0.1
 tags:
-  - gakushuu/book/sample/scsa1
-  - gakushuu/chapter/sample/scsa1c01
-  - kinko/demo
-Book: "[[Sample Course A1]]"
-BookFamily: Sample
-BookCode: ScSA1
-BookChapter: C01
-ChapterCode: ScSA1C01
-description: First words
+  - manabi/chapter
+  - manabi/book/scsa1
+  - manabi/chapter/scsa1c01
+  - manabi/demo
 aliases:
   - Start
   - ScSA1C01
-banner: "[[Sample cover.jpg]]"
-banner-display: cover
-obsidianUIMode: preview
+created: 2025-01-07
+book_code: ScSA1
+chapter_no: 1
+description: First words
+chapter_code: ScSA1C01
+book: "[[Sample Course A1]]"
 ---
-## Chapter Information
-> [!description] Chapter Information
-> **Pages:** 1 - 9
-> **Description:** _`=this.description`_
 
+> [!info] Chapter of [[Sample Course A1]]
+> First words
 
-`BUTTON[newVocab, newCollection, newNote, newExercise]`
-
-## Notes which Reference this Chapter
-> [!bookref]- Referencing this Chapter
-> You can reference this chapter by tag.
-> The tag is `#gakushuu/chapter/sample/scsa1c01` which you can add where ever you want.
-
-```dataviewjs
-dv.view("dv_chapterNotes",dv.current())
+```manabi-actions
 ```
 
-## Own Material
+> [!description] Chapter Information
+> **Pages:** 1 - 9
+> **Description:** _First words_
+
+## Notes of this chapter
+
+```manabi-chapter-notes
+```
+
+## Own material
 
 See [[Study Plan]] and the workbook [[Sample_Workbook.pdf]].
 
