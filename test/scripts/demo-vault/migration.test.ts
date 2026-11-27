@@ -199,16 +199,18 @@ describe("exports the migration imports", () => {
 			vault: await import("../../../scripts/demo-vault/vault"),
 			guards: await import("../../../scripts/demo-vault/guards"),
 			config: await import("../../../scripts/demo-vault/config"),
+			srSettings: await import("../../../src/adapters/SrSettings"),
 		};
 		const expected: Record<keyof typeof modules, string[]> = {
 			build: ["readSourceVault", "parseNote"],
-			convert: ["convertNote", "DEMO_OPTIONS"],
+			convert: ["convertNote", "DEMO_OPTIONS", "NO_PLUGINS"],
 			images: ["ImageIndex", "isImageFile"],
 			legacy: ["demoSet", "targetKind", "tagsOf", "mapNote"],
 			report: ["Counter"],
 			vault: ["demoSettings", "defaultTemplates", "demoData", "yamlPort", "documentationNotes", "romajiTableFile", "DOCUMENTATION_FOLDER", "SUPPORT_FOLDER"],
 			guards: ["vaultProblems"],
 			config: ["settingsFindings", "adaptAppearance", "adaptPluginData"],
+			srSettings: ["reviewRoot"],
 		};
 		for (const [name, keys] of Object.entries(expected)) {
 			const exported = Object.keys(modules[name as keyof typeof modules]);

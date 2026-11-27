@@ -7,7 +7,8 @@
 - Demo vault: Notebook Navigator 3.5.1 (pinned release, `npm run vendor`) replaces the logo snippet; the logo is `…/画像 - がぞう (Images)/Vault Logo.jpg`, NN's banner; `npm run demo:open` opens a copy in a throw-away Obsidian (PR #17, merged, 0.3.0); host check passed 2026-11-22.
 - Spec 002 (#16 SR note review) shipped in 0.4.0 (PR #19, host checks passed 2026-11-22): `docs/XDD/specs/002-sr-note-review/`; review tags `<root>/<kind path>` + `<root>/chapter/<code>`, root `fukushuu` or SR's first `tagsToReview`; ACs are `RV-N.k` (never `AC-`: traceability reads spec 001). #18 (chapter/exercise edit, `NoteKind.fromFile`) fixed in 0.4.1 (PR #21).
 - Release pushes run as the `mmomm-release-bot` GitHub App (PR #22), ready for the #20 ruleset once the repo is public (bypass actor 5875904).
-- Next: one-off migration of the author's vault (roadmap 4, script in manabi-privat since 2026-11-19; bring it to 0.4.1 per `manabi-privat/2026-11-21-review-tags-for-the-migration.md`, then a dry run on a vault copy on the host), then publishing (roadmap 6): plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
+- Roadmap 4 done: the author's vault is migrated (manabi-privat PR #2, `472ad13`, Manabi 0.4.1; live vault pushed 2026-11-26). Demo notes there are tagged `manabi/demo` (136 notes, user decision 2026-11-27); no note carries `kinko/demo` any more, so `npm run demo:build` from the default source has nothing to convert (committed `manabi-demo/` unaffected).
+- Next: spec 003, the demo build reads the migrated vault (`manabi/demo`, mostly a copy) and the demo vault follows the author's plugins (Iconic, Supercharged Links, Folder Notes, Custom File Explorer Sorting dropped; user 2026-11-27). Handoff: `../manabi-privat/obsidian-manabi/2026-11-26-migration-done.md`. Then publishing (roadmap 6): plugin id `manabi` free (checked 2026-11-17, re-check at submission); community scorecard at submission.
 - Dev vault `test/Manabi-Test` is Obsidian-Sync-connected (Mac + iPhone); `npm run vault:seed` fills it; Hot Reload is committed.
 - Decisions: spec README Decisions Log — read it before proposing anything that might contradict it.
 
@@ -15,7 +16,7 @@
 1. manabi-privat mirror — done (separate repo `../manabi-privat`, `sync.sh pull|push`).
 2. This repo scaffolded from the Kouzou obsidian-plugin blueprint — done; spec in progress.
 3. Plugin implementation (this spec).
-4. One-off migration of the author's vault — a script in manabi-privat, **not** part of the plugin.
+4. One-off migration of the author's vault — a script in manabi-privat, **not** part of the plugin — done 2026-11-26.
 5. `manabi-demo/` built by `scripts/build-demo-vault` from notes tagged `kinko/demo` in the mirror (no PDFs, no book covers).
 6. Publish — ask the user before each outward step (making the repo public, the release). There is no obsidian-releases PR any more (user, 2026-11-17): submission goes through community.obsidian.md. Re-check that plugin id `manabi` is still free.
 
