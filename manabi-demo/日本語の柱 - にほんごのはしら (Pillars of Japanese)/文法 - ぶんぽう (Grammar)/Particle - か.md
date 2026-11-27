@@ -28,13 +28,13 @@ The Japanese particle **か** (ka) is used to indicate uncertainty or to form qu
 
 | Kana and Kanji | Kana Only    | Romaji                   | English                         | Translation                              |
 | -------------- | ------------ | ------------------------ | ------------------------------- | ---------------------------------------- |
-| 映画を見にいきませんか    | えいがおみにいきませんか | Eiga o mi ni ikimasen ka | How about going to see a movie? | Was hältst du davon einen Film zu sehen? |
+| 映画を見にいきませんか    | えいがをみにいきませんか | Eiga o mi ni ikimasen ka | How about going to see a movie? | Was hältst du davon einen Film zu sehen? |
 
 -  **Rhetorical Question**: Used to express a rhetorical question.
 
 | Kana and Kanji        | Kana Only             | Romaji                                           | English                                | Translation                                |
 | --------------------- | --------------------- | ------------------------------------------------ | -------------------------------------- | ------------------------------------------ |
-| こんなにきれいなところがほかにあるだろうか | こんあにきれいなところがほかにあるだろうか | Konna ni kirei na tokoro ga hoka ni aru darou ka | Is there any other place so beautiful? | Wo sonst kann man solche Schönheit finden? |
+| こんなにきれいなところがほかにあるだろうか | こんなにきれいなところがほかにあるだろうか | Konna ni kirei na tokoro ga hoka ni aru darou ka | Is there any other place so beautiful? | Wo sonst kann man solche Schönheit finden? |
 
 - **Indicating Anger or Censure**: Used in a question to express anger or censure.
 

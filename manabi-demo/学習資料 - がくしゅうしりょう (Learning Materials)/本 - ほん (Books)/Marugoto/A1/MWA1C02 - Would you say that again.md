@@ -22,7 +22,6 @@ book: "[[Marugoto Katsudoo A1]]"
 
 > [!description] Chapter Information
 > **Pages:** 26 - 30
-> **Description:** _Classroom Expressions and Countries_
 
 ## Notes of this chapter
 
