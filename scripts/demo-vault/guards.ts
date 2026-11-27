@@ -14,7 +14,7 @@ import YAML from "yaml";
 import { nk } from "../../src/core/text";
 import { CONFIG_DIR, PLUGINS, SNIPPETS, THEMES, VENDORED_PLUGINS, settingsFindings } from "./config";
 import { ImageIndex, deniedReason, extensionOf, inExcludedFolder, isImageFile } from "./images";
-import { fenceMask } from "./markdown";
+import { fenceMask, strictFenceMask } from "./markdown";
 import { NAVIGATOR_ID, navigatorBanners } from "./navigator";
 import { RELEASES } from "./vendor";
 import { isPlainRelative } from "./safefs";
@@ -125,10 +125,10 @@ export function isRepoNote(rel: string, templates: string): boolean {
 	return isTemplate(rel, templates) || repoNotePaths().has(rel);
 }
 
-/** `text` with fenced code blocks and inline code spans blanked out; lines are kept. */
+/** `text` with fenced code blocks (CommonMark rules) and inline code spans blanked out; lines are kept. */
 function codeFree(text: string): string {
 	const lines = text.split("\n");
-	const mask = fenceMask(lines);
+	const mask = strictFenceMask(lines);
 	return lines.map((line, i) => (mask[i] ? "" : line.replace(INLINE_CODE, " "))).join("\n");
 }
 

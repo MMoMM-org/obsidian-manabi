@@ -189,6 +189,7 @@ describe("vaultProblems: selection", () => {
 			"Sub/Manabi.md: neither a selected note nor one the repo provides",
 			"Notes/Copied.md: neither a selected note nor one the repo provides",
 		]);
+		expect(vaultProblems(repoFiles(), "Templates", [], ["Notes/Asset.md"], new Set(["Notes/A.md"]))).toEqual(["Notes/Asset.md: neither a selected note nor one the repo provides"]);
 	});
 });
 
@@ -216,6 +217,14 @@ describe("vaultProblems: note content", () => {
 	it("DB-5.1 still finds a finding next to inline code and after an unclosed backtick", () => {
 		expect(scan(`${EMPTY_NOTE}\n\`code\` /Users/me/x\n`)).toEqual(['Notes/A.md: absolute path "/Users/me/x"']);
 		expect(scan(`${EMPTY_NOTE}\n\`\` taro@example.co.jp \`\n`)).toEqual(["Notes/A.md: email address"]);
+	});
+
+	it("DB-5.1 finds an e-mail after a line that only looks like a fence opener (backtick in the info string)", () => {
+		expect(scan(`${EMPTY_NOTE}\n\`\`\`x\`\`\` hi\nMail a@b.co\n`)).toEqual(["Notes/A.md: email address"]);
+	});
+
+	it("DB-5.1 finds an e-mail after a fence that only a closer at least as long closes", () => {
+		expect(scan(`${EMPTY_NOTE}\n\`\`\`\`\n\`\`\`\n\`\`\`\`\nMail a@b.co\n`)).toEqual(["Notes/A.md: email address"]);
 	});
 
 	it("DB-5.1 scans the repo-provided README and the templates like any note", () => {
