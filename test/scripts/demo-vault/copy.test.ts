@@ -183,6 +183,43 @@ describe("copyNote", () => {
 		});
 	});
 
+	it("DB-4.2 reports a foreign tag once when it is in the properties and in the text", () => {
+		const res = copyNote(vocab({ tags: ["manabi/vocab/verb", "private/diary", DEMO_TAG] }, "\nToday #private/diary here.\n"), env());
+		expect(res).toEqual({ path: VOCAB, findings: [expect.stringContaining("tag private/diary")] });
+	});
+
+	it("DB-2.1 adds no tags property to a note without one; with no kind tag it is refused (DB-4.3)", () => {
+		const res = copyNote(note("Somewhere/Untagged.md", { description: "x" }, "\n#manabi/vocab/verb\n"), env());
+		expect(res).toEqual({ path: "Somewhere/Untagged.md", findings: [expect.stringContaining("not recognise")] });
+	});
+
+	it("DB-1.4 / DB-3.1 SDD walkthrough: chapter MSA1C02 keeps its Manabi tags, loses banners and manabi/demo", () => {
+		const source = note(`${BOOKS}/Marugoto/A1/MSA1C02.md`, {
+			tags: ["manabi/chapter", "manabi/book/msa1", "manabi/chapter/msa1c02", DEMO_TAG],
+			book: "[[Marugoto Rikai A1]]",
+			book_code: "MSA1",
+			chapter_no: 2,
+			chapter_code: "MSA1C02",
+			banner: "[[Marugoto Work 1.jpg]]",
+			"banner-height": 480,
+			"banner-display": "cover",
+			description: "Family",
+		});
+		const e = env();
+		const res = copyNote(source, e);
+		expect(copied(res).kind).toBe("chapter");
+		expect(Object.entries(frontmatter(res))).toEqual([
+			["tags", ["manabi/chapter", "manabi/book/msa1", "manabi/chapter/msa1c02"]],
+			["book", "[[Marugoto Rikai A1]]"],
+			["book_code", "MSA1"],
+			["chapter_no", 2],
+			["chapter_code", "MSA1C02"],
+			["description", "Family"],
+		]);
+		expect(copied(res).text).not.toContain("manabi/demo");
+		expect(e.counts.lines()).toEqual(["property-removed: banner 1", "property-removed: banner-display 1", "property-removed: banner-height 1"]);
+	});
+
 	it("DB-4.3 refuses a note Manabi does not recognise", () => {
 		const res = copyNote(note("Somewhere/Loose.md", { tags: [DEMO_TAG] }), env());
 		expect(res).toEqual({ path: "Somewhere/Loose.md", findings: [expect.stringContaining("not recognise")] });
