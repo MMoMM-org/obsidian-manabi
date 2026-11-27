@@ -190,7 +190,7 @@ describe("buildDemoVault", () => {
 		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
 	});
 
-	it("DB-7.2 the expected vault's Notebook Navigator shows the logo the source vault's Notebook Navigator settings name", async () => {
+	it("the expected vault's Notebook Navigator shows the logo the source vault's Notebook Navigator settings name", async () => {
 		const expected = path.join(FIXTURES, "expected");
 		const data: unknown = JSON.parse(await readFile(path.join(expected, ".obsidian/plugins/notebook-navigator/data.json"), "utf8"));
 		expect(navigatorBanners(data)).toEqual([LOGO_IMAGE]);
@@ -201,7 +201,7 @@ describe("buildDemoVault", () => {
 		expect(await readFile(path.join(expected, "THIRD-PARTY-NOTICES.md"), "utf8")).toContain(`the vault logo \`${LOGO_IMAGE}\``);
 	});
 
-	it("DB-7.2 refuses a Notebook Navigator banner from a banner or cover folder (the guards)", async () => {
+	it("refuses a Notebook Navigator banner from a banner or cover folder (the guards)", async () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
 		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
 		const cover = "Media/Banners/Cover A1.jpg";
@@ -211,7 +211,7 @@ describe("buildDemoVault", () => {
 		expect(build).toThrow(`${cover}: an image from a banner or cover folder`);
 	});
 
-	it("DB-7.2 copies the Notebook Navigator banner once when a demo note also embeds it", async () => {
+	it("copies the Notebook Navigator banner once when a demo note also embeds it", async () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
 		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
 		const note = "---\ntags:\n  - manabi/vocab/noun\n  - manabi/demo\nreading: x\n---\n\n![[Vault Logo.jpg]]\n";

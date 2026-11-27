@@ -8,22 +8,22 @@ const LOGO = "Media/Images/Vault Logo.jpg";
 const settings = (banner: string): unknown => ({ showTags: true, vaultProfiles: [{ id: "default", name: "Default", navigationBanner: banner }] });
 
 describe("sourceBanner", () => {
-	it("DB-7.2 takes the banner the source vault's Notebook Navigator settings name when the image exists", () => {
+	it("takes the banner the source vault's Notebook Navigator settings name when the image exists", () => {
 		expect(sourceBanner(settings(LOGO), [LOGO, "Media/x.png"])).toEqual({ banner: LOGO });
 	});
 
-	it("DB-7.2 uses the source vault's spelling of the image path (Unicode form)", () => {
+	it("uses the source vault's spelling of the image path (Unicode form)", () => {
 		const nfd = "Media/画像 - がぞう (Images)/Vault Logo.jpg".normalize("NFD");
 		expect(sourceBanner(settings(nfd.normalize("NFC")), [nfd])).toEqual({ banner: nfd });
 	});
 
-	it("DB-7.2 ships no banner, saying why, without settings, without a banner or when the image is missing", () => {
+	it("ships no banner, saying why, without settings, without a banner or when the image is missing", () => {
 		expect(sourceBanner(undefined, [LOGO])).toEqual({ skipped: "banner: no Notebook Navigator settings in the source vault" });
 		expect(sourceBanner({ vaultProfiles: [{ id: "default" }] }, [LOGO])).toEqual({ skipped: "banner: the source vault's Notebook Navigator settings name no banner" });
 		expect(sourceBanner(settings(LOGO), [])).toEqual({ skipped: `banner: ${LOGO}, named in the source vault's Notebook Navigator settings, is missing in the source vault` });
 	});
 
-	it("DB-7.2 refuses a banner that is no plain vault-relative path to an image", () => {
+	it("refuses a banner that is no plain vault-relative path to an image", () => {
 		for (const bad of ["../outside.jpg", "Media/../../x.jpg", "/abs/logo.jpg", "C:/logo.jpg", "Media//x.jpg", "Media\\x.jpg"]) {
 			expect(() => sourceBanner(settings(bad), [bad]), bad).toThrow(/Refusing Notebook Navigator banner .*not a plain vault-relative path/);
 		}

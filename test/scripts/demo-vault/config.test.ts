@@ -79,7 +79,7 @@ describe("allowlistedPaths", () => {
 		expect(paths.some((p) => p.includes("translate") || p.endsWith("/"))).toBe(false);
 	});
 
-	it("DB-7.2 no longer reads the logo snippet: the banner comes from Notebook Navigator's settings", () => {
+	it("no longer reads the logo snippet: the banner comes from Notebook Navigator's settings", () => {
 		expect(allowlistedPaths().filter((p) => p.includes("Vault_Japanese_Logo"))).toEqual([]);
 		expect(SNIPPETS).not.toContain("Vault_Japanese_Logo");
 	});
@@ -309,7 +309,7 @@ describe("configFiles", () => {
 		expect(out.skipped).toContain("plugin notebook-navigator: not vendored (npm run vendor)");
 	});
 
-	it("DB-7.2 ships a vendored Notebook Navigator with the source vault's banner, enabled after the source plugins", () => {
+	it("ships a vendored Notebook Navigator with the source vault's banner, enabled after the source plugins", () => {
 		const out = configFiles(full, FACTS, navigatorVendor());
 		expect([...out.assets.keys()]).toEqual([".obsidian/plugins/notebook-navigator/main.js", ".obsidian/plugins/notebook-navigator/manifest.json"]);
 		expect(out.copies).toContain(LOGO_IMAGE);
@@ -336,7 +336,7 @@ describe("configFiles", () => {
 			{ ...FACTS, images: [] },
 			`banner: ${LOGO_IMAGE}, named in the source vault's Notebook Navigator settings, is missing in the source vault`,
 		],
-	])("DB-7.2 ships Notebook Navigator without a banner with %s, and says so", (_name, config, facts, skipped) => {
+	])("ships Notebook Navigator without a banner with %s, and says so", (_name, config, facts, skipped) => {
 		const out = configFiles(config, facts, navigatorVendor());
 		expect(out.banner).toBeNull();
 		expect(out.copies).not.toContain(LOGO_IMAGE);
@@ -344,7 +344,7 @@ describe("configFiles", () => {
 		expect(out.skipped).toContain(skipped);
 	});
 
-	it("DB-7.2 refuses an unsafe banner path in the source vault's Notebook Navigator settings", () => {
+	it("refuses an unsafe banner path in the source vault's Notebook Navigator settings", () => {
 		for (const bad of ["../outside.jpg", "/Volumes/x/logo.jpg", "Media/logo.pdf"]) {
 			const config = source({ "appearance.json": "{}", "plugins/notebook-navigator/data.json": JSON.stringify({ vaultProfiles: [{ navigationBanner: bad }] }) });
 			expect(() => configFiles(config, { ...FACTS, images: [bad] }, navigatorVendor()), bad).toThrow(/Refusing Notebook Navigator banner/);
