@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Plugins, docs and the real rebuild"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -29,7 +29,7 @@ phase: 3
 
 Removes the dropped plugins, documents the copy build, and rebuilds `manabi-demo/` from the study vault.
 
-- [ ] **T3.1 Iconic and Supercharged Links removed; `NEVER_SHIP`** `[activity: backend-service]` `[parallel: true]`
+- [x] **T3.1 Iconic and Supercharged Links removed; `NEVER_SHIP`** `[activity: backend-service]` `[parallel: true]`
 
   1. Prime: every reference listed in the privacy research (config, notices, licences, vault.ts, tests) `[ref: SDD/Architecture Decisions; lines: 424-487]`
   2. Test: `config.test.ts` — DB-6.2 `PLUGINS` and `SNIPPETS` contain none of `iconic`, `supercharged-links-obsidian`, `supercharged-links-gen`; `assertSafeIds` throws for every `NEVER_SHIP` id (translate, iconic, supercharged-links-obsidian, folder-notes, custom-sort, virtual-linker); `allowlistedPaths()` has no path of them; `notices.test.ts` every allowlisted id has a licence and no licence entry is left for a removed one; DB-6.1 the golden build's `community-plugins.json` and notices have neither plugin; `safefs.test.ts` uses another symlink name
