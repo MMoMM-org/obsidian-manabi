@@ -265,6 +265,8 @@ scan.ts:
     # `/`, `.`, `~` or `-`, so URLs and relative paths are not matched
     # each kind of finding is reported once per text; the finding quotes the matched substring
     # `http(s)://` URLs are skipped by the long-run rule; token shapes are still checked inside them
+    # a long run equal to two adjacent path segments of an http(s) link in the same text
+    # (`[owner/repo](https://host/owner/repo/…)`) is skipped too; token shapes still apply
     # a UNC path needs a word character after `\\`
     # all patterns are anchored at run boundaries, so the scan is linear-time on long input
   # settingsFindings (config.ts) keeps its key-word rule and the `...Hash` hex exemption, shares these
