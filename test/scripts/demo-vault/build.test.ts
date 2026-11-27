@@ -181,6 +181,19 @@ describe("buildDemoVault", () => {
 		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
 	});
 
+	it("DB-6.1 ships no Iconic and no Supercharged Links, though the source vault has them complete", async () => {
+		const source = path.join(FIXTURES, "vault");
+		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
+		const result = buildDemoVault({ ...(await readSourceVault(source)), vendor });
+		const shipped = [...result.files.keys(), ...result.copies, ...result.assets.keys()];
+		expect(shipped.filter((p) => /iconic|supercharged/i.test(p))).toEqual([]);
+		const enabled = JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "") as string[];
+		expect(enabled).not.toContain("iconic");
+		expect(enabled).not.toContain("supercharged-links-obsidian");
+		expect(JSON.parse(result.files.get(".obsidian/appearance.json") ?? "").enabledCssSnippets).not.toContain("supercharged-links-gen");
+		for (const file of ["THIRD-PARTY-NOTICES.md", "README.md"]) expect(result.files.get(file) ?? "", file).not.toMatch(/iconic|supercharged/i);
+	});
+
 	it("DB-1.1 writes every note tagged manabi/demo at its path", async () => {
 		const result = await fixtureBuild();
 		for (const p of SELECTED) expect(result.files.has(p), p).toBe(true);

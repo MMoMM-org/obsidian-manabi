@@ -8,9 +8,7 @@
  */
 
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { DEFAULT_SEPARATORS } from "../../src/core/flashcard";
-import { nk } from "../../src/core/text";
 import { LOGO_IMAGE, LOGO_SNIPPET, NAVIGATOR_ID, logoImage, navigatorSettings } from "./navigator";
 import { plainFile } from "./safefs";
 import { textFindings } from "./scan";
@@ -19,15 +17,8 @@ import { RELEASES, type VendorPlugins } from "./vendor";
 export const CONFIG_DIR = ".obsidian";
 export const THEMES: readonly string[] = ["Catppuccin", "Minimal"];
 const THEME_FILES = ["theme.css", "manifest.json"];
-export const SNIPPETS: readonly string[] = ["Vault_Japanese_Icon", "supercharged-links-gen"];
-export const PLUGINS: readonly string[] = [
-	"obsidian-spaced-repetition",
-	"obsidian-style-settings",
-	"obsidian-minimal-settings",
-	"iconic",
-	"homepage",
-	"supercharged-links-obsidian",
-];
+export const SNIPPETS: readonly string[] = ["Vault_Japanese_Icon"];
+export const PLUGINS: readonly string[] = ["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "homepage"];
 /** Copied as they are; `data.json` is adapted. */
 const PLUGIN_CODE = ["main.js", "manifest.json", "styles.css"];
 /** A plugin without these does not load; it is not shipped. */
@@ -40,13 +31,16 @@ const THEME_SETTINGS_PREFIX: Readonly<Record<string, string>> = { Catppuccin: "c
 const SR_DEFAULT_REVIEW_TAGS = ["#review"];
 
 const SAFE_ID = /^[A-Za-z0-9_.-]+$/;
-/** The plugin holding the API key; never on the allowlist. */
-const FORBIDDEN_ID = "translate";
+/**
+ * Plugins never on the allowlist: Translate holds the API key; the others the
+ * demo dropped (SDD ADR-6). Re-adding one needs a deliberate edit here.
+ */
+export const NEVER_SHIP: readonly string[] = ["translate", "iconic", "supercharged-links-obsidian", "folder-notes", "custom-sort", "virtual-linker"];
 
-/** Throws unless every id is one plain path segment (not `.` or `..`) and not the Translate plugin. */
+/** Throws unless every id is one plain path segment (not `.` or `..`) and not a never-ship plugin. */
 export function assertSafeIds(ids: readonly string[]): void {
 	for (const id of ids) {
-		if (!SAFE_ID.test(id) || id === "." || id === ".." || id.toLowerCase() === FORBIDDEN_ID) throw new Error(`Unsafe allowlist id “${id}”`);
+		if (!SAFE_ID.test(id) || id === "." || id === ".." || NEVER_SHIP.includes(id.toLowerCase())) throw new Error(`Unsafe allowlist id “${id}”`);
 	}
 }
 
@@ -240,7 +234,7 @@ export function adaptAppearance(
 /**
  * What `adaptPluginData` adapts to. Spaced Repetition keeps its review data in
  * the notes; the demo also resets the author's bury state (`buryDate`,
- * `buryList`). Iconic entries for paths and tags outside the facts are removed.
+ * `buryList`).
  */
 export interface AdaptContext {
 	facts: DemoFacts;
@@ -256,8 +250,6 @@ export function adaptPluginData(id: string, data: Record<string, unknown>, ctx: 
 			return adaptSpacedRepetition(data, ctx);
 		case "homepage":
 			return adaptHomepage(data, ctx);
-		case "iconic":
-			return adaptIconic(data, ctx);
 		case "obsidian-style-settings":
 			return adaptStyleSettings(data, ctx);
 		default:
@@ -316,72 +308,6 @@ function adaptHomepage(data: Record<string, unknown>, ctx: AdaptContext): Record
 		homepages[name] = next;
 	}
 	return { ...data, homepages };
-}
-
-interface Condition {
-	source?: unknown;
-	operator?: unknown;
-	value?: unknown;
-}
-
-/** Folder paths of the demo notes, every level. */
-function foldersOf(notes: readonly string[]): string[] {
-	const out = new Set<string>();
-	for (const n of notes) {
-		const parts = n.split("/").slice(0, -1);
-		for (let i = 1; i <= parts.length; i++) out.add(parts.slice(0, i).join("/"));
-	}
-	return [...out];
-}
-
-function nameOf(p: string): string {
-	return path.posix.basename(p, ".md");
-}
-
-/** True when some demo item (note or folder) meets the condition; unknown conditions never match. */
-function conditionMatches(c: Condition, items: readonly string[], facts: DemoFacts): boolean {
-	const value = typeof c.value === "string" ? nk(c.value) : null;
-	if (value === null) return false;
-	if (c.source === "name" && c.operator === "contains") return items.some((p) => nk(nameOf(p)).includes(value));
-	if (c.source === "name" && c.operator === "is") return items.some((p) => nk(nameOf(p)) === value);
-	if (c.source === "tags" && (c.operator === "anyContain" || c.operator === "includes")) return [...facts.tags].some((t) => nk(t).includes(value));
-	return false;
-}
-
-/** Rules whose every condition matches something in the demo; icons only for existing paths. */
-function adaptIconic(data: Record<string, unknown>, ctx: AdaptContext): Record<string, unknown> {
-	const out = { ...data };
-	const folders = foldersOf(ctx.facts.notes);
-	const rules = (key: string, items: readonly string[]): void => {
-		const list = Array.isArray(out[key]) ? (out[key] as unknown[]) : [];
-		out[key] = list.filter((rule) => {
-			const r = record(rule);
-			const conditions = Array.isArray(r["conditions"]) ? (r["conditions"] as Condition[]) : [];
-			const keep = conditions.length > 0 && conditions.every((c) => conditionMatches(c, items, ctx.facts));
-			if (!keep) ctx.note(`${key} “${String(r["name"])}” removed (${JSON.stringify(conditions)} matches nothing in the demo)`);
-			return keep;
-		});
-	};
-	rules("fileRules", ctx.facts.notes);
-	rules("folderRules", folders);
-	const paths = new Set([...ctx.facts.notes, ...folders]);
-	for (const key of ["fileIcons", "bookmarkIcons"]) {
-		const icons = record(out[key]);
-		out[key] = Object.fromEntries(
-			Object.entries(icons).filter(([p]) => {
-				if (!paths.has(p)) ctx.note(`${key} “${p}” removed (not in the demo)`);
-				return paths.has(p);
-			}),
-		);
-	}
-	const tagIcons = record(out["tagIcons"]);
-	out["tagIcons"] = Object.fromEntries(
-		Object.entries(tagIcons).filter(([t]) => {
-			if (!hasTag(ctx.facts, t)) ctx.note(`tagIcons “${t}” removed (no demo note has it)`);
-			return hasTag(ctx.facts, t);
-		}),
-	);
-	return out;
 }
 
 /** Only the sections of shipped themes. */

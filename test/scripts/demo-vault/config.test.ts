@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	NEVER_SHIP,
 	PLUGINS,
 	SNIPPETS,
 	THEMES,
@@ -42,27 +43,47 @@ function adapt(id: string, data: Record<string, unknown>, themes = ["Catppuccin"
 	return { data: adaptPluginData(id, data, { facts: FACTS, themes, note: (c) => changes.push(c) }), changes };
 }
 
+/** The plugins and snippet the demo dropped (SDD ADR-6). */
+const DROPPED = ["iconic", "supercharged-links-obsidian", "supercharged-links-gen"];
+
 describe("assertSafeIds", () => {
 	it("accepts the allowlist and refuses ids with .., slashes or the Translate plugin", () => {
 		expect(() => assertSafeIds([...THEMES, ...SNIPPETS, ...PLUGINS])).not.toThrow();
 		for (const bad of ["..", ".", "../translate", "a/b", "homepage/..", "translate", "Translate", "", "a b"]) expect(() => assertSafeIds([bad])).toThrow(/Unsafe allowlist id/);
 	});
+
+	it("DB-6.2 refuses every never-ship id, in any case", () => {
+		expect(NEVER_SHIP).toEqual(["translate", "iconic", "supercharged-links-obsidian", "folder-notes", "custom-sort", "virtual-linker"]);
+		for (const id of NEVER_SHIP) {
+			expect(() => assertSafeIds([id]), id).toThrow(/Unsafe allowlist id/);
+			expect(() => assertSafeIds([id.toUpperCase()]), id).toThrow(/Unsafe allowlist id/);
+		}
+	});
 });
 
 describe("allowlistedPaths", () => {
-	it("names only the allowlisted files: appearance, two themes, three snippets and six plugins", () => {
+	it("names only the allowlisted files: appearance, two themes, two snippets and four plugins", () => {
 		const paths = allowlistedPaths();
 		expect(paths).toContain("appearance.json");
 		expect(paths).toContain("themes/Catppuccin/theme.css");
 		// Read for the logo only, never shipped.
 		expect(paths).toContain("snippets/Vault_Japanese_Logo.css");
 		expect(SNIPPETS).not.toContain("Vault_Japanese_Logo");
-		expect(paths).toContain("plugins/iconic/data.json");
+		expect(paths).toContain("plugins/homepage/data.json");
 		expect(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).toEqual(
-			expect.arrayContaining(["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "iconic", "homepage", "supercharged-links-obsidian"]),
+			expect.arrayContaining(["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "homepage"]),
 		);
-		expect(new Set(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).size).toBe(6);
+		expect(new Set(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).size).toBe(4);
 		expect(paths.some((p) => p.includes("translate") || p.endsWith("/"))).toBe(false);
+	});
+
+	it("DB-6.2 holds no Iconic, Supercharged Links or other never-ship plugin or snippet", () => {
+		for (const id of DROPPED) {
+			expect(PLUGINS, id).not.toContain(id);
+			expect(SNIPPETS, id).not.toContain(id);
+		}
+		const segments = allowlistedPaths().flatMap((p) => p.replace(/\.css$/, "").split("/"));
+		for (const id of [...DROPPED, ...NEVER_SHIP]) expect(segments, id).not.toContain(id);
 	});
 });
 
@@ -118,11 +139,15 @@ describe("adaptAppearance", () => {
 		const out = adaptAppearance(
 			{ cssTheme: "Catppuccin", enabledCssSnippets: ["supercharged-links-gen", "custom-buttons", "MetaBind", "Vault_Japanese_Icon", "Vault_Japanese_Logo"] },
 			["Catppuccin", "Minimal"],
-			["Vault_Japanese_Icon", "Vault_Japanese_Logo", "supercharged-links-gen"],
+			["Vault_Japanese_Icon", "Vault_Japanese_Logo"],
 			(c) => changes.push(c),
 		);
-		expect(out).toEqual({ cssTheme: "Catppuccin", enabledCssSnippets: ["supercharged-links-gen", "Vault_Japanese_Icon", "Vault_Japanese_Logo"] });
-		expect(changes).toEqual(["snippet custom-buttons disabled (not shipped)", "snippet MetaBind disabled (not shipped)"]);
+		expect(out).toEqual({ cssTheme: "Catppuccin", enabledCssSnippets: ["Vault_Japanese_Icon", "Vault_Japanese_Logo"] });
+		expect(changes).toEqual([
+			"snippet supercharged-links-gen disabled (not shipped)",
+			"snippet custom-buttons disabled (not shipped)",
+			"snippet MetaBind disabled (not shipped)",
+		]);
 	});
 
 	it("drops a theme the demo does not ship", () => {
@@ -160,30 +185,6 @@ describe("adaptPluginData", () => {
 		expect(data).toEqual({ version: 4, homepages: { "Main Homepage": { value: "Manabi", kind: "File", openOnStartup: true } } });
 		const v5 = adapt("homepage", { version: 5, homepages: { Main: { value: "ホーム - ほーむ (Home).md", kind: "File" } } }).data;
 		expect(v5).toEqual({ version: 5, homepages: { Main: { value: "Manabi.md", kind: "File" } } });
-	});
-
-	it("Iconic: keeps the rules that match a demo note, folder or tag, and icons of existing paths", () => {
-		const rule = (name: string, source: string, operator: string, value: string): Record<string, unknown> => ({
-			id: name,
-			name,
-			match: "all",
-			conditions: [{ source, operator, value }],
-			enabled: true,
-			icon: "lucide-x",
-		});
-		const { data, changes } = adapt("iconic", {
-			biggerIcons: "mobile",
-			fileIcons: { "Manabi.md": { icon: "lucide-home" }, "Gone.md": { icon: "x" } },
-			tagIcons: { ankikaado: { icon: "x" }, handsoff: { icon: "y" } },
-			fileRules: [rule("DontTouch", "tags", "anyContain", "handsoff"), rule("Home", "name", "contains", "Home"), rule("Plan", "name", "contains", "Plan")],
-			folderRules: [rule("Support", "name", "contains", "Support"), rule("Inbox", "name", "contains", "Inbox"), rule("Learning", "name", "contains", "Personal Learning")],
-		});
-		expect((data["fileRules"] as Array<{ name: string }>).map((r) => r.name)).toEqual(["Plan"]);
-		expect((data["folderRules"] as Array<{ name: string }>).map((r) => r.name)).toEqual(["Support", "Learning"]);
-		expect(data["fileIcons"]).toEqual({ "Manabi.md": { icon: "lucide-home" } });
-		expect(data["tagIcons"]).toEqual({ ankikaado: { icon: "x" } });
-		expect(data["biggerIcons"]).toBe("mobile");
-		expect(changes).toHaveLength(5);
 	});
 
 	it("Style Settings: keeps only the sections of shipped themes", () => {
@@ -272,8 +273,8 @@ describe("configFiles", () => {
 		"plugins/homepage/manifest.json": manifest("Homepage", "4.2.2"),
 		"plugins/homepage/styles.css": null,
 		"plugins/homepage/data.json": JSON.stringify({ homepages: { Main: { value: "Home", kind: "File" } } }),
-		"plugins/iconic/manifest.json": manifest("Iconic", "1.1.1"),
-		"plugins/iconic/data.json": "{}",
+		"plugins/obsidian-style-settings/manifest.json": manifest("Style Settings", "1.0.9"),
+		"plugins/obsidian-style-settings/data.json": "{}",
 	});
 
 	it("ships complete components only and enables Manabi and them, but never the logo snippet", () => {
@@ -293,10 +294,10 @@ describe("configFiles", () => {
 		expect(JSON.parse(out.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage"]);
 		expect(JSON.parse(out.files.get(".obsidian/appearance.json") ?? "")).toEqual({ cssTheme: "Catppuccin", enabledCssSnippets: ["Vault_Japanese_Icon"] });
 		expect(JSON.parse(out.files.get(".obsidian/plugins/homepage/data.json") ?? "")).toEqual({ homepages: { Main: { value: "Manabi", kind: "File" } } });
-		expect(out.files.has(".obsidian/plugins/iconic/data.json")).toBe(false);
+		expect(out.files.has(".obsidian/plugins/obsidian-style-settings/data.json")).toBe(false);
 		expect([...out.files.keys()].some((p) => p.startsWith("0-Vault-Logo/"))).toBe(false);
 		expect(out.assets.size).toBe(0);
-		expect(out.skipped).toContain("plugin iconic: main.js missing in the source vault");
+		expect(out.skipped).toContain("plugin obsidian-style-settings: main.js missing in the source vault");
 		expect(out.skipped).toContain("plugin notebook-navigator: not vendored (npm run vendor)");
 	});
 

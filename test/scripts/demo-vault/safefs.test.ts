@@ -35,13 +35,13 @@ describe("plainFile", () => {
 		const dir = await vault();
 		expect(await plainFile(dir, ".obsidian/plugins/homepage/main.js")).toBe(path.join(dir, ".obsidian/plugins/homepage/main.js"));
 		expect(await plainFile(dir, ".obsidian/plugins/homepage/data.json")).toBeNull();
-		expect(await plainFile(dir, ".obsidian/plugins/iconic/main.js")).toBeNull();
+		expect(await plainFile(dir, ".obsidian/plugins/obsidian-style-settings/main.js")).toBeNull();
 	});
 
 	it("refuses a symlinked plugin folder, a symlinked file and a symlinked config folder", async () => {
 		const dir = await vault();
-		await symlink(path.join(dir, ".obsidian/plugins/translate"), path.join(dir, ".obsidian/plugins/iconic"));
-		await expect(plainFile(dir, ".obsidian/plugins/iconic/data.json")).rejects.toThrow(/plugins\/iconic is a symbolic link/);
+		await symlink(path.join(dir, ".obsidian/plugins/translate"), path.join(dir, ".obsidian/plugins/obsidian-style-settings"));
+		await expect(plainFile(dir, ".obsidian/plugins/obsidian-style-settings/data.json")).rejects.toThrow(/plugins\/obsidian-style-settings is a symbolic link/);
 		await symlink(path.join(dir, ".obsidian/plugins/translate/data.json"), path.join(dir, ".obsidian/plugins/homepage/data.json"));
 		await expect(plainFile(dir, ".obsidian/plugins/homepage/data.json")).rejects.toThrow(/homepage\/data.json is a symbolic link/);
 		const other = await vault();
