@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: The build copies, guards check the selection"
-status: pending
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -30,7 +30,7 @@ phase: 2
 
 Switches the build from conversion to copy, removes the old code, and makes the guards check the selection and the note content.
 
-- [ ] **T2.1 `buildDemoVault` copies `manabi/demo` notes; fixture in Manabi format** `[activity: backend-service]`
+- [x] **T2.1 `buildDemoVault` copies `manabi/demo` notes; fixture in Manabi format** `[activity: backend-service]`
 
   1. Prime: primary flow and error handling `[ref: SDD/Primary Flow; lines: 352-380]`, `[ref: SDD/Error Handling; lines: 381-390]`; the golden test and how the expected tree is regenerated (`scripts/README.md`)
   2. Test: `test/scripts/demo-vault/build.test.ts`:
@@ -45,7 +45,7 @@ Switches the build from conversion to copy, removes the old code, and makes the 
   4. Validate: `npm test`; review the `test/fixtures/demo/expected` diff by hand (only removals listed in the PRD)
   5. Success: `[ref: PRD/DB-1.1, DB-1.2, DB-1.3, DB-2.2, DB-3.2, DB-3.3, DB-3.4, DB-3.7, DB-7.3, DB-8.1]`
 
-- [ ] **T2.2 Old conversion removed** `[activity: backend-service]`
+- [x] **T2.2 Old conversion removed** `[activity: backend-service]`
 
   1. Prime: inventory of format-only code (research report, Decisions Log) `[ref: SDD/Directory Map; lines: 208-231]`
   2. Test: existing tests that covered only the old format are deleted with the code (`convert.test.ts`, `legacy.test.ts`, `migration.test.ts`, the old-tag and Dataview / Meta Bind / `=this` / boilerplate cases in `cleanup.test.ts`); a test asserts that `scripts/demo-vault/` has no `legacy.ts` / `convert.ts` and that `cleanBody`'s context has no `keepFileLinks` / `keepUnresolvedLinks` / `props` (type-level via `tsc`); every remaining test green
@@ -53,7 +53,7 @@ Switches the build from conversion to copy, removes the old code, and makes the 
   4. Validate: `npm test`, lint, typecheck; `rg "kinko|legacy|convertNote|mapNote|keepBannerProps|keepFileLinks|keepUnresolvedLinks|keepReviewState" scripts test` finds only intended mentions
   5. Success: one build path `[ref: PRD/DB-7.1]`; `[ref: SDD/ADR-1]`
 
-- [ ] **T2.3 Guards: selection and note content** `[activity: backend-service]`
+- [x] **T2.3 Guards: selection and note content** `[activity: backend-service]`
 
   1. Prime: `vaultProblems` and its callers, the committed-vault guard test `[ref: SDD/Architecture Decisions; lines: 424-487]` (ADR-5 trade-off)
   2. Test: `test/scripts/demo-vault/guards.test.ts`:
@@ -65,6 +65,6 @@ Switches the build from conversion to copy, removes the old code, and makes the 
   4. Validate: `npm test`, lint, typecheck
   5. Success: `[ref: PRD/DB-1.5, DB-5.1]`; `[ref: SDD/ADR-5]`
 
-- [ ] **T2.4 Phase Validation** `[activity: validate]`
+- [x] **T2.4 Phase Validation** `[activity: validate]`
 
   - `npm run build && npm test && npm run lint && npm run typecheck`. Golden fixture regenerated and reviewed. Verify the build against the SDD runtime view and error handling.
