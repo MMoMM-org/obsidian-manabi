@@ -91,6 +91,18 @@ describe("textFindings", () => {
 		expect(textFindings("Pfad `/tmp/x` hier")).toEqual(['absolute path "/tmp/x"']);
 	});
 
+	it("DB-5.1 finds nothing in an owner/repo link text that names its own web link's path", () => {
+		const row = "| [st3v3nmw/obsidian-spaced-repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition/tree/1.15.4) | MIT |";
+		expect(textFindings(row)).toEqual([]);
+	});
+
+	it("DB-5.1 still finds a long letter-digit run with one slash when no web link in the text has it as its path", () => {
+		const finding = ["looks like an encoded secret (32+ characters without spaces)"];
+		expect(textFindings("[st3v3nmw/obsidian-spaced-repetition](https://github.com/other/obsidian-spaced-repetition)")).toEqual(finding);
+		expect(textFindings("Key: QWxhZGRpbjpvcGVu/IHNlc2FtZQ9YWJjZGVm")).toEqual(finding);
+		expect(textFindings("QWxhZGRpbjpvcGVu/IHNlc2FtZQ9YWJjZGVm/x https://h.org/QWxhZGRpbjpvcGVu/IHNlc2FtZQ9YWJjZGVm")).toEqual(finding);
+	});
+
 	it("DB-5.1 finds a file:// link in any letter case", () => {
 		expect(textFindings("[PDF](FILE:///tmp/buch.pdf)")).toEqual(['absolute path "FILE:///tmp/buch.pdf"']);
 	});

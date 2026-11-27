@@ -36,8 +36,10 @@ by this script (it needs `.obsidian/plugins/manabi/data.json` and a `README.md` 
 rebuild without source changes gives a clean diff. The build refuses to write a vault that fails the guards
 (`demo-vault/guards.ts`): a file that is not a note, a settings file, an image a note embeds or links, or an
 allowlisted theme, snippet or plugin file; a PDF; an image from a banner or cover folder; `banner:`,
-`kinko/demo`, a `nihongo/`, `gakushuu/` or `goishuu/` tag; unparsable frontmatter; or a link to a note or
-image that is not in the vault. Third-party code (`main.js`, `theme.css`, …) is checked by path only.
+`manabi/demo`, a `kinko/`, `nihongo/`, `gakushuu/` or `goishuu/` tag; a note that is neither selected nor one
+the repo provides (home note, templates, documentation notes, README, notices); an e-mail address, absolute or
+`file://` path or token shape in a note outside code blocks and inline code (`demo-vault/scan.ts`, the rules of
+the settings scan); unparsable frontmatter; or a link to a note or image that is not in the vault. Third-party code (`main.js`, `theme.css`, …) is checked by path only.
 
 #### Images
 

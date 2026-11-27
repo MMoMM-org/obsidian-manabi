@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { classify } from "../../../src/kinds/registry";
 import { assertWritableTarget, buildDemoVault, buildVaultTo, readSourceVault, writeVault } from "../../../scripts/demo-vault/build";
-import { vaultProblems } from "../../../scripts/demo-vault/guards";
+import { isRepoNote, vaultProblems } from "../../../scripts/demo-vault/guards";
 import { README_TITLE, demoSettings } from "../../../scripts/demo-vault/vault";
 import { LOGO_IMAGE } from "../../../scripts/demo-vault/navigator";
 import { RELEASES, readVendor } from "../../../scripts/demo-vault/vendor";
@@ -409,10 +409,14 @@ describe("assertWritableTarget", () => {
 });
 
 describe("manabi-demo", () => {
-	it.runIf(existsSync(DEMO_VAULT))("passes the guards: text files only, no banners, demo or old tags, links resolve, frontmatter parses", async () => {
+	it.runIf(existsSync(DEMO_VAULT))("DB-1.5 DB-5.1 passes the guards: text files only, no banners, demo or old tags, links resolve, frontmatter parses, no finding in a note", async () => {
 		const files = await readTree(DEMO_VAULT);
 		for (const p of PLUGIN_FILES) files.delete(p);
-		expect(vaultProblems(files, demoSettings().folders.templates)).toEqual([]);
+		const templates = demoSettings().folders.templates;
+		// SDD ADR-5: every .md that is not repo-provided counts as selected here.
+		const selected = new Set([...files.keys()].filter((p) => p.endsWith(".md") && !isRepoNote(p, templates)));
+		expect(selected.size).toBeGreaterThan(100);
+		expect(vaultProblems(files, templates, [], [], selected)).toEqual([]);
 	});
 
 	it.runIf(existsSync(DEMO_VAULT))("git tracks every shipped file and ignores only Manabi's hand-copied plugin files", async () => {

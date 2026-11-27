@@ -35,10 +35,25 @@ function pathFinding(text: string): string[] {
 	return match === null ? [] : [`absolute path ${JSON.stringify(match[0])}`];
 }
 
+/**
+ * Every pair of adjacent path segments (`owner/repo`) of the web links in
+ * `text`. A link text that repeats such a pair (`[owner/repo](https://host/owner/repo/…)`)
+ * is part of its link, whose path the long-run rule already leaves out.
+ */
+function linkedPairs(text: string): Set<string> {
+	const pairs = new Set<string>();
+	for (const [url] of text.matchAll(WEB_URL)) {
+		const segments = url.replace(/^https?:\/\/[^/]*\/?/, "").split(/[?#]/, 1)[0]?.split("/") ?? [];
+		for (let i = 1; i < segments.length; i++) pairs.add(`${segments[i - 1]}/${segments[i]}`);
+	}
+	return pairs;
+}
+
 function tokenFinding(text: string): string[] {
 	const shape = TOKEN_SHAPES.find(([, re]) => re.test(text));
 	if (shape !== undefined) return [`looks like ${shape[0]}`];
-	const run = [...text.replace(WEB_URL, " ").matchAll(LONG_RUN)].some((m) => /[0-9]/.test(m[0]) && /[A-Za-z]/.test(m[0]));
+	const linked = linkedPairs(text);
+	const run = [...text.replace(WEB_URL, " ").matchAll(LONG_RUN)].some((m) => /[0-9]/.test(m[0]) && /[A-Za-z]/.test(m[0]) && !linked.has(m[0]));
 	return run ? ["looks like an encoded secret (32+ characters without spaces)"] : [];
 }
 

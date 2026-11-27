@@ -150,7 +150,8 @@ export function buildDemoVault(source: SourceVault, settings: Settings = demoSet
 	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets, logo }));
 	const assets = new Map([...config.assets.entries()].sort(([a], [b]) => byPath(a, b)));
 	for (const p of assets.keys()) if ([...files.keys(), ...copies].some((q) => nk(q) === nk(p))) throw new Error(`${p} is written twice`);
-	const problems = [...findings, ...vaultProblems(files, settings.folders.templates, copies, [...assets.keys()])];
+	const selected = new Set(notes.map((n) => n.path));
+	const problems = [...findings, ...vaultProblems(files, settings.folders.templates, copies, [...assets.keys()], selected)];
 	if (problems.length > 0) throw new Error(`The demo vault has problems:\n${problems.join("\n")}`);
 	const sorted = new Map([...files.entries()].sort(([a], [b]) => byPath(a, b)));
 	return { files: sorted, copies, assets, kinds, counts, components: config.components, changes: config.changes, skipped: config.skipped };
