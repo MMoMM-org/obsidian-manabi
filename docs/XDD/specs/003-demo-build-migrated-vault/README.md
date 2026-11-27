@@ -45,6 +45,8 @@
 | 2026-11-27 | Phase 1 drift: spec updated | Check runs after cleanBody (inline tags checked); body leading blank lines kept; textFindings semantics (unanchored paths, URL-skipping long-run, linear-time anchors) shared with settings scan; inline stale tag counted once (stale-tag-removed) |
 | 2026-11-27 | T2.3: long-run rule skips link text that repeats its link's path | `owner/repo` link text (e.g. in THIRD-PARTY-NOTICES.md) is not a secret; repo files stay scanned since ADR-5 scans every note; splitting runs at `/` would miss short base64 secrets |
 | 2026-11-27 | Phase 2 drift: spec updated, three fixes | mapTag "keep"/null/TagRemoval; buildVaultTo; strictFenceMask for the note scan (quoted fence ends at first unquoted line); isRepoNote; tag normalisation in selection. Fixed in code: file: links refuse the build instead of becoming text; unparsable YAML is skipped, not a crash |
+| 2026-11-27 | T3.3: the Notebook Navigator banner is taken from the source vault's Notebook Navigator settings (`vaultProfiles[].navigationBanner`, image must exist), not decoded from the `Vault_Japanese_Logo` snippet; the snippet is no longer read | User choice: the migrated vault sets the logo through Notebook Navigator and has no logo snippet any more; the first rebuild had dropped the banner |
+| 2026-11-27 | T3.3: DB-7.3 traced by test titles (fixture decoy table in build.test.ts; refusal unit tests carry `DB-7.3`) | CON-5 every DB id has a titled test; the rebuild check found DB-7.3 untitled |
 
 ## Context
 
