@@ -18,7 +18,7 @@ import YAML from "yaml";
 import { nfc, nk, tagKey } from "../../src/core/text";
 import { cleanBody } from "./cleanup";
 import { reviewRoot } from "../../src/adapters/SrSettings";
-import { DEMO_TAG, NO_PLUGINS, copyNote, demoIndex, type CopyEnv, type SourceNote } from "./copy";
+import { DEMO_TAG, NO_PLUGINS, copyNote, demoIndex, type CopyEnv, type DemoKind, type SourceNote } from "./copy";
 import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
 import type { VendorPlugins } from "./vendor";
 import { vaultProblems } from "./guards";
@@ -42,7 +42,6 @@ import { HOME_NOTE_NAME } from "../../src/core/init";
 import { joinPath } from "../../src/core/plan";
 import { PROP, frontmatterList } from "../../src/core/schema";
 import type { Settings } from "../../src/core/settings";
-import type { KindId } from "../../src/core/types";
 
 export interface SourceVault {
 	/** Vault-relative `.md` path → text. */
@@ -63,7 +62,7 @@ export interface BuildResult {
 	/** Vault-relative path → bytes written as they are (vendored plugin files), sorted by path. */
 	assets: Map<string, Uint8Array>;
 	/** Copied notes per Manabi kind. */
-	kinds: Record<KindId, number>;
+	kinds: Record<DemoKind, number>;
 	counts: Counter;
 	/** Shipped themes and plugins. */
 	components: Component[];
@@ -116,7 +115,7 @@ function selectNotes(notes: ReadonlyMap<string, string>, counts: Counter): Sourc
 }
 
 /** Copies the notes into `files`, counts them per kind; returns every finding of the refused notes. */
-function copyNotes(notes: readonly SourceNote[], env: CopyEnv, files: Map<string, string>, kinds: Record<KindId, number>): string[] {
+function copyNotes(notes: readonly SourceNote[], env: CopyEnv, files: Map<string, string>, kinds: Record<DemoKind, number>): string[] {
 	const findings: string[] = [];
 	for (const note of notes) {
 		const out = copyNote(note, env);
@@ -140,7 +139,7 @@ export function buildDemoVault(source: SourceVault, settings: Settings = demoSet
 	// Demo notes may link the repo-authored support notes (e.g. [[Romaji input table]]).
 	const demo = demoIndex(notes, [...docs.keys()].map((p) => path.posix.basename(p, ".md")), settings);
 	const files = scaffoldFiles(settings, templates, yamlPort);
-	const kinds: Record<KindId, number> = { vocab: 0, kanji: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, exercise: 0 };
+	const kinds: Record<DemoKind, number> = { vocab: 0, kanji: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, exercise: 0, plain: 0 };
 	const findings = copyNotes(notes, { settings, demo, images, yaml: yamlPort, counts }, files, kinds);
 	const names = new Set([...files.keys(), ...docs.keys()].filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md"))));
 	for (const [p, text] of docs) add(files, p, unlinkMissing(text, names, counts));

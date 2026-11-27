@@ -9,6 +9,7 @@ import {
 	isManabiTag,
 	type CopiedNote,
 	type CopyEnv,
+	type DemoKind,
 	type DemoIndex,
 	type SourceNote,
 } from "../../../scripts/demo-vault/copy";
@@ -82,7 +83,7 @@ function env(notes: readonly SourceNote[] = [vocab(), book(), chapter()], over: 
 	return { settings, demo: demoIndex(notes, ["Romaji input table"], settings), images: new ImageIndex([]), yaml: yamlPort, counts: new Counter(), ...over };
 }
 
-function copied(res: CopiedNote): { path: string; text: string; kind: KindId } {
+function copied(res: CopiedNote): { path: string; text: string; kind: DemoKind } {
 	if (!("text" in res)) throw new Error(`expected a copy, got findings: ${res.findings.join("; ")}`);
 	return res;
 }
@@ -231,9 +232,23 @@ describe("copyNote", () => {
 		expect(e.counts.lines()).toEqual(["property-removed: banner 1", "property-removed: banner-display 1", "property-removed: banner-height 1"]);
 	});
 
-	it("DB-4.3 refuses a note Manabi does not recognise", () => {
-		const res = copyNote(note("Somewhere/Loose.md", { tags: [DEMO_TAG] }), env());
+	it("DB-4.3 refuses a note Manabi does not recognise that has a property besides its tags", () => {
+		const res = copyNote(note("Somewhere/Loose.md", { tags: [DEMO_TAG], description: "x" }), env());
 		expect(res).toEqual({ path: "Somewhere/Loose.md", findings: [expect.stringContaining("not recognise")] });
+	});
+
+	it("DB-4.3 refuses a note Manabi does not recognise that keeps a tag besides manabi/demo, in the properties or the text", () => {
+		const inProps = copyNote(note("Somewhere/Loose.md", { tags: ["linker-include", DEMO_TAG] }), env());
+		expect(inProps).toEqual({ path: "Somewhere/Loose.md", findings: [expect.stringContaining("not recognise")] });
+		const inText = copyNote(note("Somewhere/Loose.md", { tags: [DEMO_TAG] }, "\nSee #manabi/vocab/verb.\n"), env());
+		expect(inText).toEqual({ path: "Somewhere/Loose.md", findings: [expect.stringContaining("not recognise")] });
+	});
+
+	it("DB-4.3 copies a plain note: no Manabi kind, no property and no tag besides manabi/demo", () => {
+		const source = note("受信箱 - じゅしんばこ (Inbox)/About the Inbox.md", { tags: [DEMO_TAG] }, "# Inbox\n\nWhere new notes go.\n");
+		const res = copyNote(source, env());
+		expect(copied(res).kind).toBe("plain");
+		expect(copied(res).text).toBe("---\ntags: []\n---\n# Inbox\n\nWhere new notes go.\n");
 	});
 
 	it("DB-4.3 refuses an old-format note: no kind, and its tags are foreign", () => {

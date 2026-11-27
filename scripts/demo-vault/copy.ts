@@ -4,7 +4,8 @@
  * is already in Manabi's format, so the note is copied: banner and Spaced
  * Repetition properties, the demo tag and stale book, chapter and collection
  * tags are removed; then the strict check refuses properties and tags Manabi
- * does not write and notes of no kind, taken from the plugin's own definitions;
+ * does not write and notes of no kind, taken from the plugin's own definitions
+ * (a plain note, with no kind and nothing besides the demo tag, is copied);
  * the body is cleaned and the properties are written back with Manabi's YAML
  * port. Pure: no file access. Dev-only.
  */
@@ -54,7 +55,10 @@ export interface CopyEnv {
 	counts: Counter;
 }
 
-export type CopiedNote = { path: string; text: string; kind: KindId } | { path: string; findings: string[] };
+/** A Manabi kind, or `plain`: a note of no kind with no property and no tag besides the demo tag (e.g. the inbox note). */
+export type DemoKind = KindId | "plain";
+
+export type CopiedNote = { path: string; text: string; kind: DemoKind } | { path: string; findings: string[] };
 
 const BANNER = /^banner/;
 const REVIEW_DATA = /^sr-/;
@@ -123,9 +127,15 @@ export function copyNote(note: SourceNote, env: CopyEnv): CopiedNote {
 	const kind = classify({ path: note.path, tags }, env.settings);
 	const inline: string[] = [];
 	const body = keepLeadingBlanks(note.body, cleanBody(note.body, cleanContext(note, env, inline)));
-	const findings = [...new Set(checkNote(note.path, kind, fm, [...tags, ...inline], env.settings))];
-	if (findings.length > 0 || kind === null) return { path: note.path, findings };
-	return { path: note.path, text: `---\n${env.yaml.stringify(fm)}---\n${body}`, kind };
+	const plain = kind === null && isPlain(fm, [...tags, ...inline]);
+	const findings = plain ? [] : [...new Set(checkNote(note.path, kind, fm, [...tags, ...inline], env.settings))];
+	if (findings.length > 0 || (kind === null && !plain)) return { path: note.path, findings };
+	return { path: note.path, text: `---\n${env.yaml.stringify(fm)}---\n${body}`, kind: kind ?? "plain" };
+}
+
+/** No property but `tags` and no tag left once the demo tag is removed (in the properties and the text). */
+function isPlain(fm: Readonly<Record<string, unknown>>, tags: readonly string[]): boolean {
+	return tags.length === 0 && Object.keys(fm).every((k) => k === PROP.tags);
 }
 
 /** The cleaned body with the source's blank lines after the frontmatter (the clean-up folds them away). */

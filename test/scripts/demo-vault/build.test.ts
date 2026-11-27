@@ -282,7 +282,7 @@ describe("buildDemoVault", () => {
 
 	it("DB-2.2 counts the written notes per Manabi kind", async () => {
 		const result = await fixtureBuild();
-		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, exercise: 0 });
+		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, exercise: 0, plain: 0 });
 	});
 
 	it("DB-3.7 counts each kind of removal", async () => {
@@ -565,14 +565,16 @@ describe("manabi-demo", () => {
 		expect(ignored(manabi).sort()).toEqual(manabi.sort());
 	});
 
-	it.runIf(existsSync(DEMO_VAULT))("has a Manabi kind for every note outside the support and home notes", async () => {
+	it.runIf(existsSync(DEMO_VAULT))("DB-4.3 has a Manabi kind for every note outside the support and home notes, or is a plain note", async () => {
 		const settings = demoSettings();
 		const files = await readTree(DEMO_VAULT);
 		const unclassified = [...files.entries()]
 			.filter(([p]) => p.endsWith(".md") && p.includes("/") && !p.startsWith("サポート - (Support)/"))
 			.filter(([p, text]) => {
-				const fm = YAML.parse(text.split("---\n")[1] ?? "") as { tags?: string[] };
-				return classify({ path: p, tags: fm.tags ?? [] }, settings) === null;
+				const fm = (YAML.parse(text.split("---\n")[1] ?? "") ?? {}) as Record<string, unknown> & { tags?: string[] };
+				if (classify({ path: p, tags: fm.tags ?? [] }, settings) !== null) return false;
+				const plain = (fm.tags ?? []).length === 0 && Object.keys(fm).every((k) => k === "tags") && !/(^|\s)#[^\s#]/.test(text);
+				return !plain;
 			})
 			.map(([p]) => p);
 		expect(unclassified).toEqual([]);

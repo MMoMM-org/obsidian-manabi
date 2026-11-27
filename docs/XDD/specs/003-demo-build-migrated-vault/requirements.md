@@ -192,7 +192,8 @@ actually uses.
     root, the flashcard tag and Manabi's other own tags), When the demo is built, Then the build writes nothing
     and names the note and the tag
   - [ ] DB-4.3 Given a selected note that Manabi does not recognise as any kind, When the demo is built, Then
-    the build writes nothing and names the note
+    the build writes nothing and names the note; a plain note (no property but `tags`, no tag besides
+    `manabi/demo`) is copied instead (amended 2026-11-27)
 
 #### Feature 5: Content scan of notes
 - **User Story:** As the maintainer, I want every demo note scanned for secret-looking text so that a pasted
