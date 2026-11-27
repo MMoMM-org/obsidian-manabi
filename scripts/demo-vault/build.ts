@@ -140,7 +140,7 @@ export function buildDemoVault(source: SourceVault, settings: Settings = demoSet
 		notes: [...files.keys()].filter((p) => p.endsWith(".md") && !p.startsWith(`${settings.folders.templates}/`)),
 		tags: tagsIn(files),
 		flashcardTag: settings.flashcards.tag,
-		reviewTag: reviewRoot(settings, NO_PLUGINS).tag ?? undefined,
+		reviewTag: reviewRoot(settings, NO_PLUGINS).tag,
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
 	}, source.vendor);
 	const logo = config.assets.has(LOGO_IMAGE) ? LOGO_IMAGE : null;
@@ -167,7 +167,6 @@ function unlinkMissing(text: string, names: ReadonlySet<string>, counts: Counter
 	const m = FRONTMATTER.exec(text);
 	const head = m === null ? "" : m[0];
 	const body = cleanBody(text.slice(head.length), {
-		props: {},
 		resolves: (target) => names.has(nk(target.split("/").pop() ?? "")),
 		mapTag: (tag) => tag,
 		image: () => null,

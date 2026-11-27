@@ -9,6 +9,7 @@
  * port. Pure: no file access. Dev-only.
  */
 
+import type { PluginShim } from "../../src/adapters/PluginShim";
 import { reviewRoot } from "../../src/adapters/SrSettings";
 import { LINKER_INCLUDE_TAG, PROP, bookTag, chapterTag, collectionTag, frontmatterList } from "../../src/core/schema";
 import type { Settings } from "../../src/core/settings";
@@ -18,11 +19,11 @@ import type { Yaml } from "../../src/core/yaml";
 import { classify, registry } from "../../src/kinds/registry";
 import { AUTO_KEYS, placeholdersFor } from "../../src/services/TemplateCatalogue";
 import { cleanBody, type CleanContext } from "./cleanup";
-import { NO_PLUGINS } from "./convert";
 import type { ImageIndex } from "./images";
 import type { Counter } from "./report";
 
-export { NO_PLUGINS };
+/** No other plugin is installed: the build reads only Manabi's own settings (e.g. for the review root). */
+export const NO_PLUGINS: PluginShim = { isEnabled: () => false, getPlugin: () => null, canOpenPluginSettings: () => false, openPluginSettings: () => false };
 
 /** The property tag that selects a note of the study vault for the demo; it never ships. */
 export const DEMO_TAG = "manabi/demo";
@@ -121,7 +122,7 @@ export function copyNote(note: SourceNote, env: CopyEnv): CopiedNote {
 	if (PROP.tags in fm) fm[PROP.tags] = tags;
 	const kind = classify({ path: note.path, tags }, env.settings);
 	const inline: string[] = [];
-	const body = keepLeadingBlanks(note.body, cleanBody(note.body, cleanContext(note, fm, env, inline)));
+	const body = keepLeadingBlanks(note.body, cleanBody(note.body, cleanContext(note, env, inline)));
 	const findings = [...new Set(checkNote(note.path, kind, fm, [...tags, ...inline], env.settings))];
 	if (findings.length > 0 || kind === null) return { path: note.path, findings };
 	return { path: note.path, text: `---\n${env.yaml.stringify(fm)}---\n${body}`, kind };
@@ -157,9 +158,8 @@ function keptTags(tags: readonly string[], env: CopyEnv): string[] {
  * Body clean-up: links resolve against the demo's names; inline tags as in the
  * properties (the clean-up counts the removals once), kept ones collected in `inline` for the check.
  */
-function cleanContext(note: SourceNote, fm: Readonly<Record<string, unknown>>, env: CopyEnv, inline: string[]): CleanContext {
+function cleanContext(note: SourceNote, env: CopyEnv, inline: string[]): CleanContext {
 	return {
-		props: fm,
 		resolves: (target) => env.demo.names.has(nk(target.split("/").pop() ?? "")),
 		mapTag: (tag) => {
 			if (tagKey(tag) === DEMO_TAG) return null;

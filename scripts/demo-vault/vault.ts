@@ -24,7 +24,7 @@ import { ROMAJI_TABLE_TITLE, romajiTableNote } from "./romaji-table";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(HERE, "../../src/assets/templates");
 const NOTES_DIR = path.join(HERE, "notes");
-/** Source notes below it are not converted; the repo-authored notes go to its documentation folder. */
+/** Source notes below it are not copied; the repo-authored notes go to its documentation folder. */
 export const SUPPORT_FOLDER = "サポート - (Support)";
 export const DOCUMENTATION_FOLDER = `${SUPPORT_FOLDER}/ドキュメント - (Documentation)`;
 export const PLUGIN_DIR = ".obsidian/plugins/manabi";

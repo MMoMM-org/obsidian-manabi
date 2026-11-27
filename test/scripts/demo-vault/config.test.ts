@@ -33,6 +33,7 @@ const FACTS: DemoFacts = {
 	notes: ["Manabi.md", "サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md", "個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Plan.md"],
 	tags: new Set(["manabi/note", "ankikaado", "linker-include"]),
 	flashcardTag: "ankikaado",
+	reviewTag: null,
 	home: "Manabi",
 };
 
@@ -130,7 +131,7 @@ describe("adaptAppearance", () => {
 });
 
 describe("adaptPluginData", () => {
-	it("Spaced Repetition: Manabi's flashcard tag and separators; without a review tag fact, review tags only when the demo has them", () => {
+	it("Spaced Repetition: Manabi's flashcard tag and separators; without a review tag (null), review tags only when the demo has them", () => {
 		const { data, changes } = adapt("obsidian-spaced-repetition", {
 			settings: { flashcardTags: ["#cards"], singleLineCardSeparator: "::", singleLineReversedCardSeparator: ":=:", tagsToReview: ["#fukushuu"], baseEase: 250 },
 			buryDate: "2026-11-17",

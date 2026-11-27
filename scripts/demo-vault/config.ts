@@ -36,7 +36,7 @@ const PLUGIN_REQUIRED = ["main.js", "manifest.json"];
 export const VENDORED_PLUGINS: readonly string[] = RELEASES.map((r) => r.id);
 /** Style Settings section ids of the shipped themes; other sections are settings of themes the demo lacks. */
 const THEME_SETTINGS_PREFIX: Readonly<Record<string, string>> = { Catppuccin: "catppuccin-", Minimal: "minimal-" };
-/** Spaced Repetition's own default for `tagsToReview`, used without `DemoFacts.reviewTag`. */
+/** Spaced Repetition's own default for `tagsToReview`, used when `DemoFacts.reviewTag` is null. */
 const SR_DEFAULT_REVIEW_TAGS = ["#review"];
 
 const SAFE_ID = /^[A-Za-z0-9_.-]+$/;
@@ -98,11 +98,10 @@ export interface DemoFacts {
 	flashcardTag: string;
 	/**
 	 * Manabi's review tag, without `#` (spec 002 RV-4.2): Spaced Repetition's
-	 * `tagsToReview` becomes exactly this tag. The demo build always sets it;
-	 * without it (the migration of the author's vault) `tagsToReview` keeps the
-	 * entries a note has, else SR's default `#review`.
+	 * `tagsToReview` becomes exactly this tag. Null when Manabi has no review
+	 * root; `tagsToReview` then keeps the entries a note has, else SR's default `#review`.
 	 */
-	reviewTag?: string;
+	reviewTag: string | null;
 	/** The home note's vault path without `.md`. */
 	home: string;
 }
@@ -239,19 +238,15 @@ export function adaptAppearance(
 }
 
 /**
- * What `adaptPluginData` adapts to. The migration of the author's vault passes
- * facts about all its notes. Spaced Repetition keeps its review data in the
- * notes; the demo also resets the author's bury state (`buryDate`, `buryList`),
- * which `keepReviewState` keeps. Iconic entries for paths and tags outside the
- * facts are removed, so facts must name the converted paths.
+ * What `adaptPluginData` adapts to. Spaced Repetition keeps its review data in
+ * the notes; the demo also resets the author's bury state (`buryDate`,
+ * `buryList`). Iconic entries for paths and tags outside the facts are removed.
  */
 export interface AdaptContext {
 	facts: DemoFacts;
 	/** The shipped themes. */
 	themes: readonly string[];
 	note: (change: string) => void;
-	/** Keep Spaced Repetition's bury state (demo: reset). */
-	keepReviewState?: boolean;
 }
 
 /** A plugin's settings adapted to the demo vault; unknown plugins keep theirs. */
@@ -287,10 +282,8 @@ function setChanged(target: Record<string, unknown>, key: string, value: unknown
  */
 function adaptSpacedRepetition(data: Record<string, unknown>, ctx: AdaptContext): Record<string, unknown> {
 	const out = { ...data };
-	if (ctx.keepReviewState !== true) {
-		if ("buryDate" in out) setChanged(out, "buryDate", "", ctx.note);
-		if ("buryList" in out) setChanged(out, "buryList", [], ctx.note);
-	}
+	if ("buryDate" in out) setChanged(out, "buryDate", "", ctx.note);
+	if ("buryList" in out) setChanged(out, "buryList", [], ctx.note);
 	const settings = { ...record(data["settings"]) };
 	setChanged(settings, "flashcardTags", [`#${ctx.facts.flashcardTag}`], ctx.note);
 	setChanged(settings, "singleLineCardSeparator", DEFAULT_SEPARATORS.oneWay, ctx.note);
@@ -300,7 +293,7 @@ function adaptSpacedRepetition(data: Record<string, unknown>, ctx: AdaptContext)
 }
 
 function reviewTagsOf(settings: Record<string, unknown>, facts: DemoFacts): string[] {
-	if (facts.reviewTag !== undefined) return [`#${facts.reviewTag}`];
+	if (facts.reviewTag !== null) return [`#${facts.reviewTag}`];
 	const review = (Array.isArray(settings["tagsToReview"]) ? (settings["tagsToReview"] as unknown[]) : []).filter(
 		(t): t is string => typeof t === "string" && hasTag(facts, t.replace(/^#/, "")),
 	);
