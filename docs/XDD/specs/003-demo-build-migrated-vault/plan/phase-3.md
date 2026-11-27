@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Plugins, docs and the real rebuild"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -15,7 +15,7 @@ phase: 3
 - `[ref: SDD/Architecture Decisions; lines: 424-487]` (ADR-6)
 - `[ref: SDD/Acceptance Criteria; lines: 496-526]`
 - `[ref: SDD/Quality Requirements; lines: 488-495]`
-- `scripts/demo-vault/config.ts` (`PLUGINS`, `SNIPPETS`, `FORBIDDEN_ID`, `assertSafeIds`, `adaptIconic`), `scripts/demo-vault/notices.ts`, `scripts/demo-vault/licenses/`, `scripts/demo-vault/vault.ts` (`SNIPPET_PURPOSE`, `readmeText`), `README.md` ("Demo vault"), `scripts/README.md`, `test/scripts/demo-vault/{config,notices,safefs}.test.ts`
+- `scripts/demo-vault/config.ts` (`PLUGINS`, `SNIPPETS`, `FORBIDDEN_ID` and `adaptIconic` (both removed by T3.1), `assertSafeIds`), `scripts/demo-vault/notices.ts`, `scripts/demo-vault/licenses/`, `scripts/demo-vault/vault.ts` (`SNIPPET_PURPOSE`, `readmeText`), `README.md` ("Demo vault"), `scripts/README.md`, `test/scripts/demo-vault/{config,notices,safefs}.test.ts`
 
 **Key Decisions**:
 - ADR-6 (plugins, `NEVER_SHIP`)
@@ -45,7 +45,7 @@ Removes the dropped plugins, documents the copy build, and rebuilds `manabi-demo
   4. Validate: `npm test`
   5. Success: the maintainer can refresh the demo from `scripts/README.md` alone `[ref: PRD/DB-6.3, DB-7.1]`
 
-- [ ] **T3.3 Rebuild `manabi-demo/` from the study vault and final validation** `[activity: validate]`
+- [x] **T3.3 Rebuild `manabi-demo/` from the study vault and final validation** `[activity: validate]`
 
   - `npm run vendor` (network) and `npm run demo:build` from the default source. DB-7.2: the build succeeds and writes the 136 selected notes plus the repo-provided notes; DB-5.2: zero content-scan findings on the real notes (any false positive is fixed in `scan.ts` with a test, not by an exception list). Review the `manabi-demo/` diff: notes now from the migrated vault (new format details, removals as specified), Iconic and Supercharged Links gone. Build twice: no diff (DB-8.1).
   - `npm run build && npm test && npm run lint && npm run typecheck`.

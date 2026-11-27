@@ -94,7 +94,7 @@ session, not stored here.
   why: vaultProblems, FORBIDDEN_TEXT
 - file: scripts/demo-vault/config.ts
   relevance: HIGH
-  why: PLUGINS/SNIPPETS allowlist, adaptIconic, settingsFindings (string rules reused), FORBIDDEN_ID
+  why: PLUGINS/SNIPPETS allowlist, adaptIconic and FORBIDDEN_ID (both removed in Phase 3), settingsFindings (string rules reused)
 - file: scripts/demo-vault/legacy.ts, scripts/demo-vault/convert.ts
   relevance: HIGH
   why: removed; NO_PLUGINS moves
@@ -201,6 +201,7 @@ graph TD
 | `scan.ts` (new, extracted) | string rules for secrets/e-mail/paths/token shapes; `textFindings(text)` for notes, used by `settingsFindings` for JSON | DB-5.1, DB-5.2 |
 | `guards.ts` | whole-vault checks before writing, incl. the selection guard and the note content scan | DB-1.5, DB-5.1 (enforcement) |
 | `config.ts` | `.obsidian` assembly; plugin and snippet allowlist without Iconic / Supercharged Links; never-ship ids | DB-6.1, DB-6.2 |
+| `navigator.ts` | Notebook Navigator settings; `sourceBanner`: the banner is the source vault's `vaultProfiles[].navigationBanner` when that image exists (else skipped with a reason), refused unless a plain relative image path; the logo snippet is no longer read (T3.3, Decisions Log) | DB-6.1 |
 | `report.ts` / CLI | counts per removal kind and per Manabi kind | DB-2.2, DB-3.7 |
 | docs (`README.md`, `scripts/README.md`, `vault.ts` README text, `notices.ts`) | describe the copy build and the shipped plugins | DB-6.3, DB-7.1 |
 | tests + fixture | Manabi-format fixture with decoys; determinism | DB-7.2, DB-7.3, DB-8.1 |
@@ -214,7 +215,8 @@ scripts/demo-vault/
 ├── scan.ts         NEW     textFindings + string rules (moved from config.ts)
 ├── cleanup.ts      MODIFY  drop Dataview / Meta Bind / =this / boilerplate / tag conversion; add SR comments; mapTag removes only
 ├── guards.ts       MODIFY  selection guard, note scan (strictFenceMask), isRepoNote, FORBIDDEN_TEXT manabi/demo
-├── config.ts       MODIFY  PLUGINS/SNIPPETS without iconic, supercharged-links; adaptIconic gone; NEVER_SHIP ids; settingsFindings uses scan.ts
+├── config.ts       MODIFY  PLUGINS/SNIPPETS without iconic, supercharged-links; adaptIconic gone; NEVER_SHIP ids; settingsFindings uses scan.ts; banner copied from the source vault
+├── navigator.ts    MODIFY  sourceBanner (banner from the source NN settings); logo snippet decoding gone
 ├── report.ts       MODIFY  change kinds: conversion-only kinds gone; property-removed, review-data-removed, stale-tag-removed
 ├── notices.ts      MODIFY  iconic, supercharged-links entries gone
 ├── vault.ts        MODIFY  SNIPPET_PURPOSE, README text ("copied from the author's study vault")
