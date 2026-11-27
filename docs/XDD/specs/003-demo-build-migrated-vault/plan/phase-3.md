@@ -37,7 +37,7 @@ Removes the dropped plugins, documents the copy build, and rebuilds `manabi-demo
   4. Validate: `npm test`, lint, typecheck; regenerate the golden fixture if its output changes
   5. Success: `[ref: PRD/DB-6.1, DB-6.2]`; `[ref: SDD/ADR-6]`
 
-- [ ] **T3.2 Docs describe the copy build and the shipped plugins** `[activity: documentation]` `[parallel: true]`
+- [x] **T3.2 Docs describe the copy build and the shipped plugins** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `scripts/README.md` sections "The old format", "Mapping", "Decisions", "Reuse by the migration"; root `README.md` "Demo vault"; `docs/ai/memory/domain.md` and `tools.md` demo entries
   2. Test: doc tests pass (`test/docs/*`); a doc test asserts the root README's demo plugin list equals the shipped plugin names (DB-6.3)
