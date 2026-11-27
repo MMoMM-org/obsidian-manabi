@@ -7,7 +7,6 @@ export type Change =
 	| "image-copied"
 	| "support-note-excluded"
 	| "attachment"
-	| "local-file-link"
 	| "link-to-text"
 	| "embed-removed"
 	| "tag-removed"

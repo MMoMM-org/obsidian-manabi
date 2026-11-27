@@ -79,15 +79,24 @@ const SKIPPED_DIR = /^\./;
 /** The directory holding package.json. */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Path, title, frontmatter and body of a source note; `null` without frontmatter. */
+/** Path, title, frontmatter and body of a source note; `null` without frontmatter or when it does not parse (not a demo note). */
 export function parseNote(notePath: string, raw: string): SourceNote | null {
 	const text = nfc(raw.replace(/\r\n/g, "\n"));
 	const m = FRONTMATTER.exec(text);
 	if (m === null) return null;
-	const fm: unknown = YAML.parse(m[1] ?? "");
+	const fm = parseYaml(m[1] ?? "");
 	if (typeof fm !== "object" || fm === null || Array.isArray(fm)) return null;
 	const title = path.posix.basename(notePath, ".md");
 	return { path: nfc(notePath), title: nfc(title), fm: fm as Record<string, unknown>, body: text.slice(m[0].length) };
+}
+
+/** The parsed YAML, or null when it does not parse. */
+function parseYaml(text: string): unknown {
+	try {
+		return YAML.parse(text);
+	} catch {
+		return null;
+	}
 }
 
 function byPath(a: string, b: string): number {

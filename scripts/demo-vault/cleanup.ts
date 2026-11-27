@@ -173,10 +173,7 @@ function wikilink(whole: string, embed: boolean, link: Wikilink, ctx: CleanConte
 
 function markdownLink(whole: string, embed: boolean, text: string, url: string, ctx: CleanContext, remove: (c: Change) => string): string {
 	const target = url.trim().replace(/^<|>$/g, "");
-	if (target.toLowerCase().startsWith("file:")) {
-		ctx.counts.add("local-file-link");
-		return text;
-	}
+	// Any scheme, `file:` included, stays: the note scan refuses a `file://` link (DB-5.1).
 	if (URL_SCHEME.test(target)) return whole;
 	const file = decodePath(target.split("#")[0] ?? "");
 	const type = targetType(file);

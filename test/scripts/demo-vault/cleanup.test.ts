@@ -94,17 +94,11 @@ describe("cleanBody", () => {
 		expect(index.used()).toEqual(["Notes/x.png"]);
 	});
 
-	it("leaves a file: link to an image as its text", () => {
+	it("DB-5.1 leaves a file: link as it is, also one to an image or a PDF, for the note scan to refuse", () => {
 		const ctx = context({ image: () => "Media/x.jpg" });
-		expect(cleanBody("[RomajiEquivalents](file:///%2FUsers%2Fx%2FRomajiEquivalents.jpg)\n", ctx)).toBe("RomajiEquivalents\n");
-		expect(ctx.counts.get("image-copied")).toBe(0);
-	});
-
-	it("turns links to local files into their text and keeps web links", () => {
-		const ctx = context();
-		const out = cleanBody("[Chart](file:///Users/x/chart.jpg) and [Site](https://example.org/a.pdf)\n", ctx);
-		expect(out).toBe("Chart and [Site](https://example.org/a.pdf)\n");
-		expect(ctx.counts.get("local-file-link")).toBe(1);
+		const text = "[Chart](file:///%2FUsers%2Fx%2Fchart.jpg) and [Buch](file:///Users/x/a.pdf) and [Site](https://example.org/a.pdf)\n";
+		expect(cleanBody(text, ctx)).toBe(text);
+		expect(ctx.counts.lines()).toEqual([]);
 	});
 
 	it("DB-3.5 keeps the inline tags mapTag keeps and drops the others, counted as tag-removed or the given change", () => {

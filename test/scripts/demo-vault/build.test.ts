@@ -153,6 +153,24 @@ function demoVocab(extra: string, tags: readonly string[] = []): string {
 	return `---\ntags:\n  - manabi/vocab/noun\n${tags.map((t) => `  - ${t}\n`).join("")}  - manabi/demo\nreading: x\n${extra}---\n\nText.\n`;
 }
 
+/** A source vault in a temp folder with `notes` (vault-relative path → text). */
+async function sourceVault(notes: ReadonlyMap<string, string>): Promise<string> {
+	const source = await tempDir();
+	for (const [rel, text] of notes) {
+		await mkdir(path.dirname(path.join(source, rel)), { recursive: true });
+		await writeFile(path.join(source, rel), text);
+	}
+	return source;
+}
+
+/** The message `buildVaultTo` throws for a source vault with `notes`, or null when it builds. */
+async function refusal(notes: ReadonlyMap<string, string>): Promise<string | null> {
+	return buildVaultTo(await sourceVault(notes), await tempDir(), async () => new Map()).then(
+		() => null,
+		(e: unknown) => (e instanceof Error ? e.message : String(e)),
+	);
+}
+
 describe("buildDemoVault", () => {
 	it("DB-3.2 / DB-3.3 / DB-3.4 builds the expected vault, byte for byte, from the Manabi-format notes", async () => {
 		const source = path.join(FIXTURES, "vault");
@@ -225,11 +243,7 @@ describe("buildDemoVault", () => {
 			[`${PILLARS}/語彙 - ごい (Vocabulary)/B.md`, demoVocab("", ["private/diary"])],
 			[`${PILLARS}/語彙 - ごい (Vocabulary)/C.md`, demoVocab("").replace("Text.", "banner: x")],
 		]);
-		const source = await tempDir();
-		for (const [rel, text] of notes) {
-			await mkdir(path.dirname(path.join(source, rel)), { recursive: true });
-			await writeFile(path.join(source, rel), text);
-		}
+		const source = await sourceVault(notes);
 		const target = await tempDir();
 		await builtVault(target);
 		const previous = await readTree(target);
@@ -241,6 +255,28 @@ describe("buildDemoVault", () => {
 		expect(error).toContain("B.md: tag private/diary");
 		expect(error).toContain("C.md: contains “banner:”");
 		expect(await readTree(target)).toEqual(previous);
+	});
+
+	it("DB-5.1 a file:// link or an e-mail address in a selected note stops the build, naming the note", async () => {
+		const notes = new Map([
+			[`${PILLARS}/語彙 - ごい (Vocabulary)/A.md`, demoVocab("").replace("Text.", "[x](file:///Users/x/a.pdf)")],
+			[`${PILLARS}/語彙 - ごい (Vocabulary)/B.md`, demoVocab("").replace("Text.", "Mail taro@example.co.jp")],
+		]);
+		const error = await refusal(notes);
+		expect(error).toContain('A.md: absolute path "file:///Users/x/a.pdf"');
+		expect(error).toContain("B.md: email address");
+	});
+
+	it("DB-1.1 skips a note whose frontmatter does not parse as YAML and still builds", async () => {
+		const good = `${PILLARS}/語彙 - ごい (Vocabulary)/A.md`;
+		const bad = `${PILLARS}/語彙 - ごい (Vocabulary)/Bad.md`;
+		const source = await sourceVault(new Map([
+			[good, demoVocab("")],
+			[bad, "---\ntags: [manabi/demo\nreading: x\n---\n\nText.\n"],
+		]));
+		const result = await buildVaultTo(source, await tempDir(), async () => new Map());
+		expect(result.files.has(good)).toBe(true);
+		expect(result.files.has(bad)).toBe(false);
 	});
 
 	it("RV-4.1 vocab, kanji, grammar and note notes carry their kind and chapter review tags, other notes none", async () => {

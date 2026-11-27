@@ -44,6 +44,8 @@ const FENCE_LINE = /^(?:>\s?)*( {0,3})(`{3,}|~{3,})(.*)$/;
 interface Fence {
 	char: string;
 	length: number;
+	/** Opened inside a quote or callout: the first line without a `>` ends it. */
+	quoted: boolean;
 }
 
 /** The fence a line opens per CommonMark (a backtick fence's info string has no backtick), or null. */
@@ -51,7 +53,7 @@ function fenceOpener(line: string): Fence | null {
 	const m = FENCE_LINE.exec(line);
 	const run = m?.[2] ?? "";
 	if (run === "" || (run.startsWith("`") && (m?.[3] ?? "").includes("`"))) return null;
-	return { char: run.charAt(0), length: run.length };
+	return { char: run.charAt(0), length: run.length, quoted: QUOTED.test(line) };
 }
 
 /** True when `line` closes `open`: the same character, at least as long, nothing but whitespace after it. */
@@ -63,14 +65,16 @@ function closesFence(line: string, open: Fence): boolean {
 
 /**
  * Like `fenceMask`, but with CommonMark's opener and closer rules; an
- * unclosed fence runs to the end. For the guards' note scan, which must not
- * blank prose; `fenceMask` stays as the build's cleanup and links use it.
+ * unclosed fence runs to the end, or, opened in a quote or callout, to the
+ * last quoted line. For the guards' note scan, which must not blank prose;
+ * `fenceMask` stays as the build's cleanup and links use it.
  */
 export function strictFenceMask(lines: readonly string[]): boolean[] {
 	const mask = lines.map(() => false);
 	let open: Fence | null = null;
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i] ?? "";
+		if (open?.quoted === true && !QUOTED.test(line)) open = null;
 		if (open === null) {
 			open = fenceOpener(line);
 			mask[i] = open !== null;

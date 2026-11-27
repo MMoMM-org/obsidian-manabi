@@ -227,6 +227,10 @@ describe("vaultProblems: note content", () => {
 		expect(scan(`${EMPTY_NOTE}\n\`\`\`\`\n\`\`\`\n\`\`\`\`\nMail a@b.co\n`)).toEqual(["Notes/A.md: email address"]);
 	});
 
+	it("DB-5.1 finds an e-mail on the first unquoted line after a fence opened in a quote", () => {
+		expect(scan(`${EMPTY_NOTE}\n> \`\`\`\n> code\nMail a@b.co\n`)).toEqual(["Notes/A.md: email address"]);
+	});
+
 	it("DB-5.1 scans the repo-provided README and the templates like any note", () => {
 		const files = new Map([
 			["README.md", "# Readme\n/Users/me\n"],
