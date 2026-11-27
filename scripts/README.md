@@ -51,7 +51,7 @@ nothing. Nothing below a banner or cover folder (`バナー`, `Banner`, `Cover`,
 copied. The exclusion goes by folder name only: a cover image kept in an ordinary folder would ship if a demo
 note embedded or linked it, so keep covers in a banner or cover folder. The image keeps its source path, so wiki links stay as written; Markdown destinations become
 the vault path (`![x](<path>)`), since the note may move. A link to a missing image is removed as before and
-a `file:` link becomes its text. Copied `icons8-*` images add an Icons8 credit to the vault README.
+a `file:` link is left in the note, where the note scan refuses the build. Copied `icons8-*` images add an Icons8 credit to the vault README.
 
 Some files are denied by file name, in any folder (`DENIED_FILES` in `images.ts`): they are never copied, a link
 to them is treated as missing, and the guards report them with the reason if they ever appear in the vault.
@@ -206,7 +206,7 @@ the frame (`manabi-vocab`, `manabi-forms`, `manabi-actions`, `manabi-chapters`, 
 Dataview blocks are removed; inline `` `=this.x` `` becomes the property value (else it is removed); Meta
 Bind buttons and the old boilerplate callouts go, as do callouts this clean-up left without a body (a callout
 that had only a title keeps it). PDF links and embeds, and links and embeds of images the vault cannot copy,
-are removed (a line left with only a label goes too); a `file:` link becomes its text; web links stay. Links to notes outside the demo set become their visible text, embeds of them are removed; links
+are removed (a line left with only a label goes too); a `file:` link is left in the note and refuses the build (note scan); web links stay. Links to notes outside the demo set become their visible text, embeds of them are removed; links
 between demo notes stay.
 
 ### Decisions (first build, confirmed by the user 2026-11-17)
