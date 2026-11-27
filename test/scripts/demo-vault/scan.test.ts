@@ -77,4 +77,46 @@ describe("textFindings", () => {
 	it("DB-5.1 finds nothing in empty text", () => {
 		expect(textFindings("")).toEqual([]);
 	});
+
+	it("DB-5.1 finds no path in a word or URL that continues into an absolute-looking path", () => {
+		expect(textFindings("a/Users/b")).toEqual([]);
+		expect(textFindings("http://x/Users/y")).toEqual([]);
+	});
+
+	it("DB-5.1 still finds an absolute path that follows a web link", () => {
+		expect(textFindings("https://x.com/a /Users/x")).toEqual(['absolute path "/Users/x"']);
+	});
+
+	it("DB-5.1 leaves a closing backtick out of the quoted path", () => {
+		expect(textFindings("Pfad `/tmp/x` hier")).toEqual(['absolute path "/tmp/x"']);
+	});
+
+	it("DB-5.1 finds a file:// link in any letter case", () => {
+		expect(textFindings("[PDF](FILE:///tmp/buch.pdf)")).toEqual(['absolute path "FILE:///tmp/buch.pdf"']);
+	});
+});
+
+describe("textFindings on large unbroken runs", () => {
+	const SIZE = 200_000;
+
+	it("DB-5.1 scans 200k characters of a- and finds nothing", () => {
+		expect(textFindings("a-".repeat(SIZE / 2))).toEqual([]);
+	});
+
+	it("DB-5.1 scans 200k characters of a. ending in @ and finds nothing", () => {
+		expect(textFindings(`${"a.".repeat(SIZE / 2)}@`)).toEqual([]);
+	});
+
+	it("DB-5.1 scans a 200k hex run and finds a long hex string", () => {
+		expect(textFindings("0123456789abcdef".repeat(SIZE / 16))).toEqual(["looks like a long hex string"]);
+	});
+
+	it("DB-5.1 scans a backslash pair followed by 200k a and finds the UNC path and the hex run", () => {
+		const text = `\\\\${"a".repeat(SIZE)}`;
+		expect(textFindings(text)).toEqual([`absolute path ${JSON.stringify(text)}`, "looks like a long hex string"]);
+	});
+
+	it("DB-5.1 scans 200k characters of eyJ without dots and finds nothing", () => {
+		expect(textFindings("eyJ".repeat(SIZE / 3))).toEqual([]);
+	});
 });

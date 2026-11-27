@@ -5,20 +5,28 @@
  * values and note text (SDD ADR-5). Dev-only.
  */
 
-/** A `file://` link, or an absolute local path that does not continue a word, URL or relative path. */
+/**
+ * A `file://` link (any case), or an absolute local path that does not continue
+ * a word, URL or relative path.
+ *
+ * Linear time: note bodies can hold long unbroken runs, so every pattern that
+ * repeats a character class either starts behind a lookbehind on that class (a
+ * match can only begin at a run boundary) or starts with a literal prefix and
+ * stops at its first match. An unanchored run makes the scan quadratic.
+ */
 const ABSOLUTE_PATH =
-	/file:\/\/[^\s"'<>()[\]]*|(?<![\w:/.~-])(?:\/(?:Users|Volumes|home|private|var|tmp|mnt|opt)\/|[A-Za-z]:[\\/]|\\\\\w|~\/)[^\s"'<>()[\]]*/;
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+	/[Ff][Ii][Ll][Ee]:\/\/[^\s"'`<>()[\]]*|(?<![\w:/.~-])(?:\/(?:Users|Volumes|home|private|var|tmp|mnt|opt)\/|[A-Za-z]:[\\/]|\\\\\w|~\/)[^\s"'`<>()[\]]*/;
+const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/;
 /** Token shapes; the first that matches names the finding. */
 const TOKEN_SHAPES: ReadonlyArray<[string, RegExp]> = [
 	["an sk- API key", /(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}/],
 	["a GitHub token", /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/],
 	["a Slack token", /xox[bp]-[A-Za-z0-9-]{10,}/],
-	["a JWT", /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/],
-	["a long hex string", /[0-9a-fA-F]{32,}/],
+	["a JWT", /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/],
+	["a long hex string", /(?<![0-9a-fA-F])[0-9a-fA-F]{32,}/],
 ];
 /** Base64-like run; flagged only with a digit and a letter in it, so plain words pass. */
-const LONG_RUN = /[A-Za-z0-9+/=_-]{32,}/g;
+const LONG_RUN = /(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/=_-]{32,}/g;
 /** Web links; their paths are left out of the long-run check (token shapes still apply to them). */
 const WEB_URL = /https?:\/\/[^\s"'<>()[\]]*/g;
 
