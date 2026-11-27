@@ -40,7 +40,10 @@ through this script.
 The source vault is already in Manabi's format, so the build copies notes; it does not convert them
 (`demo-vault/copy.ts`). It reads every `.md` file of the source vault outside dot folders and lists its image
 files (it never reads PDFs or other files). A note is selected when its `tags` property holds `manabi/demo`
-and it is not below `サポート - (Support)/` (those are counted as `support-note-excluded`). A note whose
+and it is not below `サポート - (Support)/`, except in its documentation folder `ドキュメント - (Documentation)/`
+(the rest, templates and configuration, is counted as `support-note-excluded`). A documentation note named like
+a repo-authored one (`How to use Manabi`, `How-To AI Prompt`, `Romaji input table`) gives way to the repo's
+(counted as `repo-note-kept`). A note whose
 frontmatter is missing or does not parse is skipped without a message, so a demo note with broken YAML simply
 drops out of the demo: check the kind counts after a run.
 
@@ -86,12 +89,14 @@ changes gives a clean diff.
 The guards run on the built vault before it is written (and in the tests on the committed `manabi-demo/`).
 They refuse: a file that is not a note, a settings file, an image a note embeds or links, or an allowlisted
 theme, snippet or plugin file; a PDF; an image from a banner or cover folder; the text `banner:`,
-`manabi/demo`, `kinko/`, `nihongo/`, `gakushuu/` or `goishuu/` in a note or settings file; an `.md` that is
+`manabi/demo`, `kinko/`, `nihongo/`, `gakushuu/` or `goishuu/` in a note or settings file, outside web
+addresses (a source URL may end in `-gakushuu/`); an `.md` that is
 neither a selected note nor one the repo provides; unparsable frontmatter; or a link to a note or image that is
 not in the vault. The content scan (`textFindings`, the same rules as the settings scan) refuses an e-mail
 address, an absolute or `file://` path or a token shape in any note outside code blocks and inline code. A
 32+ character run counts only with letters and digits, outside web links, and not when it is link text
-repeating its link's path (`owner/repo`). Third-party code (`main.js`, `theme.css`, …) is checked by path only.
+repeating its link's path (`owner/repo`). A long hex string counts everywhere but in a web link's path (page
+addresses carry hex ids); in its query or fragment it counts, as do the other token shapes anywhere. Third-party code (`main.js`, `theme.css`, …) is checked by path only.
 
 #### When the build refuses
 
@@ -223,7 +228,8 @@ included with permission"). The root `.gitignore` re-includes the plugins' `main
 
 #### Support notes
 
-Source notes below `サポート - (Support)/` are not copied. The repo-authored notes in
+Of the source's notes below `サポート - (Support)/` only the selected ones in its documentation folder are copied
+(e.g. `Design Decisions`, `Folder Structure`, `Naming Conventions`, `Manabi vs Gakushuu`; plain notes). The repo-authored notes in
 `demo-vault/notes/` (`How-To AI Prompt`, written for Manabi's property names, and `How to use Manabi`) go to
 `サポート - (Support)/ドキュメント - (Documentation)/`; links in them to notes the source does not provide
 become text. Edit them there, not in `manabi-demo/`. Demo notes may link these notes.
