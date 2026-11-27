@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-27 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-11-27 |
@@ -49,6 +49,7 @@
 | 2026-11-27 | T3.3 real rebuild (`npm run demo:build`, default source, b863e12 / 404a9cc): DB-7.2 exit 0, 136 selected notes (vocab 110, grammar 8, collection 5, note 5, book 3, chapter 5) + 15 repo-provided; DB-5.2 zero content-scan findings, no scan change needed; DB-8.1 second build no diff; full suite 4160 green, lint/typecheck/build clean | Verified by the real rebuild as the plan requires; the demo logo banner is byte-identical to the pre-migration demo |
 | 2026-11-27 | Phase 3 drift: spec updated | SDD notes `FORBIDDEN_ID`/`adaptIconic` as removed and names `navigator.ts` `sourceBanner`; banner unit tests no longer carry `DB-7.2` (that id is the real rebuild) |
 | 2026-11-27 | T3.3: DB-7.3 traced by test titles (fixture decoy table in build.test.ts; refusal unit tests carry `DB-7.3`) | CON-5 every DB id has a titled test; the rebuild check found DB-7.3 untitled |
+| 2026-11-27 | Implementation complete | Implemented on feat/003-demo-build-migrated-vault (not merged): copy build from manabi/demo, strict check, content scan, NEVER_SHIP, Iconic/Supercharged Links dropped, NN banner from source settings, manabi-demo rebuilt (136 notes, zero findings, deterministic); 4160 tests green |
 
 ## Context
 
