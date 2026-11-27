@@ -209,11 +209,11 @@ graph TD
 
 ```
 scripts/demo-vault/
-├── build.ts        MODIFY  selection by manabi/demo; copyNote per note; kinds via classify; findings collected
+├── build.ts        MODIFY  selection by manabi/demo; copyNote per note; kinds via classify; findings collected; buildVaultTo (read, build, write on success; called by the CLI)
 ├── copy.ts         NEW     copyNote, DemoIndex (selected names and codes), allowed properties/tags
 ├── scan.ts         NEW     textFindings + string rules (moved from config.ts)
 ├── cleanup.ts      MODIFY  drop Dataview / Meta Bind / =this / boilerplate / tag conversion; add SR comments; mapTag removes only
-├── guards.ts       MODIFY  selection guard, note scan, FORBIDDEN_TEXT manabi/demo
+├── guards.ts       MODIFY  selection guard, note scan (strictFenceMask), isRepoNote, FORBIDDEN_TEXT manabi/demo
 ├── config.ts       MODIFY  PLUGINS/SNIPPETS without iconic, supercharged-links; adaptIconic gone; NEVER_SHIP ids; settingsFindings uses scan.ts
 ├── report.ts       MODIFY  change kinds: conversion-only kinds gone; property-removed, review-data-removed, stale-tag-removed
 ├── notices.ts      MODIFY  iconic, supercharged-links entries gone
@@ -275,15 +275,29 @@ scan.ts:
 cleanup.ts:
   cleanBody(body, ctx: CleanContext): string
     # CleanContext = { resolves, mapTag, image, counts } (props, keepFileLinks, keepUnresolvedLinks gone)
-    # mapTag returns the tag or null (remove); no conversion
+    # mapTag(tag) returns "keep" (keep the tag), null (remove it, counted `tag-removed`) or
+    # TagRemoval { removed: Change } (remove it, counted under that kind, e.g. `stale-tag-removed`); no conversion
+    # `file:` links are not converted to text: they stay in the body, reach the note scan and refuse the build (DB-5.1)
 
 guards.ts:
   vaultProblems(files, templates, copies, assets, notes: ReadonlySet<string>): string[]
     # notes = paths of selected notes; every other .md must be repo-provided (scaffold, docs, README, notices)
-    # every .md outside fences/inline code: textFindings
+    # every .md outside fences/inline code: textFindings; code is blanked with strictFenceMask (markdown.ts)
+    # strictFenceMask is CommonMark-conformant:
+    #   opener: 3+ of one character, up to 3 spaces of indent, optional quote prefixes; a backtick opener's info
+    #           string has no backtick
+    #   closer: the same character, at least as long as the opener, nothing after it but whitespace
+    #   a quoted fence ends at the first unquoted line; an unclosed fence runs to the end of the note
+    # link handling (`proseLines`, cleanBody) keeps `fenceMask`, so the link guard and cleanup agree
+  isRepoNote(rel: string, templates): boolean
+    # repo-provided set: home note, templates, documentation notes, README, notices
+    # `.md` paths in copies and assets are selection-checked too
     # FORBIDDEN_TEXT: "banner:", "manabi/demo", "kinko/", "nihongo/", "gakushuu/", "goishuu/"
 
 build.ts:
+  buildVaultTo(source, target, vendor: () => Promise<VendorPlugins>): Promise<BuildResult>
+    # reads the source vault and the vendor plugins, builds, and calls `writeVault` only if the build succeeded;
+    # the CLI calls it
   BuildResult.kinds: Record<KindId, number>   # from copyNote's kind (classify)
   buildDemoVault throws once with every note finding and every guard problem
 ```
@@ -366,8 +380,8 @@ it("DB-4.1 refuses a property Manabi does not write", () => {
 #### Primary Flow: npm run demo:build
 
 1. `readSourceVault` (unchanged): notes, image list, allowlisted config, vendor.
-2. Parse every note (`parseNote`), keep those whose frontmatter `tags` include `manabi/demo`; drop support
-   notes (counted).
+2. Parse every note (`parseNote`), keep those whose frontmatter `tags` include `manabi/demo` (tags compared
+   normalised via `tagKey`: case and a leading `#`); drop support notes (counted).
 3. Build `DemoIndex` from the selected notes plus the repo-provided note names.
 4. `copyNote` each selected note; collect texts and findings.
 5. Scaffold, documentation notes (`unlinkMissing` as today), `configFiles`, notices, README.
@@ -396,7 +410,9 @@ sequenceDiagram
   forbidden text, missing link, file kinds) → one error listing every finding with its note path; exit code 1;
   nothing written.
 - YAML that does not parse or no frontmatter → the note is not a demo note (it cannot carry the property tag);
-  unchanged behaviour of `parseNote`.
+  unchanged behaviour of `parseNote`. A note whose YAML frontmatter does not parse is skipped during selection
+  and does not crash the build.
+- `file:` links in a note body are not converted to text; they reach the note scan and refuse the build (DB-5.1).
 - A path written twice → throws (unchanged `add`).
 - Source or vendor problems → unchanged (`plainFile`, `readVendor` checksums).
 

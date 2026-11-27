@@ -44,6 +44,7 @@
 | 2026-11-27 | Plan: 3 phases (copy step and scan; build switch, old code removed, guards; plugins, docs, real rebuild). DB-5.2 and DB-7.2 are verified by the real rebuild (T3.3), not by unit tests | Plan written; references checked against the code |
 | 2026-11-27 | Phase 1 drift: spec updated | Check runs after cleanBody (inline tags checked); body leading blank lines kept; textFindings semantics (unanchored paths, URL-skipping long-run, linear-time anchors) shared with settings scan; inline stale tag counted once (stale-tag-removed) |
 | 2026-11-27 | T2.3: long-run rule skips link text that repeats its link's path | `owner/repo` link text (e.g. in THIRD-PARTY-NOTICES.md) is not a secret; repo files stay scanned since ADR-5 scans every note; splitting runs at `/` would miss short base64 secrets |
+| 2026-11-27 | Phase 2 drift: spec updated, three fixes | mapTag "keep"/null/TagRemoval; buildVaultTo; strictFenceMask for the note scan (quoted fence ends at first unquoted line); isRepoNote; tag normalisation in selection. Fixed in code: file: links refuse the build instead of becoming text; unparsable YAML is skipped, not a crash |
 
 ## Context
 
