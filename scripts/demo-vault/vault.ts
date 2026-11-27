@@ -180,7 +180,7 @@ export function documentationNotes(): Map<string, string> {
 	return new Map(notes);
 }
 
-/** The generated romaji input table: vault path and text (also written by the migration of the author's vault). */
+/** The generated romaji input table: vault path and text. */
 export function romajiTableFile(): { path: string; text: string } {
 	return { path: `${DOCUMENTATION_FOLDER}/${ROMAJI_TABLE_TITLE}.md`, text: romajiTableNote() };
 }

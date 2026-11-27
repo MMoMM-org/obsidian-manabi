@@ -14,8 +14,8 @@ import type { Change, Counter } from "./report";
 export interface CleanContext {
 	/** Whether a link target (file part, no heading) is a note of the demo vault. */
 	resolves: (target: string) => boolean;
-	/** The tag itself (no `#`) keeps an inline tag; null drops it (counted `tag-removed`), `{ removed }` drops it counted as that change. */
-	mapTag: (tag: string) => string | null | TagRemoval;
+	/** What happens to an inline tag (no `#`): `"keep"` leaves it; null drops it (counted `tag-removed`); `{ removed }` drops it counted as that change. */
+	mapTag: (tag: string) => "keep" | null | TagRemoval;
 	/** Vault path of the image an embed shows or a link opens (it is copied), null when the vault cannot have it. */
 	image: (target: string, style: "wiki" | "markdown") => string | null;
 	counts: Counter;
@@ -199,7 +199,7 @@ function rewriteTags(line: string, ctx: CleanContext): string | null {
 	let removed = false;
 	const changed = line.replace(INLINE_TAG, (whole, before: string, tag: string) => {
 		const next = ctx.mapTag(tag);
-		if (typeof next === "string") return whole;
+		if (next === "keep") return whole;
 		ctx.counts.add(next === null ? "tag-removed" : next.removed, 1, tag);
 		removed = true;
 		return `${before}${MARK}`;

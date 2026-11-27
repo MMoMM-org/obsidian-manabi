@@ -1,7 +1,7 @@
 /** Line helpers of the demo-vault build (scripts/demo-vault/markdown.ts): fences, callouts. */
 
 import { describe, expect, it } from "vitest";
-import { callouts, fenceEnd, fenceMask } from "../../../scripts/demo-vault/markdown";
+import { callouts, fenceMask } from "../../../scripts/demo-vault/markdown";
 
 describe("fenceMask", () => {
 	it("marks fenced lines, also fences inside callouts", () => {
@@ -9,16 +9,12 @@ describe("fenceMask", () => {
 		expect(fenceMask(lines)).toEqual([false, true, true, true, true, true, true, false]);
 	});
 
+	it("closes a tilde fence with a tilde fence", () => {
+		expect(fenceMask(["~~~dataview", "x", "~~~", "y"])).toEqual([true, true, true, false]);
+	});
+
 	it("runs an unclosed fence to the end", () => {
 		expect(fenceMask(["```", "x"])).toEqual([true, true]);
-	});
-});
-
-describe("fenceEnd", () => {
-	it("finds the closing backtick or tilde fence, also inside callouts, else the last line", () => {
-		expect(fenceEnd(["~~~dataview", "x", "~~~", "y"], 0)).toBe(2);
-		expect(fenceEnd(["> ```js", "> x", "> ```", "y"], 0)).toBe(2);
-		expect(fenceEnd(["```", "x", "y"], 0)).toBe(2);
 	});
 });
 

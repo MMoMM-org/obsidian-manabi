@@ -168,7 +168,7 @@ function unlinkMissing(text: string, names: ReadonlySet<string>, counts: Counter
 	const head = m === null ? "" : m[0];
 	const body = cleanBody(text.slice(head.length), {
 		resolves: (target) => names.has(nk(target.split("/").pop() ?? "")),
-		mapTag: (tag) => tag,
+		mapTag: () => "keep",
 		image: () => null,
 		counts,
 	});

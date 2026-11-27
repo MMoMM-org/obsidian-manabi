@@ -21,7 +21,7 @@ export interface Callout {
 }
 
 /** Index of the line that closes the fence opened at `start`; the last line when it is not closed. */
-export function fenceEnd(lines: readonly string[], start: number): number {
+function fenceEnd(lines: readonly string[], start: number): number {
 	for (let i = start + 1; i < lines.length; i++) if (FENCE_CLOSE.test(lines[i] ?? "")) return i;
 	return lines.length - 1;
 }

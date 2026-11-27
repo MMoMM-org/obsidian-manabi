@@ -33,6 +33,7 @@ describe("one build path", () => {
 	it("DB-7.1 DemoFacts.reviewTag is always set, as the build sets it (null without a review root)", () => {
 		const reviewTag: DemoFacts["reviewTag"] = null;
 		const required: HasKey<DemoFacts, "reviewTag"> = true;
+		false satisfies undefined extends DemoFacts["reviewTag"] ? true : false;
 		expect({ reviewTag, required }).toEqual({ reviewTag: null, required: true });
 	});
 });

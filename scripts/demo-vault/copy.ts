@@ -165,7 +165,7 @@ function cleanContext(note: SourceNote, env: CopyEnv, inline: string[]): CleanCo
 			if (tagKey(tag) === DEMO_TAG) return null;
 			if (isStaleTag(tag, env)) return { removed: "stale-tag-removed" };
 			inline.push(tag);
-			return tag;
+			return "keep";
 		},
 		image: (target, style) => env.images.resolve(target, note.path, style),
 		counts: env.counts,

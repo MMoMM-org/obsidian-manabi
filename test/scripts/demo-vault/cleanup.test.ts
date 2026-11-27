@@ -8,7 +8,7 @@ import { Counter } from "../../../scripts/demo-vault/report";
 function context(over: Partial<CleanContext> = {}): CleanContext {
 	return {
 		resolves: (target) => ["Kept Note", "Other"].includes(target),
-		mapTag: (tag) => (tag === "stale/set" ? { removed: "stale-tag-removed" } : tag.startsWith("gone/") ? null : tag),
+		mapTag: (tag) => (tag === "stale/set" ? { removed: "stale-tag-removed" } : tag.startsWith("gone/") ? null : "keep"),
 		image: () => null,
 		counts: new Counter(),
 		...over,
@@ -32,6 +32,12 @@ describe("cleanBody", () => {
 		const ctx = context();
 		const text = "> [!info] Same\n> kept\n\n> [!info] Same\n> Workbook: [[book.pdf]]\n> ![[Gone]]\n\n> [!info] Same\n";
 		expect(cleanBody(text, ctx)).toBe("> [!info] Same\n> kept\n\n> [!info] Same\n");
+		expect(ctx.counts.get("empty-callout")).toBe(1);
+	});
+
+	it("DB-3.3 removes a callout the clean-up emptied also when its title changed", () => {
+		const ctx = context();
+		expect(cleanBody("> [!vocab] D [[Gone]]\n> [[book.pdf]]\n\nend\n", ctx)).toBe("end\n");
 		expect(ctx.counts.get("empty-callout")).toBe(1);
 	});
 
@@ -101,7 +107,7 @@ describe("cleanBody", () => {
 		expect(ctx.counts.get("local-file-link")).toBe(1);
 	});
 
-	it("DB-3.5 keeps the inline tags mapTag returns and drops the others, counted as tag-removed or the given change", () => {
+	it("DB-3.5 keeps the inline tags mapTag keeps and drops the others, counted as tag-removed or the given change", () => {
 		const ctx = context();
 		expect(cleanBody("x #manabi/vocab #stale/set\n#gone/x \na #gone/x b\n", ctx)).toBe("x #manabi/vocab\na b\n");
 		expect(ctx.counts.get("tag-removed")).toBe(2);
