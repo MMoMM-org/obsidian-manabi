@@ -1,19 +1,34 @@
-/** Notebook Navigator's settings and the logo from the logo snippet (scripts/demo-vault/navigator.ts). */
+/** Notebook Navigator's settings and the banner from the source vault's settings (scripts/demo-vault/navigator.ts). */
 
 import { describe, expect, it } from "vitest";
-import { logoImage, navigatorBanners, navigatorSettings } from "../../../scripts/demo-vault/navigator";
+import { navigatorBanners, navigatorSettings, sourceBanner } from "../../../scripts/demo-vault/navigator";
 import { settingsFindings } from "../../../scripts/demo-vault/config";
 
-const rule = (base64: string): string => `.x { color: red }\ndiv[data-path="0-Vault-Logo"] {\n  height: 80px;\n  background-image: url("data:image/jpeg;base64,${base64}");\n}\n`;
+const LOGO = "Media/Images/Vault Logo.jpg";
+const settings = (banner: string): unknown => ({ showTags: true, vaultProfiles: [{ id: "default", name: "Default", navigationBanner: banner }] });
 
-describe("logoImage", () => {
-	it("decodes the JPEG of the 0-Vault-Logo rule", () => {
-		expect([...logoImage(rule("/9j/4AAQ"))]).toEqual([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+describe("sourceBanner", () => {
+	it("DB-7.2 takes the banner the source vault's Notebook Navigator settings name when the image exists", () => {
+		expect(sourceBanner(settings(LOGO), [LOGO, "Media/x.png"])).toEqual({ banner: LOGO });
 	});
 
-	it("throws without a 0-Vault-Logo rule or when the image is not a JPEG", () => {
-		expect(() => logoImage(".x { color: red }")).toThrow(/no JPEG logo/);
-		expect(() => logoImage(rule("iVBORw0KGgo="))).toThrow(/not a JPEG/);
+	it("DB-7.2 uses the source vault's spelling of the image path (Unicode form)", () => {
+		const nfd = "Media/画像 - がぞう (Images)/Vault Logo.jpg".normalize("NFD");
+		expect(sourceBanner(settings(nfd.normalize("NFC")), [nfd])).toEqual({ banner: nfd });
+	});
+
+	it("DB-7.2 ships no banner, saying why, without settings, without a banner or when the image is missing", () => {
+		expect(sourceBanner(undefined, [LOGO])).toEqual({ skipped: "banner: no Notebook Navigator settings in the source vault" });
+		expect(sourceBanner({ vaultProfiles: [{ id: "default" }] }, [LOGO])).toEqual({ skipped: "banner: the source vault's Notebook Navigator settings name no banner" });
+		expect(sourceBanner(settings(LOGO), [])).toEqual({ skipped: `banner: ${LOGO}, named in the source vault's Notebook Navigator settings, is missing in the source vault` });
+	});
+
+	it("DB-7.2 refuses a banner that is no plain vault-relative path to an image", () => {
+		for (const bad of ["../outside.jpg", "Media/../../x.jpg", "/abs/logo.jpg", "C:/logo.jpg", "Media//x.jpg", "Media\\x.jpg"]) {
+			expect(() => sourceBanner(settings(bad), [bad]), bad).toThrow(/Refusing Notebook Navigator banner .*not a plain vault-relative path/);
+		}
+		for (const bad of ["Media/logo.pdf", "Media/logo", "Media/notes.md"]) expect(() => sourceBanner(settings(bad), [bad]), bad).toThrow(/not an image/);
+		for (const ok of ["a.jpg", "a.JPEG", "a.png", "a.webp", "a.gif", "a.svg"]) expect(sourceBanner(settings(ok), [ok]), ok).toEqual({ banner: ok });
 	});
 });
 

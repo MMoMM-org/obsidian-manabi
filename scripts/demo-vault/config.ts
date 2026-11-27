@@ -4,12 +4,13 @@
  * the source vault's `.obsidian/` are ever opened; the plugins folder is
  * never listed. Code, themes and snippets are copied as they are; settings
  * (`appearance.json`, each `data.json`) are adapted to the demo and scanned
- * for secrets, absolute paths and personal data. Dev-only.
+ * for secrets, absolute paths and personal data. Notebook Navigator's source
+ * settings are read for the banner only (navigator.ts). Dev-only.
  */
 
 import { readFile } from "node:fs/promises";
 import { DEFAULT_SEPARATORS } from "../../src/core/flashcard";
-import { LOGO_IMAGE, LOGO_SNIPPET, NAVIGATOR_ID, logoImage, navigatorSettings } from "./navigator";
+import { NAVIGATOR_ID, navigatorSettings, sourceBanner } from "./navigator";
 import { plainFile } from "./safefs";
 import { textFindings } from "./scan";
 import { RELEASES, type VendorPlugins } from "./vendor";
@@ -44,7 +45,10 @@ export function assertSafeIds(ids: readonly string[]): void {
 	}
 }
 
-assertSafeIds([...THEMES, ...SNIPPETS, LOGO_SNIPPET, ...PLUGINS, ...VENDORED_PLUGINS]);
+assertSafeIds([...THEMES, ...SNIPPETS, ...PLUGINS, ...VENDORED_PLUGINS]);
+
+/** Notebook Navigator's settings in the source vault: read for the banner only, never shipped. */
+const NAVIGATOR_SOURCE = `plugins/${NAVIGATOR_ID}/data.json`;
 
 /** Every path below `.obsidian/` the build may open, in a fixed order. */
 export function allowlistedPaths(): string[] {
@@ -52,14 +56,14 @@ export function allowlistedPaths(): string[] {
 		"appearance.json",
 		...THEMES.flatMap((t) => THEME_FILES.map((f) => `themes/${t}/${f}`)),
 		...SNIPPETS.map((s) => `snippets/${s}.css`),
-		`snippets/${LOGO_SNIPPET}.css`,
 		...PLUGINS.flatMap((id) => [...PLUGIN_CODE, "data.json"].map((f) => `plugins/${id}/${f}`)),
+		NAVIGATOR_SOURCE,
 	];
 }
 
-/** Read as text (settings, manifests, the logo snippet); the rest is only checked for existence and copied. */
+/** Read as text (settings, manifests); the rest is only checked for existence and copied. */
 function isText(rel: string): boolean {
-	return rel.endsWith(".json") || rel === `snippets/${LOGO_SNIPPET}.css`;
+	return rel.endsWith(".json");
 }
 
 export interface SourceConfig {
@@ -98,6 +102,8 @@ export interface DemoFacts {
 	reviewTag: string | null;
 	/** The home note's vault path without `.md`. */
 	home: string;
+	/** Vault-relative paths of the source vault's image files; Notebook Navigator's banner must be one of them. */
+	images: readonly string[];
 }
 
 export interface Component {
@@ -112,10 +118,12 @@ export interface Component {
 export interface ConfigOutput {
 	/** Vault-relative path → text (settings, generated). */
 	files: Map<string, string>;
-	/** Vault-relative paths copied from the source. */
+	/** Vault-relative paths copied from the source, Notebook Navigator's banner included. */
 	copies: string[];
-	/** Vault-relative path → bytes written as they are: vendored plugin files, the logo image. */
+	/** Vault-relative path → bytes written as they are: vendored plugin files. */
 	assets: Map<string, Uint8Array>;
+	/** Notebook Navigator's banner, the vault logo (a copied image), or null when none is shipped. */
+	banner: string | null;
 	components: Component[];
 	/** Shipped CSS snippets (names). */
 	snippets: string[];
@@ -143,10 +151,10 @@ function manifestOf(config: SourceConfig, rel: string): { name: string; version:
 /**
  * The demo's config files: the shipped themes, snippets and plugins (from the
  * source vault and from `vendor`), their adapted settings and the plugin list.
- * With Notebook Navigator, the logo of the logo snippet becomes its banner.
+ * With Notebook Navigator, the banner its source settings name is shipped.
  */
 export function configFiles(config: SourceConfig, facts: DemoFacts, vendor: VendorPlugins = new Map()): ConfigOutput {
-	const out: ConfigOutput = { files: new Map(), copies: [], assets: new Map(), components: [], snippets: [], changes: [], skipped: [] };
+	const out: ConfigOutput = { files: new Map(), copies: [], assets: new Map(), banner: null, components: [], snippets: [], changes: [], skipped: [] };
 	const at = (rel: string): string => `${CONFIG_DIR}/${rel}`;
 	const themes = THEMES.filter((t) => {
 		const ok = THEME_FILES.every((f) => config.present.has(`themes/${t}/${f}`));
@@ -193,10 +201,14 @@ export function configFiles(config: SourceConfig, facts: DemoFacts, vendor: Vend
 		out.components.push({ kind: "plugin", id, name: str("name"), version: str("version") });
 	}
 	if (vendored.includes(NAVIGATOR_ID)) {
-		const css = config.texts.get(`snippets/${LOGO_SNIPPET}.css`);
-		if (css === undefined) out.skipped.push(`logo banner: snippet ${LOGO_SNIPPET} missing in the source vault`);
-		else out.assets.set(LOGO_IMAGE, logoImage(css));
-		out.files.set(at(`plugins/${NAVIGATOR_ID}/data.json`), json(navigatorSettings(css === undefined ? null : LOGO_IMAGE)));
+		const raw = config.texts.get(NAVIGATOR_SOURCE);
+		const found = sourceBanner(raw === undefined ? undefined : parse(NAVIGATOR_SOURCE, raw), facts.images);
+		if ("skipped" in found) out.skipped.push(found.skipped);
+		else {
+			out.banner = found.banner;
+			out.copies.push(found.banner);
+		}
+		out.files.set(at(NAVIGATOR_SOURCE), json(navigatorSettings(out.banner)));
 	}
 	const appearance = adaptAppearance(parse("appearance.json", config.texts.get("appearance.json") ?? "{}"), themes, snippets, (c) =>
 		out.changes.push(`appearance.json: ${c}`),

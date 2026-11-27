@@ -155,10 +155,10 @@ file `writeVault` copies, before the target is emptied. The ids are checked when
 segment, not one of `NEVER_SHIP`).
 
 - `appearance.json`, `themes/{Catppuccin,Minimal}/{theme.css,manifest.json}`;
-- `snippets/Vault_Japanese_Icon.css`, and `snippets/Vault_Japanese_Logo.css`, read for the logo only and never
-  shipped (below);
+- `snippets/Vault_Japanese_Icon.css`;
 - `plugins/<id>/{main.js,manifest.json,styles.css,data.json}` for `obsidian-spaced-repetition`,
-  `obsidian-style-settings`, `obsidian-minimal-settings`, `homepage`.
+  `obsidian-style-settings`, `obsidian-minimal-settings`, `homepage`;
+- `plugins/notebook-navigator/data.json`, read for the banner only and never shipped (below).
 
 `NEVER_SHIP` (`config.ts`) lists the plugin ids an allowlist may never name: `translate` (it holds the API key)
 and the plugins the demo dropped with the author's vault (2026-11-27): `iconic`,
@@ -188,11 +188,16 @@ Notebook Navigator (user decision, 2026-11-19) is not in the source vault: it sh
 `npm run vendor` downloads it into `vendor/` (gitignored; a file with another hash is not saved); the build reads
 it from there, checks every hash again and stops when a file is missing or differs. Its files are checked by
 hash, so the guards do not scan them for secrets (its UI strings name "keys"); its `data.json` is scanned like
-every other. The logo snippet drew the vault logo, a base64 JPEG, over an empty folder `0-Vault-Logo`; the build
-extracts it to `学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg`
-(`demo-vault/navigator.ts`) and makes it Notebook Navigator's navigation banner. The guards count that banner
-as a used image and report a banner the vault lacks. Notebook Navigator's `data.json` holds only the author's
-choices (start view navigation, tooltips and indent guides on, root folder, tags and properties hidden, dates
+every other. The banner comes from the source vault's own Notebook Navigator settings: the first
+`vaultProfiles[].navigationBanner` they name (today the vault logo,
+`学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg`) becomes the
+demo's navigation banner, and that image is copied from the source vault (`demo-vault/navigator.ts`). Without
+those settings, without a banner in them or when the image is missing, the demo ships no banner and the build
+prints why (`not shipped: banner: …`). A banner that is no plain vault-relative path (`..`, absolute) or no
+image file (jpg, jpeg, png, gif, webp, svg) stops the build, and the guards refuse one from a banner or cover
+folder like any other image. The guards count the banner as a used image and report a banner the vault lacks.
+The old logo snippet `Vault_Japanese_Logo.css` is no longer read. Notebook Navigator's `data.json` holds only
+the banner and the author's choices (start view navigation, tooltips and indent guides on, root folder, tags and properties hidden, dates
 `D MMM YYYY` / `hh:mm`, rainbow folder text colours); the plugin fills in its defaults for everything else.
 `--vendor <dir>` reads the releases from another folder without checking the pins (only for the golden
 fixture's synthetic plugin, `test/fixtures/demo/vendor`).
@@ -228,8 +233,8 @@ Modules (`demo-vault/`): `build.ts` (read, select, build, write), `copy.ts` (rem
 port), `cleanup.ts` (body clean-up), `scan.ts` (string rules of the note and settings scans), `guards.ts`,
 `images.ts` (embedded and linked images), `config.ts` (theme, snippets, plugins, settings), `notices.ts`
 (licences), `vault.ts` (Manabi's data.json, templates, home note, README, support notes), `markdown.ts`,
-`report.ts` (change counts), `links.ts` (the link check), `navigator.ts` (logo and Notebook Navigator
-settings), `vendor.ts` (pinned releases), `safefs.ts`, `cli.ts`, `romaji-table.ts`. Tests:
+`report.ts` (change counts), `links.ts` (the link check), `navigator.ts` (Notebook Navigator
+settings and banner), `vendor.ts` (pinned releases), `safefs.ts`, `cli.ts`, `romaji-table.ts`. Tests:
 `test/scripts/demo-vault/`; refusals (foreign property or tag, secret text, unselected note) are unit tests,
 the golden fixture (synthetic Manabi-format notes with removal decoys) is `test/fixtures/demo/vault` →
 `test/fixtures/demo/expected`. After changing the build, rebuild the expected vault with

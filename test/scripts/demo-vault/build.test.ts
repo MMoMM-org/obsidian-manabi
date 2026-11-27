@@ -15,7 +15,7 @@ import { classify } from "../../../src/kinds/registry";
 import { assertWritableTarget, buildDemoVault, buildVaultTo, readSourceVault, writeVault } from "../../../scripts/demo-vault/build";
 import { isRepoNote, vaultProblems } from "../../../scripts/demo-vault/guards";
 import { README_TITLE, demoSettings } from "../../../scripts/demo-vault/vault";
-import { LOGO_IMAGE } from "../../../scripts/demo-vault/navigator";
+import { navigatorBanners } from "../../../scripts/demo-vault/navigator";
 import { RELEASES, readVendor } from "../../../scripts/demo-vault/vendor";
 
 const FIXTURES = path.resolve(__dirname, "../../fixtures/demo");
@@ -23,6 +23,8 @@ const REPO = path.resolve(__dirname, "../../..");
 const DEMO_VAULT = path.join(REPO, "manabi-demo");
 const PLUGIN_FILES = new Set(["main.js", "manifest.json", "styles.css"].map((f) => `.obsidian/plugins/manabi/${f}`));
 const temps: string[] = [];
+/** The vault logo the fixture's Notebook Navigator settings name as their banner, as the study vault does. */
+const LOGO_IMAGE = "学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg";
 
 /** Every file below `root` (dot folders included) by vault-relative path. */
 async function readTree(root: string, rel = ""): Promise<Map<string, string>> {
@@ -72,7 +74,14 @@ describe("readSourceVault", () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
 		expect([...source.notes.keys()].some((p) => p.startsWith(".obsidian/") || !p.endsWith(".md"))).toBe(false);
 		expect(source.notes.size).toBe(10);
-		expect(source.images).toEqual(["Media/Banners/Cover A1.jpg", "Media/Images/RomajiEquivalents.jpg", "Media/Images/flag.png", "Media/Images/unused.png", "Media/map.svg"]);
+		expect(source.images).toEqual([
+			"Media/Banners/Cover A1.jpg",
+			"Media/Images/RomajiEquivalents.jpg",
+			"Media/Images/flag.png",
+			"Media/Images/unused.png",
+			"Media/map.svg",
+			LOGO_IMAGE,
+		]);
 	});
 
 	it("opens only the allowlisted .obsidian paths: never another plugin's settings or snippet", async () => {
@@ -82,10 +91,10 @@ describe("readSourceVault", () => {
 			"plugins/homepage/data.json",
 			"plugins/homepage/main.js",
 			"plugins/homepage/manifest.json",
+			"plugins/notebook-navigator/data.json",
 			"plugins/obsidian-spaced-repetition/data.json",
 			"plugins/obsidian-spaced-repetition/manifest.json",
 			"snippets/Vault_Japanese_Icon.css",
-			"snippets/Vault_Japanese_Logo.css",
 			"themes/Minimal/manifest.json",
 			"themes/Minimal/theme.css",
 		]);
@@ -176,9 +185,30 @@ describe("buildDemoVault", () => {
 		const source = path.join(FIXTURES, "vault");
 		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
 		const result = buildDemoVault({ ...(await readSourceVault(source)), vendor });
-		expect(result.assets.has(LOGO_IMAGE)).toBe(true);
+		expect(result.copies).toContain(LOGO_IMAGE);
 		expect(JSON.parse(result.files.get(".obsidian/community-plugins.json") ?? "")).toEqual(["manabi", "homepage", "notebook-navigator"]);
 		expect(sorted(await builtBytes(result, source))).toEqual(sorted(await readBytes(path.join(FIXTURES, "expected"))));
+	});
+
+	it("DB-7.2 the expected vault's Notebook Navigator shows the logo the source vault's Notebook Navigator settings name", async () => {
+		const expected = path.join(FIXTURES, "expected");
+		const data: unknown = JSON.parse(await readFile(path.join(expected, ".obsidian/plugins/notebook-navigator/data.json"), "utf8"));
+		expect(navigatorBanners(data)).toEqual([LOGO_IMAGE]);
+		expect(await readFile(path.join(expected, LOGO_IMAGE))).toEqual(await readFile(path.join(FIXTURES, "vault", LOGO_IMAGE)));
+		expect(existsSync(path.join(expected, ".obsidian/snippets/Vault_Japanese_Logo.css"))).toBe(false);
+		const readme = await readFile(path.join(expected, "README.md"), "utf8");
+		expect(readme).toContain(`shows the vault logo (\`${LOGO_IMAGE}\`) as its banner`);
+		expect(await readFile(path.join(expected, "THIRD-PARTY-NOTICES.md"), "utf8")).toContain(`the vault logo \`${LOGO_IMAGE}\``);
+	});
+
+	it("DB-7.2 refuses a Notebook Navigator banner from a banner or cover folder (the guards)", async () => {
+		const source = await readSourceVault(path.join(FIXTURES, "vault"));
+		const vendor = await readVendor(path.join(FIXTURES, "vendor"), RELEASES, false);
+		const cover = "Media/Banners/Cover A1.jpg";
+		const texts = new Map(source.config.texts);
+		texts.set("plugins/notebook-navigator/data.json", JSON.stringify({ vaultProfiles: [{ id: "default", navigationBanner: cover }] }));
+		const build = (): unknown => buildDemoVault({ ...source, config: { ...source.config, texts }, vendor });
+		expect(build).toThrow(`${cover}: an image from a banner or cover folder`);
 	});
 
 	it("DB-6.1 ships no Iconic and no Supercharged Links, though the source vault has them complete", async () => {

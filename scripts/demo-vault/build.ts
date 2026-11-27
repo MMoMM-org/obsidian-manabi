@@ -20,7 +20,6 @@ import { cleanBody } from "./cleanup";
 import { reviewRoot } from "../../src/adapters/SrSettings";
 import { DEMO_TAG, NO_PLUGINS, copyNote, demoIndex, type CopyEnv, type SourceNote } from "./copy";
 import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
-import { LOGO_IMAGE } from "./navigator";
 import type { VendorPlugins } from "./vendor";
 import { vaultProblems } from "./guards";
 import { ImageIndex, isImageFile } from "./images";
@@ -61,7 +60,7 @@ export interface BuildResult {
 	files: Map<string, string>;
 	/** Vault-relative paths copied as they are from the same path of the source vault, sorted. */
 	copies: string[];
-	/** Vault-relative path → bytes written as they are (vendored plugin files, the logo image), sorted by path. */
+	/** Vault-relative path → bytes written as they are (vendored plugin files), sorted by path. */
 	assets: Map<string, Uint8Array>;
 	/** Copied notes per Manabi kind. */
 	kinds: Record<KindId, number>;
@@ -151,11 +150,13 @@ export function buildDemoVault(source: SourceVault, settings: Settings = demoSet
 		flashcardTag: settings.flashcards.tag,
 		reviewTag: reviewRoot(settings, NO_PLUGINS).tag,
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
+		images: source.images,
 	}, source.vendor);
-	const logo = config.assets.has(LOGO_IMAGE) ? LOGO_IMAGE : null;
+	const logo = config.banner;
 	for (const [p, text] of config.files) add(files, p, text);
 	if (config.components.length > 0 || config.snippets.length > 0) add(files, NOTICES_FILE, noticesText(config.components, config.snippets, logo));
-	const copies = [...images.used(), ...config.copies].sort(byPath);
+	// A note may embed the vault logo that is also Notebook Navigator's banner.
+	const copies = [...new Set([...images.used(), ...config.copies])].sort(byPath);
 	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets, logo }));
 	const assets = new Map([...config.assets.entries()].sort(([a], [b]) => byPath(a, b)));
 	for (const p of assets.keys()) if ([...files.keys(), ...copies].some((q) => nk(q) === nk(p))) throw new Error(`${p} is written twice`);
