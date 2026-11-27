@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-27 |
-| **Current Phase** | SDD |
+| **Current Phase** | PLAN |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-11-27 |
@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | v1.0, 26 ACs (DB-1.1…DB-8.1), approved 2026-11-27 |
-| solution.md | pending | |
+| solution.md | completed | v1.0, ADR-1…7 confirmed 2026-11-27 |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -38,6 +38,7 @@
 | 2026-11-27 | The old conversion (`legacy.ts`, the conversion part of `convert.ts`, the migration-only options) and `migration.test.ts` are removed | User choice (recommended); the migration is done |
 | 2026-11-27 | Every demo note is scanned for e-mail addresses, token shapes and absolute paths outside code; a hit fails the build | User choice (recommended) |
 | 2026-11-27 | PRD approved: 8 features, 26 ACs numbered `DB-N.k`; `file:` links in notes stop the build (content scan) instead of becoming text | User approval |
+| 2026-11-27 | SDD approved: ADR-1 copy step replaces the conversion; ADR-2 frontmatter re-serialised via yamlPort; ADR-3 strict check from the plugin's definitions against the demo settings; ADR-4 removals first, all findings at once; ADR-5 selection guard and note content scan (scan.ts); ADR-6 Iconic/Supercharged Links removed plus a NEVER_SHIP list (PRD Could Have taken in); ADR-7 Manabi-format fixture, refusals as unit tests | User confirmation of every ADR |
 
 ## Context
 
