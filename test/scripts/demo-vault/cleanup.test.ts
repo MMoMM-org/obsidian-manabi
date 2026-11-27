@@ -158,3 +158,43 @@ describe("cleanBody", () => {
 		expect(cleanBody("a\n\n\n\nb\n```\n\n\n```\n", context())).toBe("a\n\nb\n```\n\n\n```\n");
 	});
 });
+
+describe("cleanBody SR comments", () => {
+	it("DB-3.6 removes an SR comment at the end of a card line and keeps the line", () => {
+		const ctx = context();
+		expect(cleanBody("いく:=:weg gehen <!--SR:!2026-11-20,3,250-->\n", ctx)).toBe("いく:=:weg gehen\n");
+		expect(ctx.counts.get("review-data-removed")).toBe(1);
+	});
+
+	it("DB-3.6 removes several SR comments on one line and counts each", () => {
+		const ctx = context();
+		expect(cleanBody("a:=:b <!--SR:!2026-11-20,3,250--> c:=:d <!--SR:!2026-11-21,4,270-->\n", ctx)).toBe("a:=:b c:=:d\n");
+		expect(ctx.counts.get("review-data-removed")).toBe(2);
+	});
+
+	it("DB-3.6 removes a multi-card SR comment", () => {
+		const ctx = context();
+		expect(cleanBody("いく:::weg gehen <!--SR:!2026-11-20,3,250!2026-11-22,5,230-->\n", ctx)).toBe("いく:::weg gehen\n");
+		expect(ctx.counts.get("review-data-removed")).toBe(1);
+	});
+
+	it("DB-3.6 removes an SR comment on its own line, also inside a callout", () => {
+		const ctx = context();
+		const text = "front\n?\nback\n<!--SR:!2026-11-20,3,250-->\n\n> [!vocab] V\n> a:=:b\n> <!--SR:!2026-11-20,3,250-->\n";
+		expect(cleanBody(text, ctx)).toBe("front\n?\nback\n\n> [!vocab] V\n> a:=:b\n");
+		expect(ctx.counts.get("review-data-removed")).toBe(2);
+	});
+
+	it("DB-3.6 leaves SR comments inside fenced code untouched", () => {
+		const ctx = context();
+		const text = "```md\na:=:b <!--SR:!2026-11-20,3,250-->\n```\n";
+		expect(cleanBody(text, ctx)).toBe(text);
+		expect(ctx.counts.get("review-data-removed")).toBe(0);
+	});
+
+	it("DB-3.6 keeps other HTML comments", () => {
+		const ctx = context();
+		expect(cleanBody("a <!-- note -->\n", ctx)).toBe("a <!-- note -->\n");
+		expect(ctx.counts.get("review-data-removed")).toBe(0);
+	});
+});

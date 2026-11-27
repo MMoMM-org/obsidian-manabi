@@ -24,7 +24,8 @@ export type Change =
 	| "property-dropped"
 	| "card-line-kept"
 	| "card-line-generated"
-	| "review-tagged";
+	| "review-tagged"
+	| "review-data-removed";
 
 /** Counts per change and per detail (property names, tags), in a stable order. */
 export class Counter {

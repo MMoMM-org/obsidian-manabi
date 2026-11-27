@@ -3,7 +3,8 @@
  * removes the old vault's Dataview and Meta Bind machinery and its boilerplate
  * callouts, resolves `=this.x`, removes PDFs, attachments and images it cannot
  * copy (an embed of or link to an image of the source vault stays), turns links to notes
- * outside the demo set into text and converts old inline tags. The migration of
+ * outside the demo set into text, converts old inline tags and removes Spaced
+ * Repetition review comments (`<!--SR:…-->`). The migration of
  * the author's vault keeps file links and unresolved links (`keepFileLinks`,
  * `keepUnresolvedLinks`); the demo build leaves both off.
  * Fenced code that is not Dataview is never touched. Dev-only.
@@ -37,6 +38,8 @@ const THIS_KEY = /^this\.([\w-]+)$/;
 const WIKILINK = /(!?)\[\[([^\]\n]+?)\]\]/g;
 const MD_LINK = /(!?)\[([^\]\n]*)\]\(([^)\n]+)\)/g;
 const INLINE_TAG = /(^|[\s(])#([^\s#,;:)\]`'"]*[A-Za-z][^\s#,;:)\]`'"]*)/g;
+/** A Spaced Repetition review comment, one or more cards, with the space before it. */
+const SR_COMMENT = /[ \t]*<!--SR:[^>]*?-->/g;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const LABEL_ONLY = /^[^:]{1,80}:$/;
 const LEADING_SPACE = /^\s*/;
@@ -66,6 +69,7 @@ export function cleanBody(body: string, ctx: CleanContext): string {
 	lines = removeCallouts(lines, original, ctx.counts);
 	lines = mapOutsideFences(lines, (line) => rewriteLinks(line, ctx));
 	lines = mapOutsideFences(lines, (line) => rewriteTags(line, ctx));
+	lines = mapOutsideFences(lines, (line) => removeReviewComments(line, ctx.counts));
 	return foldBlankLines(lines).join("\n");
 }
 
@@ -287,6 +291,18 @@ function rewriteTags(line: string, ctx: CleanContext): string | null {
 		return next === null ? `${before}${MARK}` : `${before}#${next}`;
 	});
 	return removed ? afterRemoval(line, changed) : changed;
+}
+
+/** Removes SR comments; null when only quote marks and space are left. */
+function removeReviewComments(line: string, counts: Counter): string | null {
+	let hits = 0;
+	const changed = line.replace(SR_COMMENT, () => {
+		hits++;
+		return "";
+	});
+	if (hits === 0) return line;
+	counts.add("review-data-removed", hits);
+	return changed.replace(QUOTE_PREFIX, "").trim() === "" ? null : changed.trimEnd();
 }
 
 /** Whitespace-only lines become empty; runs of them outside fences become one. */
