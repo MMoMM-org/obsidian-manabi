@@ -49,7 +49,9 @@ Per selected note, in this order:
 1. Removals: the `banner*` properties (cover scans) and Spaced Repetition's `sr-*` review data; from `tags`,
    `manabi/demo` and every book, chapter or collection tag (and review chapter tag `fukushuu/chapter/<code>`)
    whose note is not in the demo.
-2. The kind, from Manabi's own `classify`.
+2. The kind, from Manabi's own `classify`. A note of no kind is copied as a plain note (counted as `plain`)
+   when it has no property but `tags` and no tag besides `manabi/demo`, in the properties or the text (e.g.
+   `受信箱 - じゅしんばこ (Inbox)/About the Inbox`); its copy has `tags: []`.
 3. Body clean-up (`demo-vault/cleanup.ts`; fenced code is never touched, links inside inline code are left
    alone, tags and Spaced Repetition comments are processed everywhere outside fenced code): links to notes
    outside the demo become their visible text, embeds of them are removed; links between demo notes stay; PDF
@@ -109,7 +111,7 @@ Fix each line in the study vault, never in `manabi-demo/`:
 | --- | --- |
 | `property X is not part of Manabi's <kind> notes` | Remove the property, or untag the note. A `banner*` or `sr-*` property never shows up: those are removed. |
 | `tag X is not one Manabi writes` | Remove or rename the tag (property or inline) to one under `manabi/` or `fukushuu/`, `ankikaado` or `linker-include`. |
-| `Manabi does not recognise the note as any kind` | Give the note its kind tag (e.g. `manabi/vocab/noun`), or untag it. |
+| `Manabi does not recognise the note as any kind` | Give the note its kind tag (e.g. `manabi/vocab/noun`); or, for a plain note, remove every property and tag besides `manabi/demo`; or untag it. |
 | `absolute path "…"`, `email address`, `looks like …` | Remove the text, or put it in a code block or inline code if it is an example. A `file:` link is a local path: replace it with a vault link. |
 | `contains “…”` | An old tag or `banner:` left in the text; remove it. |
 | `neither a selected note nor one the repo provides` | A note the build did not select reached the output; report it as a bug. |
@@ -198,7 +200,13 @@ image file (jpg, jpeg, png, gif, webp, svg) stops the build, and the guards refu
 folder like any other image. The guards count the banner as a used image and report a banner the vault lacks.
 The old logo snippet `Vault_Japanese_Logo.css` is no longer read. Notebook Navigator's `data.json` holds only
 the banner and the author's choices (start view navigation, tooltips and indent guides on, root folder, tags and properties hidden, dates
-`D MMM YYYY` / `hh:mm`, rainbow folder text colours); the plugin fills in its defaults for everything else.
+`D MMM YYYY` / `hh:mm`, no release notes, rainbow folder text colours); the plugin fills in its defaults for everything else.
+
+Obsidian's own settings are written by the build, not read from the source vault (`scaffoldFiles` in
+`demo-vault/vault.ts`): `app.json` (properties hidden in notes, new notes in the inbox folder),
+`core-plugins.json` and `page-preview.json`. To change them, try the change in `npm run demo:open -- --keep`,
+then carry the values into `vault.ts` (or, for Notebook Navigator, `USER_SETTINGS` in `demo-vault/navigator.ts`)
+and rebuild; an edit in `manabi-demo/` is gone with the next build.
 `--vendor <dir>` reads the releases from another folder without checking the pins (only for the golden
 fixture's synthetic plugin, `test/fixtures/demo/vendor`).
 
