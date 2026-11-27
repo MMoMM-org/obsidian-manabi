@@ -153,15 +153,19 @@ function keptTags(tags: readonly string[], env: CopyEnv): string[] {
 	});
 }
 
-/** Body clean-up: links resolve against the demo's names; inline tags as in the properties, kept ones collected in `inline` for the check. */
+/**
+ * Body clean-up: links resolve against the demo's names; inline tags as in the
+ * properties (the clean-up counts the removals once), kept ones collected in `inline` for the check.
+ */
 function cleanContext(note: SourceNote, fm: Readonly<Record<string, unknown>>, env: CopyEnv, inline: string[]): CleanContext {
 	return {
 		props: fm,
 		resolves: (target) => env.demo.names.has(nk(target.split("/").pop() ?? "")),
 		mapTag: (tag) => {
-			const kept = keptTags([tag], env);
-			inline.push(...kept);
-			return kept.length > 0 ? tag : null;
+			if (tagKey(tag) === DEMO_TAG) return null;
+			if (isStaleTag(tag, env)) return { removed: "stale-tag-removed" };
+			inline.push(tag);
+			return tag;
 		},
 		image: (target, style) => env.images.resolve(target, note.path, style),
 		counts: env.counts,

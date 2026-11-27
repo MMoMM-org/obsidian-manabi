@@ -19,8 +19,8 @@ export interface CleanContext {
 	props: Readonly<Record<string, unknown>>;
 	/** Whether a link target (file part, no heading) is a note of the demo vault. */
 	resolves: (target: string) => boolean;
-	/** New tag (no `#`) for an inline tag; null drops it; unchanged text keeps it. */
-	mapTag: (tag: string) => string | null;
+	/** New tag (no `#`) for an inline tag; null drops it (counted `tag-removed`), `{ removed }` drops it counted as that change; unchanged text keeps it. */
+	mapTag: (tag: string) => string | null | TagRemoval;
 	/** Vault path of the image an embed shows or a link opens (it is copied), null when the vault cannot have it. */
 	image: (target: string, style: "wiki" | "markdown") => string | null;
 	counts: Counter;
@@ -28,6 +28,11 @@ export interface CleanContext {
 	keepFileLinks?: boolean;
 	/** Links and embeds of notes `resolves` does not know stay (demo: text / removed). */
 	keepUnresolvedLinks?: boolean;
+}
+
+/** An inline tag the mapper drops, counted as `removed` instead of `tag-removed`. */
+export interface TagRemoval {
+	removed: Change;
 }
 
 const DATAVIEW_OPEN = /^(?:>\s?)*\s*(?:```+|~~~+)\s*dataview(?:js)?\s*$/i;
@@ -286,9 +291,13 @@ function rewriteTags(line: string, ctx: CleanContext): string | null {
 	const changed = line.replace(INLINE_TAG, (whole, before: string, tag: string) => {
 		const next = ctx.mapTag(tag);
 		if (next === tag) return whole;
-		ctx.counts.add(next === null ? "tag-removed" : "tag-converted", 1, tag);
-		if (next === null) removed = true;
-		return next === null ? `${before}${MARK}` : `${before}#${next}`;
+		if (typeof next === "string") {
+			ctx.counts.add("tag-converted", 1, tag);
+			return `${before}#${next}`;
+		}
+		ctx.counts.add(next === null ? "tag-removed" : next.removed, 1, tag);
+		removed = true;
+		return `${before}${MARK}`;
 	});
 	return removed ? afterRemoval(line, changed) : changed;
 }

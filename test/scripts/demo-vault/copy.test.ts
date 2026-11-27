@@ -144,6 +144,17 @@ describe("copyNote", () => {
 		expect(e.counts.get("stale-tag-removed")).toBe(2);
 	});
 
+	it("DB-3.5 / DB-3.7 counts an inline stale tag once as stale-tag-removed; an inline demo tag as tag-removed", () => {
+		const stale = env();
+		copied(copyNote(grammar([], "\nQuestion particle.\n\n#manabi/collection/particles\n"), stale));
+		expect(stale.counts.get("stale-tag-removed")).toBe(1);
+		expect(stale.counts.get("tag-removed")).toBe(0);
+		const demo = env();
+		copied(copyNote(grammar([], `\nQuestion particle.\n\n#${DEMO_TAG}\n`), demo));
+		expect(demo.counts.get("tag-removed")).toBe(1);
+		expect(demo.counts.get("stale-tag-removed")).toBe(0);
+	});
+
 	it("DB-3.5 keeps a collection tag whose collection is in the demo", () => {
 		const e = env([collection()]);
 		const res = copied(copyNote(grammar(["manabi/collection/particles"], "\n#manabi/collection/particles\n"), e));
