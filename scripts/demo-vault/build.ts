@@ -30,6 +30,7 @@ import {
 	PLUGIN_DIR,
 	PLUGIN_FILES,
 	README_TITLE,
+	DOCUMENTATION_FOLDER,
 	SUPPORT_FOLDER,
 	defaultTemplates,
 	demoSettings,
@@ -101,16 +102,25 @@ function byPath(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The notes whose property tags include the demo tag, sorted by path; those in the support folder are left out (counted). */
-function selectNotes(notes: ReadonlyMap<string, string>, counts: Counter): SourceNote[] {
+/**
+ * The notes whose property tags include the demo tag, sorted by path. Of the
+ * support folder only the documentation folder's notes are taken; a note there
+ * named like a repo-authored note gives way to it (both counted).
+ */
+function selectNotes(notes: ReadonlyMap<string, string>, repoNames: ReadonlySet<string>, counts: Counter): SourceNote[] {
 	return [...notes.entries()]
 		.sort(([a], [b]) => byPath(a, b))
 		.map(([p, text]) => parseNote(p, text))
 		.filter((n): n is SourceNote => n !== null && frontmatterList(n.fm[PROP.tags]).some((t) => tagKey(t) === DEMO_TAG))
 		.filter((n) => {
-			const support = n.path.startsWith(`${SUPPORT_FOLDER}/`);
-			if (support) counts.add("support-note-excluded", 1, n.title);
-			return !support;
+			if (!n.path.startsWith(`${SUPPORT_FOLDER}/`)) return true;
+			if (!n.path.startsWith(`${DOCUMENTATION_FOLDER}/`)) {
+				counts.add("support-note-excluded", 1, n.title);
+				return false;
+			}
+			if (!repoNames.has(nk(n.title))) return true;
+			counts.add("repo-note-kept", 1, n.title);
+			return false;
 		});
 }
 
@@ -132,10 +142,10 @@ function copyNotes(notes: readonly SourceNote[], env: CopyEnv, files: Map<string
 /** Copies the demo notes of `source` with `settings`, adds the vault's own files and the embedded images; throws once on refused notes and guard problems. */
 export function buildDemoVault(source: SourceVault, settings: Settings = demoSettings()): BuildResult {
 	const counts = new Counter();
-	const notes = selectNotes(source.notes, counts);
+	const docs = documentationNotes();
+	const notes = selectNotes(source.notes, new Set([...docs.keys()].map((p) => nk(path.posix.basename(p, ".md")))), counts);
 	const templates = defaultTemplates();
 	const images = new ImageIndex(source.images);
-	const docs = documentationNotes();
 	// Demo notes may link the repo-authored support notes (e.g. [[Romaji input table]]).
 	const demo = demoIndex(notes, [...docs.keys()].map((p) => path.posix.basename(p, ".md")), settings);
 	const files = scaffoldFiles(settings, templates, yamlPort);

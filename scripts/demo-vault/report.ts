@@ -6,6 +6,7 @@ export type Change =
 	| "image"
 	| "image-copied"
 	| "support-note-excluded"
+	| "repo-note-kept"
 	| "attachment"
 	| "link-to-text"
 	| "embed-removed"

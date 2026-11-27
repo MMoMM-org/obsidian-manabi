@@ -142,8 +142,10 @@ actually uses.
     built, Then each of them is written at the same path in the demo vault
   - [ ] DB-1.2 Given a note without `manabi/demo` (including one tagged `kinko/demo`), When the demo is built,
     Then it is not written, and links to it are handled as links to a note outside the demo (DB-3.2)
-  - [ ] DB-1.3 Given a note tagged `manabi/demo` below `サポート - (Support)/`, When the demo is built, Then it is
-    not written and the report counts it as excluded
+  - [ ] DB-1.3 Given a note tagged `manabi/demo` below `サポート - (Support)/` outside its documentation folder,
+    When the demo is built, Then it is not written and the report counts it as excluded; a tagged note in the
+    documentation folder is written, unless a repo-authored note has its name (the repo's wins, counted)
+    (amended 2026-11-27)
   - [ ] DB-1.4 Given a written note, When the demo is built, Then it does not contain `manabi/demo`, neither in
     its properties nor in its text
   - [ ] DB-1.5 Given the demo vault about to be written, When a note in it is neither a selected note nor one
@@ -203,7 +205,8 @@ actually uses.
     a `file://` link or a token shape (the same rules as for the vault's settings files), outside code blocks
     and inline code, When the demo is built, Then the build writes nothing and names the note and the finding
   - [ ] DB-5.2 Given the current 136 demo notes of the study vault, When the demo is built, Then the scan finds
-    nothing (no false positives on Japanese text, readings, URLs to web pages or Manabi code blocks)
+    nothing (no false positives on Japanese text, readings, URLs to web pages or Manabi code blocks; a long hex
+    string in a web page's path is no finding, amended 2026-11-27)
 
 #### Feature 6: The demo's plugins follow the author's vault
 - **User Story:** As the maintainer, I want the demo to ship only plugins I still use so that the demo shows the

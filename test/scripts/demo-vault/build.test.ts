@@ -73,7 +73,7 @@ describe("readSourceVault", () => {
 	it("reads the Markdown notes, lists the images and never takes a note from the .obsidian folder", async () => {
 		const source = await readSourceVault(path.join(FIXTURES, "vault"));
 		expect([...source.notes.keys()].some((p) => p.startsWith(".obsidian/") || !p.endsWith(".md"))).toBe(false);
-		expect(source.notes.size).toBe(10);
+		expect(source.notes.size).toBe(12);
 		expect(source.images).toEqual([
 			"Media/Banners/Cover A1.jpg",
 			"Media/Images/RomajiEquivalents.jpg",
@@ -134,7 +134,8 @@ const SELECTED = [
 
 /**
  * The fixture's report (DB-3.7): cover banner, review data, stale tag, PDFs, images, embeds, links to text
- * (4 in the notes, 5 in the repo documentation notes, whose examples this vault lacks), support note; and the copied images.
+ * (4 in the notes, 5 in the repo documentation notes, whose examples this vault lacks), the excluded support note, the
+ * documentation note that gives way to the repo's; and the copied images.
  */
 const REPORT = [
 	"embed-removed 1",
@@ -145,6 +146,7 @@ const REPORT = [
 	"property-removed: banner 1",
 	"property-removed: banner-display 1",
 	"property-removed: banner-height 1",
+	"repo-note-kept: How to use Manabi 1",
 	"review-data-removed 1",
 	"review-data-removed: sr-due 1",
 	"review-data-removed: sr-ease 1",
@@ -248,17 +250,23 @@ describe("buildDemoVault", () => {
 		expect(vocab).not.toContain("![[Not in the demo]]");
 	});
 
-	it("DB-1.3 leaves out the source's tagged support notes, counts them, and adds the repo-authored ones", async () => {
+	it("DB-1.3 copies the source's tagged documentation notes, leaves out the rest of the support folder, and adds the repo-authored ones", async () => {
 		const result = await fixtureBuild();
-		const docs = [...result.files.keys()].filter((p) => p.startsWith("サポート - (Support)/ドキュメント - (Documentation)/"));
-		expect(docs).toEqual([
-			"サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md",
-			"サポート - (Support)/ドキュメント - (Documentation)/How-To AI Prompt.md",
-			"サポート - (Support)/ドキュメント - (Documentation)/Romaji input table.md",
-		]);
+		const DOCS = "サポート - (Support)/ドキュメント - (Documentation)/";
+		const docs = [...result.files.keys()].filter((p) => p.startsWith(DOCS));
+		expect(docs).toEqual([`${DOCS}How to use Manabi.md`, `${DOCS}How-To AI Prompt.md`, `${DOCS}Romaji input table.md`, `${DOCS}Vault Notes.md`]);
+		expect(result.files.get(`${DOCS}Vault Notes.md`)).toContain("[[How to use Manabi]]");
+		expect(result.files.has("サポート - (Support)/設定 - せってい (Configuration)/Help.md")).toBe(false);
 		expect(result.counts.get("support-note-excluded")).toBe(1);
 		const plan = result.files.get(SELECTED[6] ?? "") ?? "";
 		expect(plan).toContain("[[Romaji input table]]");
+	});
+
+	it("DB-1.3 keeps the repo-authored note when a tagged documentation note of the source has its name", async () => {
+		const result = await fixtureBuild();
+		const howTo = result.files.get("サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md") ?? "";
+		expect(howTo).not.toContain("older copy");
+		expect(result.counts.get("repo-note-kept")).toBe(1);
 	});
 
 	it("DB-3.3 / DB-3.4 removes PDF links, copies only the images a note uses, never a cover or a denied image", async () => {
@@ -282,7 +290,7 @@ describe("buildDemoVault", () => {
 
 	it("DB-2.2 counts the written notes per Manabi kind", async () => {
 		const result = await fixtureBuild();
-		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, exercise: 0, plain: 0 });
+		expect(result.kinds).toEqual({ vocab: 2, kanji: 0, grammar: 1, collection: 1, note: 1, book: 1, chapter: 1, exercise: 0, plain: 1 });
 	});
 
 	it("DB-3.7 counts each kind of removal", async () => {
@@ -417,11 +425,14 @@ const REMOVAL_DECOYS: ReadonlyArray<[string, (files: ReadonlyMap<string, string>
 describe("DB-7.3 the fixture vault", () => {
 	const notesOf = (files: ReadonlyMap<string, string>): Array<[string, string]> => [...files].filter(([p]) => p.endsWith(".md") && !p.startsWith(".obsidian/"));
 
-	it("DB-7.3 is in Manabi's format: every note has a Manabi kind, the selected notes carry manabi/demo", async () => {
+	it("DB-7.3 is in Manabi's format: every note has a Manabi kind but the plain documentation notes, the selected notes carry manabi/demo", async () => {
 		const settings = demoSettings();
 		const notes = notesOf(await readTree(path.join(FIXTURES, "vault")));
-		expect(notes.length).toBe(10);
-		expect(notes.filter(([p, t]) => classify({ path: p, tags: tagsOf(t) }, settings) === null).map(([p]) => p)).toEqual([]);
+		expect(notes.length).toBe(12);
+		expect(notes.filter(([p, t]) => classify({ path: p, tags: tagsOf(t) }, settings) === null).map(([p]) => p)).toEqual([
+			"サポート - (Support)/ドキュメント - (Documentation)/How to use Manabi.md",
+			"サポート - (Support)/ドキュメント - (Documentation)/Vault Notes.md",
+		]);
 		const tagged = notes.filter(([, t]) => tagsOf(t).includes("manabi/demo")).map(([p]) => p);
 		expect(tagged).toEqual(expect.arrayContaining(SELECTED));
 		expect(notes.some(([, t]) => /kinko\/demo/.test(t) && !tagsOf(t).includes("manabi/demo"))).toBe(true);
