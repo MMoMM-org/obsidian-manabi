@@ -173,7 +173,7 @@ describe("copyNote", () => {
 		expect(frontmatter(copyNote(source, withNotes))["tags"]).toEqual(["manabi/exercise", "manabi/book/msa1", "manabi/chapter/msa1c02", ...tags]);
 	});
 
-	it("DB-4.1 refuses a property Manabi does not write", () => {
+	it("DB-4.1 / DB-7.3 refuses a property Manabi does not write", () => {
 		const res = copyNote(vocab({ mood: "tired" }), env());
 		expect(res).toEqual({ path: VOCAB, findings: [expect.stringContaining("property mood")] });
 		expect("findings" in res && res.findings[0]).toContain(VOCAB);
@@ -184,7 +184,7 @@ describe("copyNote", () => {
 		expect(copyNote(vocab({ icon: "📘" }), env())).toHaveProperty("findings");
 	});
 
-	it("DB-4.2 refuses a tag Manabi does not write, in the properties and in the text", () => {
+	it("DB-4.2 / DB-7.3 refuses a tag Manabi does not write, in the properties and in the text", () => {
 		const e = env();
 		e.settings.reviews.tag = "fukushuu";
 		const res = copyNote(vocab({ tags: ["manabi/vocab/verb", "private/diary", DEMO_TAG] }, "\nToday #review here.\n"), e);

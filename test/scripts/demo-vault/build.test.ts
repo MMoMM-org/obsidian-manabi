@@ -351,6 +351,50 @@ async function builtVault(target: string): Promise<void> {
 	await writeFile(path.join(target, "stale.md"), "old");
 }
 
+/** A note's frontmatter as an object (empty when it has none). */
+function frontmatterOf(text: string): Record<string, unknown> {
+	const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+	return (match ? (YAML.parse(match[1] ?? "") as Record<string, unknown> | null) : null) ?? {};
+}
+
+function tagsOf(text: string): string[] {
+	const tags = frontmatterOf(text)["tags"];
+	return Array.isArray(tags) ? tags.map(String) : [];
+}
+
+/** SDD ADR-7: the removal decoys of the fixture vault, each as a test on a vault's files. */
+const REMOVAL_DECOYS: ReadonlyArray<[string, (files: ReadonlyMap<string, string>) => boolean]> = [
+	["a note without manabi/demo", (files) => [...files].some(([p, t]) => p === "Not in the demo.md" && tagsOf(t).length > 0 && !tagsOf(t).includes("manabi/demo"))],
+	["a banner* cover property", (files) => [...files.values()].some((t) => Object.keys(frontmatterOf(t)).some((k) => k.startsWith("banner")))],
+	["a cover image", (files) => files.has("Media/Banners/Cover A1.jpg")],
+	["a PDF link", (files) => [...files.values()].some((t) => /\[\[[^\]]*\.pdf(\|[^\]]*)?\]\]/i.test(t))],
+	["a PDF file", (files) => [...files.keys()].some((p) => p.toLowerCase().endsWith(".pdf"))],
+	["sr-* review data", (files) => [...files.values()].some((t) => Object.keys(frontmatterOf(t)).some((k) => k.startsWith("sr-")))],
+	["an SR comment", (files) => [...files.values()].some((t) => t.includes("<!--SR:"))],
+	["a stale collection tag", (files) => [...files.values()].some((t) => t.includes("manabi/collection/elsewhere"))],
+];
+
+describe("DB-7.3 the fixture vault", () => {
+	const notesOf = (files: ReadonlyMap<string, string>): Array<[string, string]> => [...files].filter(([p]) => p.endsWith(".md") && !p.startsWith(".obsidian/"));
+
+	it("DB-7.3 is in Manabi's format: every note has a Manabi kind, the selected notes carry manabi/demo", async () => {
+		const settings = demoSettings();
+		const notes = notesOf(await readTree(path.join(FIXTURES, "vault")));
+		expect(notes.length).toBe(10);
+		expect(notes.filter(([p, t]) => classify({ path: p, tags: tagsOf(t) }, settings) === null).map(([p]) => p)).toEqual([]);
+		const tagged = notes.filter(([, t]) => tagsOf(t).includes("manabi/demo")).map(([p]) => p);
+		expect(tagged).toEqual(expect.arrayContaining(SELECTED));
+		expect(notes.some(([, t]) => /kinko\/demo/.test(t) && !tagsOf(t).includes("manabi/demo"))).toBe(true);
+		const codes = new Set(notes.map(([, t]) => frontmatterOf(t)["collection_code"]));
+		expect(codes.has("elsewhere")).toBe(false);
+	});
+
+	it.each(REMOVAL_DECOYS)("DB-7.3 holds the removal decoy %s, and the expected output has none", async (_name, present) => {
+		expect(present(await readTree(path.join(FIXTURES, "vault")))).toBe(true);
+		expect(present(await readTree(path.join(FIXTURES, "expected")))).toBe(false);
+	});
+});
+
 describe("writeVault", () => {
 	const NEW = new Map([["A/B.md", "new\n"]]);
 

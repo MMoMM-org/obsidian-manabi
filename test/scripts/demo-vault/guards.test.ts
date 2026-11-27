@@ -178,7 +178,7 @@ describe("vaultProblems: selection", () => {
 		expect(vaultProblems(repoFiles(), "Templates", [], [], new Set(["Notes/A.md"]))).toEqual([]);
 	});
 
-	it("DB-1.5 names an .md that is neither selected nor repo-provided (home note, templates, documentation notes, README, notices)", () => {
+	it("DB-1.5 / DB-7.3 names an .md that is neither selected nor repo-provided (home note, templates, documentation notes, README, notices)", () => {
 		const files = repoFiles();
 		files.set("Notes/Private.md", EMPTY_NOTE);
 		files.set(`${DOCUMENTATION_FOLDER}/Extra.md`, EMPTY_NOTE);
@@ -196,7 +196,7 @@ describe("vaultProblems: selection", () => {
 describe("vaultProblems: note content", () => {
 	const scan = (text: string): string[] => problems(new Map([["Notes/A.md", text]]));
 
-	it("DB-5.1 names the note and the finding for an e-mail, an absolute path, a file:// link and a token shape outside code", () => {
+	it("DB-5.1 / DB-7.3 names the note and the finding for an e-mail, an absolute path, a file:// link and a token shape outside code", () => {
 		expect(scan(`${EMPTY_NOTE}\nMail an taro@example.co.jp\n`)).toEqual(["Notes/A.md: email address"]);
 		expect(scan(`${EMPTY_NOTE}\nSiehe /Users/me/vault/x.md\n`)).toEqual(['Notes/A.md: absolute path "/Users/me/vault/x.md"']);
 		expect(scan(`${EMPTY_NOTE}\n[PDF](file:///tmp/buch.pdf)\n`)).toEqual(['Notes/A.md: absolute path "file:///tmp/buch.pdf"']);

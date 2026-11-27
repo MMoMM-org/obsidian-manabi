@@ -20,7 +20,7 @@ describe("textFindings", () => {
 		expect(textFindings("[PDF](file:///tmp/buch.pdf)")).toEqual(['absolute path "file:///tmp/buch.pdf"']);
 	});
 
-	it("DB-5.1 finds token shapes in text", () => {
+	it("DB-5.1 / DB-7.3 finds token shapes in text", () => {
 		expect(textFindings("key sk-abcdefghijklmnopqrstuv here")).toEqual(["looks like an sk- API key"]);
 		expect(textFindings("ghp_abcdefghijklmnopqrstuvwxyz0123")).toEqual(["looks like a GitHub token"]);
 		expect(textFindings("token: xoxb-1234567890-abcdef")).toEqual(["looks like a Slack token"]);
