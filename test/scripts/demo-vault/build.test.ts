@@ -12,7 +12,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { classify } from "../../../src/kinds/registry";
-import { assertWritableTarget, buildDemoVault, readSourceVault, writeVault, type SourceVault } from "../../../scripts/demo-vault/build";
+import { assertWritableTarget, buildDemoVault, buildVaultTo, readSourceVault, writeVault } from "../../../scripts/demo-vault/build";
 import { vaultProblems } from "../../../scripts/demo-vault/guards";
 import { README_TITLE, demoSettings } from "../../../scripts/demo-vault/vault";
 import { LOGO_IMAGE } from "../../../scripts/demo-vault/navigator";
@@ -51,12 +51,6 @@ async function builtBytes(
 	for (const [k, v] of result.assets) out.set(k, Buffer.from(v));
 	for (const rel of result.copies) out.set(rel, await readFile(path.join(source, rel)));
 	return out;
-}
-
-const EMPTY_CONFIG = { texts: new Map<string, string>(), present: new Set<string>() };
-
-function sourceOf(notes: Map<string, string>): SourceVault {
-	return { notes, images: [], config: EMPTY_CONFIG };
 }
 
 function sorted<T>(files: ReadonlyMap<string, T>): Array<[string, T]> {
@@ -225,25 +219,28 @@ describe("buildDemoVault", () => {
 		expect(counts.lines()).toEqual(REPORT);
 	});
 
-	it("DB-4.1 / DB-4.2 / ADR-4 throws one error naming every refused note and every guard problem, and writes nothing", async () => {
+	it("DB-4.1 / DB-4.2 / ADR-4 throws one error naming every refused note and every guard problem, and keeps the previous vault", async () => {
 		const notes = new Map([
 			[`${PILLARS}/語彙 - ごい (Vocabulary)/A.md`, demoVocab("mood: tired\n")],
 			[`${PILLARS}/語彙 - ごい (Vocabulary)/B.md`, demoVocab("", ["private/diary"])],
 			[`${PILLARS}/語彙 - ごい (Vocabulary)/C.md`, demoVocab("").replace("Text.", "banner: x")],
 		]);
+		const source = await tempDir();
+		for (const [rel, text] of notes) {
+			await mkdir(path.dirname(path.join(source, rel)), { recursive: true });
+			await writeFile(path.join(source, rel), text);
+		}
 		const target = await tempDir();
-		const build = async (): Promise<void> => {
-			const result = buildDemoVault(sourceOf(notes));
-			await writeVault(target, result.files, await tempDir(), result.copies, result.assets);
-		};
-		const error = await build().then(
+		await builtVault(target);
+		const previous = await readTree(target);
+		const error = await buildVaultTo(source, target, async () => new Map()).then(
 			() => null,
 			(e: unknown) => (e instanceof Error ? e.message : String(e)),
 		);
 		expect(error).toContain("A.md: property mood");
 		expect(error).toContain("B.md: tag private/diary");
 		expect(error).toContain("C.md: contains “banner:”");
-		expect(await readdir(target)).toEqual([]);
+		expect(await readTree(target)).toEqual(previous);
 	});
 
 	it("RV-4.1 vocab, kanji, grammar and note notes carry their kind and chapter review tags, other notes none", async () => {

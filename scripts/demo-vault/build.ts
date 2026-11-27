@@ -2,11 +2,11 @@
  * The demo-vault build (scripts/README.md, "build-demo-vault"): reads the
  * Markdown notes of the source vault, lists its images and opens only the
  * allowlisted paths of its `.obsidian/` (config.ts). Copies every note
- * tagged `manabi/demo` outside the support folder (copy.ts), adds the repo-authored
- * support notes, copies the images the notes embed or link and the shipped
- * theme, snippets and plugins, and writes the vault. The pure part
+ * tagged `manabi/demo` outside the support folder (copy.ts), adds the
+ * repo-authored support notes, copies the images the notes embed or link and
+ * the shipped theme, snippets and plugins, and writes the vault. The pure part
  * (`buildDemoVault`) is deterministic: same input, same files; it throws once
- * with every refused note and every guard problem.
+ * with every refused note and every guard problem, before anything is written.
  */
 
 import { existsSync } from "node:fs";
@@ -99,7 +99,7 @@ function selectNotes(notes: ReadonlyMap<string, string>, counts: Counter): Sourc
 	return [...notes.entries()]
 		.sort(([a], [b]) => byPath(a, b))
 		.map(([p, text]) => parseNote(p, text))
-		.filter((n): n is SourceNote => n !== null && propertyTags(n.fm).some((t) => tagKey(t) === DEMO_TAG))
+		.filter((n): n is SourceNote => n !== null && frontmatterList(n.fm[PROP.tags]).some((t) => tagKey(t) === DEMO_TAG))
 		.filter((n) => {
 			const support = n.path.startsWith(`${SUPPORT_FOLDER}/`);
 			if (support) counts.add("support-note-excluded", 1, n.title);
@@ -193,6 +193,17 @@ function propertyTags(fm: Readonly<Record<string, unknown>>): string[] {
 	return frontmatterList(fm[PROP.tags])
 		.map((t) => t.trim().replace(/^#/, ""))
 		.filter((t) => t !== "");
+}
+
+/**
+ * Reads `source` and the plugin releases (`vendor`), builds the demo vault and
+ * writes it to `target`. A refused build throws before `writeVault`, so the
+ * previous vault stays as it was (ADR-4).
+ */
+export async function buildVaultTo(source: string, target: string, vendor: () => Promise<VendorPlugins>): Promise<BuildResult> {
+	const result = buildDemoVault({ ...(await readSourceVault(source)), vendor: await vendor() });
+	await writeVault(target, result.files, source, result.copies, result.assets);
+	return result;
 }
 
 /** Every `.md` file (read) and image file (listed) of the vault outside dot folders (so never `.obsidian/`), by NFC vault-relative path. */
