@@ -27,8 +27,17 @@ const TOKEN_SHAPES: ReadonlyArray<[string, RegExp]> = [
 ];
 /** Base64-like run; flagged only with a digit and a letter in it, so plain words pass. */
 const LONG_RUN = /(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/=_-]{32,}/g;
-/** Web links; their paths are left out of the long-run check (token shapes still apply to them). */
+/** Web links; their paths are left out of the long-run and the long-hex check (the other token shapes, and the query and fragment, still apply). */
 const WEB_URL = /https?:\/\/[^\s"'<>()[\]]*/g;
+const LONG_HEX = "a long hex string";
+
+/** `text` with each web link reduced to its query and fragment: page addresses carry hex ids (e.g. a dictionary entry's hash). */
+function withoutUrlPaths(text: string): string {
+	return text.replace(WEB_URL, (url) => {
+		const rest = url.search(/[?#]/);
+		return rest < 0 ? " " : ` ${url.slice(rest)}`;
+	});
+}
 
 function pathFinding(text: string): string[] {
 	const match = ABSOLUTE_PATH.exec(text);
@@ -50,7 +59,7 @@ function linkedPairs(text: string): Set<string> {
 }
 
 function tokenFinding(text: string): string[] {
-	const shape = TOKEN_SHAPES.find(([, re]) => re.test(text));
+	const shape = TOKEN_SHAPES.find(([name, re]) => re.test(name === LONG_HEX ? withoutUrlPaths(text) : text));
 	if (shape !== undefined) return [`looks like ${shape[0]}`];
 	const linked = linkedPairs(text);
 	const run = [...text.replace(WEB_URL, " ").matchAll(LONG_RUN)].some((m) => /[0-9]/.test(m[0]) && /[A-Za-z]/.test(m[0]) && !linked.has(m[0]));

@@ -15,6 +15,14 @@ function problems(files: ReadonlyMap<string, string>, copies: readonly string[] 
 }
 
 describe("vaultProblems", () => {
+	it("DB-1.5 checks old-tag residue in the text but not inside web URLs", () => {
+		const files = new Map([
+			["A.md", "---\ntags: []\n---\nSource: [https://example.com/flashcard/gakushuu/](https://example.com/flashcard/gakushuu/)\n"],
+			["B.md", "---\ntags: []\n---\nOld root gakushuu/books here.\n"],
+		]);
+		expect(problems(files)).toEqual(["B.md: contains “gakushuu/”"]);
+	});
+
 	it("accepts notes, JSON, .gitignore and links between notes", () => {
 		const files = new Map([
 			["A.md", NOTE],

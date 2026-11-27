@@ -30,6 +30,8 @@ const WIKILINK = /!?\[\[([^\]\n]+?)\]\]/g;
 const MD_LINK = /!?\[[^\]\n]*\]\(\s*(<[^>\n]+>|[^)\s]+)[^)\n]*\)/g;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const FORBIDDEN_TEXT = ["banner:", "manabi/demo", "kinko/", "nihongo/", "gakushuu/", "goishuu/"];
+/** A web address; old-tag residue inside one (e.g. a source URL ending in `-gakushuu/`) is no tag. */
+const WEB_URL = /https?:\/\/[^\s<>()[\]"'`]+/g;
 /** An inline code span on one line: a backtick run and the next run of the same length. */
 const INLINE_CODE = /(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g;
 /** Files without frontmatter by design. */
@@ -97,7 +99,8 @@ function fileProblems(rel: string, text: string, ctx: GuardContext): string[] {
 	const scanned = rel.startsWith(`${CONFIG_DIR}/`) && rel.endsWith(".json") && !isPinnedRelease(rel);
 	const settings = scanned ? settingsProblems(rel, text) : [];
 	if (isThirdParty(rel) || isImageFile(rel)) return settings;
-	const problems = [...settings, ...FORBIDDEN_TEXT.filter((t) => text.includes(t)).map((t) => `${rel}: contains “${t}”`)];
+	const residue = text.replace(WEB_URL, " ");
+	const problems = [...settings, ...FORBIDDEN_TEXT.filter((t) => residue.includes(t)).map((t) => `${rel}: contains “${t}”`)];
 	if (!rel.endsWith(".md")) return problems;
 	const note = [...selectionProblems(rel, ctx), ...problems, ...textFindings(codeFree(text)).map((f) => `${rel}: ${f}`)];
 	// Templates start with Manabi's help comment and show example links; they are not notes.

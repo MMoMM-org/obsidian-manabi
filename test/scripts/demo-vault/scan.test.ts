@@ -28,6 +28,15 @@ describe("textFindings", () => {
 		expect(textFindings("0123456789abcdef0123456789abcdef")).toEqual(["looks like a long hex string"]);
 	});
 
+	it("DB-5.2 allows a long hex string in a web URL's path, not in its query or fragment, nor in other token shapes", () => {
+		const page = "https://www.wordhippo.com/what-is/the-meaning-of/japanese-word-afb88d85735fcd63330c5c470e34e1db387ada79.html";
+		expect(textFindings(`9. [${page}](${page})`)).toEqual([]);
+		expect(textFindings("https://example.com/hook?token=0123456789abcdef0123456789abcdef")).toEqual(["looks like a long hex string"]);
+		expect(textFindings("https://example.com/page#0123456789abcdef0123456789abcdef")).toEqual(["looks like a long hex string"]);
+		expect(textFindings("https://example.com/0123456789abcdef0123456789abcdef and 0123456789abcdef0123456789abcdef")).toEqual(["looks like a long hex string"]);
+		expect(textFindings("https://example.com/ghp_abcdefghijklmnopqrstuvwxyz0123")).toEqual(["looks like a GitHub token"]);
+	});
+
 	it("DB-5.1 finds a long letter-digit run", () => {
 		expect(textFindings("Code: QWxhZGRpbjpvcGVuIHNlc2FtZQ9YWJjZGVm")).toEqual(["looks like an encoded secret (32+ characters without spaces)"]);
 	});
