@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Copy step and content scan"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -64,6 +64,6 @@ Delivers the new pure building blocks: the shared secret/path/e-mail rules, SR c
   4. Validate: unit tests, lint, typecheck; no write or fs access in `copy.ts`
   5. Success: the SDD walkthrough holds `[ref: PRD/DB-1.4, DB-2.1, DB-2.2, DB-3.1, DB-3.5, DB-3.6, DB-4.1, DB-4.2, DB-4.3]`; `[ref: SDD/ADR-2, ADR-3, ADR-4]`
 
-- [ ] **T1.4 Phase Validation** `[activity: validate]`
+- [x] **T1.4 Phase Validation** `[activity: validate]`
 
   - `npm run build && npm test && npm run lint && npm run typecheck`. The golden demo build is unchanged (the build still converts). Verify `copy.ts` against the SDD interfaces and walkthrough.
