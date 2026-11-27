@@ -50,7 +50,8 @@ Per selected note, in this order:
    `manabi/demo` and every book, chapter or collection tag (and review chapter tag `fukushuu/chapter/<code>`)
    whose note is not in the demo.
 2. The kind, from Manabi's own `classify`.
-3. Body clean-up (`demo-vault/cleanup.ts`, fenced code and inline code are never touched): links to notes
+3. Body clean-up (`demo-vault/cleanup.ts`; fenced code is never touched, links inside inline code are left
+   alone, tags and Spaced Repetition comments are processed everywhere outside fenced code): links to notes
    outside the demo become their visible text, embeds of them are removed; links between demo notes stay; PDF
    and attachment links and embeds go, as do images the vault cannot copy (a line left with only a label goes
    too); inline `#manabi/demo` and stale tags go; Spaced Repetition comments (`<!--SR:…-->`) go; callouts these
@@ -110,9 +111,9 @@ Fix each line in the study vault, never in `manabi-demo/`:
 | `tag X is not one Manabi writes` | Remove or rename the tag (property or inline) to one under `manabi/` or `fukushuu/`, `ankikaado` or `linker-include`. |
 | `Manabi does not recognise the note as any kind` | Give the note its kind tag (e.g. `manabi/vocab/noun`), or untag it. |
 | `absolute path "…"`, `email address`, `looks like …` | Remove the text, or put it in a code block or inline code if it is an example. A `file:` link is a local path: replace it with a vault link. |
-| `contains "…"` | An old tag or `banner:` left in the text; remove it. |
+| `contains “…”` | An old tag or `banner:` left in the text; remove it. |
 | `neither a selected note nor one the repo provides` | A note the build did not select reached the output; report it as a bug. |
-| `link to missing note "…"`, `an image no note embeds or links`, `frontmatter does not parse` | Usually a repo-authored note or a build bug; fix the note in `demo-vault/notes/` or report it. |
+| `link to missing note “…”`, `an image no note embeds or links`, `frontmatter does not parse` | Usually a repo-authored note or a build bug; fix the note in `demo-vault/notes/` or report it. |
 | `a PDF`, `an image from a banner or cover folder`, `denied: …`, `not an allowlisted …` | A file the build must not copy; report it as a bug. |
 | `$.<json path>: secret-like key with a value` and the other settings findings | A plugin setting of the source vault; clear it there or adapt it in `config.ts`. |
 
