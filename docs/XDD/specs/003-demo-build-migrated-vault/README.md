@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-27 |
-| **Current Phase** | PLAN |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | Ready |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-11-27 |
 
 ## Documents
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | v1.0, 26 ACs (DB-1.1…DB-8.1), approved 2026-11-27 |
 | solution.md | completed | v1.0, ADR-1…7 confirmed 2026-11-27 |
-| plan/ | pending | |
+| plan/ | completed | 3 phases, 10 tasks (4 parallel); README AC map |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -39,6 +39,9 @@
 | 2026-11-27 | Every demo note is scanned for e-mail addresses, token shapes and absolute paths outside code; a hit fails the build | User choice (recommended) |
 | 2026-11-27 | PRD approved: 8 features, 26 ACs numbered `DB-N.k`; `file:` links in notes stop the build (content scan) instead of becoming text | User approval |
 | 2026-11-27 | SDD approved: ADR-1 copy step replaces the conversion; ADR-2 frontmatter re-serialised via yamlPort; ADR-3 strict check from the plugin's definitions against the demo settings; ADR-4 removals first, all findings at once; ADR-5 selection guard and note content scan (scan.ts); ADR-6 Iconic/Supercharged Links removed plus a NEVER_SHIP list (PRD Could Have taken in); ADR-7 Manabi-format fixture, refusals as unit tests | User confirmation of every ADR |
+| 2026-11-27 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature; 7 Must features, 26 ACs; 2 new components copy.ts, scan.ts). Accepted. |
+| 2026-11-27 | Model tier: hard | Classifier recommended hard (adr_count=7 >= 3; high_risks=1; novel_pattern=false). Accepted. |
+| 2026-11-27 | Plan: 3 phases (copy step and scan; build switch, old code removed, guards; plugins, docs, real rebuild). DB-5.2 and DB-7.2 are verified by the real rebuild (T3.3), not by unit tests | Plan written; references checked against the code |
 
 ## Context
 
