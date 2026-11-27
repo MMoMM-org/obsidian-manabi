@@ -13,6 +13,7 @@ import { DEFAULT_SEPARATORS } from "../../src/core/flashcard";
 import { nk } from "../../src/core/text";
 import { LOGO_IMAGE, LOGO_SNIPPET, NAVIGATOR_ID, logoImage, navigatorSettings } from "./navigator";
 import { plainFile } from "./safefs";
+import { textFindings } from "./scan";
 import { RELEASES, type VendorPlugins } from "./vendor";
 
 export const CONFIG_DIR = ".obsidian";
@@ -422,19 +423,6 @@ const SECRET_WORDS = new Set([
 	"pat",
 	"bearer",
 ]);
-const ABSOLUTE_PATH = /^(?:\/(?:Users|Volumes|home|private|var|tmp|mnt|opt)\/|[A-Za-z]:[\\/]|\\\\|~\/)|file:\/\//;
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
-/** Token shapes, under any key. */
-const TOKEN_SHAPES: ReadonlyArray<[string, RegExp]> = [
-	["an sk- API key", /(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}/],
-	["a GitHub token", /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/],
-	["a Slack token", /xox[bp]-[A-Za-z0-9-]{10,}/],
-	["a JWT", /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/],
-	["a long hex string", /[0-9a-fA-F]{32,}/],
-];
-/** Base64-like run; flagged only with a digit and a letter in it, so plain URL paths and words pass. */
-const LONG_RUN = /[A-Za-z0-9+/=_-]{32,}/g;
-
 /** The words of a key: `apiKey` → api, key; `private_key` → private, key; `hotkey` stays one word. */
 export function keyWords(key: string): string[] {
 	return key
@@ -457,13 +445,8 @@ const HASH_KEY = /hash(?:es)?$/i;
 const HEX_DIGEST = /^[0-9a-f]{32,128}$/;
 
 function stringFindings(value: string, at: string, underHashKey: boolean): string[] {
-	if (ABSOLUTE_PATH.test(value)) return [`${at}: absolute path ${JSON.stringify(value)}`];
-	if (EMAIL.test(value)) return [`${at}: email address`];
 	if (underHashKey && HEX_DIGEST.test(value)) return [];
-	const shape = TOKEN_SHAPES.find(([, re]) => re.test(value));
-	if (shape !== undefined) return [`${at}: looks like ${shape[0]}`];
-	const run = [...value.matchAll(LONG_RUN)].some((m) => /[0-9]/.test(m[0]) && /[A-Za-z]/.test(m[0]));
-	return run ? [`${at}: looks like an encoded secret (32+ characters without spaces)`] : [];
+	return textFindings(value).map((f) => `${at}: ${f}`);
 }
 
 /**

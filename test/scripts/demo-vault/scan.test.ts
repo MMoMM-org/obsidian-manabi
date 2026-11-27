@@ -1,0 +1,80 @@
+/** Shared text rules for settings files and notes (scripts/demo-vault/scan.ts). */
+
+import { describe, expect, it } from "vitest";
+import { textFindings } from "../../../scripts/demo-vault/scan";
+
+describe("textFindings", () => {
+	it("DB-5.1 finds an e-mail address inside note text", () => {
+		expect(textFindings("Fragen an taro.yamada+demo@example.co.jp bitte.")).toEqual(["email address"]);
+	});
+
+	it("DB-5.1 finds absolute POSIX, home and Windows paths anywhere in the text", () => {
+		expect(textFindings("Siehe /Users/me/vault/Notiz.md für mehr.")).toEqual(['absolute path "/Users/me/vault/Notiz.md"']);
+		expect(textFindings("(/Volumes/Moon/x)")).toEqual(['absolute path "/Volumes/Moon/x"']);
+		expect(textFindings("in ~/Documents/n.md")).toEqual(['absolute path "~/Documents/n.md"']);
+		expect(textFindings("Datei C:\\Users\\me\\a.txt")).toEqual(['absolute path "C:\\\\Users\\\\me\\\\a.txt"']);
+		expect(textFindings("Datei D:/data/a.txt")).toEqual(['absolute path "D:/data/a.txt"']);
+	});
+
+	it("DB-5.1 finds a file:// link", () => {
+		expect(textFindings("[PDF](file:///tmp/buch.pdf)")).toEqual(['absolute path "file:///tmp/buch.pdf"']);
+	});
+
+	it("DB-5.1 finds token shapes in text", () => {
+		expect(textFindings("key sk-abcdefghijklmnopqrstuv here")).toEqual(["looks like an sk- API key"]);
+		expect(textFindings("ghp_abcdefghijklmnopqrstuvwxyz0123")).toEqual(["looks like a GitHub token"]);
+		expect(textFindings("token: xoxb-1234567890-abcdef")).toEqual(["looks like a Slack token"]);
+		expect(textFindings("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJlX2hlcmU")).toEqual(["looks like a JWT"]);
+		expect(textFindings("0123456789abcdef0123456789abcdef")).toEqual(["looks like a long hex string"]);
+	});
+
+	it("DB-5.1 finds a long letter-digit run", () => {
+		expect(textFindings("Code: QWxhZGRpbjpvcGVuIHNlc2FtZQ9YWJjZGVm")).toEqual(["looks like an encoded secret (32+ characters without spaces)"]);
+	});
+
+	it("DB-5.1 reports each kind of finding once, in rule order", () => {
+		expect(textFindings("a@b.de, c@d.de, /Users/x and /home/y")).toEqual(['absolute path "/Users/x"', "email address"]);
+	});
+
+	it("DB-5.1 finds nothing in Japanese text with readings and romaji", () => {
+		const text = "# 食べる\n\n食(た)べる — taberu — essen\n\n私は毎日ご飯を食べます。 watashi wa mainichi gohan o tabemasu.\n";
+		expect(textFindings(text)).toEqual([]);
+	});
+
+	it("DB-5.1 finds nothing in https:// links to web pages", () => {
+		const text = [
+			"[Jisho](https://jisho.org/search/%E9%A3%9F%E3%81%B9%E3%82%8B)",
+			"https://ja.wikipedia.org/wiki/漢字",
+			"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+			"https://github.com/mdelobelle/mdelobelle/tree/main/home/Users",
+		].join("\n");
+		expect(textFindings(text)).toEqual([]);
+	});
+
+	it("DB-5.1 finds nothing in long web URL paths with digits, but still finds tokens inside URLs", () => {
+		const text = [
+			"[App](https://apps.apple.com/de/app/kana-hiragana-and-katakana/id1454200955)",
+			"[Namen](http://www.junko.de/japanisch/94-namen-auf-japanisch.html)",
+			"https://github.com/st3v3nmw/obsidian-spaced-repetition/tree/1.13.0",
+		].join("\n");
+		expect(textFindings(text)).toEqual([]);
+		expect(textFindings("https://example.org/?t=ghp_abcdefghijklmnopqrstuvwxyz0123")).toEqual(["looks like a GitHub token"]);
+	});
+
+	it("DB-5.1 finds nothing in wikilinks, tags and Manabi code blocks", () => {
+		const text = [
+			"Siehe [[Genki 1 - Lektion 3|Lektion 3]] und [[食べる#Beispiele]].",
+			"#manabi/vocab #book/genki-1/chapter-3",
+			"```manabi-vocab",
+			"word: 食べる",
+			"reading: たべる",
+			"romaji: taberu",
+			"```",
+		].join("\n");
+		expect(textFindings(text)).toEqual([]);
+	});
+
+	it("DB-5.1 finds nothing in empty text", () => {
+		expect(textFindings("")).toEqual([]);
+	});
+});
