@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Screenshot command"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -56,11 +56,11 @@ Delivers `npm run docs:screenshots`: a run on a copy of the demo vault that writ
   4. Validate: `npm test`, lint, typecheck
   5. Success: one command takes every listed shot `[ref: PRD/UD-5.1]`; per-shot report and exit code `[ref: PRD/UD-5.2]`; a failure keeps the old image and leaves a diagnosis `[ref: PRD/UD-5.3]`; `--only` `[ref: PRD/UD-5.4]`; documented `[ref: PRD/UD-5.6]`
 
-- [ ] **T1.4 First run on the Mac and scene fixes** `[activity: validate]`
+- [x] **T1.4 First run on the Mac and scene fixes** `[activity: validate]`
 
   - Ask the maintainer to run `npm run build && OBSIDIAN_EXPECT_VERSION=1.15.0 npm run docs:screenshots`. Read every new PNG and `test/live/output/docs-shots/report.json` (and `failed/` for failures). Check each picture: right region, light theme, legible, no path, user name or temp folder name (UD-4.3), no caret, tooltip, notice or leftover tab (UD-4.4), size ≤ 500 KB (UD-4.7), README shots 1200 × 800 (UD-8.1). Fix scenes or regions (with unit tests where the logic changed) and ask for `--only` re-runs until every shot whose demo content exists is taken. Shots that need the handoff notes (kanji, exercise, adjective, kanji-titled vocab, grammar pattern, chapter-tagged vocab) may still fail by name; they are completed in Phase 3. Commit the accepted PNGs.
   - Success: the PNGs the Phase 2 pages need exist in `docs/images/` `[ref: PRD/UD-4.1, UD-4.2, UD-4.3]`; Obsidian and the temp vault are gone after the run `[ref: PRD/UD-5.5]`
 
-- [ ] **T1.5 Phase Validation** `[activity: validate]`
+- [x] **T1.5 Phase Validation** `[activity: validate]`
 
   - Run all Phase 1 tests (`npm test`), lint, typecheck. Verify against SDD ADR-1, 2, 3, 5, 6, 7, 9 and PRD UD-5.x; the mockup screenshot run and the live tests are untouched in behaviour.

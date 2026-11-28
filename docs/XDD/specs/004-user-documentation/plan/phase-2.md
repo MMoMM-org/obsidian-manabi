@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Docs pages and docs check"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
