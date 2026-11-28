@@ -271,6 +271,76 @@ export function unmarkWindowSnippet(): string {
 	return true;`);
 }
 
+// ── Regions and the clean state (spec 004) ─────────────────────────────
+
+/**
+ * The rectangle of a region in the captured window (`window.__mnbMarked`,
+ * else the main one), in page CSS pixels rounded outward, or null when it
+ * is absent or has no size. A selector: its first visible match. A
+ * `{ heading }`: the settings section under the `.setting-item-heading`
+ * of that name, up to the next heading of the same level or above (the
+ * level is the number of enclosing `.setting-group`s); a group the heading
+ * heads counts whole, so its frame shows.
+ */
+export function regionRectSnippet(region: string | { heading: string }): string {
+	return sync(`const doc = __captureDoc();
+	const view = doc.defaultView || window;
+	const region = ${lit(region)};
+	let parts = [];
+	if (typeof region === "string") {
+		const el = [...doc.querySelectorAll(region)].filter(__visible)[0];
+		if (el) parts = [el];
+	} else {
+		const HEADING = ".setting-item-heading";
+		const heads = [...doc.querySelectorAll(HEADING)];
+		const nameOf = (h) => __text(h.querySelector(".setting-item-name") || h);
+		const head = heads.find((h) => nameOf(h) === region.heading);
+		if (head) {
+			const level = (el) => { let n = 0; for (let g = el.parentElement && el.parentElement.closest(".setting-group"); g; g = g.parentElement && g.parentElement.closest(".setting-group")) n++; return n; };
+			const end = heads.slice(heads.indexOf(head) + 1).find((h) => level(h) <= level(head)) || null;
+			const within = (el) => (head.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && !head.contains(el) && (!end || (!el.contains(end) && (el.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING)));
+			parts = [head, ...[...doc.querySelectorAll(".setting-item, .setting-group")].filter(within)];
+			const group = head.closest(".setting-group");
+			if (group && group.querySelector(HEADING) === head && (!end || !group.contains(end))) parts.push(group);
+		}
+	}
+	const boxes = parts.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+	if (boxes.length === 0) return null;
+	const left = Math.floor(Math.min(...boxes.map((r) => r.left)) + (view.scrollX || 0));
+	const top = Math.floor(Math.min(...boxes.map((r) => r.top)) + (view.scrollY || 0));
+	const right = Math.ceil(Math.max(...boxes.map((r) => r.right)) + (view.scrollX || 0));
+	const bottom = Math.ceil(Math.max(...boxes.map((r) => r.bottom)) + (view.scrollY || 0));
+	return { x: left, y: top, width: right - left, height: bottom - top };`);
+}
+
+/** Attribute of the style element the clean state adds. */
+export const CLEAN_STATE_MARK = "data-mnb-clean-state";
+
+/** What the clean state hides: the caret (native and CodeMirror's), tooltips, hover popovers, notices. */
+const CLEAN_STATE_CSS = `*, *::before, *::after { caret-color: transparent !important; }
+.cm-cursorLayer, .cm-dropCursor { visibility: hidden !important; }
+.tooltip, .popover.hover-popover, .notice-container, .notice { display: none !important; }`;
+
+/** The clean state of the captured window before a shot (ADR-7): one style (see CLEAN_STATE_CSS), the active element blurred. */
+export function cleanStateSnippet(): string {
+	return sync(`const doc = __captureDoc();
+	if (!doc.querySelector("style[" + ${lit(CLEAN_STATE_MARK)} + "]")) {
+		const style = doc.createElement("style");
+		style.setAttribute(${lit(CLEAN_STATE_MARK)}, "");
+		style.textContent = ${lit(CLEAN_STATE_CSS)};
+		(doc.head || doc.documentElement).append(style);
+	}
+	const active = doc.activeElement;
+	if (active && active !== doc.body && typeof active.blur === "function") active.blur();
+	return true;`);
+}
+
+/** Removes the clean state's style from the captured window. */
+export function undoCleanStateSnippet(): string {
+	return sync(`__captureDoc().querySelectorAll("style[" + ${lit(CLEAN_STATE_MARK)} + "]").forEach((el) => el.remove());
+	return true;`);
+}
+
 /** The scrollers whose content a capture should show in full: note views, forms and panels (their view content), dialogs, the settings list. */
 export const SCROLLERS = [".view-content", ".markdown-preview-view", ".cm-scroller", ".modal", ".modal-content", ".prompt-results", ".vertical-tab-content", ".vertical-tab-content-container"] as const;
 

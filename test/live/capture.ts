@@ -10,7 +10,7 @@
  * the other theme.
  */
 
-import { CdpClient, connectWebSocket, listTargets, type CdpTarget, type CdpTransport } from "./cdp";
+import { CdpClient, connectWebSocket, listTargets, type CdpTarget, type CdpTransport, type ScreenshotClip } from "./cdp";
 import type { Driver } from "./driver";
 import type { Theme } from "./mockups";
 import { CAPTURE_MARK, applyThemeSnippet, lit, markWindowSnippet, runningAnimationsSnippet, scrollOverflowSnippet, scrollScrollerSnippet, themeProbeSnippet, twoFramesSnippet, unmarkWindowSnippet, type MarkResult, type ScrollOverflow } from "./page";
@@ -166,6 +166,11 @@ export class CaptureWindow {
 
 	screenshot(): Promise<Buffer> {
 		return this.client.screenshot();
+	}
+
+	/** PNG of this window over its own client (the settings window: the second client), clipped to `clip` when given. */
+	shoot(clip?: ScreenshotClip): Promise<Buffer> {
+		return this.client.screenshot(clip === undefined ? {} : { clip });
 	}
 
 	/** Back to the base size, our client closed, the mark removed. */

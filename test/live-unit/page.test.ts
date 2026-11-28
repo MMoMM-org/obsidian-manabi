@@ -70,6 +70,11 @@ import {
 	type SearchResultClick,
 	type SearchKeyResult,
 	type SettingShown,
+	regionRectSnippet,
+	cleanStateSnippet,
+	undoCleanStateSnippet,
+	CLEAN_STATE_MARK,
+	type Box,
 } from "../live/page";
 
 type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean; __mnbMarked?: unknown };
@@ -1033,5 +1038,122 @@ describe("floatingNavOverlapSnippet (Obsidian's floating navigation bar over the
 		expect(run<NavOverlap>(floatingNavOverlapSnippet()).overlapping).toEqual([]);
 		nav?.remove();
 		expect(run<NavOverlap>(floatingNavOverlapSnippet())).toEqual({ nav: null, overlapping: [] });
+	});
+});
+
+describe("region rects (regionRectSnippet)", () => {
+	/** jsdom has no layout: give an element the box a browser would. */
+	function place(el: Element | null, left: number, top: number, right: number, bottom: number): void {
+		if (el === null) throw new Error("no element");
+		el.getBoundingClientRect = () => ({ x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top, toJSON: () => ({}) });
+	}
+
+	/** The settings' own window, marked for the capture, holding `markup`. */
+	function settingsWindow(markup: string): Document {
+		const other = otherDocument("Settings");
+		other.body.innerHTML = markup;
+		g.__mnbMarked = other;
+		return other;
+	}
+
+	const heading = (name: string) => `<div class="setting-item setting-item-heading"><div class="setting-item-info"><div class="setting-item-name">${name}</div></div><div class="setting-item-control"></div></div>`;
+	const row = (id: string) => `<div class="setting-item" id="${id}"><div class="setting-item-name">${id}</div></div>`;
+
+	it("measures a selector in the captured window's document, rounded outward", () => {
+		html(`<div class="mnb-form-actions"></div>`);
+		place(document.querySelector(".mnb-form-actions"), 0, 0, 50, 50);
+		const other = settingsWindow(`<div class="mnb-form-actions"></div>`);
+		place(other.querySelector(".mnb-form-actions"), 10.6, 20.2, 310.1, 170.9);
+		expect(run<Box | null>(regionRectSnippet(".mnb-form-actions"))).toEqual({ x: 10, y: 20, width: 301, height: 151 });
+	});
+
+	it("measures in the main window while no window is marked", () => {
+		const el = html(`<div class="mnb-target-box"></div>`).querySelector(".mnb-target-box");
+		place(el, 5, 6, 105, 56);
+		expect(run<Box | null>(regionRectSnippet(".mnb-target-box"))).toEqual({ x: 5, y: 6, width: 100, height: 50 });
+	});
+
+	it("is null when the element is absent or has no size", () => {
+		const other = settingsWindow(`<div class="empty"></div>`);
+		place(other.querySelector(".empty"), 10, 10, 10, 40);
+		expect(run<Box | null>(regionRectSnippet(".missing"))).toBeNull();
+		expect(run<Box | null>(regionRectSnippet(".empty"))).toBeNull();
+	});
+
+	it("spans a settings group from its heading to the next heading of the same level", () => {
+		const other = settingsWindow(`<div class="vertical-tab-content">
+			<div class="setting-group" id="g1">${heading("Notes")}<div class="setting-items">${row("a1")}${row("a2")}</div></div>
+			<div class="setting-group" id="g2">${heading("Flashcards")}<div class="setting-items">${row("b1")}</div></div>
+		</div>`);
+		const [h1, h2] = [...other.querySelectorAll(".setting-item-heading")];
+		place(other.querySelector("#g1"), 30.4, 0.6, 630.2, 200.1);
+		place(h1 ?? null, 30.4, 0.6, 630.2, 40);
+		place(other.querySelector("#a1"), 30.4, 40, 630.2, 120);
+		place(other.querySelector("#a2"), 30.4, 120, 630.2, 200.1);
+		place(other.querySelector("#g2"), 30.4, 220, 630.2, 400);
+		place(h2 ?? null, 30.4, 220, 630.2, 260);
+		place(other.querySelector("#b1"), 30.4, 260, 630.2, 400);
+		expect(run<Box | null>(regionRectSnippet({ heading: "Notes" }))).toEqual({ x: 30, y: 0, width: 601, height: 201 });
+		expect(run<Box | null>(regionRectSnippet({ heading: "Flashcards" }))).toEqual({ x: 30, y: 220, width: 601, height: 180 });
+	});
+
+	it("spans flat headings to the next one of the same level, keeping deeper headings inside", () => {
+		const other = settingsWindow(`<div class="vertical-tab-content">
+			${heading("Templates")}${row("t1")}
+			<div class="setting-group" id="sub">${heading("Kanji")}<div class="setting-items">${row("k1")}</div></div>
+			${heading("Advanced")}${row("x1")}
+		</div>`);
+		const [templates, kanji, advanced] = [...other.querySelectorAll(".setting-item-heading")];
+		place(templates ?? null, 0, 0, 600, 40);
+		place(other.querySelector("#t1"), 0, 40, 600, 100);
+		place(other.querySelector("#sub"), 0, 110, 600, 250);
+		place(kanji ?? null, 0, 110, 600, 150);
+		place(other.querySelector("#k1"), 0, 150, 600, 250);
+		place(advanced ?? null, 0, 260, 600, 300);
+		place(other.querySelector("#x1"), 0, 300, 600, 360);
+		expect(run<Box | null>(regionRectSnippet({ heading: "Templates" }))).toEqual({ x: 0, y: 0, width: 600, height: 250 });
+		expect(run<Box | null>(regionRectSnippet({ heading: "Advanced" }))).toEqual({ x: 0, y: 260, width: 600, height: 100 });
+	});
+
+	it("is null for a heading the captured window does not show", () => {
+		settingsWindow(`<div class="vertical-tab-content">${heading("Notes")}</div>`);
+		expect(run<Box | null>(regionRectSnippet({ heading: "Nowhere" }))).toBeNull();
+		expect(run<Box | null>(regionRectSnippet({ heading: "Notes" }))).toBeNull(); // not laid out: no size
+	});
+});
+
+describe("the clean state (cleanStateSnippet / undoCleanStateSnippet)", () => {
+	const styles = (doc: Document) => doc.querySelectorAll(`style[${CLEAN_STATE_MARK}]`);
+
+	afterEach(() => {
+		delete g.__mnbMarked;
+		run(undoCleanStateSnippet());
+	});
+
+	it("adds one style hiding the caret, tooltips, hover popovers and notices, and blurs the active element", () => {
+		const input = html(`<input id="focused"><div class="notice-container"><div class="notice">Saved</div></div><div class="tooltip">Tip</div><div class="popover hover-popover"></div>`).querySelector("input");
+		input?.focus();
+		expect(document.activeElement).toBe(input);
+		expect(run<boolean>(cleanStateSnippet())).toBe(true);
+		run(cleanStateSnippet());
+		expect(styles(document)).toHaveLength(1);
+		expect(document.activeElement).not.toBe(input);
+		const css = styles(document)[0]?.textContent ?? "";
+		expect(css).toMatch(/caret-color: transparent/);
+		for (const selector of [".notice", ".tooltip", ".popover.hover-popover"]) {
+			const el = document.querySelector(selector);
+			expect(el && getComputedStyle(el).display, selector).toBe("none");
+		}
+		expect(getComputedStyle(input as Element).display).not.toBe("none");
+	});
+
+	it("puts the style into the captured window, and the undo removes it", () => {
+		const other = otherDocument("Settings");
+		g.__mnbMarked = other;
+		run(cleanStateSnippet());
+		expect(styles(other)).toHaveLength(1);
+		expect(styles(document)).toHaveLength(0);
+		expect(run<boolean>(undoCleanStateSnippet())).toBe(true);
+		expect(styles(other)).toHaveLength(0);
 	});
 });

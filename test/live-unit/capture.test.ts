@@ -162,18 +162,22 @@ describe("CaptureWindow", () => {
 
 	afterEach(() => new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve())));
 
-	/** A CDP page that records metric overrides, answers the mark probe with `mark()`, and fails overrides while `failEmulation` is set. */
+	/** A CDP page that records metric overrides and screenshot requests, answers the mark probe with `mark()`, and fails overrides while `failEmulation` is set. */
 	function fakePage(mark: () => string | null = () => null) {
 		const heights: number[] = [];
+		const shots: Record<string, unknown>[] = [];
 		const state = { failEmulation: false, closed: false };
 		let onMessage: (text: string) => void = () => undefined;
 		const transport: CdpTransport = {
 			send(text) {
-				const { id, method, params } = JSON.parse(text) as { id: number; method: string; params?: { height?: number } };
+				const { id, method, params } = JSON.parse(text) as { id: number; method: string; params?: { height?: number } & Record<string, unknown> };
 				let body: Record<string, unknown> = { result: {} };
 				if (method === "Emulation.setDeviceMetricsOverride") {
 					if (state.failEmulation) body = { error: { message: "target closed" } };
 					else heights.push(params?.height ?? -1);
+				} else if (method === "Page.captureScreenshot") {
+					shots.push(params ?? {});
+					body = { result: { data: Buffer.from("png").toString("base64") } };
 				} else if (method === "Runtime.evaluate") body = { result: { result: { type: "string", value: mark() } } };
 				queueMicrotask(() => onMessage(JSON.stringify({ id, ...body })));
 			},
@@ -185,7 +189,7 @@ describe("CaptureWindow", () => {
 				state.closed = true;
 			},
 		};
-		return { transport, heights, state };
+		return { transport, heights, shots, state };
 	}
 
 	/**
@@ -306,5 +310,29 @@ describe("CaptureWindow", () => {
 		await shot.close();
 		expect(settings.state.closed).toBe(true);
 		expect(stub.log).toEqual(["animations", "unmark"]);
+	});
+
+	it("shoot(clip) takes the clipped picture from the main window's client, and the whole window without a clip", async () => {
+		const { ui, page } = stubUi("main", [probe(800)]);
+		const shot = await CaptureWindow.open(ui, METRICS, CAP);
+		const png = await shot.shoot({ x: 4, y: 8, width: 200, height: 100 });
+		await shot.shoot();
+		expect(png.toString()).toBe("png");
+		expect(page.shots).toEqual([{ format: "png", clip: { x: 4, y: 8, width: 200, height: 100, scale: 1 } }, { format: "png" }]);
+	});
+
+	it("shoot(clip) takes the picture from the settings' own window over its second client", async () => {
+		server = createServer((_req, res) => {
+			res.writeHead(200, { "content-type": "application/json" });
+			res.end(JSON.stringify([target({ id: "settings", webSocketDebuggerUrl: "ws://fake/settings" })]));
+		});
+		const port = await new Promise<number>((resolve) => server?.listen(0, "127.0.0.1", () => resolve((server?.address() as AddressInfo).port)));
+		const stub = stubUi("other", [probe(800)], port);
+		const settings = fakePage(() => stub.token());
+		const shot = await CaptureWindow.open(stub.ui, METRICS, CAP, () => Promise.resolve(settings.transport));
+		await shot.shoot({ x: 0, y: 0, width: 640, height: 320 });
+		expect(settings.shots).toEqual([{ format: "png", clip: { x: 0, y: 0, width: 640, height: 320, scale: 1 } }]);
+		expect(stub.page.shots).toEqual([]);
+		await shot.close();
 	});
 });
