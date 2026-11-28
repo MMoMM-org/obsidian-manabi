@@ -1,22 +1,132 @@
-# Configuration
+# Settings
 
-Open **Settings → Manabi**. Every setting is saved as soon as you change it,
-in `<vault>/<config folder>/plugins/manabi/data.json`. The key in backticks is
-the name of the setting in that file; you never need to edit the file by hand.
+This page describes every section of **Settings → Manabi**, in the order the tab shows them, with each setting, help
+line and notice you may see there.
 
-Most settings apply to the notes you create from then on and leave existing
-notes unchanged. Two settings need a reload: after changing them, turn Manabi
-off and on under **Settings → Community plugins**, or restart Obsidian.
+Every setting is saved as soon as you change it, in `<vault>/<config folder>/plugins/manabi/data.json`. The key in
+backticks is the name of the setting in that file; you never need to edit the file by hand.
+
+At the top, the tab shows Manabi's version, its author and a **Documentation** link.
+
+Most settings apply to the notes you create from then on and leave existing notes unchanged ("Applies to new notes;
+existing notes are not changed."). Two settings need a reload; their rows say "Takes effect after you reload Manabi or
+restart Obsidian." To reload, turn Manabi off and on under **Settings → Community plugins**, or restart Obsidian.
 
 | Needs a reload | Why |
 |----------------|-----|
 | Tag root (`tagRoot`) | Manabi recognises its notes by tags with this root; the note index reads it once when Manabi loads. |
 | Template folder (`folders.templates`) | The note index leaves the template folder out; it reads the folder once when Manabi loads. |
 
-If the settings were written by a newer version of Manabi, the settings tab
-shows them read-only and saves nothing: update Manabi to change them.
+**Read-only settings.** If the settings were written by a newer version of Manabi, a warning at the top says so, the
+tab shows the stored values read-only and saves nothing. Update Manabi to change them.
+
+## Languages and translation
+
+![The Languages and translation section: native language German, English and Native description first on, the Translate plugin help line, and both suggestion toggles off](images/settings-languages.png)
+
+| Setting | Key | Default | What it does |
+|---------|-----|---------|--------------|
+| Native language | `languages.native` | None | Your native language. When set, forms show native-language meaning fields next to English. Applies to new notes. |
+| English | `languages.english` | On | Show English meaning fields. Applies to new notes. |
+| Native description first | `languages.preferNativeDescription` | Off | Use the native-language meaning as the note description when both meanings exist. Applies to new notes. |
+| English suggestions | `translate.english` | On | Suggest English meanings through the Translate plugin. |
+| Native-language suggestions | `translate.native` | On | Suggest native-language meanings through the Translate plugin. |
+
+While the Translate plugin is not installed or not configured, a help line says "Install and configure the Translate
+plugin (opens its community plugin page) to get suggestions.", and both suggestion toggles show off and cannot be
+changed ("Available when Translate is installed and configured."). Your stored choice is kept.
+
+Suggestions are only offered, never written without you: you accept or edit them in the form. Translate may send the
+text to the translation service you configured in it; see [PRIVACY.md](../PRIVACY.md).
+
+## Romaji
+
+![The Romaji section: Generate romaji on, style Doubled vowels, Romaji-to-kana typing help off](images/settings-romaji.png)
+
+| Setting | Key | Default | What it does |
+|---------|-----|---------|--------------|
+| Generate romaji | `romaji.enabled` | On | Fill in romaji from the reading. Romaji you typed yourself is always kept. |
+| Style | `romaji.style` | Doubled vowels | Long vowels as doubled vowels (`toukyou`) or macrons (`tōkyō`). |
+| Romaji-to-kana typing help | `romaji.kanaAssist` | Off | In reading fields, romaji you type turns into kana. Type ん before a vowel as `nn` (`kinnenn` → きんえん). |
+
+## Linking
+
+![The Linking section: Automatic links on, and the help line about excluded folders](images/settings-linking.png)
+
+| Setting | Key | Default | What it does |
+|---------|-----|---------|--------------|
+| Automatic links | `linker.enabled` | Automatic | Link words, forms and readings to their notes while you read. Automatic means on, but off while the Virtual Linker plugin is enabled. |
+| Excluded folders | `linker.excludedFolders` | None | Notes in these folders get no automatic links and are not linked to from other notes. Add folders with **Add folder**; the list shows "No excluded folders." while it is empty. |
+
+Automatic links are only shown; they never change the text of your notes.
+
+The description of **Automatic links** depends on the Virtual Linker plugin:
+
+- Virtual Linker not enabled: "Link words, forms and readings to their notes while reading."
+- Virtual Linker enabled, Manabi's links off: "Off by default because Virtual Linker is enabled. You can turn it on."
+- Both on: "On. Virtual Linker is enabled too, so words may be linked twice." A **Double linking** warning then asks
+  you to turn off linking in Virtual Linker, or Manabi's links again, and offers **Open virtual linker settings**.
+
+## Flashcards
+
+![The Flashcards section with Spaced Repetition enabled: Flashcard line on, direction Both ways, Follow Spaced Repetition on, the format line, and the Flashcard tag field disabled](images/settings-flashcards.png)
+
+| Setting | Key | Default | What it does |
+|---------|-----|---------|--------------|
+| Flashcard line | `flashcards.enabled` | On | Add one flashcard line to new vocab and kanji notes. Manabi only writes the line; reviewing is done by the Spaced Repetition plugin. |
+| Direction | `flashcards.direction` | Both ways | One-way asks for the meaning; both ways also asks for the word. |
+| Follow Spaced Repetition | `flashcards.followSr` | On | Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition. |
+| Flashcard tag | `flashcards.tag` | `ankikaado` | The tag of new flashcard lines while Spaced Repetition is not followed. One tag without spaces or `#`. |
+
+The line below **Follow Spaced Repetition** shows the format Manabi writes, for example "Format in use: `:::` one-way ·
+`:=:` both ways · tag `#ankikaado`". At its end it says where the format comes from:
+
+| End of the format line | When |
+|------------------------|------|
+| (from Spaced Repetition) | **Follow Spaced Repetition** is on and Spaced Repetition is enabled. **Flashcard tag** is disabled. |
+| (Manabi's settings) | Spaced Repetition is enabled, but not followed. |
+| (Spaced Repetition defaults Manabi expects) | Spaced Repetition is not installed or not enabled. |
+
+While Spaced Repetition is not installed or not enabled, a **Spaced Repetition missing** notice says there is no
+flashcard review yet and links to its community plugin page. **Follow Spaced Repetition** then shows off and cannot be
+changed ("Available when Spaced Repetition is enabled."). Manabi writes lines with the separators Spaced Repetition
+uses by default (`:::` one-way, `:=:` both ways), so they work as soon as you install it.
+
+How the line looks and what an edit keeps: [Flashcards and review](flashcards-and-review.md).
+
+## Reviews
+
+![The Reviews section: Note review on, all four kinds on, the "Tags in use" line, and the Review tag fukushuu](images/settings-reviews.png)
+
+| Setting | Key | Default | What it does |
+|---------|-----|---------|--------------|
+| Note review | `reviews.enabled` | On | Add a review tag to new notes so Spaced Repetition's note review lists them. |
+| Vocab | `reviews.kinds.vocab` | On | Gets review tags when created. |
+| Kanji | `reviews.kinds.kanji` | On | Gets review tags when created. |
+| Grammar | `reviews.kinds.grammar` | On | Gets review tags when created. |
+| Personal notes | `reviews.kinds.note` | On | Gets review tags when created. |
+| Review tag | `reviews.tag` | `fukushuu` | Root tag for new review tags. Used only while the root does not come from Spaced Repetition; the field is disabled then. No spaces, no `#`, no `/` at the start or end and no `//`; not the tag root or a tag under it. |
+
+The kind toggles are disabled while **Note review** is off. "Follow Spaced Repetition" is in the Flashcards section:
+one switch for both.
+
+The line above **Review tag** shows the tags in use, for example "Tags in use: `#fukushuu/<type>` and
+`#fukushuu/chapter/<code>` (from Manabi's settings). Spaced Repetition lists new notes after its next sync." It
+ends with "(from Spaced Repetition)" while the root is Spaced Repetition's first "Tags to review" entry. While
+Spaced Repetition is followed but Manabi's review tag is used, the line says why:
+
+- Spaced Repetition has no "Tags to review" entry, or
+- its first entry is Manabi's tag root or lies under it.
+
+If neither your review tag nor the default is valid with the tag root, the line says "No review tags are added" and
+asks you to choose another review tag.
+
+How the review tags are built and how to set up Spaced Repetition:
+[Flashcards and review](flashcards-and-review.md).
 
 ## Notes
+
+![The Notes section: tag root manabi, open after create New tab, copy book properties "banner, icon", and two toggles on](images/settings-notes.png)
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -26,82 +136,9 @@ shows them read-only and saves nothing: update Manabi to change them.
 | Template update notices | `templateNotices` | On | Show a notice when a Manabi update brings a newer version of a bundled template. |
 | Ribbon icon | `ribbon` | On | Show the ribbon icon that opens the note type picker. |
 
-## Languages and translation
-
-| Setting | Key | Default | What it does |
-|---------|-----|---------|--------------|
-| Native language | `languages.native` | None | Your native language. When set, forms show native-language meaning fields next to English. Applies to new notes. |
-| English | `languages.english` | On | Show English meaning fields. Applies to new notes. |
-| Native description first | `languages.preferNativeDescription` | Off | Use the native-language meaning as the note description when both meanings exist. Applies to new notes. |
-| English suggestions | `translate.english` | On | Suggest English meanings through the Translate plugin. Available only while Translate is installed and configured. |
-| Native-language suggestions | `translate.native` | On | Suggest native-language meanings through the Translate plugin. Available only while Translate is installed and configured. |
-
-Suggestions are only offered, never written without you: you accept or edit
-them in the form. Translate may send the text to the translation service you
-configured in it; see [PRIVACY.md](../PRIVACY.md).
-
-## Romaji
-
-| Setting | Key | Default | What it does |
-|---------|-----|---------|--------------|
-| Generate romaji | `romaji.enabled` | On | Fill in romaji from the reading. Romaji you typed yourself is always kept. |
-| Style | `romaji.style` | Doubled vowels | Long vowels as doubled vowels (`toukyou`) or macrons (`tōkyō`). |
-| Romaji-to-kana typing help | `romaji.kanaAssist` | Off | In reading fields, romaji you type turns into kana. Type ん before a vowel as `nn` (`kinnenn` → きんえん). |
-
-## Flashcards
-
-| Setting | Key | Default | What it does |
-|---------|-----|---------|--------------|
-| Flashcard line | `flashcards.enabled` | On | Add one flashcard line to new vocab and kanji notes. Manabi only writes the line; reviewing is done by the Spaced Repetition plugin. |
-| Direction | `flashcards.direction` | Both ways | One-way asks for the meaning; both ways also asks for the word. |
-| Follow Spaced Repetition | `flashcards.followSr` | On | Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition. Available only while Spaced Repetition is enabled; otherwise the toggle shows off. |
-| Flashcard tag | `flashcards.tag` | `ankikaado` | The tag of new flashcard lines while Spaced Repetition is not followed. One tag without spaces or `#`. |
-
-Without Spaced Repetition, Manabi writes lines with the separators Spaced
-Repetition uses by default (`:::` one-way, `:=:` both ways), so they work as
-soon as you install it. The settings show the format in use.
-
-## Reviews
-
-| Setting | Key | Default | What it does |
-|---------|-----|---------|--------------|
-| Note review | `reviews.enabled` | On | Add a review tag to new notes so Spaced Repetition's note review lists them. |
-| Vocab | `reviews.kinds.vocab` | On | Gets review tags when created. |
-| Kanji | `reviews.kinds.kanji` | On | Gets review tags when created. |
-| Grammar | `reviews.kinds.grammar` | On | Gets review tags when created. |
-| Personal notes | `reviews.kinds.note` | On | Gets review tags when created. |
-| Review tag | `reviews.tag` | `fukushuu` | Root tag for new review tags. Used only while Spaced Repetition is not followed. No spaces, no `#`, no `/` at the start or end and no `//`; not the tag root or a tag under it. |
-
-## Linking
-
-| Setting | Key | Default | What it does |
-|---------|-----|---------|--------------|
-| Automatic links | `linker.enabled` | Automatic | Link words, forms and readings to their notes while you read. Automatic means on, but off while the Virtual Linker plugin is enabled. If you turn it on while Virtual Linker is enabled too, a warning explains that words may be linked twice. |
-| Excluded folders | `linker.excludedFolders` | None | Notes in these folders get no automatic links and are not linked to from other notes. Add folders with **Add folder**. |
-
-Automatic links are only shown; they never change the text of your notes.
-
-## Folders
-
-Each role has a **Change folder** button. Changing a folder offers to rename
-the existing folder too, and links are updated. The defaults are the Japanese
-folder names Manabi was built with; the setup dialog lets you choose your own
-names before anything is created.
-
-| Setting | Key | What goes there |
-|---------|-----|-----------------|
-| Vocab | `folders.vocab` | Vocab notes. |
-| Kanji | `folders.kanji` | Kanji notes. |
-| Grammar | `folders.grammar` | Grammar notes. |
-| Collections | `folders.collections` | Vocab collections. |
-| Notes | `folders.notes` | Free study notes. |
-| Books | `folders.books` | Books and their chapters. |
-| Exercises | `folders.exercises` | Exercise notes. |
-| Template folder | `folders.templates` | The note templates. Needs a reload. |
-| Home note | `folders.home` | The folder of the Manabi home note; empty means the vault root. |
-| Book folder pattern | `bookFolderPattern` | Sub-folders inside the books folder, default `{family}/{level}` (for example `Genki/Vol 1`). |
-
 ## Display
+
+![The Display section: sentence icons on, the four icon fields, the icon help line, the sentence line order list and the reading icon note](images/settings-display.png)
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -110,18 +147,47 @@ names before anything is created.
 | Romaji icon | `icons.romaji` | 🎌 | Icon of the romaji line. |
 | English icon | `icons.english` | 🇬🇧 | Icon of the English line. |
 | Native-language icon | `icons.native` | (empty) | Icon of the native-language line. |
-| Sentence line order | `sentenceOrder` | Japanese, reading, native language, English, romaji | Order of the lines the example sentence command adds. Drag to reorder. |
+| Sentence line order | `sentenceOrder` | Japanese, reading, native language, English, romaji | Order of the lines the **Add example sentence** command adds. Drag to reorder. |
 
-An icon is text, an emoji or a one-line image embed such as `![[jp.svg|16]]`.
-An image from your vault also works offline; an image link from the web is
-loaded every time the note is shown. A vault embed whose file is missing shows
-a warning, but the value is still saved. The reading line always uses あ.
+An icon is text, an emoji or a one-line image embed such as `![[jp.svg|16]]`. An image from your vault also works
+offline; an image link from the web is loaded every time the note is shown. A vault embed whose file is missing shows
+a warning under the field, but the value is still saved. The reading line always uses the icon あ.
+
+## Folders
+
+![The Folders section: one row per folder role with its path, the book folder pattern {family}/{level}, and the Templates entry below](images/settings-folders.png)
+
+Each folder row shows its path; click the folder name to choose another folder. Changing a folder offers to rename the existing
+folder too, and links are updated. The defaults are the Japanese folder names Manabi was built with; the setup dialog
+lets you choose your own names before anything is created.
+
+| Setting | Key | What goes there |
+|---------|-----|-----------------|
+| Vocab | `folders.vocab` | Vocab notes. |
+| Kanji | `folders.kanji` | Kanji notes. |
+| Grammar | `folders.grammar` | Grammar notes. |
+| Collections | `folders.collections` | Vocab collections. |
+| Notes | `folders.notes` | Personal notes. |
+| Books | `folders.books` | Books and their chapters. |
+| Exercises | `folders.exercises` | Exercise notes. |
+| Template folder | `folders.templates` | The note templates. Needs a reload. |
+| Home note | `folders.home` | The folder of the Manabi home note; empty means the vault root. |
+| Book folder pattern | `bookFolderPattern` | Sub-folders inside the books folder, default `{family}/{level}` (for example `Genki/Vol 1`). |
 
 ## Templates
 
-The **Templates** page lists every note template (vocab, kanji, grammar,
-collection, note, book, chapter, exercise, home) with its status: default,
-modified, update available or missing. **Open** opens a template, **Restore**
-writes a missing one again. **Validate templates** checks all templates, and
-**Check for updates** offers newer bundled versions without overwriting your
-changes. The page has no stored settings of its own.
+![The Templates page: every template with its path, the status "default" and an Open button, and the Validate templates and Check for updates buttons](images/settings-templates.png)
+
+The **Templates** entry at the end of the tab opens its own page. The entry shows a summary ("All default", or for
+example "1 update available, 2 modified") and a warning while a template has an update or is missing.
+
+The page lists every note template (vocab, kanji, grammar, collection, note, book, chapter, exercise, home) with its
+path and status: default, modified, update available or missing. **Open** opens a template; a missing one has
+**Restore** instead, which writes it again. **Validate templates** checks all templates (the same as the **Validate
+templates** command), and **Check for updates** offers newer bundled versions without overwriting your changes (the
+same as the **Check for template updates** command). The page has no stored settings of its own.
+
+## Next
+
+- [Getting started](getting-started.md): set up Manabi and create your first notes.
+- [Note kinds](note-kinds.md): what each kind of note holds.
