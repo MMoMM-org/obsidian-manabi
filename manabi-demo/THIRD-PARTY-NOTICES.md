@@ -13,9 +13,7 @@ The vault icon embedded in `Vault_Japanese_Icon.css` and the vault logo `学習�
 | Spaced Repetition | plugin | 1.15.4 | [st3v3nmw/obsidian-spaced-repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition/tree/1.15.4) | MIT | Copyright (c) 2021 - 2024 Stephen Mwangi |
 | Style Settings | plugin | 1.0.9 | [obsidian-community/obsidian-style-settings](https://github.com/obsidian-community/obsidian-style-settings/tree/1.0.9) | GPL-3.0 | No copyright line in the LICENSE file; author mgmeyers (manifest) |
 | Minimal Theme Settings | plugin | 9.0.0 | [kepano/obsidian-minimal-settings](https://github.com/kepano/obsidian-minimal-settings/tree/9.0.0) | MIT | Copyright (c) 2020 Steph Ango |
-| Iconic | plugin | 1.1.11 | [gfxholo/iconic](https://github.com/gfxholo/iconic/tree/1.1.11) | MIT-0 | Copyright 2024-2026 Holo |
 | Homepage | plugin | 4.6.0 | [mirnovov/obsidian-homepage](https://github.com/mirnovov/obsidian-homepage/tree/4.6.0) | MIT | Copyright (c) 2020-present Obsidian, novov |
-| Supercharged Links | plugin | 0.14.0 | [mdelobelle/obsidian_supercharged_links](https://github.com/mdelobelle/obsidian_supercharged_links/tree/0.14.0) | MIT | Copyright (c) 2021 mathieu |
 | Notebook Navigator | plugin | 3.5.1 | [johansan/notebook-navigator](https://github.com/johansan/notebook-navigator/tree/3.5.1) | GPL-3.0 | Copyright (c) 2025 Johan Sanneblad |
 
 ## Catppuccin 0.4.42
@@ -811,29 +809,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Iconic 1.1.11
-
-MIT-0, Copyright 2024-2026 Holo. Source: https://github.com/gfxholo/iconic/tree/1.1.11
-
-```text
-MIT No Attribution
-
-Copyright 2024-2026 Holo
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this  
-software and associated documentation files (the "Software"), to deal in the Software  
-without restriction, including without limitation the rights to use, copy, modify,  
-merge, publish, distribute, sublicense, and/or sell copies of the Software, and to  
-permit persons to whom the Software is furnished to do so.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,  
-INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A  
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT  
-HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION  
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE  
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
 ## Homepage 4.6.0
 
 MIT, Copyright (c) 2020-present Obsidian, novov. Source: https://github.com/mirnovov/obsidian-homepage/tree/4.6.0
@@ -846,34 +821,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-## Supercharged Links 0.14.0
-
-MIT, Copyright (c) 2021 mathieu. Source: https://github.com/mdelobelle/obsidian_supercharged_links/tree/0.14.0
-
-```text
-MIT License
-
-Copyright (c) 2021 mathieu
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 ## Notebook Navigator 3.5.1

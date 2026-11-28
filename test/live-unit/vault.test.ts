@@ -100,9 +100,9 @@ describe("copyTempVault", () => {
 		expect(await read(source, ".obsidian/plugins/manabi/main.js")).toBe("old build");
 	});
 
-	it("leaves out the workspace state and the trash", async () => {
+	it("copies the vault's start layout and leaves out the mobile workspace state and the trash", async () => {
 		const vault = await copyTempVault(await sourceVault(), { pluginDir, tmpRoot: scratch });
-		expect((await readdir(path.join(vault, ".obsidian"))).sort()).toEqual(["community-plugins.json", "plugins"]);
+		expect((await readdir(path.join(vault, ".obsidian"))).sort()).toEqual(["community-plugins.json", "plugins", "workspace.json"]);
 		expect((await readdir(vault)).sort()).toEqual([".obsidian", "Notes"]);
 	});
 

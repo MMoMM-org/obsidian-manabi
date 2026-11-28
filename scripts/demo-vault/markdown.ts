@@ -1,20 +1,13 @@
 /**
  * Line helpers of the demo-vault build: fenced code blocks (also inside
- * callouts), level-2 sections and callouts. Dev-only; never bundled.
+ * callouts) and callouts. Dev-only; never bundled.
  */
 
 const FENCE_OPEN = /^(?:>\s?)*\s*(?:```+|~~~+)/;
 const FENCE_CLOSE = /^(?:>\s?)*\s*(?:```+|~~~+)\s*$/;
-const SECTION_HEADING = /^## /;
 const CALLOUT_START = /^>\s?\[!([^\]]+)\]([+-]?)[ \t]*(.*)$/;
 const QUOTED = /^>/;
 const QUOTE_MARK = /^>\s?/;
-
-export interface Section {
-	/** The heading line (`## …`); null for the text before the first heading. */
-	heading: string | null;
-	lines: string[];
-}
 
 export interface Callout {
 	/** First and last line index, inclusive. */
@@ -28,7 +21,7 @@ export interface Callout {
 }
 
 /** Index of the line that closes the fence opened at `start`; the last line when it is not closed. */
-export function fenceEnd(lines: readonly string[], start: number): number {
+function fenceEnd(lines: readonly string[], start: number): number {
 	for (let i = start + 1; i < lines.length; i++) if (FENCE_CLOSE.test(lines[i] ?? "")) return i;
 	return lines.length - 1;
 }
@@ -45,43 +38,52 @@ export function fenceMask(lines: readonly string[]): boolean[] {
 	return mask;
 }
 
-/** Splits at `## ` headings outside fences; level 1 and 3+ stay content. */
-export function splitSections(text: string): Section[] {
-	const lines = text.split("\n");
-	const mask = fenceMask(lines);
-	const sections: Section[] = [{ heading: null, lines: [] }];
-	lines.forEach((line, i) => {
-		if (!mask[i] && SECTION_HEADING.test(line)) sections.push({ heading: line.trimEnd(), lines: [] });
-		else sections[sections.length - 1]?.lines.push(line);
-	});
-	return sections;
+/** A fence line after quote or callout prefixes: up to 3 spaces of indent, a run of 3+ backticks or tildes, the rest. */
+const FENCE_LINE = /^(?:>\s?)*( {0,3})(`{3,}|~{3,})(.*)$/;
+
+interface Fence {
+	char: string;
+	length: number;
+	/** Opened inside a quote or callout: the first line without a `>` ends it. */
+	quoted: boolean;
 }
 
-/** Drops trailing blank lines. */
-export function trimEnd(lines: readonly string[]): string[] {
-	let end = lines.length;
-	while (end > 0 && (lines[end - 1] ?? "").trim() === "") end--;
-	return lines.slice(0, end);
+/** The fence a line opens per CommonMark (a backtick fence's info string has no backtick), or null. */
+function fenceOpener(line: string): Fence | null {
+	const m = FENCE_LINE.exec(line);
+	const run = m?.[2] ?? "";
+	if (run === "" || (run.startsWith("`") && (m?.[3] ?? "").includes("`"))) return null;
+	return { char: run.charAt(0), length: run.length, quoted: QUOTED.test(line) };
 }
 
-/** Drops leading and trailing blank lines. */
-export function trimLines(lines: readonly string[]): string[] {
-	const tail = trimEnd(lines);
-	const start = tail.findIndex((l) => l.trim() !== "");
-	return start === -1 ? [] : tail.slice(start);
+/** True when `line` closes `open`: the same character, at least as long, nothing but whitespace after it. */
+function closesFence(line: string, open: Fence): boolean {
+	const m = FENCE_LINE.exec(line);
+	const run = m?.[2] ?? "";
+	return run.startsWith(open.char) && run.length >= open.length && (m?.[3] ?? "").trim() === "";
 }
 
-/** Sections separated by one blank line; an empty lead is left out; ends with one newline. */
-export function joinSections(sections: readonly Section[]): string {
-	const blocks = sections
-		.map((s) => (s.heading === null ? trimLines(s.lines) : [s.heading, ...trimEnd(s.lines)]))
-		.filter((block) => block.length > 0);
-	return `${blocks.map((b) => b.join("\n")).join("\n\n")}\n`;
-}
-
-/** Lowercase heading text without the `#` marks; "" for the lead. */
-export function headingKey(heading: string | null): string {
-	return heading === null ? "" : heading.replace(/^#+/, "").trim().toLowerCase();
+/**
+ * Like `fenceMask`, but with CommonMark's opener and closer rules; an
+ * unclosed fence runs to the end, or, opened in a quote or callout, to the
+ * last quoted line. For the guards' note scan, which must not blank prose;
+ * `fenceMask` stays as the build's cleanup and links use it.
+ */
+export function strictFenceMask(lines: readonly string[]): boolean[] {
+	const mask = lines.map(() => false);
+	let open: Fence | null = null;
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i] ?? "";
+		if (open?.quoted === true && !QUOTED.test(line)) open = null;
+		if (open === null) {
+			open = fenceOpener(line);
+			mask[i] = open !== null;
+			continue;
+		}
+		mask[i] = true;
+		if (closesFence(line, open)) open = null;
+	}
+	return mask;
 }
 
 /** Callouts outside fences, each with its quoted continuation lines. */

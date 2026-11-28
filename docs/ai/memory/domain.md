@@ -54,3 +54,6 @@
 ## Review tags (2026-11-21, spec 002, #16)
 - One rule `reviewTags` (src/core/review.ts): kind tag mirrored under the review root + `<root>/chapter/<code>` per chapter. Used by create (NoteCreator via `reviewSystemKeys`, src/kinds/systemKeys.ts), edit (NoteEditor `alignReviewTags`), the toggle (ReviewTagToggle) and the demo build. Never a second derivation.
 - Root via `reviewRoot` (src/adapters/SrSettings.ts): Manabi's `reviews.tag`, or SR's first `tagsToReview` entry while `flashcards.followSr` and SR is enabled; no root → no tags. The review root must not be or lie under the tag root (an SR tag that does → Manabi's, `sr-collides`). Manabi never writes SR settings.
+
+## Demo vault build (2026-11-27, spec 003)
+- `npm run demo:build` copies notes whose `tags` property holds `manabi/demo` (scripts/demo-vault/copy.ts); no old-format conversion. Removes `banner*`, `sr-*`, the demo tag and stale book/chapter/collection tags, then a strict check from Manabi's own definitions (`AUTO_KEYS`, placeholders, `demoSettings()`); any finding refuses the whole build, nothing written. Shipped plugins: `PLUGINS` + `VENDORED_PLUGINS` in config.ts; `NEVER_SHIP` blocks the rest.

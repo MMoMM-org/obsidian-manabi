@@ -1,29 +1,17 @@
 /**
  * Notebook Navigator in the demo vault (user decision, 2026-11-19; handoff
- * from manabi-privat `2026-11-19-demo-vault-notebook-navigator.md`). It
- * replaces the vault logo snippet: the logo, a JPEG embedded in
- * `Vault_Japanese_Logo.css` and drawn over an empty folder `0-Vault-Logo`,
- * becomes an image file and Notebook Navigator's navigation banner. The
- * snippet is read for the logo only and never shipped. Dev-only.
+ * from manabi-privat `2026-11-19-demo-vault-notebook-navigator.md`). The demo
+ * ships the author's choices and the vault logo as its navigation banner. The
+ * banner is the one the source vault's Notebook Navigator settings name
+ * (`vaultProfiles[].navigationBanner`, spec 003 T3.3); the source settings are
+ * read for it only, never shipped. Dev-only.
  */
 
+import { nfc } from "../../src/core/text";
+import { IMAGE_EXTENSIONS, isImageFile } from "./images";
+import { isPlainRelative } from "./safefs";
+
 export const NAVIGATOR_ID = "notebook-navigator";
-/** Read for the logo, never shipped. */
-export const LOGO_SNIPPET = "Vault_Japanese_Logo";
-/** The empty folder the snippet drew the logo over. */
-const LOGO_FOLDER = "0-Vault-Logo";
-export const LOGO_IMAGE = "学習資料 - がくしゅうしりょう (Learning Materials)/メディア - (Media)/画像 - がぞう (Images)/Vault Logo.jpg";
-
-const LOGO_RULE = new RegExp(`div\\[data-path="${LOGO_FOLDER}"\\]\\s*\\{[^}]*?url\\("data:image/jpeg;base64,([A-Za-z0-9+/=]+)"\\)`);
-
-/** The logo JPEG of the snippet's `0-Vault-Logo` rule; throws without one. */
-export function logoImage(css: string): Uint8Array {
-	const base64 = LOGO_RULE.exec(css)?.[1];
-	if (base64 === undefined) throw new Error(`${LOGO_SNIPPET}.css has no JPEG logo for ${LOGO_FOLDER}`);
-	const bytes = Buffer.from(base64, "base64");
-	if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error(`${LOGO_SNIPPET}.css: the logo is not a JPEG`);
-	return new Uint8Array(bytes);
-}
 
 /** The author's choices (test run of 2026-11-19); everything else stays at the plugin's defaults. */
 const USER_SETTINGS = {
@@ -35,6 +23,7 @@ const USER_SETTINGS = {
 	showRootFolder: false,
 	showTags: false,
 	showProperties: false,
+	showReleaseNotes: false,
 } as const;
 
 /**
@@ -56,4 +45,23 @@ export function navigatorBanners(data: unknown): string[] {
 	return profiles
 		.map((p: unknown) => (typeof p === "object" && p !== null ? (p as Record<string, unknown>)["navigationBanner"] : undefined))
 		.filter((b): b is string => typeof b === "string" && b !== "");
+}
+
+/**
+ * The demo's banner from the source vault's Notebook Navigator settings
+ * (`data`, undefined without them) and its image files (`images`): the first
+ * banner they name (the first profile's when several profiles name one),
+ * spelled as the source vault spells the image; a reason
+ * (for the build report) when there is none or the image is missing. Throws
+ * on a banner that is no plain vault-relative path to an image file.
+ */
+export function sourceBanner(data: unknown, images: readonly string[]): { banner: string } | { skipped: string } {
+	if (data === undefined) return { skipped: "banner: no Notebook Navigator settings in the source vault" };
+	const named = navigatorBanners(data)[0];
+	if (named === undefined) return { skipped: "banner: the source vault's Notebook Navigator settings name no banner" };
+	if (!isPlainRelative(named)) throw new Error(`Refusing Notebook Navigator banner “${named}”: not a plain vault-relative path`);
+	if (!isImageFile(named)) throw new Error(`Refusing Notebook Navigator banner “${named}”: not an image (${IMAGE_EXTENSIONS.join(", ")})`);
+	const found = images.find((p) => nfc(p) === nfc(named));
+	if (found === undefined) return { skipped: `banner: ${named}, named in the source vault's Notebook Navigator settings, is missing in the source vault` };
+	return { banner: found };
 }

@@ -1,6 +1,6 @@
 /**
  * `npm run demo:build`: builds the committed demo vault `manabi-demo/` from
- * the notes tagged `kinko/demo` in the private vault mirror (read-only).
+ * the notes tagged `manabi/demo` in the private vault mirror (read-only).
  * Run through vite-node, like `npm run vault:seed`. See scripts/README.md.
  *
  *   npm run demo:build [-- --vault <private vault> --out <dir> --vendor <dir>]
@@ -12,7 +12,7 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildDemoVault, readSourceVault, writeVault } from "./demo-vault/build";
+import { buildVaultTo } from "./demo-vault/build";
 import { mainCheckout, pathOption } from "./demo-vault/cli";
 import { RELEASES, VENDOR_DIR, readVendor } from "./demo-vault/vendor";
 
@@ -27,10 +27,9 @@ async function main(argv: readonly string[]): Promise<void> {
 	const vendorDir = pathOption(argv, "--vendor", VENDOR_DIR);
 	const checked = vendorDir === VENDOR_DIR;
 	if (!checked) console.warn(`[demo:build] ${vendorDir}: plugin releases not checked against the pins`);
-	const result = buildDemoVault({ ...(await readSourceVault(source)), vendor: await readVendor(vendorDir, RELEASES, checked) });
-	await writeVault(target, result.files, source, result.copies, result.assets);
+	const result = await buildVaultTo(source, target, () => readVendor(vendorDir, RELEASES, checked));
 	console.log(`[demo:build] ${target}: ${result.files.size + result.assets.size} files written, ${result.copies.length} copied`);
-	console.log(`notes per kind: ${Object.entries(result.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+	console.log(`notes per Manabi kind: ${Object.entries(result.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
 	for (const line of result.counts.lines()) console.log(`  ${line}`);
 	console.log(`shipped: ${result.components.map((c) => `${c.id} ${c.version}`).join(", ") || "nothing"}`);
 	for (const line of result.skipped) console.log(`  not shipped: ${line}`);

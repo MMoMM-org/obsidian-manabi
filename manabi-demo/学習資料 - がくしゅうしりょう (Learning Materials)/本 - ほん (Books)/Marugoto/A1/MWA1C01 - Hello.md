@@ -22,7 +22,6 @@ book: "[[Marugoto Katsudoo A1]]"
 
 > [!description] Chapter Information
 > **Pages:** 22 - 25
-> **Description:** _Exchange Greetings and Recognise Japanese Characters_
 
 ## Notes of this chapter
 

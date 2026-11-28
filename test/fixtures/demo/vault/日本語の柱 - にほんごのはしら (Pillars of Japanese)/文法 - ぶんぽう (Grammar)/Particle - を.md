@@ -1,22 +1,23 @@
 ---
-Created: 2025-01-04
-VaultVersion: 0.2
-description: を marks the direct object.
 tags:
-  - nihongo/grammar
+  - manabi/grammar
   - linker-include
-  - kinko/demo
-obsidianUIMode: source
+  - fukushuu/grammar
+  - manabi/demo
 aliases:
   - を
+created: 2025-01-04
+pattern: を
+description: を marks the direct object.
 ---
+
 The particle **を** (o) marks the direct object of a verb.
-#goishuu/particles 
-## General Usage
+
+## Usage
 
 - **Concept**: the thing the action is done to.
 
-## Use Cases and Examples
+## Examples
 
 | Kana and Kanji | Romaji      | English     |
 | -------------- | ----------- | ----------- |
@@ -26,8 +27,9 @@ The particle **を** (o) marks the direct object of a verb.
 
 1. **Object**: comes right after the object.
 
-## References
-> [!bookref]- You might want to add references.
-> This can be Links (internal or external) or other Information.
+## Notes
+
+> [!bookref]- References
+> Add links to textbook chapters or other sources.
 
 [[ScSA1C01 - Start]]

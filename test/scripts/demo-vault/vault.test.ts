@@ -16,6 +16,14 @@ describe("scaffoldFiles", () => {
 		for (const p of [".obsidian/community-plugins.json", ".obsidian/appearance.json", "README.md"]) expect(files.has(p)).toBe(false);
 	});
 
+	it("writes the demo's Obsidian settings: properties hidden in notes, new notes in the inbox, core plugins, page preview", () => {
+		expect(JSON.parse(files.get(".obsidian/app.json") ?? "")).toEqual({ propertiesInDocument: "hidden", newFileLocation: "folder", newFileFolderPath: "受信箱 - じゅしんばこ (Inbox)" });
+		const core = JSON.parse(files.get(".obsidian/core-plugins.json") ?? "") as Record<string, boolean>;
+		for (const id of ["file-explorer", "backlink", "outgoing-link", "daily-notes", "templates", "properties", "page-preview", "bases"]) expect(core[id]).toBe(true);
+		for (const id of ["slash-command", "publish", "workspaces"]) expect(core[id]).toBe(false);
+		expect(JSON.parse(files.get(".obsidian/page-preview.json") ?? "")).toEqual({ editor: false });
+	});
+
 	it("writes a data.json that Manabi's migrate keeps unchanged, initialised and with the written template hashes", () => {
 		const data: unknown = JSON.parse(files.get(`${PLUGIN_DIR}/data.json`) ?? "");
 		expect(migrate(data)).toEqual({ newerVersion: false, data });
@@ -30,11 +38,22 @@ describe("scaffoldFiles", () => {
 		expect(files.get("Manabi.md")).toBe("---\ncssclasses:\n  - manabi-home\n---\n\n```manabi-home\n```\n");
 	});
 
-	it("ignores the hand-copied plugin files, the workspace and the trash", () => {
-		const ignore = files.get(".gitignore") ?? "";
-		for (const line of [".obsidian/plugins/manabi/main.js", ".obsidian/plugins/manabi/manifest.json", ".obsidian/plugins/manabi/styles.css", ".obsidian/workspace*.json", ".trash/"]) {
-			expect(ignore.split("\n")).toContain(line);
+	it("ignores the hand-copied plugin files, the mobile workspace and the trash, not the desktop layout", () => {
+		const ignore = (files.get(".gitignore") ?? "").split("\n");
+		for (const line of [".obsidian/plugins/manabi/main.js", ".obsidian/plugins/manabi/manifest.json", ".obsidian/plugins/manabi/styles.css", ".obsidian/workspace-mobile.json", ".trash/"]) {
+			expect(ignore).toContain(line);
 		}
+		expect(ignore.filter((line) => line.includes("workspace.json") || line.includes("workspace*"))).toEqual([]);
+	});
+
+	it("writes the author's start layout: Notebook Navigator in the left sidebar, the right sidebar collapsed, no recent files", () => {
+		const layout = JSON.parse(files.get(".obsidian/workspace.json") ?? "") as Record<string, unknown> & {
+			left: { children: Array<{ children: Array<{ state: { type: string } }> }> };
+			right: { collapsed: boolean };
+		};
+		expect(layout.left.children[0]?.children.map((leaf) => leaf.state.type)).toContain("notebook-navigator");
+		expect(layout.right.collapsed).toBe(true);
+		expect(layout).not.toHaveProperty("lastOpenFiles");
 	});
 });
 

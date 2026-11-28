@@ -19,7 +19,7 @@ Ten words a day.
 
 ## Daily
 
-- Read [[ScSA1C01 - Start]] again (chart).
+- Read [[ScSA1C01 - Start]] again.
 - Notes from [Example](https://example.org/notes.pdf).
 - Typing: [[Romaji input table]]
 

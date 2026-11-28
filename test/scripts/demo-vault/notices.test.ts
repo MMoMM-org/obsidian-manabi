@@ -1,12 +1,17 @@
 /** Licence notices of the shipped themes and plugins (scripts/demo-vault/notices.ts). */
 
 import { describe, expect, it } from "vitest";
-import { PLUGINS, THEMES, VENDORED_PLUGINS } from "../../../scripts/demo-vault/config";
+import { NEVER_SHIP, PLUGINS, THEMES, VENDORED_PLUGINS } from "../../../scripts/demo-vault/config";
 import { LICENSES, noticesText } from "../../../scripts/demo-vault/notices";
 
 describe("LICENSES", () => {
 	it("has an entry with a redistributable licence for every allowlisted theme and plugin", () => {
 		for (const id of [...THEMES, ...PLUGINS, ...VENDORED_PLUGINS]) expect(["MIT", "MIT-0", "GPL-3.0"]).toContain(LICENSES[id]?.license);
+	});
+
+	it("DB-6.1 keeps an entry only for an allowlisted component, none for a never-ship plugin", () => {
+		expect(Object.keys(LICENSES).sort()).toEqual([...THEMES, ...PLUGINS, ...VENDORED_PLUGINS].sort());
+		for (const id of NEVER_SHIP) expect(LICENSES[id], id).toBeUndefined();
 	});
 });
 
@@ -29,7 +34,7 @@ describe("noticesText", () => {
 			"The vault icon embedded in `Vault_Japanese_Icon.css` and the vault logo `Media/Vault Logo.jpg` are the author's own work: © the author, included with permission.",
 		);
 		expect(noticesText([], [], "Media/Vault Logo.jpg")).toContain("The vault logo `Media/Vault Logo.jpg` is the author's own work");
-		expect(noticesText([], ["supercharged-links-gen"])).not.toContain("the author's own work");
+		expect(noticesText([], ["MetaBind"])).not.toContain("the author's own work");
 	});
 
 	it("says Notebook Navigator comes from its release and links its source at the tag", () => {

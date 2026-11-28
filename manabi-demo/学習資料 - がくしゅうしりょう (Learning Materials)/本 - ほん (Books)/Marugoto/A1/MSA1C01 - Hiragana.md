@@ -22,7 +22,6 @@ book: "[[Marugoto Rikai A1]]"
 
 > [!description] Chapter Information
 > **Pages:** 22 - 27
-> **Description:** _Read and Write Hiragana_
 
 ## Notes of this chapter
 

@@ -84,15 +84,18 @@ export async function createTempVault(files: Record<string, string>, options: Va
 	}
 }
 
-/** Per-machine state of a vault, never copied: Obsidian's workspace files and the trash. */
+/**
+ * Per-machine state of a vault, never copied: the mobile workspace and the
+ * trash. `workspace.json` is copied: the demo vault ships it as its start layout.
+ */
 function isLocalState(rel: string): boolean {
 	const parts = rel.split(path.sep);
-	return parts[0] === ".trash" || (parts[0] === ".obsidian" && parts.length === 2 && /^workspace.*\.json$/.test(parts[1] ?? ""));
+	return parts[0] === ".trash" || (parts[0] === ".obsidian" && parts.length === 2 && parts[1] === "workspace-mobile.json");
 }
 
 /**
- * Copies the vault at `source` (its own config and plugins, without workspace
- * state and trash) into a temp vault and installs the plugin build over its
+ * Copies the vault at `source` (its own config, plugins and start layout,
+ * without the mobile workspace and the trash) into a temp vault and installs the plugin build over its
  * Manabi folder, so Obsidian never writes to `source`. Symbolic links are
  * refused. Returns the vault's real path; on failure nothing is left behind.
  */

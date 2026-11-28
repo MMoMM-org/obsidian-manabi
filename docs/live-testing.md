@@ -86,8 +86,8 @@ npm run live:open -- --keep       # keep the temp vault afterwards (its path is 
 npm run demo:open                 # a copy of the demo vault manabi-demo/ (same as live:open -- --demo)
 ```
 
-`demo:open` copies `manabi-demo/` (its own config, theme, snippets and plugins, without `workspace*.json` and
-`.trash/`; a symbolic link stops the copy) into a temp vault and installs the plugin from `build/` over its
+`demo:open` copies `manabi-demo/` (its own config, theme, snippets, plugins and start layout `workspace.json`, without
+`workspace-mobile.json` and `.trash/`; a symbolic link stops the copy) into a temp vault and installs the plugin from `build/` over its
 Manabi folder, so you need not copy Manabi's files into `manabi-demo/` by hand, and nothing Obsidian or a
 plugin writes reaches the committed vault. Its third-party plugins load because the harness turns community
 plugins on. `--keep` works as for the other vaults; `--empty` and `--demo` exclude each other.

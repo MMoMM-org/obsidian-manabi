@@ -56,7 +56,6 @@ export const LICENSES: Readonly<Record<string, LicenseInfo>> = {
 		file: "kepano_obsidian-minimal-settings.txt",
 		tag: (v) => v,
 	},
-	iconic: { repo: "gfxholo/iconic", license: "MIT-0", copyright: "Copyright 2024-2026 Holo", file: "gfxholo_iconic.txt", tag: (v) => v },
 	homepage: {
 		repo: "mirnovov/obsidian-homepage",
 		license: "MIT",
@@ -69,13 +68,6 @@ export const LICENSES: Readonly<Record<string, LicenseInfo>> = {
 		license: "GPL-3.0",
 		copyright: "Copyright (c) 2025 Johan Sanneblad",
 		file: "johansan_notebook-navigator.txt",
-		tag: (v) => v,
-	},
-	"supercharged-links-obsidian": {
-		repo: "mdelobelle/obsidian_supercharged_links",
-		license: "MIT",
-		copyright: "Copyright (c) 2021 mathieu",
-		file: "mdelobelle_obsidian_supercharged_links.txt",
 		tag: (v) => v,
 	},
 };

@@ -22,7 +22,6 @@ book: "[[Genki Vol 1]]"
 
 > [!description] Chapter Information
 > **Pages:** 30 - 35
-> **Description:** _Introduction - Greetings and Numbers_
 
 ## Notes of this chapter
 

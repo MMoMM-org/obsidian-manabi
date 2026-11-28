@@ -1,30 +1,19 @@
 /** Change counts of the demo-vault build, printed after a run. Dev-only. */
 
 export type Change =
-	| "dataview-block"
-	| "dataview-inline-replaced"
-	| "dataview-inline-removed"
-	| "meta-bind"
-	| "boilerplate-callout"
 	| "empty-callout"
 	| "pdf-link"
 	| "image"
 	| "image-copied"
 	| "support-note-excluded"
+	| "repo-note-kept"
 	| "attachment"
-	| "local-file-link"
 	| "link-to-text"
-	| "link-kept"
-	| "file-link-kept"
-	| "banner-kept"
 	| "embed-removed"
-	| "tag-converted"
 	| "tag-removed"
-	| "empty-section"
-	| "property-dropped"
-	| "card-line-kept"
-	| "card-line-generated"
-	| "review-tagged";
+	| "review-data-removed"
+	| "property-removed"
+	| "stale-tag-removed";
 
 /** Counts per change and per detail (property names, tags), in a stable order. */
 export class Counter {

@@ -1,11 +1,12 @@
 /**
  * The demo-vault build (scripts/README.md, "build-demo-vault"): reads the
  * Markdown notes of the source vault, lists its images and opens only the
- * allowlisted paths of its `.obsidian/` (config.ts). Converts every note
- * tagged `kinko/demo` outside the support folder, adds the repo-authored
- * support notes, copies the images the notes embed or link and the shipped
- * theme, snippets and plugins, and writes the vault. The pure part
- * (`buildDemoVault`) is deterministic: same input, same files.
+ * allowlisted paths of its `.obsidian/` (config.ts). Copies every note
+ * tagged `manabi/demo` outside the support folder (copy.ts), adds the
+ * repo-authored support notes, copies the images the notes embed or link and
+ * the shipped theme, snippets and plugins, and writes the vault. The pure part
+ * (`buildDemoVault`) is deterministic: same input, same files; it throws once
+ * with every refused note and every guard problem, before anything is written.
  */
 
 import { existsSync } from "node:fs";
@@ -14,23 +15,22 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { nfc, nk } from "../../src/core/text";
+import { nfc, nk, tagKey } from "../../src/core/text";
 import { cleanBody } from "./cleanup";
 import { reviewRoot } from "../../src/adapters/SrSettings";
-import { NO_PLUGINS, convertNote } from "./convert";
+import { DEMO_TAG, NO_PLUGINS, copyNote, demoIndex, type CopyEnv, type DemoKind, type SourceNote } from "./copy";
 import { configFiles, readSourceConfig, type Component, type SourceConfig } from "./config";
-import { LOGO_IMAGE } from "./navigator";
 import type { VendorPlugins } from "./vendor";
 import { vaultProblems } from "./guards";
 import { ImageIndex, isImageFile } from "./images";
 import { plainFile } from "./safefs";
-import { DEMO_TAG, demoSet, tagsOf, targetKind, type OldNote, type TargetKind } from "./legacy";
 import { Counter } from "./report";
 import { NOTICES_FILE, noticesText } from "./notices";
 import {
 	PLUGIN_DIR,
 	PLUGIN_FILES,
 	README_TITLE,
+	DOCUMENTATION_FOLDER,
 	SUPPORT_FOLDER,
 	defaultTemplates,
 	demoSettings,
@@ -41,6 +41,7 @@ import {
 } from "./vault";
 import { HOME_NOTE_NAME } from "../../src/core/init";
 import { joinPath } from "../../src/core/plan";
+import { PROP, frontmatterList } from "../../src/core/schema";
 import type { Settings } from "../../src/core/settings";
 
 export interface SourceVault {
@@ -59,10 +60,10 @@ export interface BuildResult {
 	files: Map<string, string>;
 	/** Vault-relative paths copied as they are from the same path of the source vault, sorted. */
 	copies: string[];
-	/** Vault-relative path → bytes written as they are (vendored plugin files, the logo image), sorted by path. */
+	/** Vault-relative path → bytes written as they are (vendored plugin files), sorted by path. */
 	assets: Map<string, Uint8Array>;
-	/** Converted notes per target kind. */
-	kinds: Record<TargetKind, number>;
+	/** Copied notes per Manabi kind. */
+	kinds: Record<DemoKind, number>;
 	counts: Counter;
 	/** Shipped themes and plugins. */
 	components: Component[];
@@ -77,64 +78,99 @@ const SKIPPED_DIR = /^\./;
 /** The directory holding package.json. */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Path, title, frontmatter and body of a source note; `null` without frontmatter. */
-export function parseNote(notePath: string, raw: string): OldNote | null {
+/** Path, title, frontmatter and body of a source note; `null` without frontmatter or when it does not parse (not a demo note). */
+export function parseNote(notePath: string, raw: string): SourceNote | null {
 	const text = nfc(raw.replace(/\r\n/g, "\n"));
 	const m = FRONTMATTER.exec(text);
 	if (m === null) return null;
-	const fm: unknown = YAML.parse(m[1] ?? "");
+	const fm = parseYaml(m[1] ?? "");
 	if (typeof fm !== "object" || fm === null || Array.isArray(fm)) return null;
 	const title = path.posix.basename(notePath, ".md");
 	return { path: nfc(notePath), title: nfc(title), fm: fm as Record<string, unknown>, body: text.slice(m[0].length) };
+}
+
+/** The parsed YAML, or null when it does not parse. */
+function parseYaml(text: string): unknown {
+	try {
+		return YAML.parse(text);
+	} catch {
+		return null;
+	}
 }
 
 function byPath(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Converts the demo notes of `source` with `settings`, adds the vault's own files and the embedded images; throws on a guard problem. */
-export function buildDemoVault(source: SourceVault, settings: Settings = demoSettings()): BuildResult {
-	const counts = new Counter();
-	const notes = [...source.notes.entries()]
+/**
+ * The notes whose property tags include the demo tag, sorted by path. Of the
+ * support folder only the documentation folder's notes are taken; a note there
+ * named like a repo-authored note gives way to it (both counted).
+ */
+function selectNotes(notes: ReadonlyMap<string, string>, repoNames: ReadonlySet<string>, counts: Counter): SourceNote[] {
+	return [...notes.entries()]
 		.sort(([a], [b]) => byPath(a, b))
 		.map(([p, text]) => parseNote(p, text))
-		.filter((n): n is OldNote => n !== null && tagsOf(n.fm).includes(DEMO_TAG))
+		.filter((n): n is SourceNote => n !== null && frontmatterList(n.fm[PROP.tags]).some((t) => tagKey(t) === DEMO_TAG))
 		.filter((n) => {
-			const support = n.path.startsWith(`${SUPPORT_FOLDER}/`);
-			if (support) counts.add("support-note-excluded", 1, n.title);
-			return !support;
+			if (!n.path.startsWith(`${SUPPORT_FOLDER}/`)) return true;
+			if (!n.path.startsWith(`${DOCUMENTATION_FOLDER}/`)) {
+				counts.add("support-note-excluded", 1, n.title);
+				return false;
+			}
+			if (!repoNames.has(nk(n.title))) return true;
+			counts.add("repo-note-kept", 1, n.title);
+			return false;
 		});
+}
+
+/** Copies the notes into `files`, counts them per kind; returns every finding of the refused notes. */
+function copyNotes(notes: readonly SourceNote[], env: CopyEnv, files: Map<string, string>, kinds: Record<DemoKind, number>): string[] {
+	const findings: string[] = [];
+	for (const note of notes) {
+		const out = copyNote(note, env);
+		if ("findings" in out) {
+			findings.push(...out.findings);
+			continue;
+		}
+		add(files, out.path, out.text, note.path);
+		kinds[out.kind]++;
+	}
+	return findings;
+}
+
+/** Copies the demo notes of `source` with `settings`, adds the vault's own files and the embedded images; throws once on refused notes and guard problems. */
+export function buildDemoVault(source: SourceVault, settings: Settings = demoSettings()): BuildResult {
+	const counts = new Counter();
+	const docs = documentationNotes();
+	const notes = selectNotes(source.notes, new Set([...docs.keys()].map((p) => nk(path.posix.basename(p, ".md")))), counts);
 	const templates = defaultTemplates();
 	const images = new ImageIndex(source.images);
-	const docs = documentationNotes();
-	const demo = demoSet(notes);
 	// Demo notes may link the repo-authored support notes (e.g. [[Romaji input table]]).
-	for (const p of docs.keys()) demo.names.add(nk(path.posix.basename(p, ".md")));
-	const env = { settings, templates, yaml: yamlPort, counts, demo, images };
+	const demo = demoIndex(notes, [...docs.keys()].map((p) => path.posix.basename(p, ".md")), settings);
 	const files = scaffoldFiles(settings, templates, yamlPort);
-	const kinds: Record<TargetKind, number> = { vocab: 0, kanji: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, plain: 0 };
-	for (const note of notes) {
-		const out = convertNote(note, env);
-		add(files, out.path, out.text, note.path);
-		kinds[targetKind(note)]++;
-	}
+	const kinds: Record<DemoKind, number> = { vocab: 0, kanji: 0, grammar: 0, collection: 0, note: 0, book: 0, chapter: 0, exercise: 0, plain: 0 };
+	const findings = copyNotes(notes, { settings, demo, images, yaml: yamlPort, counts }, files, kinds);
 	const names = new Set([...files.keys(), ...docs.keys()].filter((p) => p.endsWith(".md")).map((p) => nk(path.posix.basename(p, ".md"))));
 	for (const [p, text] of docs) add(files, p, unlinkMissing(text, names, counts));
 	const config = configFiles(source.config, {
 		notes: [...files.keys()].filter((p) => p.endsWith(".md") && !p.startsWith(`${settings.folders.templates}/`)),
 		tags: tagsIn(files),
 		flashcardTag: settings.flashcards.tag,
-		reviewTag: reviewRoot(settings, NO_PLUGINS).tag ?? undefined,
+		reviewTag: reviewRoot(settings, NO_PLUGINS).tag,
 		home: joinPath(settings.folders.home, HOME_NOTE_NAME).replace(/\.md$/, ""),
+		images: source.images,
 	}, source.vendor);
-	const logo = config.assets.has(LOGO_IMAGE) ? LOGO_IMAGE : null;
+	const logo = config.banner;
 	for (const [p, text] of config.files) add(files, p, text);
 	if (config.components.length > 0 || config.snippets.length > 0) add(files, NOTICES_FILE, noticesText(config.components, config.snippets, logo));
-	const copies = [...images.used(), ...config.copies].sort(byPath);
+	// A note may embed the vault logo that is also Notebook Navigator's banner.
+	const copies = [...new Set([...images.used(), ...config.copies])].sort(byPath);
 	add(files, "README.md", readmeText({ components: config.components, images: images.used(), snippets: config.snippets, logo }));
 	const assets = new Map([...config.assets.entries()].sort(([a], [b]) => byPath(a, b)));
 	for (const p of assets.keys()) if ([...files.keys(), ...copies].some((q) => nk(q) === nk(p))) throw new Error(`${p} is written twice`);
-	const problems = vaultProblems(files, settings.folders.templates, copies, [...assets.keys()]);
+	const selected = new Set(notes.map((n) => n.path));
+	const problems = [...findings, ...vaultProblems(files, settings.folders.templates, copies, [...assets.keys()], selected)];
 	if (problems.length > 0) throw new Error(`The demo vault has problems:\n${problems.join("\n")}`);
 	const sorted = new Map([...files.entries()].sort(([a], [b]) => byPath(a, b)));
 	return { files: sorted, copies, assets, kinds, counts, components: config.components, changes: config.changes, skipped: config.skipped };
@@ -151,9 +187,8 @@ function unlinkMissing(text: string, names: ReadonlySet<string>, counts: Counter
 	const m = FRONTMATTER.exec(text);
 	const head = m === null ? "" : m[0];
 	const body = cleanBody(text.slice(head.length), {
-		props: {},
 		resolves: (target) => names.has(nk(target.split("/").pop() ?? "")),
-		mapTag: (tag) => tag,
+		mapTag: () => "keep",
 		image: () => null,
 		counts,
 	});
@@ -167,9 +202,27 @@ function tagsIn(files: ReadonlyMap<string, string>): Set<string> {
 		const m = p.endsWith(".md") ? FRONTMATTER.exec(text) : null;
 		if (m === null) continue;
 		const fm: unknown = YAML.parse(m[1] ?? "");
-		if (typeof fm === "object" && fm !== null && !Array.isArray(fm)) for (const t of tagsOf(fm as Record<string, unknown>)) tags.add(t);
+		if (typeof fm === "object" && fm !== null && !Array.isArray(fm)) for (const t of propertyTags(fm as Record<string, unknown>)) tags.add(t);
 	}
 	return tags;
+}
+
+/** The `tags` property's tags, trimmed and without `#`. */
+function propertyTags(fm: Readonly<Record<string, unknown>>): string[] {
+	return frontmatterList(fm[PROP.tags])
+		.map((t) => t.trim().replace(/^#/, ""))
+		.filter((t) => t !== "");
+}
+
+/**
+ * Reads `source` and the plugin releases (`vendor`), builds the demo vault and
+ * writes it to `target`. A refused build throws before `writeVault`, so the
+ * previous vault stays as it was (ADR-4).
+ */
+export async function buildVaultTo(source: string, target: string, vendor: () => Promise<VendorPlugins>): Promise<BuildResult> {
+	const result = buildDemoVault({ ...(await readSourceVault(source)), vendor: await vendor() });
+	await writeVault(target, result.files, source, result.copies, result.assets);
+	return result;
 }
 
 /** Every `.md` file (read) and image file (listed) of the vault outside dot folders (so never `.obsidian/`), by NFC vault-relative path. */

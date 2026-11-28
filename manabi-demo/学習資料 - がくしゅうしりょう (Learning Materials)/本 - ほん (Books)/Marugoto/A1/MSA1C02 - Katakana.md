@@ -22,7 +22,6 @@ book: "[[Marugoto Rikai A1]]"
 
 > [!description] Chapter Information
 > **Pages:** 28 - 34
-> **Description:** _Read and Write Katakana_
 
 ## Notes of this chapter
 
