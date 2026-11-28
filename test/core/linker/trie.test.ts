@@ -69,6 +69,39 @@ describe("scan", () => {
 		expect(scan(text, trie)).toEqual([{ from, to, target: "x.md" }]);
 	});
 
+	describe("okurigana marks (#27)", () => {
+		const reading = (): LinkTrie => buildTrie([{ path: TABERU, terms: [{ key: "たべる", source: "alias" }] }]);
+
+		it.each([
+			["an okurigana dot", "| た.べる | to eat |", [2, 6]],
+			["an affix dash", "た-べる", [0, 4]],
+		])("skips %s between kana; the match spans the original text", (_name, text, [from, to]) => {
+			expect(scan(text, reading())).toEqual([{ from, to, target: TABERU }]);
+		});
+
+		it("keeps a mark that is part of the key", () => {
+			const trie = buildTrie([{ path: "x.md", terms: [{ key: "た.べる", source: "title" }] }]);
+			expect(scan("た.べる", trie)).toEqual([{ from: 0, to: 4, target: "x.md" }]);
+		});
+
+		it.each([
+			["before the first kana", ".たべる", [1, 4]],
+			["after the last kana", "たべる.", [0, 3]],
+		])("does not take a mark %s into the match", (_name, text, [from, to]) => {
+			expect(scan(text, reading())).toEqual([{ from, to, target: TABERU }]);
+		});
+
+		it.each([
+			["next to Latin letters", "ab.c", "abc"],
+			["next to kanji", "食.物", "食物"],
+			["doubled", "た..べる", "たべる"],
+			["other punctuation", "た。べる", "たべる"],
+		])("does not skip a mark %s", (_name, text, key) => {
+			const trie = buildTrie([{ path: "x.md", terms: [{ key, source: "title" }] }]);
+			expect(scan(text, trie)).toEqual([]);
+		});
+	});
+
 	it("ignores keys that are empty after normalisation", () => {
 		const trie = buildTrie([{ path: "x.md", terms: [{ key: "   ", source: "alias" }] }]);
 		expect(trie.keyCount).toBe(0);
