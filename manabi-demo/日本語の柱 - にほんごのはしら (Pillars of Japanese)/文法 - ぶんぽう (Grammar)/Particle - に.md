@@ -7,7 +7,11 @@ aliases:
   - に
 created: 2025-03-29
 description: に as goal of movement or time indicator
+pattern: Place / Time + に
+jlpt: N5
 ---
+> [!grammar] Place / Time + に
+> に as goal of movement or time indicator
 
 The Japanese particle **に** (ni) is versatile and used in various contexts to convey different meanings.
 

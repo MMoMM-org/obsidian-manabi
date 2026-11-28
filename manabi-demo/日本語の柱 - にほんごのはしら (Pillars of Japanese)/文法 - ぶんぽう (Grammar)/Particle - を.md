@@ -7,7 +7,11 @@ aliases:
   - を
 created: 2025-04-09
 description: を marks the thing that gets affected by the verb.
+pattern: Noun + を + Verb
+jlpt: N5
 ---
+> [!grammar] Noun + を + Verb
+> を marks the thing that gets affected by the verb.
 
 を tells us what the direct object of a sentence is. In other words, it marks the thing that gets affected by the verb.
 
