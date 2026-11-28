@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Demo examples, second run and final validation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -30,7 +30,7 @@ phase: 3
 
 Completes the pictures with the new demo notes and checks the whole set on a second run.
 
-- [ ] **T3.1 Rebuild the demo with the example notes; take the missing shots** `[activity: validate]`
+- [x] **T3.1 Rebuild the demo with the example notes; take the missing shots** `[activity: validate]`
 
   - Run `npm run demo:build` (default source); review the `manabi-demo/` diff (the new kanji, exercise, adjective, kanji-titled vocab, grammar pattern and JLPT, chapter tags, the fixed romaji of `いらっしゃる`); build twice, no diff; commit. Adjust scenes to the new paths; ask the maintainer for `--only` the shots that failed for missing content (and those whose content changed). Review them as in T1.4, commit, empty T2.6's exception set, update the pages that waited for them (`note-kinds.md` and others).
   - Success: every `DOC_SHOTS` entry has its PNG and every image check is on `[ref: PRD/UD-2.3, UD-4.6]`
