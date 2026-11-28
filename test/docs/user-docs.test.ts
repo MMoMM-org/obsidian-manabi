@@ -25,6 +25,7 @@ import {
 	missingNames,
 	readmeImageName,
 	registryDrift,
+	safeDecode,
 	shotNameOf,
 	stripCode,
 	type RepoView,
@@ -78,7 +79,7 @@ function allImages(): { page: string; alt: string; src: string }[] {
 function imageFile(page: string, src: string): string | null {
 	const name = readmeImageName(src);
 	if (name !== null) return `${IMAGES}/${name}.png`;
-	return isRelative(src) ? path.posix.join(path.posix.dirname(page), decodeURI(src)) : null;
+	return isRelative(src) ? path.posix.join(path.posix.dirname(page), safeDecode(src)) : null;
 }
 
 /** A RepoView over an in-memory set of files (fixtures). */
@@ -103,6 +104,15 @@ describe("stripCode", () => {
 		expect(stripped).not.toContain("d.md");
 		expect(stripped).toContain("end");
 	});
+
+	it("never lets a code span cross a blank line", () => {
+		const md = "An `unclosed tick\n\n[gone](gone.md) and `x` end";
+
+		const stripped = stripCode(md);
+
+		expect(stripped).toContain("[gone](gone.md)");
+		expect(stripped).not.toContain("`x`");
+	});
 });
 
 describe("githubSlug", () => {
@@ -122,6 +132,8 @@ describe("githubSlug", () => {
 	it("uses the heading's text, not its Markdown", () => {
 		expect(githubSlug("The `manabi-home` block")).toBe("the-manabi-home-block");
 		expect(githubSlug("See [Settings](settings.md) **now**")).toBe("see-settings-now");
+		expect(githubSlug("Some _italic_ word")).toBe("some-italic-word");
+		expect(githubSlug("__Bold__ and snake_case_name")).toBe("bold-and-snake_case_name");
 	});
 });
 
@@ -130,6 +142,10 @@ describe("headingSlugs", () => {
 		const md = "# Manabi\n## Setup\ntext\n### Setup\n```\n## Not a heading\n```\n## Setup #\n####### seven";
 
 		expect(headingSlugs(md)).toEqual(["manabi", "setup", "setup-1", "setup-2"]);
+	});
+
+	it("bumps a duplicate's suffix past slugs already taken, like github-slugger", () => {
+		expect(headingSlugs("# A\n# A-1\n# A\n# A-1")).toEqual(["a", "a-1", "a-2", "a-1-1"]);
 	});
 });
 
@@ -144,6 +160,41 @@ describe("markdownLinks and markdownImages", () => {
 	it("finds the inline links (not images, not code), with titles and angle brackets removed", () => {
 		expect(markdownLinks(md).map((link) => link.target)).toEqual(["getting-started.md#install", "#manabi", "https://example.com", "mailto:a@b.c", "my page.md"]);
 		expect(markdownLinks(md)[0]?.text).toBe("Getting started");
+	});
+
+	it("finds the target of a linked image and of link text with brackets", () => {
+		const nested = "[![Home](images/home.png)](docs/gone.md) [a [b] c](gone2.md)";
+
+		expect(markdownLinks(nested).map((link) => link.target)).toEqual(["docs/gone.md", "gone2.md"]);
+		expect(markdownLinks(nested)[1]?.text).toBe("a [b] c");
+		expect(markdownImages(nested)).toEqual([{ alt: "Home", src: "images/home.png" }]);
+	});
+
+	it("accepts link titles in double quotes, single quotes and parentheses", () => {
+		const titled = "[a](a.md \"A\") [b](b.md 'B') [c](c.md (C)) ![d](d.png 'D')";
+
+		expect(markdownLinks(titled).map((link) => link.target)).toEqual(["a.md", "b.md", "c.md"]);
+		expect(markdownImages(titled)).toEqual([{ alt: "d", src: "d.png" }]);
+	});
+
+	it("finds reference definitions as links and resolves reference images", () => {
+		const refs = [
+			"See [r][ref] and ![Shot][img] or ![Img][].",
+			"",
+			"[ref]: gone3.md",
+			"   [IMG]: <images/shot one.png> \"Title\"",
+			"[img]: images/dup.png",
+			"[^note]: a footnote, not a link",
+			"```",
+			"[code]: code.md",
+			"```",
+		].join("\n");
+
+		expect(markdownLinks(refs).map((link) => link.target)).toEqual(["gone3.md", "images/shot one.png", "images/dup.png"]);
+		expect(markdownImages(refs)).toEqual([
+			{ alt: "Shot", src: "images/shot one.png" },
+			{ alt: "Img", src: "images/shot one.png" },
+		]);
 	});
 
 	it("finds the images with their alt text, empty alt included", () => {
@@ -164,6 +215,8 @@ describe("brokenLinks", () => {
 		"README.md": "# Manabi\n## Install\n",
 		"docs/index.md": "# Docs\n## Next steps\n## Next steps\n",
 		"docs/settings.md": "# Settings\n## 日本語の柱 (Pillars)\n",
+		"docs/日本.md": "# 日本\n## 見出し\n",
+		"docs/my page.md": "# My page\n",
 		"PRIVACY.md": "# Privacy\n",
 	};
 
@@ -174,6 +227,22 @@ describe("brokenLinks", () => {
 		].join("\n");
 
 		expect(brokenLinks("docs/index.md", md, fixtureRepo(pages, ["docs/images"]))).toEqual([]);
+	});
+
+	it("decodes percent-encoded files and anchors and reads angle-bracket targets", () => {
+		const md = "[jp](%E6%97%A5%E6%9C%AC.md#%E8%A6%8B%E5%87%BA%E3%81%97) [raw](日本.md#見出し) [spaced](<my page.md#my-page>)";
+
+		expect(brokenLinks("docs/index.md", md, fixtureRepo(pages))).toEqual([]);
+	});
+
+	it("checks the outer target of a linked image, bracketed link text and reference definitions", () => {
+		const md = "[![Home](images/home.png)](gone.md) [a [b] c](gone2.md)\n\n[r][ref]\n\n[ref]: gone3.md\n[ok]: settings.md#settings";
+
+		expect(brokenLinks("docs/index.md", md, fixtureRepo(pages))).toEqual([
+			"docs/index.md: gone.md (no such file)",
+			"docs/index.md: gone2.md (no such file)",
+			"docs/index.md: gone3.md (no such file)",
+		]);
 	});
 
 	it("names each missing page and missing anchor", () => {

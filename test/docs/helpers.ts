@@ -3,6 +3,12 @@
  * test/docs/user-docs.test.ts): links, images and headings as GitHub
  * renders them, link resolution against the repo, and the image registry's
  * drift. Code (fenced blocks, inline spans) never counts as a link or heading.
+ *
+ * Supported: inline links and images (link text with one level of nested
+ * brackets, so linked images too; titles in "", '' or ()), reference
+ * definitions `[label]: target` (each one counts as a link) and reference
+ * images `![alt][label]` / `![alt][]`. Not supported: autolinks (`<https://…>`,
+ * bare URLs), HTML `<a>` / `<img>`, shortcut reference images `![label]`.
  */
 
 import path from "node:path";
@@ -15,11 +21,18 @@ const README_IMAGE = /^https:\/\/raw\.githubusercontent\.com\/MMoMM-org\/obsidia
 const DOCS_IMAGE = /^(?:\.\/)?(?:docs\/)?images\/([a-z0-9-]+)\.png$/;
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const INLINE_CODE = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
-/** `(target)`, `(<target with spaces>)` or `(target "title")`. */
-const TARGET = String.raw`\(\s*(<[^>]*>|[^\s)]*)(?:\s+"[^"]*")?\s*\)`;
-const LINK = new RegExp(String.raw`(?<!!)\[([^\]]*)\]${TARGET}`, "g");
-const IMAGE = new RegExp(String.raw`!\[([^\]]*)\]${TARGET}`, "g");
+/** A code span; its body never crosses a blank line. */
+const INLINE_CODE = /(`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))*?(?<!`)\1(?!`)/g;
+/** Bracketed text with at most one level of nested brackets. */
+const TEXT = String.raw`\[((?:[^\[\]]|\[[^\[\]]*\])*)\]`;
+/** `(target)`, `(<target with spaces>)` or `(target "title")`, title also in '' or (). */
+const TARGET = String.raw`\(\s*(<[^>]*>|[^\s)]*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`;
+const LINK = new RegExp(String.raw`(?<!!)${TEXT}${TARGET}`, "g");
+const IMAGE = new RegExp(String.raw`!${TEXT}${TARGET}`, "g");
+/** `[label]: target` at a line start; footnotes (`[^1]:`) excluded. */
+const DEFINITION = /^ {0,3}\[(?!\^)([^\]]+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|\S+)/gm;
+/** `![alt][label]` or `![alt][]`. */
+const REFERENCE_IMAGE = new RegExp(String.raw`!${TEXT}\[([^\[\]]*)\]`, "g");
 const HEADING = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -63,6 +76,8 @@ export function githubSlug(heading: string): string {
 		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
 		.replace(/<[^>]+>/g, "")
 		.replace(/[`*]/g, "")
+		// Emphasis underscores sit at word edges; snake_case keeps its own.
+		.replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "")
 		.trim();
 	return text
 		.toLowerCase()
@@ -70,29 +85,49 @@ export function githubSlug(heading: string): string {
 		.replace(/ /g, "-");
 }
 
-/** The anchors of the page's ATX headings, in order; duplicates get -1, -2, … */
+/** The anchors of the page's ATX headings, in order; a duplicate gets the first unused -1, -2, … (github-slugger). */
 export function headingSlugs(markdown: string): string[] {
-	const seen = new Map<string, number>();
+	const occurrences = new Map<string, number>();
 	const slugs: string[] = [];
 	for (const line of blankFences(markdown).split("\n")) {
 		const heading = HEADING.exec(line)?.[1];
 		if (heading === undefined) continue;
-		const slug = githubSlug(heading);
-		const count = seen.get(slug) ?? 0;
-		seen.set(slug, count + 1);
-		slugs.push(count === 0 ? slug : `${slug}-${count}`);
+		const base = githubSlug(heading);
+		let slug = base;
+		while (occurrences.has(slug)) {
+			const count = (occurrences.get(base) ?? 0) + 1;
+			occurrences.set(base, count);
+			slug = `${base}-${count}`;
+		}
+		occurrences.set(slug, 0);
+		slugs.push(slug);
 	}
 	return slugs;
 }
 
-/** The inline links outside code (images excluded). */
+/** The inline links outside code (images excluded), then the reference definitions (label as text). */
 export function markdownLinks(markdown: string): MdLink[] {
-	return [...stripCode(markdown).matchAll(LINK)].map((m) => ({ text: m[1] ?? "", target: unwrap(m[2] ?? "") }));
+	const text = stripCode(markdown);
+	const inline = [...text.matchAll(LINK)].map((m) => ({ text: m[1] ?? "", target: unwrap(m[2] ?? "") }));
+	const defined = [...text.matchAll(DEFINITION)].map((m) => ({ text: m[1] ?? "", target: unwrap(m[2] ?? "") }));
+	return [...inline, ...defined];
 }
 
-/** The Markdown images outside code, with their alt text. */
+/** The Markdown images outside code, with their alt text: inline ones, then reference ones that resolve. */
 export function markdownImages(markdown: string): MdImage[] {
-	return [...stripCode(markdown).matchAll(IMAGE)].map((m) => ({ alt: m[1] ?? "", src: unwrap(m[2] ?? "") }));
+	const text = stripCode(markdown);
+	const definitions = new Map<string, string>();
+	for (const m of text.matchAll(DEFINITION)) {
+		const label = normalLabel(m[1] ?? "");
+		if (!definitions.has(label)) definitions.set(label, unwrap(m[2] ?? ""));
+	}
+	const inline = [...text.matchAll(IMAGE)].map((m) => ({ alt: m[1] ?? "", src: unwrap(m[2] ?? "") }));
+	const referenced = [...text.matchAll(REFERENCE_IMAGE)].flatMap((m) => {
+		const alt = m[1] ?? "";
+		const src = definitions.get(normalLabel(m[2] || alt));
+		return src === undefined ? [] : [{ alt, src }];
+	});
+	return [...inline, ...referenced];
 }
 
 /** A target without a scheme or a protocol-relative host: a path or an anchor. */
@@ -147,6 +182,11 @@ export function missingNames(names: readonly string[], text: string): string[] {
 
 // ── Internals ─────────────────────────────────────────────────────────
 
+/** Reference labels match case-insensitively, with whitespace collapsed. */
+function normalLabel(label: string): string {
+	return label.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 function unwrap(target: string): string {
 	return target.startsWith("<") && target.endsWith(">") ? target.slice(1, -1) : target;
 }
@@ -189,7 +229,8 @@ function resolvePath(from: string, target: string): string | null {
 	return normal.startsWith("..") ? null : normal;
 }
 
-function safeDecode(text: string): string {
+/** `text` percent-decoded; unchanged when it is not valid percent-encoding. */
+export function safeDecode(text: string): string {
 	try {
 		return decodeURIComponent(text);
 	} catch {
