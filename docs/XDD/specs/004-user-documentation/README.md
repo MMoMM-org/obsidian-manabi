@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-28 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-11-28 |
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 33 criteria UD-1.1–UD-8.1 |
 | solution.md | completed | ADR-1 … ADR-9 confirmed |
-| plan/ | pending | |
+| plan/ | completed | 3 phases, 14 tasks |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -41,6 +41,7 @@
 | 2026-11-28 | SDD approved: ADR-1 script, ADR-2 1200 × 800 @1x, ADR-3 kept file times, ADR-4 docs checks in npm test, ADR-5 CDP clip, ADR-6 vault "Manabi demo", ADR-7 clean state per shot, ADR-8 absolute README addresses, ADR-9 failed shot keeps the old image | User confirmation |
 | 2026-11-28 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature, 6 Must features, 33 criteria, 9 components). Accepted. |
 | 2026-11-28 | Model tier: hard | Classifier recommended hard (novel_pattern=true: Diátaxis-lite page set; high_risks=1; adr_count=9). Accepted. |
+| 2026-11-28 | Plan: 3 phases (screenshot command; docs pages and check; demo examples, second run, final validation) | Every PRD criterion mapped to a task (plan/README.md, PRD coverage) |
 
 ## Context
 
