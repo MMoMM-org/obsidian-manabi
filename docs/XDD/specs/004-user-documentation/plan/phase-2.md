@@ -33,7 +33,7 @@ phase: 2
 
 Delivers the README overview, the guide pages and the docs check, with the screenshots of Phase 1.
 
-- [ ] **T2.1 Docs check** `[activity: testing]`
+- [x] **T2.1 Docs check** `[activity: testing]`
 
   1. Prime: `test/docs/configuration.test.ts` (style), `test/helpers/pluginEnv.ts` (`loadPlugin`, `app.commands.commands`), `DOC_SHOTS` (`test/live/docScenes.ts`), `test/live/png.ts` (dimensions) `[ref: SDD/ADR-4]` `[ref: SDD/Acceptance Criteria — Docs check; lines: 717-757]`
   2. Test: helper functions tested on small Markdown fixtures: link and anchor extraction with GitHub's heading slugs (relative links only, anchors in the same and other pages), image extraction with alt text, README address pattern; then the real-docs assertions active now: every relative link and anchor in `README.md` and `docs/*.md` resolves (UD-2.7); every referenced image exists, has alt text, is ≤ 500 KB (UD-4.5, UD-4.7); README images use `https://raw.githubusercontent.com/MMoMM-org/obsidian-manabi/main/docs/images/<name>.png` (UD-1.2). Prepared but switched on by T2.6 (with a named flag in the file, not a skip): registry ↔ references ↔ files (UD-4.6), README shots 1200 × 800 (UD-8.1), every registered command name (dev-only excepted) in the docs and no "own note" (UD-3.1, UD-3.2)
@@ -41,7 +41,7 @@ Delivers the README overview, the guide pages and the docs check, with the scree
   4. Validate: `npm test` green with the current docs (the active checks pass on today's README and configuration page, or the task fixes what they find)
   5. Success: drift in links, images and addresses fails the suite `[ref: PRD/UD-1.2, UD-2.7, UD-4.5, UD-4.7]`
 
-- [ ] **T2.2 README overview and developer docs** `[activity: documentation]` `[parallel: true]`
+- [x] **T2.2 README overview and developer docs** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `README.md` (all sections), `scripts/README.md` and `docs/ai/memory/*.md` references to README sections, Obsidian's developer policies (network disclosure) `[ref: PRD/Feature 1, Feature 6]` `[ref: SDD/User Interface & UX]`
   2. Test: T2.1's checks; review: no developer section left in the README; every moved section present in `docs/development.md` with its content; links to the moved sections updated
@@ -49,7 +49,7 @@ Delivers the README overview, the guide pages and the docs check, with the scree
   4. Validate: `npm test`
   5. Success: `[ref: PRD/UD-1.1, UD-1.3, UD-1.4, UD-6.1]`
 
-- [ ] **T2.3 Getting started** `[activity: documentation]` `[parallel: true]`
+- [x] **T2.3 Getting started** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: setup modal and first-run notice (`SetupModal.ts`, `Initializer.ts`), type picker, ribbon, folder menu, forms (`FormView.ts`, keyboard rules), book and chapter creation (`manabi-actions`, side panel; #26), views (`manabi-chapters`, `manabi-chapter-notes`, `manabi-home`), side panel `[ref: PRD/UD-2.2, UD-2.6, UD-3.4]`
   2. Test: T2.1's checks; review against the code: every step works as written in the demo vault's state
@@ -57,7 +57,7 @@ Delivers the README overview, the guide pages and the docs check, with the scree
   4. Validate: `npm test`
   5. Success: a new user gets from install to a chapter with notes `[ref: PRD/UD-2.2, UD-3.4]`
 
-- [ ] **T2.4 Note kinds** `[activity: documentation]` `[parallel: true]`
+- [x] **T2.4 Note kinds** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `src/kinds/*.ts` (fields, tags, folders, file names, duplicate checks, context), `src/core/schema.ts`, `src/assets/templates/*.md`, `src/ui/views/*`, edit rules (`FormView.ts`, `session.ts`), the linker (`src/services/Linker.ts`, `src/core/linker/*`), the README schema table (to be corrected) `[ref: PRD/UD-2.3, UD-3.3, UD-3.5, UD-3.6]`
   2. Test: T2.1's checks; review every table row against the kind definitions
@@ -65,7 +65,7 @@ Delivers the README overview, the guide pages and the docs check, with the scree
   4. Validate: `npm test`
   5. Success: `[ref: PRD/UD-2.3, UD-3.3, UD-3.5, UD-3.6]`
 
-- [ ] **T2.5 Flashcards and review; Settings** `[activity: documentation]` `[parallel: true]`
+- [x] **T2.5 Flashcards and review; Settings** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `src/core/flashcard.ts`, `src/core/review.ts`, `src/adapters/SrSettings.ts`, `src/services/ReviewTagToggle.ts`, spec 002, the README "Note review" section; `src/ui/settings/SettingsTab.ts` (order) and `definitions/*` (banners, format lines), `docs/configuration.md` `[ref: PRD/UD-2.4, UD-2.5]`
   2. Test: T2.1's checks; `test/docs/configuration.test.ts` stays green; review the section order against `SettingsTab.ts`
