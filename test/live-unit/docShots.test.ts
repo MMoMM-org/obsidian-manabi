@@ -1,0 +1,281 @@
+/**
+ * The docs screenshot command's logic (spec 004, T1.3): `--only` parsing,
+ * the per-shot loop (scene, region, capture, brightness check, write),
+ * what a failure keeps and leaves for diagnosis, the report and the exit
+ * signal; and the invariants of the shot registry. Obsidian is a fake
+ * stage here: the live wiring is `driverStage` on the Mac.
+ */
+
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ScreenshotClip } from "../live/cdp";
+import { CleanupStack } from "../live/cleanups";
+import { DEMO_NOTES, DOC_SHOTS, type DocShot, type Region } from "../live/docScenes";
+import { DOC_WINDOW, parseShotArgs, runDocShots, type ShotFrame, type ShotStage } from "../live/docShots";
+import type { Driver } from "../live/driver";
+import { encodePng, solid } from "./pngFixture";
+
+const LIGHT = encodePng(solid(4, 3, 230));
+const DARK = encodePng(solid(4, 3, 20));
+const WHOLE = encodePng(solid(6, 5, 200));
+
+interface FakeOptions {
+	/** Rect per selector/heading; missing ⇒ the region is not found. */
+	rects?: Record<string, ScreenshotClip>;
+	/** Image a clipped shot returns, per shot name (default LIGHT). */
+	images?: Record<string, Buffer>;
+	resetFails?: string;
+}
+
+/** A stage that records what the runner asked of it. */
+function fakeStage(opts: FakeOptions = {}): ShotStage & { calls: string[]; current: { name: string } } {
+	const calls: string[] = [];
+	const current = { name: "" };
+	const cleanups = new CleanupStack();
+	const keyOf = (region: Exclude<Region, "window">) => ("selector" in region ? region.selector : region.heading);
+	return {
+		calls,
+		current,
+		ui: { onCleanup: (c: () => void) => cleanups.add(c) } as unknown as Driver,
+		cleanups,
+		reset: () => {
+			calls.push("reset");
+			if (opts.resetFails !== undefined) return Promise.reject(new Error(opts.resetFails));
+			return Promise.resolve();
+		},
+		diagnose: () => Promise.resolve({ leaves: ["markdown:Manabi.md"] }),
+		openFrame: (): Promise<ShotFrame> => {
+			calls.push("open");
+			return Promise.resolve({
+				rect: (region) => Promise.resolve(opts.rects?.[keyOf(region)] ?? null),
+				shoot: (clip) => {
+					calls.push(clip === undefined ? "shoot:window" : "shoot:clip");
+					return Promise.resolve(clip === undefined ? WHOLE : (opts.images?.[current.name] ?? LIGHT));
+				},
+				settle: () => Promise.resolve(),
+				close: () => {
+					calls.push("close");
+					return Promise.resolve();
+				},
+			});
+		},
+	};
+}
+
+const shot = (name: string, region: Region = { selector: ".view-content" }, scene: DocShot["scene"] = () => Promise.resolve()): DocShot => ({ name, region, scene });
+
+/** A shot whose scene records its name on the stage, so the fake knows which image to return. */
+const tracked = (stage: { current: { name: string } }, s: DocShot): DocShot => ({
+	...s,
+	scene: async (ui) => {
+		stage.current.name = s.name;
+		await s.scene(ui);
+	},
+});
+
+let dir: string;
+let images: string;
+let report: string;
+
+beforeEach(async () => {
+	dir = await mkdtemp(path.join(tmpdir(), "doc-shots-"));
+	images = path.join(dir, "images");
+	report = path.join(dir, "out");
+});
+
+afterEach(async () => {
+	await rm(dir, { recursive: true, force: true });
+});
+
+const run = (stage: ShotStage, shots: readonly DocShot[], only?: readonly string[], log: string[] = []) => runDocShots(stage, shots, { images, report, obsidian: "1.15.0", log: (l) => log.push(l), only });
+
+describe("parseShotArgs", () => {
+	const names = ["note-book", "form-new-vocab", "readme-home"];
+
+	it("UD-5.4 takes every shot without --only", () => {
+		expect(parseShotArgs([], names)).toEqual({ only: null });
+	});
+
+	it("UD-5.4 reads a comma list after --only (also --only=…), trimmed and without duplicates", () => {
+		expect(parseShotArgs(["--only", "form-new-vocab, note-book,note-book"], names)).toEqual({ only: ["form-new-vocab", "note-book"] });
+		expect(parseShotArgs(["--only=readme-home"], names)).toEqual({ only: ["readme-home"] });
+	});
+
+	it("UD-5.4 rejects an unknown name, listing the valid ones", () => {
+		expect(() => parseShotArgs(["--only", "note-book,note-bok"], names)).toThrow(/Unknown shot "note-bok".*note-book, form-new-vocab, readme-home/s);
+	});
+
+	it("rejects an empty --only and unknown arguments", () => {
+		expect(() => parseShotArgs(["--only"], names)).toThrow(/--only needs/);
+		expect(() => parseShotArgs(["--only", ""], names)).toThrow(/--only needs/);
+		expect(() => parseShotArgs(["--fast"], names)).toThrow(/Unknown argument "--fast"/);
+	});
+});
+
+describe("runDocShots", () => {
+	it("UD-5.1 writes a taken shot as <images>/<name>.png through a temp file, nothing else left there", async () => {
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const result = await run(stage, [tracked(stage, shot("note-book"))]);
+		expect(await readFile(path.join(images, "note-book.png"))).toEqual(LIGHT);
+		expect(await readdir(images)).toEqual(["note-book.png"]);
+		expect(result.shots[0]).toMatchObject({ name: "note-book", file: "note-book.png", status: "taken", bytes: LIGHT.length, width: 4, height: 3, cleanupErrors: [] });
+		expect(result.shots[0]?.brightness).toBeCloseTo(230, 0);
+		expect(stage.calls).toEqual(["reset", "open", "shoot:clip", "close"]);
+	});
+
+	it("UD-8.1 takes a \"window\" shot unclipped", async () => {
+		const stage = fakeStage();
+		await run(stage, [shot("readme-home", "window")]);
+		expect(stage.calls).toContain("shoot:window");
+		expect(await readFile(path.join(images, "readme-home.png"))).toEqual(WHOLE);
+	});
+
+	it("UD-5.3 a failed scene keeps the old image byte-identical and leaves the window and its state in failed/", async () => {
+		const stage = fakeStage();
+		await writeFile(path.join(await mkdirp(images), "note-book.png"), "old image");
+		const result = await run(stage, [shot("note-book", { selector: ".view-content" }, () => Promise.reject(new Error("Cannot open Genki Vol 1.md: not in the vault")))]);
+		expect(await readFile(path.join(images, "note-book.png"), "utf8")).toBe("old image");
+		expect(result.shots[0]).toMatchObject({ status: "failed", reason: "Cannot open Genki Vol 1.md: not in the vault" });
+		expect(await readFile(path.join(report, "failed", "note-book.png"))).toEqual(WHOLE);
+		const state = JSON.parse(await readFile(path.join(report, "failed", "note-book.json"), "utf8")) as Record<string, unknown>;
+		expect(state).toMatchObject({ name: "note-book", reason: "Cannot open Genki Vol 1.md: not in the vault", region: ".view-content", window: { leaves: ["markdown:Manabi.md"] } });
+	});
+
+	it("UD-5.3 a missing region fails the shot naming the region", async () => {
+		const stage = fakeStage();
+		const result = await run(stage, [shot("settings-romaji", { heading: "Romaji" })]);
+		expect(result.shots[0]).toMatchObject({ status: "failed" });
+		expect(result.shots[0]?.reason).toMatch(/region not found: the settings section "Romaji"/);
+		expect(existsSync(path.join(images, "settings-romaji.png"))).toBe(false);
+		expect(existsSync(path.join(report, "failed", "settings-romaji.png"))).toBe(true);
+		expect(existsSync(path.join(report, "failed", "settings-romaji.json"))).toBe(true);
+	});
+
+	it("UD-4.2 a region that runs past the window fails with its size instead of a cut-off picture", async () => {
+		const stage = fakeStage({ rects: { ".modal": { x: 100, y: 50, width: 600, height: 900 } } });
+		const result = await run(stage, [shot("setup-preview", { selector: ".modal" })]);
+		expect(result.shots[0]?.reason).toMatch(/region \.modal is 600 × 900 at 100, 50: outside the 1200 × 800 window/);
+	});
+
+	it("UD-4.1 a dark image fails with its brightness and is not written", async () => {
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } }, images: { "note-kanji": DARK } });
+		await writeFile(path.join(await mkdirp(images), "note-kanji.png"), "old");
+		const result = await run(stage, [tracked(stage, shot("note-kanji"))]);
+		expect(result.shots[0]?.status).toBe("failed");
+		expect(result.shots[0]?.reason).toMatch(/mean brightness 20 is too dark for light/);
+		expect(await readFile(path.join(images, "note-kanji.png"), "utf8")).toBe("old");
+		expect(await readdir(images)).toEqual(["note-kanji.png"]);
+		expect(existsSync(path.join(report, "failed", "note-kanji.json"))).toBe(true);
+	});
+
+	it("UD-5.3 goes on after a failure, and a failed clean step fails only that shot", async () => {
+		const ok = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const result = await run(ok, [shot("a-shot", { heading: "Nowhere" }), shot("b-shot")]);
+		expect(result.shots.map((s) => s.status)).toEqual(["failed", "taken"]);
+
+		const stuck = fakeStage({ resetFails: "closeAll: still open after close buttons, Escape and a backdrop click: modal" });
+		const blocked = await run(stuck, [shot("c-shot")]);
+		expect(blocked.shots[0]).toMatchObject({ status: "failed", reason: expect.stringContaining("closeAll: still open") as unknown });
+	});
+
+	it("records failed undo steps in cleanupErrors and drains the stack after each shot", async () => {
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const scene: DocShot["scene"] = (ui) => {
+			ui.onCleanup(() => {
+				throw new Error("template not restored");
+			});
+			return Promise.resolve();
+		};
+		const result = await run(stage, [shot("template-updates", { selector: ".view-content" }, scene)]);
+		expect(result.shots[0]).toMatchObject({ status: "taken", cleanupErrors: ["template not restored"] });
+		expect(stage.cleanups.size).toBe(0);
+	});
+
+	it("UD-5.2 prints each shot's result, the summary, and failed() tells the exit code", async () => {
+		const log: string[] = [];
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const result = await run(stage, [shot("note-book"), shot("note-chapter", { heading: "Gone" }), shot("note-vocab")], undefined, log);
+		expect(log).toEqual(["note-book: taken", expect.stringMatching(/^note-chapter: failed — region not found/) as unknown, "note-vocab: taken"]);
+		expect(result.summary()).toBe("taken 2 · failed 1: note-chapter");
+		expect(result.failed()).toBe(true);
+
+		const clean = await run(fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } }), [shot("note-book")]);
+		expect(clean.summary()).toBe("taken 1 · failed 0");
+		expect(clean.failed()).toBe(false);
+	});
+
+	it("prints only the first line of a long reason; the report keeps all of it", async () => {
+		const log: string[] = [];
+		const stage = fakeStage();
+		const result = await run(stage, [shot("note-book", { selector: ".x" }, () => Promise.reject(new Error("timed out waiting for the vocab card\nWindow: {…}")))], undefined, log);
+		expect(log).toEqual(["note-book: failed — timed out waiting for the vocab card"]);
+		expect(result.shots[0]?.reason).toBe("timed out waiting for the vocab card\nWindow: {…}");
+	});
+
+	it("UD-5.4 runs only the --only shots; the others are reported as skipped", async () => {
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const result = await run(stage, [shot("note-book"), shot("note-vocab")], ["note-vocab"]);
+		expect(result.shots.map((s) => [s.name, s.status])).toEqual([["note-book", "skipped"], ["note-vocab", "taken"]]);
+		expect(stage.calls.filter((c) => c === "reset")).toHaveLength(1);
+		expect(result.summary()).toBe("taken 1 · failed 0 · skipped 1");
+	});
+
+	it("UD-5.2 writes report.json with every shot, its status and reason, the Obsidian version and the window", async () => {
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		await run(stage, [shot("note-book"), shot("note-vocab", { heading: "Gone" })]);
+		const json = JSON.parse(await readFile(path.join(report, "report.json"), "utf8")) as { obsidian: string; window: unknown; shots: Array<Record<string, unknown>> };
+		expect(json.obsidian).toBe("1.15.0");
+		expect(json.window).toEqual({ width: DOC_WINDOW.width, height: DOC_WINDOW.height });
+		expect(json.shots).toHaveLength(2);
+		expect(json.shots[0]).toMatchObject({ name: "note-book", file: "note-book.png", status: "taken" });
+		expect(json.shots[1]).toMatchObject({ name: "note-vocab", status: "failed", reason: expect.stringContaining("region not found") as unknown });
+	});
+
+	it("removes a shot's old diagnosis once it is taken", async () => {
+		const failed = path.join(report, "failed");
+		await mkdirp(failed);
+		await writeFile(path.join(failed, "note-book.png"), "stale");
+		await writeFile(path.join(failed, "note-book.json"), "{}");
+		await run(fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } }), [shot("note-book")]);
+		expect(await readdir(failed)).toEqual([]);
+	});
+});
+
+describe("DOC_SHOTS", () => {
+	it("UD-4.6 names are unique and kebab-case", () => {
+		const names = DOC_SHOTS.map((s) => s.name);
+		expect(new Set(names).size).toBe(names.length);
+		for (const name of names) expect(name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+	});
+
+	it("UD-8.1 the whole-window shots are exactly the README ones", () => {
+		const window = DOC_SHOTS.filter((s) => s.region === "window").map((s) => s.name);
+		expect(window.sort()).toEqual(["readme-chapter", "readme-home", "readme-vocab-form"]);
+	});
+
+	it("UD-5.1 holds every shot of the SDD's screenshot set", () => {
+		expect(DOC_SHOTS.map((s) => s.name).sort()).toEqual(
+			[
+				"readme-vocab-form", "readme-chapter", "readme-home",
+				"setup-preview", "type-picker", "form-new-vocab", "note-book", "form-new-chapter", "note-chapter", "side-panel",
+				"note-vocab", "note-kanji", "form-new-kanji", "note-grammar", "note-collection", "note-personal", "note-exercise",
+				"flashcard-line", "review-tags",
+				"settings-languages", "settings-romaji", "settings-linking", "settings-flashcards", "settings-reviews", "settings-notes", "settings-display", "settings-folders", "settings-templates",
+				"template-updates", "quick-switcher-romaji",
+			].sort(),
+		);
+	});
+
+	it("every note a scene opens is in the demo vault", () => {
+		const demo = path.resolve(import.meta.dirname, "../../manabi-demo");
+		for (const note of Object.values(DEMO_NOTES)) expect(existsSync(path.join(demo, note)), note).toBe(true);
+	});
+});
+
+async function mkdirp(p: string): Promise<string> {
+	await mkdir(p, { recursive: true });
+	return p;
+}

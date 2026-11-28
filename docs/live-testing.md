@@ -122,6 +122,25 @@ To run only the self-test:
 npm run build && npx vitest run --config vitest.live.config.ts test/live/harness.selftest.test.ts
 ```
 
+### Docs screenshots
+
+```bash
+npm run build
+OBSIDIAN_EXPECT_VERSION=1.15.0 npm run docs:screenshots
+npm run docs:screenshots -- --only form-new-vocab,note-book   # some shots only
+```
+
+Takes the pictures of the user docs in real Obsidian and writes each as `docs/images/<name>.png` (committed). It needs a plugin build in `build/` (it does not build) and Obsidian on the Mac (`OBSIDIAN_BIN`, version checked with `OBSIDIAN_EXPECT_VERSION`), like the live tests; it runs through `vite-node` (spec 004, `scripts/docs-screenshots.ts` → `test/live/docShots.ts`).
+
+The shots are the registry `DOC_SHOTS` in `test/live/docScenes.ts`: a name (the file name and the `--only` key), a region and a scene. The run copies `manabi-demo/` to `<tmp>/<random>/Manabi demo` (the name Obsidian shows; the demo's file times kept, so time labels come from the demo, not from the copy) with the plugin from `build/`, launches Obsidian once, waits for the index, the Homepage note (`Manabi.md`) and Notebook Navigator, and closes start-up popups. Then, per shot: dialogs, forms and settings closed, the window back to the start layout (one tab with the home note, the sidebars as `workspace.json` has them), the mouse moved away, the scene, then a capture of the window that shows the state (the settings in their own window) at 1200 × 800, pixel ratio 1, light theme, with a style that hides the caret, tooltips, hover popovers and notices. The region is measured in that window after this clean step: `"window"` (the README shots, 1200 × 800), a CSS selector (its first visible match) or a settings section by its heading (down to the next heading). A region that is missing, has no size or runs past the window fails the shot. The image must be light (mean brightness over 140, up to 3 attempts). It is written next to its target and renamed over it. Scenes never press Create; whatever a scene changes (an older template for `template-updates`) it undoes afterwards.
+
+Each shot prints `<name>: taken` or `<name>: failed — <reason>`; at the end `taken n · failed m: <names>` and the exit code is 1 when a shot failed. `--only` takes a comma list (also `--only=a,b`); an unknown name fails before launch, listing the valid names; the other shots count as skipped. Output in `test/live/output/docs-shots/` (gitignored):
+
+- `report.json`: the Obsidian version, the window size and every shot with `status` (`taken`, `failed`, `skipped`), `reason`, `bytes`, `width`, `height`, `brightness` and `cleanupErrors` (undo steps that failed; the next shot's clean step fails if they left a dialog open).
+- `failed/<name>.png`: the whole window when the shot failed, and `failed/<name>.json`: the reason, the region and the window state (dialogs, leaves, active note, notices). The old `docs/images/<name>.png` stays as it was. A shot that is taken later removes its `failed/` files.
+
+When it finishes or is stopped (Ctrl-C), Obsidian is quit and the temp vault with its random parent folder is removed, as for the live tests.
+
 ## Environment variables
 
 | Variable | Default | Effect |
