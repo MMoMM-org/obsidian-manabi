@@ -50,7 +50,7 @@ on desktop and mobile and makes no network requests of its own.
 
 ## Works well with
 
-None of these plugins is required; Manabi detects them and adapts.
+None of these plugins is required. Manabi works with them as described below.
 
 | Plugin | What Manabi does with it |
 |--------|--------------------------|

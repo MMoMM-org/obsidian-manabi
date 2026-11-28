@@ -4,7 +4,7 @@ This reference is for anyone who wants to know exactly what Manabi writes: for e
 the purpose, how to create a note, the form fields, the properties and tags the note gets and the views that show it.
 It also covers editing, the `handsoff` tag and automatic links.
 
-Manabi notes are ordinary notes in Markdown. Manabi creates them from a form and a [template](templates.md); after
+Manabi notes are ordinary Markdown notes. Manabi creates them from a form and a [template](templates.md); after
 that they are yours to edit like any other note.
 
 ## How Manabi recognizes a note

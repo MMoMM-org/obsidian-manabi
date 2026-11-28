@@ -49,6 +49,8 @@ const IMAGES = "docs/images";
 /** At most 500 KB per PNG (UD-4.7). */
 const MAX_IMAGE_BYTES = 500 * 1000;
 const README_SHOT = { width: 1200, height: 800 } as const;
+/** "own note(s)" as words, so "Markdown note" does not match (UD-3.2). */
+const OWN_NOTE = /\bown notes?\b/i;
 
 /** README.md and every page directly in docs/ (repo-relative, posix). */
 function docPages(): string[] {
@@ -302,6 +304,14 @@ describe("missingNames", () => {
 	});
 });
 
+describe("OWN_NOTE", () => {
+	it('matches "own note" but not "Markdown note"', () => {
+		expect(OWN_NOTE.test("Manabi notes are ordinary Markdown notes.")).toBe(false);
+		expect(OWN_NOTE.test("Each word gets its own note.")).toBe(true);
+		expect(OWN_NOTE.test("Words get their own notes.")).toBe(true);
+	});
+});
+
 // ── The real docs: active now ─────────────────────────────────────────
 
 describe("user docs: links and images", () => {
@@ -385,7 +395,7 @@ describe("user docs: complete pages", () => {
 		});
 
 		it('UD-3.2 the docs never say "own note"', () => {
-			const pages = docPages().filter((page) => /own note/i.test(read(page)));
+			const pages = docPages().filter((page) => OWN_NOTE.test(read(page)));
 
 			expect(pages).toEqual([]);
 		});

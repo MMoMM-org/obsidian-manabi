@@ -38,7 +38,8 @@ Another Quick Switcher calls each search a search command. The demo vault has th
 | Kanji Search | `:k ` | Cmd+Shift+K | File name, aliases and `on_readings`, `kun_readings`, `meaning_en`, `meaning_native` | The kanji folder |
 | Romaji Search | `:r ` | Cmd+Shift+R | File name, aliases and `romaji`, `meaning_en`, `meaning_native`, `description`, `pattern` | The folder that holds the vocab, kanji, grammar and collection folders |
 
-On Windows and Linux, Cmd is Ctrl. Cmd+O replaces Obsidian's own quick switcher.
+On Windows and Linux, Cmd is Ctrl. In the demo vault, Cmd+O opens File name fuzzy search and Obsidian's own quick
+switcher has no hotkey.
 
 ![Another Quick Switcher's Romaji Search: the query arigatou finds the vocab note ありがとう in the vocabulary folder, with its description below the title and a line listing the search prefixes at the bottom](images/quick-switcher-romaji.png)
 
@@ -62,17 +63,18 @@ method to direct input for the prefix, or use the hotkeys, which avoid both.
 
 1. Install and enable Another Quick Switcher from **Settings → Community plugins**.
 2. In **Settings → Another Quick Switcher**, add a search command for each search you want, or copy the demo vault's
-   commands (below). For a property search, turn on searching by property and enter the property names exactly as
-   Manabi writes them (see [What Manabi writes that you can search](#what-manabi-writes-that-you-can-search)).
-3. Limit the Kanji and Romaji searches to your folders with the command's path filter: the kanji folder, and the
-   folder that holds your vocab, kanji, grammar and collection folders (the folder names are under
-   [Settings → Folders](configuration.md#folders)).
+   commands (below). For a property search, select **Property** under **Search by** (`searchBy.property`) and enter
+   the property names exactly as Manabi writes them in **Keys of the property to search** (`keysOfPropertyToSearch`;
+   see [What Manabi writes that you can search](#what-manabi-writes-that-you-can-search)).
+3. Limit the Kanji and Romaji searches to your folders with **Include path patterns**
+   (`includePrefixPathPatterns`): the kanji folder, and the folder that holds your vocab, kanji, grammar and
+   collection folders (the folder names are under [Settings → Folders](configuration.md#folders)).
 4. Set the hotkeys in **Settings → Hotkeys**: search for the command's name, for example "Romaji Search".
 
 To copy the demo vault's commands, take the `searchCommands` entries from the demo vault's
-`.obsidian/plugins/obsidian-another-quick-switcher/data.json` into the same file in your vault while Obsidian is
-closed, and change the path filters (`includePrefixPathPatterns`) to your folder names. The demo vault uses Manabi's
-default folder names.
+`.obsidian/plugins/obsidian-another-quick-switcher/data.json` into the same file in your vault and change the
+include path patterns (`includePrefixPathPatterns`) to your folder names. The demo vault uses Manabi's default folder
+names. Another Quick Switcher reads this file when it loads, so restart Obsidian afterwards.
 
 Things to know about the hotkeys:
 
