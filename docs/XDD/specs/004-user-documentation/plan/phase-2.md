@@ -59,11 +59,11 @@ Delivers the README overview, the guide pages and the docs check, with the scree
 
 - [ ] **T2.4 Note kinds** `[activity: documentation]` `[parallel: true]`
 
-  1. Prime: `src/kinds/*.ts` (fields, tags, folders, file names, duplicate checks, context), `src/core/schema.ts`, `src/assets/templates/*.md`, `src/ui/views/*`, edit rules (`FormView.ts`, `session.ts`), the README schema table (to be corrected) `[ref: PRD/UD-2.3, UD-3.3, UD-3.5]`
+  1. Prime: `src/kinds/*.ts` (fields, tags, folders, file names, duplicate checks, context), `src/core/schema.ts`, `src/assets/templates/*.md`, `src/ui/views/*`, edit rules (`FormView.ts`, `session.ts`), the linker (`src/services/Linker.ts`, `src/core/linker/*`), the README schema table (to be corrected) `[ref: PRD/UD-2.3, UD-3.3, UD-3.5, UD-3.6]`
   2. Test: T2.1's checks; review every table row against the kind definitions
-  3. Implement: `docs/note-kinds.md`: classification by tag (including inline tags), one section per kind (purpose, how to create, form fields, properties and tags, views, screenshot), the corrected properties and tags table, editing (vocab only; what an edit changes), handsoff, automatic links; shots `note-vocab`, `note-kanji`, `form-new-kanji`, `note-grammar`, `note-collection`, `note-personal`, `note-book`, `note-chapter`, `note-exercise` (a shot that Phase 1 could not take yet is referenced in Phase 3)
+  3. Implement: `docs/note-kinds.md`: classification by tag (including inline tags), one section per kind (purpose, how to create, form fields, properties and tags, views, screenshot), the corrected properties and tags table, editing (vocab only; what an edit changes), handsoff, automatic links with their limits (best effort, longest match without word boundaries, the どう in 食堂 (しょくどう) example, what to do: own Obsidian links, the longer word's note, excluded folders, off; `src/core/linker/trie.ts` `scan`, `src/core/linker/exclude.ts`); shots `note-vocab`, `note-kanji`, `form-new-kanji`, `note-grammar`, `note-collection`, `note-personal`, `note-book`, `note-chapter`, `note-exercise` (a shot that Phase 1 could not take yet is referenced in Phase 3)
   4. Validate: `npm test`
-  5. Success: `[ref: PRD/UD-2.3, UD-3.3, UD-3.5]`
+  5. Success: `[ref: PRD/UD-2.3, UD-3.3, UD-3.5, UD-3.6]`
 
 - [ ] **T2.5 Flashcards and review; Settings** `[activity: documentation]` `[parallel: true]`
 

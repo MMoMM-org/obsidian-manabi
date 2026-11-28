@@ -130,7 +130,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 | UD-1.2 | T2.1 (check), T2.2 |
 | UD-2.1 | T2.6 |
 | UD-2.2 | T2.3 |
-| UD-2.3, UD-3.3, UD-3.5 | T2.4 |
+| UD-2.3, UD-3.3, UD-3.5, UD-3.6 | T2.4 |
 | UD-2.4 | T2.5 |
 | UD-2.5 | T2.5 |
 | UD-2.6, UD-2.7 | T2.1 (check), T2.2–T2.6 |

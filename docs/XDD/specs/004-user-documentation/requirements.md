@@ -182,6 +182,12 @@ the old picture of that name stays as it was.
     or the side panel, not to the "New chapter" command, while issue #26 is open
   - [ ] UD-3.5 Given the docs on editing, When they are read, Then they say that only vocab notes can be edited
     and what an edit changes (properties, flashcard line, the note's name when the word changes)
+  - [ ] UD-3.6 Given the docs on automatic links, When they are read, Then they say that the links are best
+    effort: Manabi links the longest title or alias it finds in the text, without knowing where a Japanese word
+    starts or ends, so it can link part of a longer word or reading (e.g. どう inside 食堂 (しょくどう) when the
+    vault has a note どう but none for 食堂); and they say what the reader can do: set an Obsidian link where it
+    must be right (an existing link is never changed), create the note for the longer word (the longer match
+    wins), exclude folders or turn automatic links off (added 2026-11-28)
 
 #### Feature 4: Screenshots from the demo vault
 

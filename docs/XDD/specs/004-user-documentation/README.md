@@ -42,6 +42,7 @@
 | 2026-11-28 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature, 6 Must features, 33 criteria, 9 components). Accepted. |
 | 2026-11-28 | Model tier: hard | Classifier recommended hard (novel_pattern=true: Diátaxis-lite page set; high_risks=1; adr_count=9). Accepted. |
 | 2026-11-28 | Plan: 3 phases (screenshot command; docs pages and check; demo examples, second run, final validation) | Every PRD criterion mapped to a task (plan/README.md, PRD coverage) |
+| 2026-11-28 | UD-3.6 added: the docs state the limits of automatic links (best effort, longest match without word boundaries) and what to do | User: e.g. 食堂 (しょくどう) shows a link for どう; readers must know to set their own links where it must be right |
 
 ## Context
 
