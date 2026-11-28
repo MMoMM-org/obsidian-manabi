@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Screenshot command"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -32,7 +32,7 @@ phase: 1
 
 Delivers `npm run docs:screenshots`: a run on a copy of the demo vault that writes `docs/images/<name>.png` for every shot of the registry, with a report and diagnosis.
 
-- [ ] **T1.1 Named vault copy that keeps file times** `[activity: backend-service]` `[parallel: true]`
+- [x] **T1.1 Named vault copy that keeps file times** `[activity: backend-service]` `[parallel: true]`
 
   1. Prime: `copyTempVault` and `isLocalState` (`test/live/vault.ts`), `copyVault`, `ownedVaults`, the emergency cleanup (`test/live/harness.ts`), `test/live-unit/vault.test.ts` `[ref: SDD/Internal API Changes; lines: 361-391]` `[ref: SDD/ADR-3, ADR-6]`
   2. Test: `copyTempVault(source, { name: "Manabi demo" })` returns `<tmp>/<random>/Manabi demo` with the vault inside; `keepTimes: true` keeps a note's mtime (set a fixed mtime on the source, compare); without the options the behaviour is unchanged (existing tests stay green); on failure nothing is left behind (parent included); the owned entry removes the random parent (unit-testable part: the path the cleanup removes)
@@ -40,7 +40,7 @@ Delivers `npm run docs:screenshots`: a run on a copy of the demo vault that writ
   4. Validate: `npm test` (live-unit), typecheck
   5. Success: no temp folder name can appear in a picture `[ref: PRD/UD-4.3]`; nothing left after a run `[ref: PRD/UD-5.5]`; time labels from the demo's file times `[ref: PRD/UD-4.4]`
 
-- [ ] **T1.2 Clipped capture, region rectangles and the clean state** `[activity: backend-service]` `[parallel: true]`
+- [x] **T1.2 Clipped capture, region rectangles and the clean state** `[activity: backend-service]` `[parallel: true]`
 
   1. Prime: `CdpClient.screenshot` (`cdp.ts`), `CaptureWindow` (`capture.ts`: `open`, `fit`, `frames`, the private client), `markWindowSnippet` and the settings-window snippets (`page.ts`), `test/live-unit/{cdp,capture,page}.test.ts` (fake transport, snippet tests) `[ref: SDD/Internal API Changes; lines: 361-391]` `[ref: SDD/ADR-5, ADR-7]`
   2. Test: `screenshot({ clip })` sends `Page.captureScreenshot` with `clip: { x, y, width, height, scale: 1 }` and without `clip` sends today's request; `CaptureWindow.shoot(clip?)` uses the window's own client (settings window: the second client); `regionRectSnippet` evaluated against a DOM fixture returns the element's rect rounded outward, `null` when absent or zero-sized, and for `{ heading }` the span from that settings heading to the next heading of the same level; `cleanStateSnippet` adds one style element (caret, tooltips, hover popovers, notices hidden) and blurs the active element, and its undo removes the style
@@ -48,7 +48,7 @@ Delivers `npm run docs:screenshots`: a run on a copy of the demo vault that writ
   4. Validate: `npm test` (live-unit), typecheck; the mockup run's code paths unchanged
   5. Success: a picture shows only the part its text is about `[ref: PRD/UD-4.2]`; no caret, tooltip or notice `[ref: PRD/UD-4.4]`
 
-- [ ] **T1.3 Shot registry, runner and the `docs:screenshots` command** `[activity: backend-service]`
+- [x] **T1.3 Shot registry, runner and the `docs:screenshots` command** `[activity: backend-service]`
 
   1. Prime: `[ref: SDD/Application Data Models; lines: 392-415]` `[ref: SDD/Example: the runner's loop; lines: 471-497]` `[ref: SDD/Error Handling; lines: 557-572]` `[ref: SDD/User Interface & UX; lines: 597-624]` (the screenshot set); `runScenario`/`CleanupStack`; `openSession.ts` and `scripts/live-open.ts` as the entry pattern; `screenScenarios.ts` for settings sub-pages, type picker and forms; the demo paths in `manabi-demo/`
   2. Test (`test/live-unit/docShots.test.ts`, fake driver and capture): `--only` parsing (comma list; an unknown name is an error listing the valid names, before any launch); a successful shot writes `<out>/<name>.png` via a temp file and rename; a failed scene, a missing region or a dark image marks the shot failed with the reason, leaves an existing `<name>.png` byte-identical, and writes `failed/<name>.png` and `failed/<name>.json`; the run continues after a failure; the summary line and `failed()` drive the exit code; `report.json` holds every shot with status and reason; registry invariants: names unique and kebab-case, `"window"` shots are the README ones
