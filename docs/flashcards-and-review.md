@@ -1,7 +1,7 @@
 # Flashcards and review
 
 This guide is for learners who review with the
-[Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition) plugin: at the end, your vocab and kanji
+[Spaced Repetition](https://community.obsidian.md/plugins/obsidian-spaced-repetition) plugin: at the end, your vocab and kanji
 notes carry a flashcard line, and your vocab, kanji, grammar and personal notes show up in Spaced Repetition's note
 review.
 
@@ -13,6 +13,7 @@ Spaced Repetition. Manabi never changes Spaced Repetition's settings.
 New vocab and kanji notes get one flashcard line under the heading `## Flashcard`, at the end of the note:
 
 ![The end of a vocab note: a "Flashcard" heading with the line いらっしゃる:=:gehen/kommen/sein (höflich)](images/flashcard-line.png)
+
 *A vocab note's flashcard line: the word, the both-ways separator and the meaning.*
 
 The line is `<front><separator><back>`, on one line:
@@ -43,11 +44,11 @@ the back changed and the back is not empty; otherwise the card line stays as it 
 - The line is found by the front it had when the form opened, written with either the separators in use or `:::` /
   `:=:`.
 - A note without any flashcard line gets one, under its `## Flashcard` heading or under a new one at the end.
-- Manabi never adds a second card. It saves the properties and shows "Properties saved; flashcard line not updated."
-  when the note has no line with the front it had when the form opened but does have another line with text before
-  a separator Manabi knows (the separators in use, `:::` or `:=:`), for example your own card `食べる:::to eat` in the
-  note of 飲む. The same happens when two lines have that front. Cards in other formats, such as multi-line cards
-  with `?` or cloze cards, do not stop Manabi from writing its line.
+- Manabi never adds a second card. When the note has no line with the front it had when the form opened, but does
+  have another line with text before a separator Manabi knows (the separators in use, `:::` or `:=:`), Manabi saves
+  the properties only and shows "Properties saved; flashcard line not updated." The same happens when two lines have
+  that front. For example, your own card `食べる:::to eat` in the note of 飲む keeps Manabi from adding a line there.
+  Cards in other formats, such as multi-line cards with `?` or cloze cards, do not stop Manabi from writing its line.
 - While **Flashcard line** is on and the flashcard tag is not empty, the tag is added when the line is in the note,
   and never removed: your own cards may rely on it.
 
@@ -58,13 +59,13 @@ Repetition:
 
 - its separators for one-way and both-ways single-line cards,
 - its first flashcard tag,
-- its first "Tags to review" entry as the review root (see below).
+- its first "Tags to review" entry as the review root (see [Review tags](#review-tags)).
 
 A setting Spaced Repetition does not have falls back to Manabi's own: `:::` and `:=:`, the **Flashcard tag** and the
 **Review tag**. If Spaced Repetition's one-way and both-ways separators are the same, Manabi uses `:::` and `:=:`,
 because the two kinds of card could not be told apart. While Spaced Repetition is not installed or not enabled, the
 toggle shows off and cannot be changed, and Manabi writes lines in the format Spaced Repetition uses by default, so
-they work as soon as you install it. The line under the toggle shows the format in use. See [Settings](configuration.md) for each case.
+they work as soon as you install it. The line under the toggle shows the format in use.
 
 ## Review tags
 
@@ -76,6 +77,7 @@ review root ([#16](https://github.com/MMoMM-org/obsidian-manabi/issues/16)):
 - one tag per chapter the note belongs to: `manabi/chapter/<code>` becomes `fukushuu/chapter/<code>`.
 
 ![The properties of a vocab note: the tags manabi/vocab/verb, linker-include, ankikaado and the review tag fukushuu/vocab/verb](images/review-tags.png)
+
 *A vocab note's tags: the kind tag, the flashcard tag and the review tag.*
 
 Collections, books, chapters and exercises get no review tags. You can turn review tags off per kind under
@@ -121,4 +123,3 @@ has no kind tag in its properties, or there is no valid review tag.
 ## Next
 
 - [Settings](configuration.md): every flashcard and review setting.
-- [Note kinds](note-kinds.md): what each kind of note holds.

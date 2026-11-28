@@ -24,6 +24,7 @@ tab shows the stored values read-only and saves nothing. Update Manabi to change
 ## Languages and translation
 
 ![The Languages and translation section: native language German, English and Native description first on, the Translate plugin help line, and both suggestion toggles off](images/settings-languages.png)
+
 *Languages and translation: the native language, the meaning fields and the suggestion toggles.*
 
 | Setting | Key | Default | What it does |
@@ -44,6 +45,7 @@ text to the translation service you configured in it; see [PRIVACY.md](../PRIVAC
 ## Romaji
 
 ![The Romaji section: Generate romaji on, style Doubled vowels, Romaji-to-kana typing help off](images/settings-romaji.png)
+
 *Romaji: generation, style and the romaji-to-kana typing help.*
 
 | Setting | Key | Default | What it does |
@@ -55,6 +57,7 @@ text to the translation service you configured in it; see [PRIVACY.md](../PRIVAC
 ## Linking
 
 ![The Linking section: Automatic links on, and the help line about excluded folders](images/settings-linking.png)
+
 *Linking: automatic links and the excluded folders.*
 
 | Setting | Key | Default | What it does |
@@ -74,13 +77,14 @@ The description of **Automatic links** depends on the Virtual Linker plugin:
 ## Flashcards
 
 ![The Flashcards section with Spaced Repetition enabled: Flashcard line on, direction Both ways, Follow Spaced Repetition on, the format line, and the Flashcard tag field disabled](images/settings-flashcards.png)
+
 *Flashcards: the flashcard line, its direction and the format in use.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
 | Flashcard line | `flashcards.enabled` | On | Add one flashcard line to new vocab and kanji notes. Manabi only writes the line; reviewing is done by the Spaced Repetition plugin. |
 | Direction | `flashcards.direction` | Both ways | One-way asks for the meaning; both ways also asks for the word. |
-| Follow Spaced Repetition | `flashcards.followSr` | On | Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition. |
+| Follow Spaced Repetition | `flashcards.followSr` | On | Use Spaced Repetition's separators, its first flashcard tag and its first "Tags to review" entry. |
 | Flashcard tag | `flashcards.tag` | `ankikaado` | The tag of new flashcard lines while Spaced Repetition is not followed. One tag without spaces or `#`. |
 
 The line below **Follow Spaced Repetition** shows the format Manabi writes, for example "Lines are written as: `:::`
@@ -94,14 +98,16 @@ one-way · `:=:` both ways · tag `#ankikaado`". Its start and end say where the
 
 While Spaced Repetition is not installed or not enabled, a **Spaced Repetition missing** notice says there is no
 flashcard review yet and links to its community plugin page. **Follow Spaced Repetition** then shows off and cannot be
-changed ("Available when Spaced Repetition is enabled."). Manabi writes lines with the separators Spaced Repetition
-uses by default (`:::` one-way, `:=:` both ways), so they work as soon as you install it.
+changed ("Available when Spaced Repetition is enabled.").
 
-How the line looks and what an edit keeps: [Flashcards and review](flashcards-and-review.md).
+What Manabi takes from Spaced Repetition, and what it falls back to:
+[Following Spaced Repetition](flashcards-and-review.md#following-spaced-repetition). How the line looks and what an
+edit keeps: [The flashcard line](flashcards-and-review.md#the-flashcard-line).
 
 ## Reviews
 
 ![The Reviews section: Note review on, all four kinds on, the "Tags in use" line, and the Review tag fukushuu](images/settings-reviews.png)
+
 *Reviews: note review, the kinds that get review tags and the review tag.*
 
 | Setting | Key | Default | What it does |
@@ -119,20 +125,18 @@ one switch for both.
 The line above **Review tag** shows the tags in use, for example "Tags in use: `#fukushuu/<type>` and
 `#fukushuu/chapter/<code>` (from Manabi's settings). Spaced Repetition lists new notes after its next sync." It
 ends with "(from Spaced Repetition)" while the root is Spaced Repetition's first "Tags to review" entry. While
-Spaced Repetition is followed but Manabi's review tag is used, the line says why:
-
-- Spaced Repetition has no "Tags to review" entry, or
-- its first entry is Manabi's tag root or lies under it.
+Spaced Repetition is followed but Manabi's review tag is used, the line says why. Where the root comes from:
+[Set up the review in Spaced Repetition](flashcards-and-review.md#set-up-the-review-in-spaced-repetition).
 
 If neither your review tag nor the default is valid with the tag root, the line says "No review tags are added" and
 asks you to choose another review tag.
 
-How the review tags are built and how to set up Spaced Repetition:
-[Flashcards and review](flashcards-and-review.md).
+How the review tags are built: [Review tags](flashcards-and-review.md#review-tags).
 
 ## Notes
 
 ![The Notes section: tag root manabi, open after create New tab, copy book properties "banner, icon", and two toggles on](images/settings-notes.png)
+
 *Notes: the tag root and how new notes are created and opened.*
 
 | Setting | Key | Default | What it does |
@@ -146,6 +150,7 @@ How the review tags are built and how to set up Spaced Repetition:
 ## Display
 
 ![The Display section: sentence icons on, the four icon fields, the icon help line, the sentence line order list and the reading icon note](images/settings-display.png)
+
 *Display: the sentence icons and the order of sentence lines.*
 
 | Setting | Key | Default | What it does |
@@ -164,10 +169,11 @@ a warning under the field, but the value is still saved. The reading line always
 ## Folders
 
 ![The Folders section: one row per folder role with its path, the book folder pattern {family}/{level}, and the Templates entry below](images/settings-folders.png)
+
 *Folders: the folder of each note type and the book folder pattern.*
 
-Each folder row shows its path; click the folder name to choose another folder. Changing a folder offers to rename the existing
-folder too, and links are updated. The defaults are the Japanese folder names Manabi was built with; the setup dialog
+Each folder row shows its path; click the folder name to choose another folder. Changing a folder offers to rename
+the existing folder too, and links are updated. The defaults are the Japanese folder names Manabi was built with; the setup dialog
 lets you choose your own names before anything is created.
 
 | Setting | Key | What goes there |
@@ -186,6 +192,7 @@ lets you choose your own names before anything is created.
 ## Templates
 
 ![The Templates page: every template with its path, the status "default" and an Open button, and the Validate templates and Check for updates buttons](images/settings-templates.png)
+
 *Templates: each template's status, with buttons to validate and check for updates.*
 
 The **Templates** entry at the end of the tab opens its own page. The entry shows a summary ("All default", or for
@@ -197,7 +204,7 @@ path and status: default, modified, update available or missing. **Open** opens 
 templates** command), and **Check for updates** offers newer bundled versions without overwriting your changes (the
 same as the **Check for template updates** command). The page has no stored settings of its own.
 
-## Next
+## See also
 
 - [Getting started](getting-started.md): set up Manabi and create your first notes.
 - [Note kinds](note-kinds.md): what each kind of note holds.

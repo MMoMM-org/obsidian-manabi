@@ -31,11 +31,17 @@ describe("note review documentation", () => {
 	});
 
 	it("RV-2.2 the guide's setup steps start from the review root shown under Tags in use", () => {
-		expect(guide).toContain("Tags in use");
-		expect(guide).toContain("Review tag format");
-		expect(guide).toMatch(/\*\*Follow Spaced Repetition\*\*[\s\S]*first "Tags to review" entry[\s\S]*`#review`/);
-		expect(guide).toMatch(/put `#fukushuu` first/);
-		expect(guide).not.toMatch(/add `#fukushuu` to "Tags to review"/);
+		const start = guide.indexOf("### Set up the review in Spaced Repetition\n");
+		const end = guide.indexOf("### What changes later\n", start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const setup = guide.slice(start, end);
+
+		expect(setup).toContain("Tags in use");
+		expect(setup).toContain("Review tag format");
+		expect(setup).toMatch(/\*\*Follow Spaced Repetition\*\*[\s\S]*first "Tags to review" entry[\s\S]*`#review`/);
+		expect(setup).toMatch(/put `#fukushuu` first/);
+		expect(setup).not.toMatch(/add `#fukushuu` to "Tags to review"/);
 	});
 
 	it("RV-3.4 the guide states Toggle review tag is offered only while Note review is on", () => {

@@ -61,20 +61,14 @@ None of these plugins is required; Manabi detects them and adapts.
 
 ## Privacy
 
-Manabi itself makes no network requests: no network APIs, no telemetry, no data outside your vault. A network
-connection happens only in these cases, each one your choice:
+Manabi makes no network requests of its own: no network APIs, no telemetry, no data outside your vault. A connection
+happens only in these cases, each one your choice:
 
-- **Translate plugin (optional).** While the [Translate](https://community.obsidian.md/plugins/translate) plugin is
-  installed and configured and English or native-language suggestions are on (Settings → Languages and translation),
-  Manabi passes the text you type in a form (a word, its reading, a sentence or a single kanji) to Translate, which
-  sends it to the translation service you configured there. Without Translate, or with suggestions off, no text leaves
-  your device.
-- **Web images as sentence icons.** A sentence icon can be an image embed. If it links to an image on the web,
-  Obsidian loads that image every time a note with the line is shown. Text, emoji and images from your vault need no
-  network.
-- **Documentation links.** The guide link on the home note and the **Documentation**, **Translate plugin ↗** and
-  **Spaced Repetition plugin ↗** links in the settings open web pages in your browser when you click them: this
-  repository, or the plugin's page on community.obsidian.md.
+- **Translate (optional).** With [Translate](https://community.obsidian.md/plugins/translate) installed and configured and
+  suggestions on, the text you type in a form goes to the translation service you configured in Translate.
+- **Web images as sentence icons.** A sentence icon that links to an image on the web is loaded by Obsidian each time
+  the note is shown.
+- **Links.** Documentation and plugin page links open in your browser only when you click them.
 
 Details in [PRIVACY.md](PRIVACY.md); security reporting in [SECURITY.md](SECURITY.md).
 
@@ -82,8 +76,8 @@ Details in [PRIVACY.md](PRIVACY.md); security reporting in [SECURITY.md](SECURIT
 
 Manabi requires Obsidian 1.15.0 or later (desktop or mobile).
 
-### Community Plugins (after listing)
-1. Open Obsidian Settings → Community Plugins
+### Community plugins (after listing)
+1. Open Obsidian Settings → Community plugins
 2. Search for "Manabi"
 3. Install and enable
 
@@ -93,7 +87,7 @@ Manabi requires Obsidian 1.15.0 or later (desktop or mobile).
 3. Copy the downloaded files into that folder
 4. Restart Obsidian and enable the plugin
 
-### BRAT (Beta)
+### BRAT (beta)
 1. Install [BRAT](https://github.com/TfTHacker/obsidian42-brat)
 2. Add beta plugin: `MMoMM-org/obsidian-manabi`
 

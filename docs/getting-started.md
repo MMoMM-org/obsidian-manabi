@@ -5,15 +5,8 @@ a chapter, a note in that chapter, and you know where the views and the side pan
 
 ## Install Manabi
 
-Manabi needs Obsidian 1.15.0 or later, on desktop or mobile.
-
-- **Community plugins** (once Manabi is listed): open **Settings → Community plugins**, search for "Manabi", install
-  it and turn it on.
-- **BRAT** (beta versions): install [BRAT](https://github.com/TfTHacker/obsidian42-brat) and add the beta plugin
-  `MMoMM-org/obsidian-manabi`.
-- **Manual**: download `main.js`, `manifest.json` and `styles.css` from the
-  [latest release](https://github.com/MMoMM-org/obsidian-manabi/releases/latest), copy them into
-  `<vault>/.obsidian/plugins/manabi/`, restart Obsidian and turn the plugin on.
+Manabi needs Obsidian 1.15.0 or later, on desktop or mobile. Install it from the community plugins, manually or with
+BRAT, as described under [Installation](../README.md#installation) in the README, and turn it on.
 
 ## Set up your vault
 
@@ -36,13 +29,14 @@ The preview lists every folder, template and the home note, each marked **create
 choose **Create** (the button shows the number of items). When everything exists already, the button says **Finish**.
 
 ![The "Initialize vault: preview" dialog: every folder, the templates and the home note are marked "keep" because they already exist, with the buttons Back, Cancel and Finish](images/setup-preview.png)
+
 *The setup preview: each item is marked create, keep or conflict before anything is written.*
 
 After the run, the dialog shows how many items were created, kept or in conflict. For each conflict it says what to
 rename before you run **Initialize vault** again. From here, **Open home** opens the home note and **Create your
 first vocab** opens the vocab form.
 
-The folder names can be changed later in Manabi's settings; see [Configuration](configuration.md).
+The folder names can be changed later in Manabi's settings; see [Settings](configuration.md).
 
 ## Create your first vocab note
 
@@ -51,13 +45,15 @@ There are several ways to start a new note:
 - the **New vocab** command (each note type has its own command, for example **New book**),
 - the **New note…** command, which opens the type picker,
 - the ribbon icon **New note** (shown while **Ribbon icon** is on in the settings), which also opens the type picker,
-- **New Manabi note here** in the menu of a folder in the file explorer. In a Manabi folder, the matching type comes
-  first in the picker; in the notes folder, a personal note is placed in that folder,
+- **New Manabi note here** in the menu of a folder in the file explorer (right-click the folder). In a Manabi folder or
+  one of its sub-folders, the picker shows that folder's note type first; a personal note created from the notes folder
+  or one of its sub-folders is saved in that folder,
 - **Create your first vocab** in the setup report, or on the home note while you have no Manabi notes yet.
 
 The type picker lists all note types. Type to filter, then pick one with the mouse or the arrow keys and Enter.
 
 ![The type picker with the note types Vocab, Kanji, Grammar, Collection, Note, Book, Chapter and Exercise, each with a short hint](images/type-picker.png)
+
 *The type picker: type to filter, then pick a note type.*
 
 The form opens in its own tab. Enter the word, choose its type (verb, noun, adjective, adverb or other) and fill in
@@ -72,6 +68,7 @@ what you know:
 - **More** holds the description and the flashcard line.
 
 ![The "New vocab" form for 飲む: type Verb, the reading のむ, the romaji nomu filled in automatically, empty meaning fields, the verb class and a "Create kanji note 飲" option](images/form-new-vocab.png)
+
 *The new vocab form: the reading and romaji are filled in, the meanings are still empty.*
 
 Keyboard use in forms:
@@ -98,6 +95,7 @@ starts the names of the book's chapters. The preview at the bottom shows the fol
 The new book note has buttons to add notes to the book and a list of its chapters:
 
 ![The book note "Genki Vol 1" with the buttons Add chapter, Add collection, Add note and Add vocab, followed by its learning material](images/note-book.png)
+
 *A book note: the add buttons at the top, its learning material below.*
 
 ## Add a chapter
@@ -115,6 +113,7 @@ Enter the chapter's title. The preview shows the file name: the book code, `C`, 
 for example `GenSV1C01 - New Friends`.
 
 ![The "New chapter" form: the book "Genki Vol 1 · GenSV1" is locked, the number 1 is filled in automatically, the title is "New Friends", and the preview shows the chapter's path in the books folder](images/form-new-chapter.png)
+
 *The new chapter form: the book is locked and the next free number is filled in.*
 
 The chapter appears in the book note's chapter list right away.
@@ -130,6 +129,7 @@ Under **Notes of this chapter**, the chapter lists its notes grouped by type. A 
 is created.
 
 ![The chapter note "GenSV1C00 - Greetings and Numbers": a box naming the book Genki Vol 1, the add buttons, the chapter information, and under "Notes of this chapter" one grammar note](images/note-chapter.png)
+
 *A chapter note: its book, the add buttons and the notes of the chapter.*
 
 ## Views and the side panel
@@ -154,6 +154,7 @@ sidebar. For a Manabi note it shows:
 - **＋ New Manabi note…**, **Continue with** and the recently changed notes (collapsed).
 
 ![The side panel for the chapter GenSV1C00: add buttons for vocab, grammar and exercise, the book and chapter it belongs to, "no next chapter yet" with an Add button, the grammar note in this chapter, and Continue with](images/side-panel.png)
+
 *The side panel for a chapter: its actions, where it belongs, its neighbours and its notes.*
 
 ## Next

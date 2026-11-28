@@ -40,7 +40,9 @@ Every kind is created from a form that opens in a tab. Ways to open one:
 - The command palette: **New vocab**, **New kanji**, **New grammar**, **New collection**, **New personal note**,
   **New book**, **New exercise**, or **New note…**, which shows a type picker first.
 - The ribbon icon (**New note**), which opens the type picker.
-- Right-click a folder → **New Manabi note here**. The type picker opens with the kind of that folder selected.
+- **New Manabi note here** in the menu of a folder in the file explorer (right-click the folder). In a Manabi folder or
+  one of its sub-folders, the picker shows that folder's note type first; a personal note created from the notes folder
+  or one of its sub-folders is saved in that folder.
 - In a book or chapter note: the **Add …** buttons in the note and in the side panel (**Open side panel**). The new note
   belongs to that book or chapter.
 - With text selected in the editor: **Create vocab from selection** (one line of text) and
@@ -58,6 +60,7 @@ A word: its reading, romaji, meanings, word type and, for verbs and adjectives, 
 flashcard line and are link targets for [automatic links](#automatic-links).
 
 ![A vocab note for いらっしゃる: a card with reading, romaji, English and German meaning and the class "Verb · Irregular (suru/kuru)", Edit and Add example sentence buttons, then the six verb forms and the usage notes](images/note-vocab.png)
+
 *A vocab note: the card with reading, romaji, meanings and class at the top, the verb forms below.*
 
 **Create:** **New vocab**, **Create vocab from selection**, or **Add vocab** in a book, chapter or collection note.
@@ -96,11 +99,13 @@ cursor.
 One kanji character with its meanings, on'yomi and kun'yomi readings with example words, strokes and JLPT level.
 
 ![A kanji note for 食: a callout with the meaning Essen, a readings table with ショク, ジキ, た.べる and く.う and their example words, an explanation of on'yomi and kun'yomi, and the flashcard line 食:=:Essen](images/note-kanji.png)
+
 *A kanji note: the meaning, the readings table (た.べる links to 食べる; the どう in the reading しょくどう of 食堂 is a partial match) and the flashcard line.*
 
 **Create:** **New kanji**, **Create kanji from selection**, or from the new vocab form (**Create kanji note …**).
 
 ![The new kanji form: Kanji 本, two meaning fields, the "Which reading when?" explanation and reading rows for on'yomi (ホン, 日本, Japan) and kun'yomi](images/form-new-kanji.png)
+
 *The new kanji form: one row per reading, with the example word and its meaning.*
 
 **Form fields:**
@@ -128,6 +133,7 @@ it.
 A grammar point: a particle, a pattern, a form.
 
 ![A grammar note "Particle - を": a callout with the pattern Noun + を + Verb and the description, then Usage and Examples sections](images/note-grammar.png)
+
 *A grammar note: the pattern and description in a callout, then your own sections.*
 
 **Create:** **New grammar**, or **Add grammar** in a chapter note.
@@ -146,6 +152,7 @@ A themed list, for example name suffixes or words for food. A note belongs to a 
 collection's tag `R/collection/<code>`; you add that tag to the notes yourself.
 
 ![A collection note "Name Suffixes" with its description in a callout and a table of suffixes with kana, romaji and meanings](images/note-collection.png)
+
 *A collection note: the description in a callout, then your own content.*
 
 **Create:** **New collection**, or **Add collection** in a book or chapter note.
@@ -167,6 +174,7 @@ Anything else you want to write down: tips, summaries, overviews. The plugin cal
 type picker it is **Note**.
 
 ![A personal note "Godan Verbs" with a callout and an explanation of godan verbs with examples](images/note-personal.png)
+
 *A personal note: free text with a description callout.*
 
 **Create:** **New personal note**, **Add note** in a book or chapter note, or right-click a folder inside the notes
@@ -194,6 +202,7 @@ Without a personal tag or sub-folder the note is tagged `R/note`.
 A textbook or other study material. Chapters and exercises belong to a book through its book code.
 
 ![A book note "Genki Vol 1": the description callout, buttons Add chapter, Add collection, Add note and Add vocab, and the Learning material section](images/note-book.png)
+
 *A book note: the description, the Add buttons and your learning material.*
 
 **Create:** **New book**, or **Add a book** in the home note's welcome message (shown while the vault has no Manabi notes yet).
@@ -220,11 +229,12 @@ chapter list (`manabi-chapters`, ordered by chapter number) and the book's colle
 A chapter of a book. Its notes (vocab, grammar, exercises and more) carry the chapter's tag and are listed in it.
 
 ![A chapter note "GenSV1C00 - Greetings and Numbers": a callout "Chapter of Genki Vol 1", buttons Add vocab, Add grammar, Add exercise, Add collection and Add note, and the list "Notes of this chapter" with one grammar note](images/note-chapter.png)
+
 *A chapter note: the link to its book, the Add buttons and the notes tagged with the chapter.*
 
-**Create:** from its book: **Add chapter** in the book note, in its empty chapter list, or in the side panel while the
-book note is open. The **New chapter** command does not work yet
-([issue #26](https://github.com/MMoMM-org/obsidian-manabi/issues/26)); use the book note or the side panel.
+**Create:** create a chapter from its book: **Add chapter** in the book note, in its empty chapter list, or in the side
+panel while the book note is open. See [Add a chapter](getting-started.md#add-a-chapter) for the **New chapter**
+command.
 
 **Form fields:**
 
@@ -249,6 +259,7 @@ links in the chapter that point to notes that no longer exist.
 An exercise for a chapter: tasks, answers, notes.
 
 ![An exercise note "MSA1C01 - Reading Hiragana": a callout "Exercise for MSA1C01 - Hiragana", a numbered task list of words, and Answers and Notes sections](images/note-exercise.png)
+
 *An exercise note: the link to its chapter, then tasks, answers and notes.*
 
 **Create:** **Add exercise** in a chapter note or in the side panel (book and chapter are then filled in), or
@@ -270,7 +281,8 @@ The note is named `<chapter code> - <title>`, for example `MSA1C01 - Reading Hir
 
 ## Properties and tags
 
-What a new note gets. Properties with an empty value are left out. `created` (the date) is on every note.
+Properties are the fields at the top of a note (Obsidian's Properties, stored as YAML frontmatter). What a new note
+gets. Properties with an empty value are left out. `created` (the date) is on every note.
 
 | Kind | Tags | Properties |
 |------|------|------------|
@@ -304,15 +316,15 @@ Only vocab notes can be edited with a form. Open the form with **Edit vocab** (c
 vocab card, **Add forms** in an empty forms table, or **✎ Edit vocab** in the side panel. Edit all other kinds directly
 in the note.
 
-The edit form has all vocab fields except the flashcard switches and the **Create kanji note** switches, plus **Kanji form** (several variants separated by commas) and the 6 verb or
-9 adjective forms. Saving changes:
+The edit form has all vocab fields except the flashcard switches and the **Create kanji note** switches. It adds
+**Kanji form** (several variants separated by commas) and the 6 verb or 9 adjective forms. Saving changes:
 
 - **Properties**: only the properties the form manages. Other properties and the rest of the note text stay as they
   are.
 - **Aliases**: the reading, kanji forms and verb or adjective forms are updated in `aliases`; aliases you added
   yourself are kept.
-- **Flashcard line**: when the word or the description changed, the line is rewritten and Spaced Repetition's review
-  data on it is kept. If the note has no line yet, it is added.
+- **Flashcard line**: rewritten or added when the word or the description changed, keeping Spaced Repetition's review
+  data; see [What an edit keeps](flashcards-and-review.md#what-an-edit-keeps).
 - **Tags**: the vocab type tag follows the type (`R/vocab/<type>`). The flashcard tag is added when the note has the
   flashcard line (only while **Flashcard line** is on and the flashcard tag is not empty). Review tags are kept in step.
   Tags you added yourself stay.
@@ -366,8 +378,8 @@ What you can do:
 - **Turn automatic links off** with **Automatic links** in the same section. They are off by default while the Virtual
   Linker plugin is enabled.
 
-See [Configuration](configuration.md) for the settings.
+See [Settings](configuration.md) for the settings.
 
 ## Next
 
-- [Flashcards and review](flashcards-and-review.md)
+- [Flashcards and review](flashcards-and-review.md): the flashcard line and note review with Spaced Repetition.
