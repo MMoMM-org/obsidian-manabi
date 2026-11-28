@@ -233,33 +233,101 @@ async function takeShot(stage: ShotStage, shot: DocShot, images: string, failedD
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Page helpers: `__mnbRoots()` the main-area leaves, `__mnbFileOf(leaf)` its
+ * note (a deferred background tab has it only in its view state),
+ * `__mnbDescribe(leaves)` "type:file" per leaf for error messages.
+ */
+const LEAF_HELPERS = `const __mnbRoots = () => { const r = []; app.workspace.iterateRootLeaves((l) => r.push(l)); return r; };
+	const __mnbFileOf = (l) => l.view?.file?.path ?? l.getViewState()?.state?.file ?? null;
+	const __mnbDescribe = (leaves) => leaves.map((l) => { const s = l.getViewState() || {}; return (s.type ?? "?") + ":" + (s.state?.file ?? "-"); }).join(", ") || "(none)";`;
+
+/** True once a markdown leaf holds the home note, loaded or deferred (Homepage has done its start-up open). */
+export function homeNoteOpenSnippet(): string {
+	return `(() => { ${LEAF_HELPERS}
+		return app.workspace.getLeavesOfType("markdown").some((l) => __mnbFileOf(l) === ${lit(HOME_NOTE)});
+	})()`;
+}
+
+/** The main-area leaves as "type:file, …", for the errors of the start layout. */
+export function rootLeavesSnippet(): string {
+	return `(() => { ${LEAF_HELPERS}
+		return __mnbDescribe(__mnbRoots());
+	})()`;
+}
+
+/**
+ * Makes the start layout whatever tabs were open: the first main-area leaf
+ * kept (the others detached), the home note opened in it as a normal open
+ * does (Obsidian's default mode), active and loaded. Returns an error text
+ * or null; the kept leaf is left in `window.__mnbDocKeep`.
+ */
+export function startLayoutSnippet(): string {
+	return `(async () => { ${LEAF_HELPERS}
+		const ws = app.workspace;
+		const roots = __mnbRoots();
+		const keep = roots[0] ?? ws.getLeaf(false);
+		for (const l of roots) if (l !== keep) l.detach();
+		const file = app.vault.getFileByPath(${lit(HOME_NOTE)});
+		if (!file) return ${lit(`${HOME_NOTE} is not in the vault`)};
+		await keep.openFile(file, { active: true });
+		ws.setActiveLeaf(keep, { focus: false });
+		if (keep.isDeferred) await keep.loadIfDeferred();
+		window.__mnbDocKeep = keep;
+		return null;
+	})()`;
+}
+
+/** True once the kept leaf shows the home note. */
+export function keepShowsHomeSnippet(): string {
+	return `window.__mnbDocKeep?.view?.file?.path === ${lit(HOME_NOTE)}`;
+}
+
+/** Records the start layout (leaf ids, the kept leaf's view state, the sidebars) as `window.__mnbDocBaseline`; error text or null. */
+export function recordBaselineSnippet(): string {
+	return `(() => { ${LEAF_HELPERS}
+		const ws = app.workspace;
+		const keep = window.__mnbDocKeep;
+		delete window.__mnbDocKeep;
+		if (!keep || !__mnbRoots().includes(keep)) return "the kept leaf left the main area";
+		const ids = [];
+		ws.iterateAllLeaves((l) => ids.push(l.id));
+		window.__mnbDocBaseline = { ids, home: keep.getViewState(), left: ws.leftSplit.collapsed, right: ws.rightSplit.collapsed };
+		return null;
+	})()`;
+}
+
+/**
  * After launch on the demo copy: the viewport at 1200 × 800, the index, the
  * Homepage note and Notebook Navigator in, start-up popups closed (the
- * release notes tab, dialogs), the main area down to the home note's tab;
- * that layout is recorded as what `resetWindowSnippet` returns to.
+ * release notes tab, dialogs), then the start layout set (one main-area tab
+ * with the home note, not found among the tabs: which one is loaded depends
+ * on the start) and recorded as what `resetWindowSnippet` returns to. Each
+ * failure names the main-area leaves.
  */
 export async function prepareDocWindow(ui: Driver): Promise<void> {
+	const fail = async (why: string): Promise<Error> => {
+		const leaves = await ui.eval<string>(rootLeavesSnippet()).catch((e: unknown) => `(unreadable: ${message(e)})`);
+		return new Error(`Cannot record the start layout: ${why}\nMain-area leaves: ${leaves}`);
+	};
+	const step = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
+		try {
+			return await run();
+		} catch (e) {
+			throw await fail(`${what}: ${message(e)}`);
+		}
+	};
 	await ui.cdp.send("Emulation.setDeviceMetricsOverride", { ...DOC_WINDOW });
 	await ui.indexReady();
-	await ui.untilTrue(`app.workspace.getLeavesOfType("markdown").some((l) => l.view?.file?.path === ${lit(HOME_NOTE)})`, `the Homepage note (${HOME_NOTE})`, STARTUP_MS);
+	await step("no Homepage note", () => ui.untilTrue(homeNoteOpenSnippet(), `the Homepage note (${HOME_NOTE})`, STARTUP_MS));
 	await ui.untilTrue(`app.plugins.plugins["notebook-navigator"] != null && app.workspace.getLeavesOfType("notebook-navigator").length > 0`, "Notebook Navigator", STARTUP_MS);
 	await pause(1_000);
 	await ui.eval(`(() => { for (const l of app.workspace.getLeavesOfType("release-notes")) l.detach(); return true; })()`);
 	await ui.closeAll();
-	const recorded = await ui.eval<string | null>(`(() => {
-		const ws = app.workspace;
-		const roots = [];
-		ws.iterateRootLeaves((l) => roots.push(l));
-		const home = roots.find((l) => l.view?.file?.path === ${lit(HOME_NOTE)});
-		if (!home) return "the home note is not in the main area";
-		for (const l of roots) if (l !== home) l.detach();
-		ws.setActiveLeaf(home, { focus: false });
-		const ids = [];
-		ws.iterateAllLeaves((l) => ids.push(l.id));
-		window.__mnbDocBaseline = { ids, home: home.getViewState(), left: ws.leftSplit.collapsed, right: ws.rightSplit.collapsed };
-		return null;
-	})()`);
-	if (recorded !== null) throw new Error(`Cannot record the start layout: ${recorded}`);
+	const error = await step("opening the home note", () => ui.eval<string | null>(startLayoutSnippet()));
+	if (error !== null) throw await fail(error);
+	await step("the kept tab does not show the home note", () => ui.untilTrue(keepShowsHomeSnippet(), `the kept tab showing ${HOME_NOTE}`));
+	const recorded = await ui.eval<string | null>(recordBaselineSnippet());
+	if (recorded !== null) throw await fail(recorded);
 }
 
 /**
@@ -267,7 +335,7 @@ export async function prepareDocWindow(ui: Driver): Promise<void> {
  * (side panel, extra tabs) detached, one main-area tab showing the home
  * note as at start, the sidebars collapsed or open as they were.
  */
-function resetWindowSnippet(): string {
+export function resetWindowSnippet(): string {
 	return `(async () => {
 		const ws = app.workspace;
 		const base = window.__mnbDocBaseline;
@@ -280,6 +348,7 @@ function resetWindowSnippet(): string {
 		for (const l of [...extra, ...roots]) if (l !== keep) l.detach();
 		await keep.setViewState(base.home);
 		ws.setActiveLeaf(keep, { focus: false });
+		if (keep.isDeferred) await keep.loadIfDeferred();
 		for (const [split, collapsed] of [[ws.leftSplit, base.left], [ws.rightSplit, base.right]]) {
 			if (collapsed && !split.collapsed) split.collapse();
 			if (!collapsed && split.collapsed) split.expand();
