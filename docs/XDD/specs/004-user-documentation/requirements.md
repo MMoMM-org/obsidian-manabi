@@ -195,8 +195,9 @@ the old picture of that name stays as it was.
   - [ ] UD-4.3 Given a screenshot, When it is looked at, Then it shows no private data: no user name, no local
     path, no temporary folder name, nothing from the author's private vault that is not in the demo
   - [ ] UD-4.4 Given two runs on the same plugin build and demo vault, When their screenshots are compared, Then
-    they show the same content: no current-time labels that differ, no blinking cursor, no tooltip, no notice,
-    no leftover tab or dialog from another picture
+    they show the same content apart from relative time labels (e.g. "2 days ago" on the home note): no blinking
+    cursor, no tooltip, no notice, no leftover tab or dialog from another picture; time labels come from the demo
+    vault's file times, not from the moment of the copy (amended 2026-11-28)
   - [ ] UD-4.5 Given a screenshot in the docs, When the page is read, Then the image has a text alternative that
     says what it shows, and a caption where the page has more than one
   - [ ] UD-4.6 Given every image the docs reference, When the docs are checked, Then the image file exists, and
@@ -292,7 +293,7 @@ report and adjusts the scenes.
 - Rule 2: A picture is written only when its scene was set up and its content rendered; otherwise it fails.
 - Rule 3: Every picture the docs use is listed in the command, and every listed picture is used in the docs
   (UD-4.6).
-- Rule 4: The same build and demo vault give pictures with the same content (UD-4.4).
+- Rule 4: The same build and demo vault give pictures with the same content, apart from relative time labels (UD-4.4).
 - Rule 5: Pictures show only demo vault content and the plugin's own screens (UD-4.3).
 
 **Edge Cases:**
@@ -358,7 +359,7 @@ in the repo and by the command's report, not by user events.
 
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
-| Screenshots differ run to run (dates, recent lists, due counts) | Medium | High | Fixed file times in the copy and a fixed "now"; UD-4.4 checked by Claude on two runs |
+| Screenshots differ run to run (time labels, recent lists, due counts) | Low | High | The copy keeps the demo's file times; a picture that changed only in its time labels is not committed; no picture shows Spaced Repetition's due counts |
 | A temporary vault name or path shows in a picture | High | Medium | Vault copy under a neutral name; Claude checks each picture (UD-4.3) |
 | A scene fails on the Mac in a way Claude cannot reproduce | Medium | Medium | Failed pictures keep the screen and the window state for diagnosis (UD-5.3); one picture can be re-run (UD-5.4) |
 | The example notes are not added in time | Medium | Medium | Pages are written with the pictures that exist; the missing ones fail by name and are taken after the vault update |

@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-28 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-11-28 |
 
 ## Documents
@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | 33 criteria UD-1.1–UD-8.1 |
-| solution.md | pending | |
+| solution.md | completed | ADR-1 … ADR-9 confirmed |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -37,6 +37,10 @@
 | 2026-11-28 | Developer sections of the README move to `docs/development.md` | User choice over CONTRIBUTING.md and keeping them |
 | 2026-11-28 | The docs call the kind "personal note", as the plugin does | User choice; the README's "own note" goes |
 | 2026-11-28 | PRD approved | User approval; next: SDD |
+| 2026-11-28 | UD-4.4 amended: relative time labels may differ between runs | User: strict time determinism not needed ("ist doch eigentlich egal"); the copy keeps the demo's file times (ADR-3) |
+| 2026-11-28 | SDD approved: ADR-1 script, ADR-2 1200 × 800 @1x, ADR-3 kept file times, ADR-4 docs checks in npm test, ADR-5 CDP clip, ADR-6 vault "Manabi demo", ADR-7 clean state per shot, ADR-8 absolute README addresses, ADR-9 failed shot keeps the old image | User confirmation |
+| 2026-11-28 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature, 6 Must features, 33 criteria, 9 components). Accepted. |
+| 2026-11-28 | Model tier: hard | Classifier recommended hard (novel_pattern=true: Diátaxis-lite page set; high_risks=1; adr_count=9). Accepted. |
 
 ## Context
 
