@@ -3,12 +3,12 @@
  * (SDD ADR-14, plan T7.2).
  */
 
-import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, utimes, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { symlink } from "node:fs/promises";
-import { copyTempVault, createTempVault, newVaultId, writeProfile } from "../live/vault";
+import { copyTempVault, createTempVault, newVaultId, ownedVaultDir, writeProfile } from "../live/vault";
 
 let scratch: string;
 let pluginDir: string;
@@ -113,6 +113,49 @@ describe("copyTempVault", () => {
 		const before = await readdir(scratch);
 		await expect(copyTempVault(source, { pluginDir, tmpRoot: scratch })).rejects.toThrow(/symbolic link/);
 		expect(await readdir(scratch)).toEqual(before);
+	});
+
+	it("puts a named copy at <tmp>/<random>/<name>, so no temp folder name shows as the vault name", async () => {
+		const vault = await copyTempVault(await sourceVault(), { pluginDir, tmpRoot: scratch, name: "Manabi demo" });
+		expect(path.basename(vault)).toBe("Manabi demo");
+		expect(path.dirname(path.dirname(vault))).toBe(scratch);
+		expect(path.basename(path.dirname(vault))).toMatch(/^manabi-live-vault-/);
+		expect(await readdir(path.dirname(vault))).toEqual(["Manabi demo"]);
+		expect(await read(vault, "Notes/A.md")).toBe("# A");
+		expect(await read(vault, ".obsidian/plugins/manabi/main.js")).toBe("module.exports = {};");
+	});
+
+	it("keeps a note's modification time with keepTimes and gives it a fresh one without", async () => {
+		const source = await sourceVault();
+		const fixed = new Date("2024-03-01T09:30:00Z");
+		await utimes(path.join(source, "Notes/A.md"), fixed, fixed);
+
+		const kept = await copyTempVault(source, { pluginDir, tmpRoot: scratch, keepTimes: true });
+		expect((await stat(path.join(kept, "Notes/A.md"))).mtime.getTime()).toBe(fixed.getTime());
+		const fresh = await copyTempVault(source, { pluginDir, tmpRoot: scratch });
+		expect((await stat(path.join(fresh, "Notes/A.md"))).mtime.getTime()).not.toBe(fixed.getTime());
+	});
+
+	it("leaves nothing behind, the random parent included, when a named copy fails", async () => {
+		const source = await sourceVault();
+		await symlink(path.join(scratch, "build"), path.join(source, "Linked"));
+		const before = await readdir(scratch);
+		await expect(copyTempVault(source, { pluginDir, tmpRoot: scratch, name: "Manabi demo" })).rejects.toThrow(/symbolic link/);
+		expect(await readdir(scratch)).toEqual(before);
+	});
+
+	it.each(["", ".", "..", "a/b", "a\\b"])("rejects the vault name %j", async (bad) => {
+		const source = await sourceVault();
+		const before = await readdir(scratch);
+		await expect(copyTempVault(source, { pluginDir, tmpRoot: scratch, name: bad })).rejects.toThrow(/vault name/);
+		expect(await readdir(scratch)).toEqual(before);
+	});
+});
+
+describe("ownedVaultDir", () => {
+	it("is the vault itself for an unnamed copy and its random parent for a named one", () => {
+		expect(ownedVaultDir("/tmp/manabi-live-vault-ab12")).toBe("/tmp/manabi-live-vault-ab12");
+		expect(ownedVaultDir("/tmp/manabi-live-vault-ab12/Manabi demo", "Manabi demo")).toBe("/tmp/manabi-live-vault-ab12");
 	});
 });
 

@@ -93,20 +93,45 @@ function isLocalState(rel: string): boolean {
 	return parts[0] === ".trash" || (parts[0] === ".obsidian" && parts.length === 2 && parts[1] === "workspace-mobile.json");
 }
 
+export interface CopyVaultOptions extends VaultOptions {
+	/** The vault folder's name inside the temp dir, which Obsidian shows as the vault name (default: the temp dir itself). */
+	name?: string;
+	/** Keep the files' access and modification times (time labels then come from the source). */
+	keepTimes?: boolean;
+}
+
+function checkVaultName(name: string): void {
+	if (name === "" || name === "." || name === ".." || /[/\\]/.test(name)) {
+		throw new Error(`Invalid vault name (one folder name expected): ${JSON.stringify(name)}`);
+	}
+}
+
+/**
+ * The folder to remove with a copy from `copyTempVault`: the vault itself, or
+ * its random temp parent when the copy was `name`d.
+ */
+export function ownedVaultDir(vault: string, name?: string): string {
+	return name === undefined ? vault : path.dirname(vault);
+}
+
 /**
  * Copies the vault at `source` (its own config, plugins and start layout,
  * without the mobile workspace and the trash) into a temp vault and installs the plugin build over its
  * Manabi folder, so Obsidian never writes to `source`. Symbolic links are
- * refused. Returns the vault's real path; on failure nothing is left behind.
+ * refused. Returns the vault's real path (`<tmp>/<random>/<name>` when
+ * named); on failure nothing is left behind.
  */
-export async function copyTempVault(source: string, options: VaultOptions): Promise<string> {
+export async function copyTempVault(source: string, options: CopyVaultOptions): Promise<string> {
+	if (options.name !== undefined) checkVaultName(options.name);
 	if (!(await exists(path.join(source, ".obsidian")))) throw new Error(`Not a vault (no .obsidian folder): ${source}`);
 	const root = await realpath(source);
-	const vault = await realpath(await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), "manabi-live-vault-")));
+	const tempDir = await realpath(await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), "manabi-live-vault-")));
+	const vault = options.name === undefined ? tempDir : path.join(tempDir, options.name);
 	try {
 		await cp(root, vault, {
 			recursive: true,
 			verbatimSymlinks: true,
+			preserveTimestamps: options.keepTimes ?? false,
 			filter: async (from) => {
 				const rel = path.relative(root, from);
 				if (rel === "") return true;
@@ -118,7 +143,7 @@ export async function copyTempVault(source: string, options: VaultOptions): Prom
 		await installPlugin(vault, options.pluginDir);
 		return vault;
 	} catch (error) {
-		await rm(vault, { recursive: true, force: true });
+		await rm(tempDir, { recursive: true, force: true });
 		throw error;
 	}
 }
