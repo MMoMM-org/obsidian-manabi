@@ -139,11 +139,23 @@ function checkClip(region: Exclude<Region, "window">, clip: ScreenshotClip | nul
 	return clip;
 }
 
-/** Writes `data` next to `target` and renames it over it, so a half-written file never replaces a good one. */
+/** Writes `data` next to `target` and renames it over it, so a half-written file never replaces a good one; on failure the temp file is removed. */
 async function writeAtomic(target: string, data: Buffer): Promise<void> {
 	const temp = path.join(path.dirname(target), `.${path.basename(target)}.tmp`);
-	await writeFile(temp, data);
-	await rename(temp, target);
+	try {
+		await writeFile(temp, data);
+		await rename(temp, target);
+	} catch (e) {
+		await rm(temp, { force: true });
+		throw e;
+	}
+}
+
+/** "name: taken", plus the count and first line of failed undo steps, which leave state behind. */
+function takenLine(result: ShotResult): string {
+	const errors = result.cleanupErrors;
+	if (errors.length === 0) return `${result.name}: taken`;
+	return `${result.name}: taken — ${errors.length} cleanup error${errors.length === 1 ? "" : "s"}: ${firstLine(errors[0] ?? "")}`;
 }
 
 /**
@@ -160,7 +172,7 @@ export async function runDocShots(stage: ShotStage, shots: readonly DocShot[], o
 		if (out.only !== undefined && !out.only.includes(shot.name)) continue;
 		const result = await takeShot(stage, shot, out.images, failedDir);
 		results[i] = result;
-		out.log(result.status === "taken" ? `${shot.name}: taken` : `${shot.name}: failed — ${firstLine(result.reason ?? "")}`);
+		out.log(result.status === "taken" ? takenLine(result) : `${shot.name}: failed — ${firstLine(result.reason ?? "")}`);
 		await writeFile(path.join(out.report, "report.json"), `${JSON.stringify(run, null, "\t")}\n`);
 	}
 	await writeFile(path.join(out.report, "report.json"), `${JSON.stringify(run, null, "\t")}\n`);
@@ -200,7 +212,7 @@ async function takeShot(stage: ShotStage, shot: DocShot, images: string, failedD
 			return [result.file];
 		} catch (e) {
 			const whole = frame === null ? null : await frame.shoot().catch(() => null);
-			if (whole !== null) await writeFile(failedPng, whole);
+			if (whole !== null) await writeFile(failedPng, whole).catch(() => undefined);
 			diagnosis = await stage.diagnose().catch((x: unknown) => `(no window state: ${message(x)})`);
 			throw e;
 		} finally {
@@ -289,28 +301,28 @@ export function driverStage(ui: Driver): ShotStage {
 		},
 		diagnose: () => ui.diagnose(),
 		openFrame: async () => {
-			const window = await CaptureWindow.open(ui, DOC_WINDOW, DOC_WINDOW.height);
+			const frame = await CaptureWindow.open(ui, DOC_WINDOW, DOC_WINDOW.height);
 			const settle = async () => {
 				await ensureTheme(ui, "light");
-				await window.frames();
+				await frame.frames();
 			};
 			try {
 				await ensureTheme(ui, "light");
 				await ui.eval(cleanStateSnippet());
 				await pause(SETTLE_MS);
-				await window.frames();
+				await frame.frames();
 			} catch (e) {
 				await ui.eval(undoCleanStateSnippet()).catch(() => undefined);
-				await window.close();
+				await frame.close();
 				throw e;
 			}
 			return {
 				rect: (region) => ui.eval<ScreenshotClip | null>(regionRectSnippet("selector" in region ? region.selector : region)),
-				shoot: (clip) => window.shoot(clip),
+				shoot: (clip) => frame.shoot(clip),
 				settle,
 				close: async () => {
 					await ui.eval(undoCleanStateSnippet()).catch(() => undefined);
-					await window.close();
+					await frame.close();
 				},
 			};
 		},

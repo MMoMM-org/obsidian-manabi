@@ -28,6 +28,8 @@ interface FakeOptions {
 	/** Image a clipped shot returns, per shot name (default LIGHT). */
 	images?: Record<string, Buffer>;
 	resetFails?: string;
+	/** What an unclipped shot returns (default WHOLE). */
+	whole?: Buffer;
 }
 
 /** A stage that records what the runner asked of it. */
@@ -53,7 +55,7 @@ function fakeStage(opts: FakeOptions = {}): ShotStage & { calls: string[]; curre
 				rect: (region) => Promise.resolve(opts.rects?.[keyOf(region)] ?? null),
 				shoot: (clip) => {
 					calls.push(clip === undefined ? "shoot:window" : "shoot:clip");
-					return Promise.resolve(clip === undefined ? WHOLE : (opts.images?.[current.name] ?? LIGHT));
+					return Promise.resolve(clip === undefined ? (opts.whole ?? WHOLE) : (opts.images?.[current.name] ?? LIGHT));
 				},
 				settle: () => Promise.resolve(),
 				close: () => {
@@ -192,6 +194,41 @@ describe("runDocShots", () => {
 		const result = await run(stage, [shot("template-updates", { selector: ".view-content" }, scene)]);
 		expect(result.shots[0]).toMatchObject({ status: "taken", cleanupErrors: ["template not restored"] });
 		expect(stage.cleanups.size).toBe(0);
+	});
+
+	it("a failed write or rename removes the temp file, keeps the old target and fails the shot", async () => {
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const target = path.join(images, "note-book.png");
+		await mkdirp(target);
+		await writeFile(path.join(target, "keep"), "old");
+		const result = await run(stage, [shot("note-book")]);
+		expect(result.shots[0]?.status).toBe("failed");
+		expect(await readdir(images)).toEqual(["note-book.png"]);
+		expect(await readFile(path.join(target, "keep"), "utf8")).toBe("old");
+	});
+
+	it("a failed write of the whole window keeps the original reason and the diagnosis", async () => {
+		const stage = fakeStage({ whole: 42 as unknown as Buffer });
+		const result = await run(stage, [shot("settings-romaji", { heading: "Romaji" })]);
+		expect(result.shots[0]?.reason).toMatch(/region not found/);
+		const state = JSON.parse(await readFile(path.join(report, "failed", "settings-romaji.json"), "utf8")) as Record<string, unknown>;
+		expect(state).toMatchObject({ reason: expect.stringMatching(/region not found/) as unknown, window: { leaves: ["markdown:Manabi.md"] } });
+	});
+
+	it("names the failed undo steps in a taken shot's progress line", async () => {
+		const log: string[] = [];
+		const stage = fakeStage({ rects: { ".view-content": { x: 0, y: 0, width: 4, height: 3 } } });
+		const scene: DocShot["scene"] = (ui) => {
+			ui.onCleanup(() => {
+				throw new Error("template not restored\nstack");
+			});
+			ui.onCleanup(() => {
+				throw new Error("tab left open");
+			});
+			return Promise.resolve();
+		};
+		await run(stage, [shot("template-updates", { selector: ".view-content" }, scene)], undefined, log);
+		expect(log).toEqual([expect.stringMatching(/^template-updates: taken — 2 cleanup errors: /) as unknown]);
 	});
 
 	it("UD-5.2 prints each shot's result, the summary, and failed() tells the exit code", async () => {
