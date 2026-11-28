@@ -2,10 +2,10 @@
 tags: []
 ---
 # Look & Feel
-- I will not remove the showing of the notename in the note as first line
-- I will a clean design, only highlighting important information
-	- looking at minimal, anupuccin and catpuccin as theme
-- I will use some custom callouts to add structure and color
+- The note name stays visible as the first line of a note
+- A clean design that highlights only the important information
+	- the theme is Catppuccin; Minimal and AnuPpuccin are installed as alternatives
+- Callouts add structure and color
 
 # Documentation
 - The vault's own notes on structure and names: this note, [[Folder Structure]], [[Naming Conventions]], [[Manabi vs Gakushuu]]
@@ -17,7 +17,7 @@ Since 2026-11 the vault runs on the [Manabi plugin](https://github.com/MMoMM-org
 - Settings → Manabi holds the configuration: folders, languages (German as native language), romaji, flashcards, review tags, links
 - Manabi's forms (**New note…**, ribbon icon, right-click on a folder) create every note kind
 	- translate Japanese to English and the native language (with the Translate plugin)
-	- fill in Romaji (if enabled)
+	- fill in the romaji (if enabled)
 	- check titles and aliases for duplicates
 	- copy `banner` and `icon` from a book note to its chapter and exercise notes
 	- write the flashcard line for vocabulary and kanji notes (both ways)
@@ -110,7 +110,7 @@ Since 2026-11 the vault runs on the [Manabi plugin](https://github.com/MMoMM-org
 	- ドキュメント - (Documentation)
 		- here is the documentation of the vault
 	- 設定 - せってい (Configuration)
-		- here is some configuration of the vault stored (e.g. the dictionary of Various Complements)
+		- plugin configuration kept as notes, e.g. the dictionary of the Various Complements plugin
 - Manabi.md
 	- the home note
 
@@ -169,9 +169,9 @@ e.g. `manabi/collection/particles` for the notes in the collection `Particles` i
 	- `demo`
 		- set by hand: the note goes into Manabi's demo vault (`npm run demo:build` in obsidian-manabi); Manabi itself ignores it
 - `ankikaado`
-	- base tag for flashcards (Spaced Repetition)
+	- base tag for flashcards (Spaced Repetition plugin)
 - `fukushuu`
-	- for the note review of Spaced Repetition
+	- for the note review of the Spaced Repetition plugin
 	- Manabi adds `fukushuu/<kind>` (e.g. `fukushuu/vocab/noun`) and `fukushuu/chapter/<code>` to vocab, kanji, grammar and own notes
 - `linker-include`
 	- from Virtual Linker (now off, Manabi links the words itself)
@@ -180,17 +180,8 @@ Until 2026-11 the vault had the roots `kinko` (vault), `nihongo` (Japanese), `ga
 
 # Translations
 
-- Translations are normally done by Translate
-- Kana to Romaji translations are done by Manabi
-
-# Obsidian Publish
-- Obsidian Publish could demonstrate the vault
-- I would include the following
-	- Documentation
-	- One Chapter of a Book
-	- The necessary links to these notes
-- This would be done by the `publish: true` setting in the Frontmatter ??
-- Manabi's live views will not show in Publish
+- Japanese is translated to English and the native language by the Translate plugin (through Manabi's forms)
+- Kana to romaji is done by Manabi
 
 # Japanese Names used in this vault
 

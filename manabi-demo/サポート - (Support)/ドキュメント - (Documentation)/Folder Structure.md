@@ -9,7 +9,7 @@ I want to create a folder structure to support my Japanese learning effort with 
 - What do I need folders for?
 - How can I name and group them?
 - Can I use Japanese for naming of the root folders?
-	- e.g. Bunpou in Hiragana or Kanji for Grammar, or perhaps even in  the style
+	- e.g. Bunpou in Hiragana or Kanji for Grammar, or perhaps even in the style
 		- 文法 - ぶんぽう (bunpou)
 - I want to be able to use the Graph View / Local Graph View of Obsidian to see the connections between the pieces
 	- for example
@@ -57,6 +57,6 @@ I want to create a folder structure to support my Japanese learning effort with 
 	- Graphics
 	- Audio
 	- Video
-- Space Repetition Cards
+- Spaced Repetition Cards
 	- probably use a folder structure https://www.stephenmwangi.com/obsidian-spaced-repetition/flashcards/decks/ and add tags as needed
 	- this can mirror the books / chapters structure
