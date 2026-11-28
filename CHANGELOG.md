@@ -1,3 +1,28 @@
+## [0.5.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.4.1...0.5.0) (2026-11-28)
+
+### Features
+
+* **demo-vault:** build copies manabi/demo notes ([ed100cc](https://github.com/MMoMM-org/obsidian-manabi/commit/ed100cc46b38a26361df11b0bceba54403ce09dd))
+* **demo-vault:** copy plain notes without a Manabi kind ([01009f3](https://github.com/MMoMM-org/obsidian-manabi/commit/01009f31b62351d522282cc6e8bb89d7857e358e))
+* **demo-vault:** copy the vault's tagged documentation notes ([e32484e](https://github.com/MMoMM-org/obsidian-manabi/commit/e32484ea20ed22ca95511b42c3296b00aec663d3))
+* **demo-vault:** copyNote with strict check ([be7e091](https://github.com/MMoMM-org/obsidian-manabi/commit/be7e0911bc12c2ad3090e2cf5f0082416eabfe8c))
+* **demo-vault:** drop Iconic and Supercharged Links; NEVER_SHIP ids ([e9f4e6f](https://github.com/MMoMM-org/obsidian-manabi/commit/e9f4e6fc0206e0d7f1e1b399b1a0c990d1dce05c))
+* **demo-vault:** guards check the selection and note content ([883815e](https://github.com/MMoMM-org/obsidian-manabi/commit/883815e1e2c24405d294ef86b38ce5565e7f55f0))
+* **demo-vault:** remove SR comments from note bodies ([1b74db2](https://github.com/MMoMM-org/obsidian-manabi/commit/1b74db22c626206304021c3f84209eee2627c06f))
+* **demo-vault:** shared text rules in scan.ts ([b9a66d7](https://github.com/MMoMM-org/obsidian-manabi/commit/b9a66d77fb765eb3f5b43a6a25c9f7eab0ec2956))
+* **demo-vault:** ship the author's start layout ([a42cc58](https://github.com/MMoMM-org/obsidian-manabi/commit/a42cc587b8168bab1d58505ae96d01e5dbd1b5e3))
+* **demo-vault:** the demo's Obsidian and Notebook Navigator settings ([a3ee466](https://github.com/MMoMM-org/obsidian-manabi/commit/a3ee46681f785f8a037d54f6342bb4b17e435c63))
+
+### Bug Fixes
+
+* **demo-vault:** count an inline stale tag once ([d04676f](https://github.com/MMoMM-org/obsidian-manabi/commit/d04676f9c1e81a7ef0e626b9ee68b10d25334771))
+* **demo-vault:** file links refuse the build; skip unparsable YAML; quoted fence ends ([930d8ee](https://github.com/MMoMM-org/obsidian-manabi/commit/930d8ee7378e031c742ff496c456938456100afd))
+* **demo-vault:** linear-time text rules in scan.ts ([bd2fb18](https://github.com/MMoMM-org/obsidian-manabi/commit/bd2fb18c70337b5c6a80a823bdee6d1687a0ca78))
+* **demo-vault:** note scan uses a CommonMark fence mask ([8f5bd62](https://github.com/MMoMM-org/obsidian-manabi/commit/8f5bd62e8204fa35f8e332c25336a3acd4aa6ae7))
+* **demo-vault:** take the Notebook Navigator banner from the source vault's settings ([12970aa](https://github.com/MMoMM-org/obsidian-manabi/commit/12970aa956599eef1db967e70e3cb34b315b702b))
+* **demo-vault:** web addresses are no old tags; hex ids in URL paths are no secrets ([03fc510](https://github.com/MMoMM-org/obsidian-manabi/commit/03fc51042dba5e0961015ba95e17fcbdb873a736))
+* **live:** demo:open keeps the demo's start layout ([eb6f971](https://github.com/MMoMM-org/obsidian-manabi/commit/eb6f97121cbdf27751a970801a5bb22b7611403c))
+
 ## [0.4.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.4.0...0.4.1) (2026-11-22)
 
 ### Bug Fixes
