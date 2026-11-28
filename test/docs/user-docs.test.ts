@@ -35,7 +35,7 @@ import {
  * Switched on by T2.6 once every guide page exists: the checks below that
  * need the finished pages run only when this is true.
  */
-const PAGES_COMPLETE = false;
+const PAGES_COMPLETE = true;
 
 /** Registry shots no page references yet, with the reason (name → reason). */
 const UNREFERENCED_SHOT_EXCEPTIONS: ReadonlyMap<string, string> = new Map();

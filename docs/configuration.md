@@ -202,9 +202,12 @@ The page lists every note template (vocab, kanji, grammar, collection, note, boo
 path and status: default, modified, update available or missing. **Open** opens a template; a missing one has
 **Restore** instead, which writes it again. **Validate templates** checks all templates (the same as the **Validate
 templates** command), and **Check for updates** offers newer bundled versions without overwriting your changes (the
-same as the **Check for template updates** command). The page has no stored settings of its own.
+same as the **Check for template updates** command). The page has no stored settings of its own. Editing templates,
+placeholders and updates are explained in [Templates](templates.md).
 
 ## See also
 
 - [Getting started](getting-started.md): set up Manabi and create your first notes.
 - [Note kinds](note-kinds.md): what each kind of note holds.
+- [Templates](templates.md): edit templates and take over template updates.
+- [Documentation index](README.md): every page.

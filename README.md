@@ -41,7 +41,7 @@ on desktop and mobile and makes no network requests of its own.
 - **Home note and side panel.** Counts per note type, recently changed notes, the chapter worked on last, and a side
   panel with actions, context and neighbours of the active note. See [Getting started](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/getting-started.md).
 - **Templates you own.** Templates are notes in your template folder. Manabi never overwrites a template you edited;
-  updates are offered with a diff, and **Validate templates** reports problems. See [Settings](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/configuration.md).
+  updates are offered with a diff, and **Validate templates** reports problems. See [Templates](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/templates.md).
 - **Flashcards and links.** An optional flashcard line in Spaced Repetition format, and automatic links from words,
   forms and readings to their notes while you read (the note text is never changed).
   See [Flashcards and review](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/flashcards-and-review.md) and [Note kinds](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/note-kinds.md).
@@ -57,6 +57,7 @@ None of these plugins is required; Manabi detects them and adapts.
 | [Translate](https://community.obsidian.md/plugins/translate) | Suggests English and native-language meanings and sentence translations in the forms. Suggestions are always editable and never delay Create. |
 | [Spaced Repetition](https://community.obsidian.md/plugins/obsidian-spaced-repetition) | Reviews the flashcard lines Manabi writes. Manabi follows its separators and flashcard tag and keeps its review comments untouched. Its note review lists the notes Manabi tags for review. |
 | Banner and icon plugins (for example Pixel Banner, Iconic) | Book properties starting with `banner` and `icon` are copied to new chapters and exercises (configurable). |
+| [Another Quick Switcher](https://community.obsidian.md/plugins/obsidian-another-quick-switcher) | Manabi writes readings and word forms as aliases and romaji and meanings as properties, so its search commands find a note by any of them. See the [setup guide](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/another-quick-switcher.md). |
 | Virtual Linker | Manabi writes the `linker-include` tag and the forms as aliases, so Virtual Linker can link them. While Virtual Linker is enabled, Manabi's own automatic links are off by default, to avoid linking words twice; you can still turn them on. |
 
 ## Privacy
@@ -93,9 +94,14 @@ Manabi requires Obsidian 1.15.0 or later (desktop or mobile).
 
 ## Documentation
 
+All pages are listed in the [documentation index](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/README.md).
+
 - [Getting started](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/getting-started.md): from installing to a book with chapters and notes.
 - [Note kinds](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/note-kinds.md): every kind of note, its form, properties, tags and views.
 - [Flashcards and review](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/flashcards-and-review.md): flashcard lines and note review with Spaced Repetition.
+- [Templates](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/templates.md): edit the templates of new notes and take over template updates.
+- [Another Quick Switcher](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/another-quick-switcher.md): find notes by romaji and meaning.
+- [Migrating from a Templater vault](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/migrating-from-templater.md): what Manabi needs from notes of a scripted setup.
 - [Settings](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/configuration.md): every setting, section by section.
 
 Building Manabi from source, the test vault and the demo vault: [Development](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/development.md).

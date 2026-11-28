@@ -4,8 +4,8 @@ This reference is for anyone who wants to know exactly what Manabi writes: for e
 the purpose, how to create a note, the form fields, the properties and tags the note gets and the views that show it.
 It also covers editing, the `handsoff` tag and automatic links.
 
-Manabi notes are ordinary Markdown notes. Manabi creates them from a form and a template; after that they are yours
-to edit like any other note.
+Manabi notes are ordinary notes in Markdown. Manabi creates them from a form and a [template](templates.md); after
+that they are yours to edit like any other note.
 
 ## How Manabi recognizes a note
 
@@ -299,7 +299,8 @@ gets. Properties with an empty value are left out. `created` (the date) is on ev
   Chapters and exercises get these tags from their own book and chapter fields. Codes are lowercase in tags and kept
   as typed in properties.
 - **Aliases**: vocab notes get the reading (when it differs from the word), the kanji forms and all verb or adjective
-  forms as aliases, so searches and links find the word by any of them. Aliases you add yourself are kept. Book notes
+  forms as aliases, so searches and links find the word by any of them (see also
+  [Another Quick Switcher](another-quick-switcher.md)). Aliases you add yourself are kept. Book notes
   have no `aliases` property; other kinds start with an empty one.
 - **Review tags**: vocab, kanji, grammar and personal notes also get review tags for Spaced Repetition's note review;
   see [Flashcards and review](flashcards-and-review.md).

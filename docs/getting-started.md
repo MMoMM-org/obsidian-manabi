@@ -161,3 +161,4 @@ sidebar. For a Manabi note it shows:
 
 - [Note kinds](note-kinds.md): every note type, its form fields and what Manabi writes.
 - [Flashcards and review](flashcards-and-review.md): turn your notes into flashcards and review them.
+- [Migrating from a Templater vault](migrating-from-templater.md): if your notes come from a scripted setup.
