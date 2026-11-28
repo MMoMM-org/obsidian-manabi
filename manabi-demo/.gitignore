@@ -3,6 +3,6 @@
 .obsidian/plugins/manabi/manifest.json
 .obsidian/plugins/manabi/styles.css
 
-# Obsidian workspace state and trash
-.obsidian/workspace*.json
+# Obsidian's mobile workspace state and trash (the desktop layout ships)
+.obsidian/workspace-mobile.json
 .trash/
