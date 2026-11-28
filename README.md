@@ -72,8 +72,9 @@ connection happens only in these cases, each one your choice:
 - **Web images as sentence icons.** A sentence icon can be an image embed. If it links to an image on the web,
   Obsidian loads that image every time a note with the line is shown. Text, emoji and images from your vault need no
   network.
-- **Documentation links.** The guide link on the home note and the Documentation link in the settings open this
-  repository in your browser when you click them.
+- **Documentation links.** The guide link on the home note and the **Documentation**, **Translate plugin ↗** and
+  **Spaced Repetition plugin ↗** links in the settings open web pages in your browser when you click them: this
+  repository, or the plugin's page on community.obsidian.md.
 
 Details in [PRIVACY.md](PRIVACY.md); security reporting in [SECURITY.md](SECURITY.md).
 

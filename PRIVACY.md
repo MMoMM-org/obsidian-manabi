@@ -31,7 +31,10 @@ rules and a repository test forbid `fetch`, `XMLHttpRequest`, `WebSocket`,
 `EventSource`, `sendBeacon` and Obsidian's `requestUrl`/`request` in the
 source, and the test suite builds and scans the production bundle for network
 APIs, Node/Electron modules and unknown URLs (`test/guards.test.ts`). The
-only URL in the bundle is the project's documentation link.
+only URLs in the bundle are links that open in your browser when you click
+them: the project's documentation (the guide link on the home note and the
+Documentation link in the settings) and the community plugin pages of
+Translate and Spaced Repetition (linked from the settings).
 
 ## Translate delegation (optional)
 

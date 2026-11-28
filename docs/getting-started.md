@@ -36,6 +36,7 @@ The preview lists every folder, template and the home note, each marked **create
 choose **Create** (the button shows the number of items). When everything exists already, the button says **Finish**.
 
 ![The "Initialize vault: preview" dialog: every folder, the templates and the home note are marked "keep" because they already exist, with the buttons Back, Cancel and Finish](images/setup-preview.png)
+*The setup preview: each item is marked create, keep or conflict before anything is written.*
 
 After the run, the dialog shows how many items were created, kept or in conflict. For each conflict it says what to
 rename before you run **Initialize vault** again. From here, **Open home** opens the home note and **Create your
@@ -52,11 +53,12 @@ There are several ways to start a new note:
 - the ribbon icon **New note** (shown while **Ribbon icon** is on in the settings), which also opens the type picker,
 - **New Manabi note here** in the menu of a folder in the file explorer. In a Manabi folder, the matching type comes
   first in the picker; in the notes folder, a personal note is placed in that folder,
-- **Create your first vocab** on the home note or in the setup report.
+- **Create your first vocab** in the setup report, or on the home note while you have no Manabi notes yet.
 
 The type picker lists all note types. Type to filter, then pick one with the mouse or the arrow keys and Enter.
 
 ![The type picker with the note types Vocab, Kanji, Grammar, Collection, Note, Book, Chapter and Exercise, each with a short hint](images/type-picker.png)
+*The type picker: type to filter, then pick a note type.*
 
 The form opens in its own tab. Enter the word, choose its type (verb, noun, adjective, adverb or other) and fill in
 what you know:
@@ -70,6 +72,7 @@ what you know:
 - **More** holds the description and the flashcard line.
 
 ![The "New vocab" form for 飲む: type Verb, the reading のむ, the romaji nomu filled in automatically, empty meaning fields, the verb class and a "Create kanji note 飲" option](images/form-new-vocab.png)
+*The new vocab form: the reading and romaji are filled in, the meanings are still empty.*
 
 Keyboard use in forms:
 
@@ -95,6 +98,7 @@ starts the names of the book's chapters. The preview at the bottom shows the fol
 The new book note has buttons to add notes to the book and a list of its chapters:
 
 ![The book note "Genki Vol 1" with the buttons Add chapter, Add collection, Add note and Add vocab, followed by its learning material](images/note-book.png)
+*A book note: the add buttons at the top, its learning material below.*
 
 ## Add a chapter
 
@@ -111,6 +115,7 @@ Enter the chapter's title. The preview shows the file name: the book code, `C`, 
 for example `GenSV1C01 - New Friends`.
 
 ![The "New chapter" form: the book "Genki Vol 1 · GenSV1" is locked, the number 1 is filled in automatically, the title is "New Friends", and the preview shows the chapter's path in the books folder](images/form-new-chapter.png)
+*The new chapter form: the book is locked and the next free number is filled in.*
 
 The chapter appears in the book note's chapter list right away.
 
@@ -125,6 +130,7 @@ Under **Notes of this chapter**, the chapter lists its notes grouped by type. A 
 is created.
 
 ![The chapter note "GenSV1C00 - Greetings and Numbers": a box naming the book Genki Vol 1, the add buttons, the chapter information, and under "Notes of this chapter" one grammar note](images/note-chapter.png)
+*A chapter note: its book, the add buttons and the notes of the chapter.*
 
 ## Views and the side panel
 
@@ -141,12 +147,14 @@ Manabi shows your notes in views inside the notes themselves. They update when y
 The side panel follows the note you are reading. Open it with the **Open side panel** command; it opens in the right
 sidebar. For a Manabi note it shows:
 
-- the actions for this note, for example **＋ Add vocab to** the chapter, or **✎ Edit vocab** for a vocab note,
+- the actions for this note, for example **＋ Add vocab to GenSV1C00** for a chapter (with the chapter's code, or
+  just **＋ Add vocab** when it has none), or **✎ Edit vocab** for a vocab note,
 - **Where this note belongs**: book, chapter and the note itself,
 - for a chapter, its neighbours (with **＋ Add** for the next chapter when there is none yet) and the notes in it,
 - **＋ New Manabi note…**, **Continue with** and the recently changed notes (collapsed).
 
 ![The side panel for the chapter GenSV1C00: add buttons for vocab, grammar and exercise, the book and chapter it belongs to, "no next chapter yet" with an Add button, the grammar note in this chapter, and Continue with](images/side-panel.png)
+*The side panel for a chapter: its actions, where it belongs, its neighbours and its notes.*
 
 ## Next
 

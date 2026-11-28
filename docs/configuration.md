@@ -1,7 +1,8 @@
 # Settings
 
-This page describes every section of **Settings → Manabi**, in the order the tab shows them, with each setting, help
-line and notice you may see there.
+This page is for Manabi users who want to change how it works: at the end you know every section of **Settings →
+Manabi**, in the order the tab shows them, with each setting, its default, and the help lines and notices you may see
+there.
 
 Every setting is saved as soon as you change it, in `<vault>/<config folder>/plugins/manabi/data.json`. The key in
 backticks is the name of the setting in that file; you never need to edit the file by hand.
@@ -23,6 +24,7 @@ tab shows the stored values read-only and saves nothing. Update Manabi to change
 ## Languages and translation
 
 ![The Languages and translation section: native language German, English and Native description first on, the Translate plugin help line, and both suggestion toggles off](images/settings-languages.png)
+*Languages and translation: the native language, the meaning fields and the suggestion toggles.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -42,16 +44,18 @@ text to the translation service you configured in it; see [PRIVACY.md](../PRIVAC
 ## Romaji
 
 ![The Romaji section: Generate romaji on, style Doubled vowels, Romaji-to-kana typing help off](images/settings-romaji.png)
+*Romaji: generation, style and the romaji-to-kana typing help.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
-| Generate romaji | `romaji.enabled` | On | Fill in romaji from the reading. Romaji you typed yourself is always kept. |
+| Generate romaji | `romaji.enabled` | On | Fill in romaji from the reading. Existing romaji is always kept. |
 | Style | `romaji.style` | Doubled vowels | Long vowels as doubled vowels (`toukyou`) or macrons (`tōkyō`). |
 | Romaji-to-kana typing help | `romaji.kanaAssist` | Off | In reading fields, romaji you type turns into kana. Type ん before a vowel as `nn` (`kinnenn` → きんえん). |
 
 ## Linking
 
 ![The Linking section: Automatic links on, and the help line about excluded folders](images/settings-linking.png)
+*Linking: automatic links and the excluded folders.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -70,6 +74,7 @@ The description of **Automatic links** depends on the Virtual Linker plugin:
 ## Flashcards
 
 ![The Flashcards section with Spaced Repetition enabled: Flashcard line on, direction Both ways, Follow Spaced Repetition on, the format line, and the Flashcard tag field disabled](images/settings-flashcards.png)
+*Flashcards: the flashcard line, its direction and the format in use.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -78,14 +83,14 @@ The description of **Automatic links** depends on the Virtual Linker plugin:
 | Follow Spaced Repetition | `flashcards.followSr` | On | Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition. |
 | Flashcard tag | `flashcards.tag` | `ankikaado` | The tag of new flashcard lines while Spaced Repetition is not followed. One tag without spaces or `#`. |
 
-The line below **Follow Spaced Repetition** shows the format Manabi writes, for example "Format in use: `:::` one-way ·
-`:=:` both ways · tag `#ankikaado`". At its end it says where the format comes from:
+The line below **Follow Spaced Repetition** shows the format Manabi writes, for example "Lines are written as: `:::`
+one-way · `:=:` both ways · tag `#ankikaado`". Its start and end say where the format comes from:
 
-| End of the format line | When |
-|------------------------|------|
-| (from Spaced Repetition) | **Follow Spaced Repetition** is on and Spaced Repetition is enabled. **Flashcard tag** is disabled. |
-| (Manabi's settings) | Spaced Repetition is enabled, but not followed. |
-| (Spaced Repetition defaults Manabi expects) | Spaced Repetition is not installed or not enabled. |
+| Start of the format line | End of the format line | When |
+|--------------------------|------------------------|------|
+| Format in use: | (from Spaced Repetition) | **Follow Spaced Repetition** is on and Spaced Repetition is enabled. **Flashcard tag** is disabled. |
+| Lines are written as: | (Manabi's settings) | Spaced Repetition is enabled, but not followed. |
+| Lines are written as: | (Spaced Repetition defaults Manabi expects) | Spaced Repetition is not installed or not enabled. |
 
 While Spaced Repetition is not installed or not enabled, a **Spaced Repetition missing** notice says there is no
 flashcard review yet and links to its community plugin page. **Follow Spaced Repetition** then shows off and cannot be
@@ -97,6 +102,7 @@ How the line looks and what an edit keeps: [Flashcards and review](flashcards-an
 ## Reviews
 
 ![The Reviews section: Note review on, all four kinds on, the "Tags in use" line, and the Review tag fukushuu](images/settings-reviews.png)
+*Reviews: note review, the kinds that get review tags and the review tag.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -127,6 +133,7 @@ How the review tags are built and how to set up Spaced Repetition:
 ## Notes
 
 ![The Notes section: tag root manabi, open after create New tab, copy book properties "banner, icon", and two toggles on](images/settings-notes.png)
+*Notes: the tag root and how new notes are created and opened.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -139,6 +146,7 @@ How the review tags are built and how to set up Spaced Repetition:
 ## Display
 
 ![The Display section: sentence icons on, the four icon fields, the icon help line, the sentence line order list and the reading icon note](images/settings-display.png)
+*Display: the sentence icons and the order of sentence lines.*
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -156,6 +164,7 @@ a warning under the field, but the value is still saved. The reading line always
 ## Folders
 
 ![The Folders section: one row per folder role with its path, the book folder pattern {family}/{level}, and the Templates entry below](images/settings-folders.png)
+*Folders: the folder of each note type and the book folder pattern.*
 
 Each folder row shows its path; click the folder name to choose another folder. Changing a folder offers to rename the existing
 folder too, and links are updated. The defaults are the Japanese folder names Manabi was built with; the setup dialog
@@ -177,6 +186,7 @@ lets you choose your own names before anything is created.
 ## Templates
 
 ![The Templates page: every template with its path, the status "default" and an Open button, and the Validate templates and Check for updates buttons](images/settings-templates.png)
+*Templates: each template's status, with buttons to validate and check for updates.*
 
 The **Templates** entry at the end of the tab opens its own page. The entry shows a summary ("All default", or for
 example "1 update available, 2 modified") and a warning while a template has an update or is missing.

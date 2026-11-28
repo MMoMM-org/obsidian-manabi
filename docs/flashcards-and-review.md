@@ -13,6 +13,7 @@ Spaced Repetition. Manabi never changes Spaced Repetition's settings.
 New vocab and kanji notes get one flashcard line under the heading `## Flashcard`, at the end of the note:
 
 ![The end of a vocab note: a "Flashcard" heading with the line いらっしゃる:=:gehen/kommen/sein (höflich)](images/flashcard-line.png)
+*A vocab note's flashcard line: the word, the both-ways separator and the meaning.*
 
 The line is `<front><separator><back>`, on one line:
 
@@ -35,16 +36,20 @@ Other kinds (grammar, collections, personal notes, books, chapters, exercises) g
 ### What an edit keeps
 
 When you save a vocab note in the edit form (the **Edit vocab** command, or **Edit** in the side panel), Manabi
-rewrites its flashcard line from the new values:
+rewrites its flashcard line from the new values, or adds one when the note has none. It does so only when the front or
+the back changed and the back is not empty; otherwise the card line stays as it is:
 
 - Spaced Repetition's review data at the end of the line (`<!--SR:…-->`) is kept as it is, so your schedule stays.
 - The line is found by the front it had when the form opened, written with either the separators in use or `:::` /
   `:=:`.
 - A note without any flashcard line gets one, under its `## Flashcard` heading or under a new one at the end.
-- If the note has card lines Manabi cannot match (for example your own cards in another format, or two lines with the
-  same front), Manabi never adds a second card. It saves the properties and shows "Properties saved; flashcard line
-  not updated."
-- The flashcard tag is added when the line is in the note, and never removed: your own cards may rely on it.
+- Manabi never adds a second card. It saves the properties and shows "Properties saved; flashcard line not updated."
+  when the note has no line with the front it had when the form opened but does have another line with text before
+  a separator Manabi knows (the separators in use, `:::` or `:=:`), for example your own card `食べる:::to eat` in the
+  note of 飲む. The same happens when two lines have that front. Cards in other formats, such as multi-line cards
+  with `?` or cloze cards, do not stop Manabi from writing its line.
+- While **Flashcard line** is on and the flashcard tag is not empty, the tag is added when the line is in the note,
+  and never removed: your own cards may rely on it.
 
 ## Following Spaced Repetition
 
@@ -56,9 +61,10 @@ Repetition:
 - its first "Tags to review" entry as the review root (see below).
 
 A setting Spaced Repetition does not have falls back to Manabi's own: `:::` and `:=:`, the **Flashcard tag** and the
-**Review tag**. While Spaced Repetition is not installed or not enabled, the toggle shows off and cannot be changed,
-and Manabi writes lines in the format Spaced Repetition uses by default, so they work as soon as you install it. The
-line under the toggle shows the format in use. See [Settings](configuration.md) for each case.
+**Review tag**. If Spaced Repetition's one-way and both-ways separators are the same, Manabi uses `:::` and `:=:`,
+because the two kinds of card could not be told apart. While Spaced Repetition is not installed or not enabled, the
+toggle shows off and cannot be changed, and Manabi writes lines in the format Spaced Repetition uses by default, so
+they work as soon as you install it. The line under the toggle shows the format in use. See [Settings](configuration.md) for each case.
 
 ## Review tags
 
@@ -70,6 +76,7 @@ review root ([#16](https://github.com/MMoMM-org/obsidian-manabi/issues/16)):
 - one tag per chapter the note belongs to: `manabi/chapter/<code>` becomes `fukushuu/chapter/<code>`.
 
 ![The properties of a vocab note: the tags manabi/vocab/verb, linker-include, ankikaado and the review tag fukushuu/vocab/verb](images/review-tags.png)
+*A vocab note's tags: the kind tag, the flashcard tag and the review tag.*
 
 Collections, books, chapters and exercises get no review tags. You can turn review tags off per kind under
 Settings → Reviews.
