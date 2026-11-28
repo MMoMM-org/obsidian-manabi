@@ -229,7 +229,7 @@ Build:   npm run build                 # also the plugin build the screenshot co
 Live:    npm run test:live             # existing live tests (unchanged)
 Demo:    npm run demo:open             # existing: open a copy of the demo vault
 Shots:   npm run build && OBSIDIAN_EXPECT_VERSION=1.15.0 npm run docs:screenshots   # NEW, on the Mac
-         npm run docs:screenshots -- --only form-new-vocab,note-book                 # NEW, some shots
+         npm run docs:screenshots -- --only=form-new-vocab,note-book                # NEW, some shots (also `--only a,b`)
 ```
 
 ## Solution Strategy
@@ -268,11 +268,11 @@ graph LR
 | Component | Responsibility (exactly one) | PRD |
 |---|---|---|
 | Shot registry `test/live/docScenes.ts` | What each picture shows: name, region, size, scene (set-up steps) | UD-4.2, UD-8.1, scene part of UD-2.2/2.3/2.5/7.1 |
-| Shot runner `test/live/docShots.ts` | Running a list of shots in one session: clean state, capture, verify, write, report, diagnosis, cleanup | UD-4.1, UD-4.4, UD-4.7, UD-5.1–5.5 |
+| Shot runner `test/live/docShots.ts` | Running a list of shots against a stage (`ShotStage`, live: `driverStage`) that opens a frame (`ShotFrame`) per shot: reset to the start layout, clean state, capture, verify, write, report, diagnosis, cleanup; `prepareDocWindow` records the start layout | UD-4.1, UD-4.4, UD-4.7, UD-5.1–5.5 |
 | Harness additions (`vault.ts`, `harness.ts`) | A temp copy named `Manabi demo` with the demo's file times, removed with its parent | UD-4.1, UD-4.3, UD-5.5 |
 | Capture addition (`capture.ts`, `cdp.ts`) | A screenshot of a rectangle in the captured window | UD-4.2 |
-| Page snippets (`page.ts`) | Measuring a region in the captured window's document; the clean state (no caret, tooltips, notices, extra tabs) | UD-4.2, UD-4.4 |
-| Entry `scripts/docs-screenshots.ts` + npm script | Parsing `--only`, starting the runner, exit code | UD-5.4 |
+| Page snippets (`page.ts`) | Measuring a region in the captured window's document; the clean state (no caret, tooltips, notices; status bar in clipped shots) | UD-4.2, UD-4.4 |
+| Entry `scripts/docs-screenshots.ts` + npm script | Parsing `--only a,b` / `--only=a,b`, starting the runner, exit code | UD-5.4 |
 | Docs pages (`README.md`, `docs/*.md`) | The text: overview, guides, reference, developer docs | UD-1.x, UD-2.x, UD-3.x, UD-6.1, UD-7.x |
 | Docs check `test/docs/user-docs.test.ts` | Links and anchors, image references ↔ registry ↔ files, image size and dimensions, command coverage, banned terms, README image addresses | UD-1.2, UD-2.7, UD-3.1, UD-3.2, UD-4.5 (alt present), UD-4.6, UD-4.7 (size), UD-8.1 (dimensions) |
 | Live-testing docs (`docs/live-testing.md`) | How to run the command, what it needs, where output goes | UD-5.6 |
@@ -287,7 +287,7 @@ graph LR
 ├── test/live/
 │   ├── docScenes.ts                   # NEW: DOC_SHOTS registry and scenes (no harness import)
 │   ├── docShots.ts                    # NEW: shot runner (one session, report, diagnosis)
-│   ├── capture.ts                     # MODIFY: CaptureWindow.shoot(clip?) on the window's own client
+│   ├── capture.ts                     # MODIFY: CaptureWindow.shoot(clip?), setHeight(height) on the window's own client
 │   ├── cdp.ts                         # MODIFY: screenshot({ clip }) option
 │   ├── page.ts                        # MODIFY: regionRectSnippet, cleanStateSnippet (+ undo)
 │   ├── vault.ts                       # MODIFY: copyTempVault options { name, keepTimes }
@@ -351,12 +351,13 @@ docs/images/<name>.png:            # committed; written only on success; never d
   format: PNG from Page.captureScreenshot, deviceScaleFactor 1
   size: ≤ 500 KB (UD-4.7)
   dimensions: README shots 1200 × 800 (UD-8.1); others the region's size
-test/live/output/docs-shots/report.json:   # gitignored, rewritten each run
+test/live/output/docs-shots/report.json:   # gitignored, written after every shot (the last write is the final report)
   obsidian: string                  # app version
   window: { width: 1200, height: 800 }
   shots: [{ name, file, status: "taken" | "failed" | "skipped", reason?, bytes?, width?, height?, brightness?, cleanupErrors: string[] }]
 test/live/output/docs-shots/failed/<name>.png   # whole window when the shot failed
-test/live/output/docs-shots/failed/<name>.json  # window state (driver diagnose, open modals, leaves)
+test/live/output/docs-shots/failed/<name>.json  # { name, reason, region, cleanupErrors, window } (window: driver diagnose, open modals, leaves)
+                                                # a shot taken later removes its stale failed/<name>.png and .json
 ```
 
 #### Internal API Changes
@@ -379,15 +380,30 @@ CdpClient.screenshot(options)              # test/live/cdp.ts
 CaptureWindow.shoot(clip?)                 # test/live/capture.ts, NEW
   returns: Buffer                          # PNG of the window this capture marked (main or settings window)
 
-regionRectSnippet(selector | { heading })  # test/live/page.ts, NEW
-  returns: { x, y, width, height } | null  # in the captured window's document (window.__mnbMarked), rounded outward;
-                                           # { heading } = a settings section: from that heading to the next one
+CaptureWindow.setHeight(height)            # test/live/capture.ts, NEW
+  effect: the captured window gets that height (a taller clipped shot); close() returns it to the base size
 
-cleanStateSnippet() / undoCleanStateSnippet()   # test/live/page.ts, NEW
-  effect: style element hiding caret, tooltips, hover popovers and notices; blur the active element
+regionRectSnippet(selector | HeadingSpan | EditorLines)   # test/live/page.ts, NEW
+  returns: { x, y, width, height } | null  # in the captured window's document (window.__mnbMarked), rounded outward;
+                                           # { heading } = a settings section: from that heading to the next one of its level;
+                                           # { heading, through } = on to the end of the section of the later heading `through`;
+                                           # { editorLines: { from, before } } = the active editor's lines from the line `from`
+                                           #   (and `before` lines above it) to the last non-empty line, padded by 12 px (CodeMirror view)
+
+cleanStateSnippet({ hideStatusBar? }) / undoCleanStateSnippet()   # test/live/page.ts, NEW
+  effect: style element hiding caret, tooltips, hover popovers and notices (and the status bar with hideStatusBar); blur the active element
 
 DOC_SHOTS: readonly DocShot[]              # test/live/docScenes.ts, NEW
-runDocShots(ui, shots, out): Promise<DocRun>   # test/live/docShots.ts, NEW
+
+prepareDocWindow(ui): Promise<void>        # test/live/docShots.ts, NEW
+  effect: after launch: viewport 1200 × 800, index, Homepage note and Notebook Navigator in, start-up popups closed;
+          the window set to the start layout (one main-area tab with the home note, sidebars as at start) and recorded;
+          failures name the main-area leaves
+
+interface ShotStage { ui, cleanups, reset(), openFrame({ height, hideStatusBar }): Promise<ShotFrame>, diagnose() }
+interface ShotFrame { rect(region), shoot(clip?), settle(), close() }   # test/live/docShots.ts, NEW
+driverStage(ui): ShotStage                 # the live stage (Driver + CaptureWindow); reset() = closeAll, back to the recorded start layout, mouse away
+runDocShots(stage, shots, out): Promise<DocRun>   # test/live/docShots.ts, NEW; out = { images, report, obsidian, log, only? }
 ```
 
 #### Application Data Models
@@ -397,21 +413,23 @@ ENTITY: DocShot (NEW, test/live/docScenes.ts)
   FIELDS:
     name: string            # kebab-case; the file docs/images/<name>.png and the --only key
     region: Region          # what to clip
+    height?: number         # window height (CSS px) for a clipped shot taller than 800; never for "window" shots (README)
     scene: (ui: Driver) => Promise<void>   # sets up the state; registers undo with ui.onCleanup
   INVARIANTS:
-    names unique; region "window" ⇒ the shot is 1200 × 800
+    names unique; region "window" ⇒ the shot is 1200 × 800 and sets no height
 
 TYPE: Region =
     "window"                               # the whole 1200 × 800 viewport (README shots, layout)
   | { selector: string }                   # first match in the captured window, e.g. ".workspace-leaf.mod-active .view-content"
-  | { heading: string }                    # a settings section by its heading text
+  | HeadingSpan                            # { heading, through? }: a settings section by its heading text, on through the section of a later heading
+  | EditorLines                            # { editorLines: { from, before } }: lines of the active editor from the line `from` (and `before` lines above) to the last non-empty line
 
 ENTITY: ShotResult (NEW, test/live/docShots.ts)
   FIELDS: name, status ("taken" | "failed" | "skipped"), reason?, bytes?, width?, height?, brightness?, cleanupErrors[]
 
 ENTITY: DocRun (NEW)
   FIELDS: obsidian, window, shots: ShotResult[]
-  BEHAVIORS: summary(): "taken n · failed m: <names>"; failed(): boolean
+  BEHAVIORS: summary(): "taken n · failed m: <names>" (+ " · skipped k" with --only); failed(): boolean
 ```
 
 #### Integration Points
@@ -476,23 +494,19 @@ export const DOC_SHOTS: readonly DocShot[] = [
 ```typescript
 // test/live/docShots.ts — guidance
 for (const shot of shots) {
-	await ui.closeAll();                 // modals, forms, settings
-	await resetTabs(ui);                 // one empty tab in the main area, shipped sidebars
-	await ui.mouseAway();
-	const outcome = await runScenario(shot.scene, async () => {
-		const window = await CaptureWindow.open(ui, VIEWPORT_1200x800, viewportCap(VIEWPORT_1200x800));
-		try {
-			await ensureTheme(ui, "light");
-			await ui.eval(cleanStateSnippet());           // undo registered on ui.cleanups
-			const clip = shot.region === "window" ? undefined : await ui.eval(regionRectSnippet(shot.region));
-			if (clip === null) throw new Error(`region not found: ${describe(shot.region)}`);
-			const png = await window.shoot(clip);
-			checkLight(png);                               // brightness > 140, as verifiedShot
-			await writeFile(tmpPath(shot.name), png);      // written next to the target, then renamed
+	const outcome = await runScenario(async () => {
+		await stage.reset();                 // modals, forms, settings closed; the recorded start layout (prepareDocWindow)
+		await shot.scene(stage.ui);
+	}, async () => {
+		const frame = await stage.openFrame({ height: shot.height ?? 800, hideStatusBar: shot.region !== "window" });
+		try {                                // theme, clean state (undone by frame.close)
+			const clip = shot.region === "window" ? undefined : checkClip(shot.region, await frame.rect(shot.region));
+			const png = await frame.shoot(clip); // checked light, as verifiedShot
+			await writeAtomic(target(shot.name), png);   // written next to the target, then renamed
 			return [shot.name];
-		} finally { await window.close(); }
-	}, ui.cleanups);
-	// outcome.error ⇒ failed: keep docs/images/<name>.png, save whole window + diagnose() to output/failed/
+		} finally { await frame.close(); }
+	}, stage.cleanups);
+	// outcome.error ⇒ failed: keep docs/images/<name>.png, save whole window + diagnose() to output/failed/; report.json is written after every shot
 }
 ```
 
@@ -564,6 +578,10 @@ sequenceDiagram
   `failed` with the Driver's message; the whole window and `diagnose()` go to `output/docs-shots/failed/`; the old
   `docs/images/<name>.png` stays; the next shot runs.
 - Region not found or zero-sized: `failed`, reason names the region.
+- Region outside the window (a cut-off picture is a wrong one): `failed`, the reason gives the region, its size and
+  position and the window size.
+- `--only` (also `--only=a,b`): the other shots are `skipped` in the report; the summary adds `· skipped k`.
+- The vault name is validated as one folder name (`copyTempVault` throws otherwise).
 - Light check fails (mean brightness ≤ 140 on 3 tries): `failed` with the value (a dark crop shows a real theme
   problem or a wrong region).
 - Cleanup step fails: recorded in `cleanupErrors`; the next shot's clean step (`closeAll`, which throws on a
@@ -643,11 +661,14 @@ images; headings in order; descriptive link texts.
   - Trade-offs: the runner's logic is unit-tested in `test/live-unit/` with a fake driver instead of being a test.
   - User confirmed: 2026-11-28
 
-- [x] ADR-2 Resolution: viewport 1200 × 800 at device scale factor 1 for the whole run; README shots are the whole
-  viewport, the others a clip of it.
+- [x] ADR-2 Resolution (amended 2026-11-28): viewport 1200 × 800 at device scale factor 1 by default; README shots
+  are the whole viewport (fixed at 1200 × 800), the others a clip of it; a clipped shot may set a taller window
+  (`DocShot.height`) when its region is taller than 800.
   - Rationale: README shots fit the directory listing size (UD-8.1) without a second export; PNG sizes stay well
     under 500 KB; one viewport for all shots keeps the layout the same in every picture.
   - Trade-offs: less sharp on retina screens.
+  - Amendment: the first Mac runs (T1.4) showed settings sections taller than 800 px; cutting them would show a
+    wrong picture. The window is restored to 1200 × 800 after the shot.
   - User confirmed: 2026-11-28
 
 - [x] ADR-3 Time labels: the copy keeps the demo's file times (`fs.cp` `preserveTimestamps`); no frozen clock, no
@@ -679,12 +700,14 @@ images; headings in order; descriptive link texts.
   - Trade-offs: an additive option in `copyTempVault`/`copyVault`.
   - User confirmed: 2026-11-28
 
-- [x] ADR-7 Clean state per shot: `closeAll()`, all main-area tabs closed except one, the shipped sidebars as
-  `workspace.json` has them, mouse moved away, active element blurred, a temporary style hiding the caret,
-  tooltips, hover popovers and notices (undone after the shot); start-up popups (Homepage, release notes) closed
-  once after launch.
+- [x] ADR-7 Clean state per shot (amended 2026-11-28): `closeAll()`, the window returned to the recorded start
+  layout (one main-area tab with the home note, the sidebars as at start), mouse moved away, active element blurred, a temporary style hiding the caret,
+  tooltips, hover popovers and notices, and in clipped shots the status bar (README shots keep it), undone after
+  the shot; start-up popups (Homepage, release notes) closed once after launch, then the start layout recorded.
   - Rationale: UD-4.4 without touching the plugin or the demo vault.
   - Trade-offs: the hiding style must not hide what a picture is about (a notice is never a docs subject here).
+  - Amendment: the first Mac runs (T1.4) showed that the Homepage plugin's home note is the layout a user sees, so
+    "one empty tab" was replaced by the recorded start layout; the status bar showed in clipped pictures.
   - User confirmed: 2026-11-28
 
 - [x] ADR-8 Image addresses: README images as plain Markdown with absolute
