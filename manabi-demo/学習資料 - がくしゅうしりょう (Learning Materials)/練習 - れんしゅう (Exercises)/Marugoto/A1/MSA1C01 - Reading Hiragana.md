@@ -35,8 +35,8 @@ Read the words and write the romaji and the meaning.
 > 3. yama – mountain
 > 4. ocha – green tea
 > 5. tsukue – desk
-> 6. tookyoo – Tokyo
+> 6. toukyou – Tokyo
 > 7. konnichiwa – hello
-> 8. arigatoo – thanks
+> 8. arigatou – thanks
 
 ## Notes
