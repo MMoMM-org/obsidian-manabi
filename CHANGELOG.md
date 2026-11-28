@@ -1,3 +1,9 @@
+## [0.5.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.5.0...0.5.1) (2026-11-28)
+
+### Bug Fixes
+
+* **linker:** link kun'yomi readings written with an okurigana dot ([3292e81](https://github.com/MMoMM-org/obsidian-manabi/commit/3292e81087cc2da153f8ff3b282a595b17cac836)), closes [#27](https://github.com/MMoMM-org/obsidian-manabi/issues/27)
+
 ## [0.5.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.4.1...0.5.0) (2026-11-28)
 
 ### Features
