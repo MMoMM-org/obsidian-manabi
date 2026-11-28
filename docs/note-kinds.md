@@ -18,16 +18,16 @@ A note's kind comes from its kind tag, nothing else: not its folder, not its fil
 | Kanji | `R/kanji` |
 | Grammar | `R/grammar` |
 | Collection | `R/collection` |
-| Personal note | `R/note` or `R/note/<tag>` |
 | Book | `R/book` |
 | Chapter | `R/chapter` |
 | Exercise | `R/exercise` |
+| Personal note | `R/note` or `R/note/<tag>` |
 
 - The tag can be in the `tags` property or anywhere in the note text as an inline tag (`#manabi/grammar`). Both count.
 - Case does not matter for Latin letters (`Manabi/Kanji` works too).
 - A note with no kind tag is not a Manabi note: views and automatic links ignore it.
-- If a note has the kind tags of several kinds, the first one in the table order wins (vocab before kanji, and so on,
-  with personal notes last).
+- If a note has the kind tags of several kinds, the first one in the table order wins: vocab, kanji, grammar,
+  collection, book, chapter, exercise, personal note.
 - Notes in the template folder, and saved template versions (`*.new.md`), are never treated as Manabi notes.
 
 Tags such as `R/book/<code>` or `R/collection/<code>` are not kind tags: they connect notes to a book, chapter or
@@ -96,7 +96,7 @@ cursor.
 One kanji character with its meanings, on'yomi and kun'yomi readings with example words, strokes and JLPT level.
 
 ![A kanji note for 食: a callout with the meaning Essen, a readings table with ショク, ジキ, た.べる and く.う and their example words, an explanation of on'yomi and kun'yomi, and the flashcard line 食:=:Essen](images/note-kanji.png)
-*A kanji note: the meaning, the readings table (た.べる links to 食べる; どう inside 食堂 is a partial match) and the flashcard line.*
+*A kanji note: the meaning, the readings table (た.べる links to 食べる; the どう in the reading しょくどう of 食堂 is a partial match) and the flashcard line.*
 
 **Create:** **New kanji**, **Create kanji from selection**, or from the new vocab form (**Create kanji note …**).
 
@@ -304,14 +304,18 @@ Only vocab notes can be edited with a form. Open the form with **Edit vocab** (c
 vocab card, **Add forms** in an empty forms table, or **✎ Edit vocab** in the side panel. Edit all other kinds directly
 in the note.
 
-The edit form has all vocab fields, plus **Kanji form** (several variants separated by commas) and the 6 verb or
+The edit form has all vocab fields except the flashcard switches and the **Create kanji note** switches, plus **Kanji form** (several variants separated by commas) and the 6 verb or
 9 adjective forms. Saving changes:
 
-- **Properties**: only the properties the form manages. Other properties and the note text stay as they are.
+- **Properties**: only the properties the form manages. Other properties and the rest of the note text stay as they
+  are.
 - **Aliases**: the reading, kanji forms and verb or adjective forms are updated in `aliases`; aliases you added
   yourself are kept.
 - **Flashcard line**: when the word or the description changed, the line is rewritten and Spaced Repetition's review
   data on it is kept. If the note has no line yet, it is added.
+- **Tags**: the vocab type tag follows the type (`R/vocab/<type>`). The flashcard tag is added when the note has the
+  flashcard line (only while **Flashcard line** is on and the flashcard tag is not empty). Review tags are kept in step.
+  Tags you added yourself stay.
 - **The note's name**: when you change the word, the note is renamed to the new word.
 
 If the note was changed elsewhere after you opened the form, Manabi asks whether to overwrite it or reload the form. If
@@ -319,12 +323,15 @@ you change the type of a verb or adjective with filled forms, Manabi asks whethe
 
 ## The handsoff tag
 
-Tag a note `handsoff` (without the tag root, in any case; in the `tags` property or inline) and Manabi never writes to
-it:
+Tag a note `handsoff` (without the tag root, in any case; in the `tags` property or inline) and Manabi's edits and tag
+changes leave it alone:
 
 - **Edit vocab** opens the form read-only.
 - **Toggle review tag** refuses the note.
 - Creating a chapter does not update the `next_chapter` of a `handsoff` book.
+
+**Add example sentence** (command and card button) is not blocked: it inserts the sentence at the cursor of a
+`handsoff` note too.
 
 A `handsoff` note is still a Manabi note: it keeps its kind, shows up in views and is a target of automatic links.
 Automatic links never change a note anyway.
@@ -342,8 +349,8 @@ your cursor is on, to the note itself, or in notes larger than 500 KB.
 
 Automatic links are best effort. Japanese has no spaces between words, and Manabi does not know where a word starts or
 ends. At each position it links the longest title or alias it finds in the text. So it can link part of a longer word
-or reading: in 食堂 (しょくどう), "cafeteria", the どう is linked when your vault has a note どう but none for 食堂 or
-しょくどう. The kanji note above shows exactly this.
+or reading: the どう in the reading しょくどう of 食堂, "cafeteria", is linked when your vault has a note どう but none
+for 食堂 or しょくどう. The kanji note above shows exactly this.
 
 Kun'yomi in a kanji note's readings table link to the word too: `た.べる` links to the vocab note whose title or
 reading is たべる (食べる in the screenshot), because a dot or dash between kana is skipped while matching.
