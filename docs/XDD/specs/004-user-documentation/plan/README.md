@@ -144,4 +144,4 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 | UD-5.5 | T1.1, T1.3 |
 | UD-5.6 | T1.3 |
 | UD-6.1 | T2.2 |
-| UD-7.1, UD-7.2 | T2.6 |
+| UD-7.1, UD-7.2, UD-7.3 | T2.6 |

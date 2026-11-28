@@ -75,11 +75,11 @@ Delivers the README overview, the guide pages and the docs check, with the scree
 
 - [ ] **T2.6 Index, templates and migration pages; full checks on** `[activity: documentation]`
 
-  1. Prime: the pages of T2.2–T2.5; `TemplateDiff.ts`, `PlaceholderPicker.ts`, template commands; the README "Coming from a Templater vault" section `[ref: PRD/UD-2.1, UD-7.1, UD-7.2]`
+  1. Prime: the pages of T2.2–T2.5; `TemplateDiff.ts`, `PlaceholderPicker.ts`, template commands; the README "Coming from a Templater vault" section; `PROP` (`src/core/schema.ts`), the demo's Another Quick Switcher settings (`manabi-demo/.obsidian/plugins/obsidian-another-quick-switcher/data.json`, `hotkeys.json`) and the handoff `../manabi-privat/obsidian-manabi/2026-11-28-quick-switcher-guide.md` `[ref: PRD/UD-2.1, UD-7.1, UD-7.2, UD-7.3]`
   2. Test: switch on T2.1's prepared checks (UD-3.1, UD-3.2, UD-4.6, UD-8.1); they pass, or the pages are completed until they do (shots still missing from Phase 1 are listed in the flag's exception set with the reason, emptied in Phase 3)
-  3. Implement: `docs/README.md` (index by Start here, Guides, Reference, For developers), `docs/templates.md` (shot `template-updates`), `docs/migrating-from-templater.md`; "Next" links across pages
+  3. Implement: `docs/README.md` (index by Start here, Guides, Reference, For developers), `docs/templates.md` (shot `template-updates`), `docs/migrating-from-templater.md`, `docs/another-quick-switcher.md` (shot `quick-switcher-romaji`; linked from the README's Works well with); "Next" links across pages
   4. Validate: `npm test`, lint, typecheck
-  5. Success: `[ref: PRD/UD-2.1, UD-2.6, UD-3.1, UD-3.2, UD-4.6, UD-7.1, UD-7.2]`
+  5. Success: `[ref: PRD/UD-2.1, UD-2.6, UD-3.1, UD-3.2, UD-4.6, UD-7.1, UD-7.2, UD-7.3]`
 
 - [ ] **T2.7 Phase Validation** `[activity: validate]`
 

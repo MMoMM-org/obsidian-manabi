@@ -312,6 +312,7 @@ graph LR
     ├── configuration.md               # MODIFY: the Settings page (UD-2.5)
     ├── templates.md                   # NEW (Should): UD-7.1
     ├── migrating-from-templater.md    # NEW (Should): UD-7.2
+    ├── another-quick-switcher.md      # NEW (Should): UD-7.3
     ├── development.md                 # NEW: developer sections from the README (UD-6.1)
     ├── live-testing.md                # MODIFY: docs screenshots section (UD-5.6)
     └── images/                        # NEW: <name>.png, one per DOC_SHOTS entry
@@ -602,7 +603,7 @@ images show in Obsidian's plugin browser after the branch is merged to `main` (C
   `https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/<page>.md` addresses (CON-4: the plugin browser's
   handling of relative non-image links is unverified).
 - `docs/README.md`: Start here (getting started) · Guides (flashcards and review, templates, migrating from
-  Templater) · Reference (note kinds, settings) · For developers (development, live testing).
+  Templater, Another Quick Switcher) · Reference (note kinds, settings) · For developers (development, live testing).
 - Each page: one opening sentence (who, what you have at the end), task sections, "Next" links at the end.
 - Doc pages link each other relatively (`note-kinds.md#vocab`) and show images relatively (`images/<name>.png`).
 
@@ -616,6 +617,7 @@ images show in Obsidian's plugin browser after the branch is merged to `main` (C
 | Flashcards and review | `flashcard-line`, `review-tags` |
 | Settings | `settings-languages`, `settings-romaji`, `settings-linking`, `settings-flashcards`, `settings-reviews`, `settings-notes`, `settings-display`, `settings-folders`, `settings-templates` |
 | Templates (Should) | `template-updates` |
+| Another Quick Switcher (Should) | `quick-switcher-romaji` |
 
 A shot may appear on more than one page; every registry name is used at least once (UD-4.6).
 
@@ -752,7 +754,7 @@ review against the code (spec-compliance review per task), not by the suite:
 - [ ] THE README SHALL hold the overview sections and no developer section; `docs/development.md` SHALL hold each
   moved section, and links to them SHALL point there (UD-1.1, UD-1.3, UD-6.1)
 - [ ] THE README's Privacy section SHALL name every network use (UD-1.4)
-- [ ] THE docs SHALL hold the pages and content of UD-2.1–2.6, UD-3.3–3.5, UD-7.1–7.2, and `docs/live-testing.md`
+- [ ] THE docs SHALL hold the pages and content of UD-2.1–2.6, UD-3.3–3.5, UD-7.1–7.3, and `docs/live-testing.md`
   the command's section (UD-5.6)
 
 ## Risks and Technical Debt

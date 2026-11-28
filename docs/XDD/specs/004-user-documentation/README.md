@@ -43,6 +43,7 @@
 | 2026-11-28 | Model tier: hard | Classifier recommended hard (novel_pattern=true: Diátaxis-lite page set; high_risks=1; adr_count=9). Accepted. |
 | 2026-11-28 | Plan: 3 phases (screenshot command; docs pages and check; demo examples, second run, final validation) | Every PRD criterion mapped to a task (plan/README.md, PRD coverage) |
 | 2026-11-28 | UD-3.6 added: the docs state the limits of automatic links (best effort, longest match without word boundaries) and what to do | User: e.g. 食堂 (しょくどう) shows a link for どう; readers must know to set their own links where it must be right |
+| 2026-11-28 | UD-7.3 added (Should): a guide page for Another Quick Switcher with a Romaji search shot; the demo vault ships the plugin with the author's search commands, the prefix snippet and its hotkeys (5ab59d2) | User: the plugin is really helpful; handoff manabi-privat `2026-11-28-quick-switcher-guide.md` (romaji search broke with the old property names) |
 
 ## Context
 

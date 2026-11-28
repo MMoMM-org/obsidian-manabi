@@ -244,14 +244,22 @@ the old picture of that name stays as it was.
 
 #### Feature 7: Templates and migration pages
 
-- **User Story:** As the existing user, I want the template workflow and the move from a Templater vault on their
-  own pages so that the README does not carry them.
+- **User Story:** As the existing user, I want the template workflow, the move from a Templater vault and the
+  setup of Another Quick Switcher on their own pages so that the README does not carry them.
 - **Acceptance Criteria:**
   - [ ] UD-7.1 Given "Templates", When it is read, Then it explains editing a template, placeholders, Validate
     templates and Check for template updates (including what happens to a template the user changed), with a
     screenshot of the Template updates dialog
   - [ ] UD-7.2 Given the README's "Coming from a Templater vault" section, When the docs are done, Then its
     content is on its own page, linked from the index and the README
+  - [ ] UD-7.3 Given "Another Quick Switcher", When it is read, Then it shows how to find a note by its file
+    name, aliases, romaji and meaning: the plain file search (Manabi writes readings and forms as aliases) and a
+    Kanji and a Romaji search over Manabi's properties as Manabi writes them (`on_readings`, `kun_readings`,
+    `romaji`, `meaning_en`, `meaning_native`, `description`, `pattern`), with their hotkeys; it says that
+    prefixes need half-width characters (a Japanese IME turns `:k ` into `：ｋ　`), that Various Complements
+    binds Cmd+Shift+R by default, and that a hotkey follows the command's name; it is linked from the README's
+    Works well with and the index, with a screenshot of the Romaji search in the demo vault, which ships the
+    plugin configured as in the author's vault
 
 #### Feature 8: Screenshots reusable for the directory listing
 
