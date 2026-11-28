@@ -205,7 +205,7 @@ templates** command), and **Check for updates** offers newer bundled versions wi
 same as the **Check for template updates** command). The page has no stored settings of its own. Editing templates,
 placeholders and updates are explained in [Templates](templates.md).
 
-## See also
+## Next
 
 - [Getting started](getting-started.md): set up Manabi and create your first notes.
 - [Note kinds](note-kinds.md): what each kind of note holds.

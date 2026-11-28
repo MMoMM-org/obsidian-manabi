@@ -5,8 +5,8 @@ a chapter, a note in that chapter, and you know where the views and the side pan
 
 ## Install Manabi
 
-Manabi needs Obsidian 1.15.0 or later, on desktop or mobile. Install it from the community plugins, manually or with
-BRAT, as described under [Installation](../README.md#installation) in the README, and turn it on.
+Install and turn on Manabi (Obsidian 1.15.0 or later) as described under [Installation](../README.md#installation)
+in the README.
 
 ## Set up your vault
 

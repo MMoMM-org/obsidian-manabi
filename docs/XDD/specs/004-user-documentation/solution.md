@@ -616,13 +616,20 @@ images show in Obsidian's plugin browser after the branch is merged to `main` (C
 ### User Interface & UX (if applicable)
 
 **Information Architecture:**
-- README: tagline · 3 screenshots with captions · features (each links to a guide) · Works well with · Privacy ·
-  Installation · Documentation (link to `docs/README.md`) · License. Links to doc pages use absolute
+- README (amended 2026-11-28): tagline · 3 screenshots with captions · features (each links to a guide) · Works well
+  with · Privacy (a short list; links `PRIVACY.md` for the details and `SECURITY.md`) · Installation (the only home
+  of install details; other pages link it) · Documentation (link to `docs/README.md`) · License. Links to doc pages use absolute
   `https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/<page>.md` addresses (CON-4: the plugin browser's
   handling of relative non-image links is unverified).
-- `docs/README.md`: Start here (getting started) · Guides (flashcards and review, templates, migrating from
-  Templater, Another Quick Switcher) · Reference (note kinds, settings) · For developers (development, live testing).
-- Each page: one opening sentence (who, what you have at the end), task sections, "Next" links at the end.
+- `docs/README.md` (amended 2026-11-28): Start here (getting started) · Guides (flashcards and review, templates,
+  migrating from Templater, Another Quick Switcher) · Reference (note kinds, settings) · For developers
+  (`development.md`, `live-testing.md`, `submission-checklist.md`).
+- Settings page (amended 2026-11-28): `docs/configuration.md`, title "Settings", link text "Settings".
+- Each user page: one opening sentence (who, what you have at the end), task sections, "Next" links at the end.
+  Developer pages (`development.md`, `live-testing.md`, `submission-checklist.md`) have no "Next" section (amended
+  2026-11-28).
+- One home per topic (amended 2026-11-28): Spaced Repetition behaviour only on `flashcards-and-review.md` (other
+  pages link its anchors); install details only in the README's Installation; privacy details only in `PRIVACY.md`.
 - Doc pages link each other relatively (`note-kinds.md#vocab`) and show images relatively (`images/<name>.png`).
 
 **Screenshot set** (registry names; the scenes are set in `docScenes.ts`, adjusted while iterating):
@@ -640,7 +647,8 @@ images show in Obsidian's plugin browser after the branch is merged to `main` (C
 A shot may appear on more than one page; every registry name is used at least once (UD-4.6).
 
 **Accessibility:** every image has alt text that says what it shows (not the file name); captions under README
-images; headings in order; descriptive link texts.
+images (amended 2026-11-28: the caption is a separate italic paragraph under the image); headings in order;
+descriptive link texts.
 
 ### System-Wide Patterns
 
@@ -678,10 +686,15 @@ images; headings in order; descriptive link texts.
   - Trade-offs: the home note's recent list can differ between runs and clones (checkout times).
   - User confirmed: 2026-11-28 ("ist doch eigentlich egal" → the light variant)
 
-- [x] ADR-4 Docs checks in `npm test` (`test/docs/user-docs.test.ts`): links and anchors resolve; images
+- [x] ADR-4 (amended 2026-11-28) Docs checks in `npm test` (`test/docs/user-docs.test.ts`): links and anchors resolve; images
   referenced ↔ registry ↔ files; alt text present; PNG ≤ 500 KB and README shots 1200 × 800; README image
   addresses absolute on `main`; every registered command name (dev-only excepted) appears in the docs; "own note"
   absent. Setting coverage stays in `configuration.test.ts`; the schema table is reviewed by hand.
+  - Amendment (2026-11-28): absolute repo links (`github.com/MMoMM-org/obsidian-manabi/blob|tree/main/...`) are
+    resolved against the working tree like relative ones; the "own note" check is a word-boundary match; named
+    exception sets (`UNREFERENCED_SHOT_EXCEPTIONS`, `UNDOCUMENTED_COMMAND_EXCEPTIONS`) apply behind the
+    `PAGES_COMPLETE` flag, now on; reference-style links and linked images are parsed;
+    `test/docs/reviews.test.ts` (spec 002 RV checks) now reads `docs/flashcards-and-review.md`.
   - Rationale: catches the drift the PRD names (UD-2.7, UD-3.1, UD-3.2, UD-4.6) on every run, in the container.
   - Trade-offs: a docs-only change can fail the suite (wanted); the image checks need the PNGs committed.
   - User confirmed: 2026-11-28
@@ -763,14 +776,15 @@ images; headings in order; descriptive link texts.
 - [ ] THE SYSTEM SHALL capture at 1200 × 800, scale 1; README shots SHALL be the whole viewport (UD-8.1)
 
 **Docs check (PRD UD-1.2, UD-2.7, UD-3.1, UD-3.2, UD-4.5, UD-4.6, UD-4.7)**
-- [ ] THE SYSTEM SHALL fail `npm test` when a relative link or anchor in `README.md` or `docs/*.md` has no target (UD-2.7)
+- [ ] THE SYSTEM SHALL fail `npm test` when a relative link or anchor in `README.md` or `docs/*.md` has no target;
+  absolute repo links count as relative (amended 2026-11-28) (UD-2.7)
 - [ ] THE SYSTEM SHALL fail `npm test` when a referenced image is missing, an image file or registry name is not
   referenced, or an image has no alt text (UD-4.5, UD-4.6)
 - [ ] THE SYSTEM SHALL fail `npm test` when a PNG exceeds 500 KB or a README shot is not 1200 × 800 (UD-4.7, UD-8.1)
 - [ ] THE SYSTEM SHALL fail `npm test` when a README image address is not
   `https://raw.githubusercontent.com/MMoMM-org/obsidian-manabi/main/docs/images/<name>.png` (UD-1.2)
 - [ ] THE SYSTEM SHALL fail `npm test` when a command the plugin registers (dev-only excepted) is not named in the
-  docs, or when "own note" appears (UD-3.1, UD-3.2)
+  docs, or when "own note" appears as a word (amended 2026-11-28) (UD-3.1, UD-3.2)
 
 **Docs content (PRD UD-1.1, UD-1.3, UD-1.4, UD-2.1–2.6, UD-3.3–3.5, UD-6.1, UD-7.x, UD-5.6)** — verified by
 review against the code (spec-compliance review per task), not by the suite:
