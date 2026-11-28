@@ -216,7 +216,25 @@ export function buildTrie(notes: Iterable<NoteTerms>): LinkTrie {
 	return trie;
 }
 
-/** Longest match at each position, left to right; a match resumes the scan after its end. */
+const DOT = 0x2e;
+const DASH = 0x2d;
+
+function isKana(text: string, i: number): boolean {
+	const code = text.charCodeAt(i);
+	return code >= 0x3041 && code <= 0x30ff;
+}
+
+/** An okurigana dot or affix dash between two kana, as kanji notes write kun'yomi (`た.べる`, #27). */
+function isKanaMark(text: string, i: number): boolean {
+	const code = text.charCodeAt(i);
+	return (code === DOT || code === DASH) && isKana(text, i - 1) && isKana(text, i + 1);
+}
+
+/**
+ * Longest match at each position, left to right; a match resumes the scan
+ * after its end. Inside a match, a kana mark the key does not contain is
+ * skipped, so `た.べる` matches the key `たべる`; offsets stay in the text.
+ */
 export function scan(text: string, trie: LinkTrie, from = 0): Match[] {
 	const out: Match[] = [];
 	let i = 0;
@@ -225,7 +243,14 @@ export function scan(text: string, trie: LinkTrie, from = 0): Match[] {
 		let j = i;
 		let bestEnd = -1;
 		let bestTarget = "";
-		while (j < text.length && (node = childOf(node, foldedCode(text, j)))) {
+		while (j < text.length) {
+			let next = childOf(node, foldedCode(text, j));
+			if (next === undefined && j > i && isKanaMark(text, j)) {
+				next = childOf(node, foldedCode(text, j + 1));
+				if (next !== undefined) j++;
+			}
+			if (next === undefined) break;
+			node = next;
 			j++;
 			if (node.path !== null) {
 				bestEnd = j;
