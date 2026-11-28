@@ -173,6 +173,12 @@ export class CaptureWindow {
 		return this.client.screenshot(clip === undefined ? {} : { clip });
 	}
 
+	/** Sets the window's height (a taller docs shot); `close` returns to the base size. */
+	async setHeight(height: number): Promise<void> {
+		await this.resize(height);
+		await this.frames();
+	}
+
 	/** Back to the base size, our client closed, the mark removed. */
 	async close(): Promise<void> {
 		await this.resize(this.metrics.height).catch(() => undefined);

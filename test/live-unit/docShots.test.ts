@@ -6,15 +6,15 @@
  * stage here: the live wiring is `driverStage` on the Mac.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ScreenshotClip } from "../live/cdp";
 import { CleanupStack } from "../live/cleanups";
-import { DEMO_NOTES, DOC_SHOTS, type DocShot, type Region } from "../live/docScenes";
-import { DOC_WINDOW, parseShotArgs, runDocShots, type ShotFrame, type ShotStage } from "../live/docShots";
+import { DEMO_NOTES, DOC_SHOTS, VOCAB_FORM, type DocShot, type Region } from "../live/docScenes";
+import { DOC_WINDOW, parseShotArgs, runDocShots, type FrameOptions, type ShotFrame, type ShotStage } from "../live/docShots";
 import type { Driver } from "../live/driver";
 import { encodePng, solid } from "./pngFixture";
 
@@ -33,13 +33,15 @@ interface FakeOptions {
 }
 
 /** A stage that records what the runner asked of it. */
-function fakeStage(opts: FakeOptions = {}): ShotStage & { calls: string[]; current: { name: string } } {
+function fakeStage(opts: FakeOptions = {}): ShotStage & { calls: string[]; frames: FrameOptions[]; current: { name: string } } {
 	const calls: string[] = [];
+	const frames: FrameOptions[] = [];
 	const current = { name: "" };
 	const cleanups = new CleanupStack();
-	const keyOf = (region: Exclude<Region, "window">) => ("selector" in region ? region.selector : region.heading);
+	const keyOf = (region: Exclude<Region, "window">) => ("selector" in region ? region.selector : "heading" in region ? region.heading : region.editorLines.from);
 	return {
 		calls,
+		frames,
 		current,
 		ui: { onCleanup: (c: () => void) => cleanups.add(c) } as unknown as Driver,
 		cleanups,
@@ -49,8 +51,9 @@ function fakeStage(opts: FakeOptions = {}): ShotStage & { calls: string[]; curre
 			return Promise.resolve();
 		},
 		diagnose: () => Promise.resolve({ leaves: ["markdown:Manabi.md"] }),
-		openFrame: (): Promise<ShotFrame> => {
+		openFrame: (options): Promise<ShotFrame> => {
 			calls.push("open");
+			frames.push(options);
 			return Promise.resolve({
 				rect: (region) => Promise.resolve(opts.rects?.[keyOf(region)] ?? null),
 				shoot: (clip) => {
@@ -160,6 +163,16 @@ describe("runDocShots", () => {
 		const stage = fakeStage({ rects: { ".modal": { x: 100, y: 50, width: 600, height: 900 } } });
 		const result = await run(stage, [shot("setup-preview", { selector: ".modal" })]);
 		expect(result.shots[0]?.reason).toMatch(/region \.modal is 600 × 900 at 100, 50: outside the 1200 × 800 window/);
+	});
+
+	it("opens a clipped shot's frame at its own height with the status bar hidden, and checks the region against that height", async () => {
+		const stage = fakeStage({ rects: { ".modal": { x: 100, y: 50, width: 600, height: 900 } } });
+		const result = await run(stage, [{ ...shot("settings-folders", { selector: ".modal" }), height: 1000 }, shot("readme-home", "window")]);
+		expect(result.shots.map((s) => s.status)).toEqual(["taken", "taken"]);
+		expect(stage.frames).toEqual([
+			{ height: 1000, hideStatusBar: true },
+			{ height: DOC_WINDOW.height, hideStatusBar: false },
+		]);
 	});
 
 	it("UD-4.1 a dark image fails with its brightness and is not written", async () => {
@@ -306,11 +319,39 @@ describe("DOC_SHOTS", () => {
 		);
 	});
 
+	it("UD-8.1 the README shots keep the 1200 × 800 window; a taller one is only for clipped shots", () => {
+		for (const s of DOC_SHOTS.filter((d) => d.region === "window")) expect(s.height, s.name).toBeUndefined();
+		for (const s of DOC_SHOTS.filter((d) => d.height !== undefined)) expect(s.height, s.name).toBeGreaterThan(DOC_WINDOW.height);
+	});
+
 	it("every note a scene opens is in the demo vault", () => {
-		const demo = path.resolve(import.meta.dirname, "../../manabi-demo");
-		for (const note of Object.values(DEMO_NOTES)) expect(existsSync(path.join(demo, note)), note).toBe(true);
+		for (const note of Object.values(DEMO_NOTES)) expect(existsSync(path.join(DEMO, note)), note).toBe(true);
+	});
+
+	it("the collection shot's collection has member notes in the demo vault", () => {
+		const text = readFileSync(path.join(DEMO, DEMO_NOTES.collection), "utf8");
+		const code = /^collection_code: (\S+)$/m.exec(text)?.[1];
+		expect(code).toBeDefined();
+		const tag = new RegExp(`manabi/collection/${code ?? ""}(?![\\w/-])`);
+		const members = demoNotes().filter((f) => !f.endsWith(DEMO_NOTES.collection) && tag.test(readFileSync(f, "utf8")));
+		expect(members.length).toBeGreaterThan(0);
+	});
+
+	it("the vocab the forms type is not in the demo vault (no \"already exists\" banner)", () => {
+		const title = VOCAB_FORM.find(([id]) => id === "title")?.[1];
+		expect(title).toBeDefined();
+		expect(demoNotes().map((f) => path.basename(f, ".md"))).not.toContain(title);
 	});
 });
+
+const DEMO = path.resolve(import.meta.dirname, "../../manabi-demo");
+
+/** Every Markdown file of the demo vault (absolute paths, NFC as committed). */
+function demoNotes(): string[] {
+	return readdirSync(DEMO, { recursive: true, encoding: "utf8" })
+		.filter((f) => f.endsWith(".md") && !f.startsWith(".obsidian"))
+		.map((f) => path.join(DEMO, f));
+}
 
 async function mkdirp(p: string): Promise<string> {
 	await mkdir(p, { recursive: true });

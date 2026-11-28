@@ -273,31 +273,69 @@ export function unmarkWindowSnippet(): string {
 
 // ── Regions and the clean state (spec 004) ─────────────────────────────
 
+/** A settings section: from the heading `heading` to the next one of its level, or on to the end of the section of the later heading `through`. */
+export interface HeadingSpan {
+	heading: string;
+	through?: string;
+}
+
+/** The active editor's lines from the line whose text is `from` (and `before` lines above it) to the note's last non-empty line. */
+export interface EditorLines {
+	editorLines: { from: string; before: number };
+}
+
+/** Padding around an editor line span, so the text does not touch the picture's edge (CSS px). */
+export const EDITOR_LINES_PAD = 12;
+
 /**
  * The rectangle of a region in the captured window (`window.__mnbMarked`,
  * else the main one), in page CSS pixels rounded outward, or null when it
  * is absent or has no size. A selector: its first visible match. A
  * `{ heading }`: the settings section under the `.setting-item-heading`
  * of that name, up to the next heading of the same level or above (the
- * level is the number of enclosing `.setting-group`s); a group the heading
- * heads counts whole, so its frame shows.
+ * level is the number of enclosing `.setting-group`s) that leads its group
+ * (or stands outside one); a heading inside a group that starts with other
+ * rows (a headingless group) belongs to the section, so such a group
+ * counts whole, as does a group the heading heads, so its frame shows.
+ * `through` moves the end to the one after that later heading. An
+ * `{ editorLines }`: measured with the active editor's CodeMirror view
+ * (`editor.cm`), padded by {@link EDITOR_LINES_PAD}.
  */
-export function regionRectSnippet(region: string | { heading: string }): string {
+export function regionRectSnippet(region: string | HeadingSpan | EditorLines): string {
 	return sync(`const doc = __captureDoc();
 	const view = doc.defaultView || window;
 	const region = ${lit(region)};
 	let parts = [];
+	let pad = 0;
 	if (typeof region === "string") {
 		const el = [...doc.querySelectorAll(region)].filter(__visible)[0];
 		if (el) parts = [el];
+	} else if (region.editorLines) {
+		const leaf = app.workspace.activeLeaf;
+		const cm = leaf && leaf.view && leaf.view.editor && leaf.view.editor.cm;
+		const lines = cm ? cm.state.doc : null;
+		let at = 0;
+		if (lines) for (let n = 1; n <= lines.lines && at === 0; n++) if (lines.line(n).text.trim() === region.editorLines.from) at = n;
+		if (at > 0) {
+			let last = lines.lines;
+			while (last > at && lines.line(last).text.trim() === "") last--;
+			const first = Math.max(1, at - region.editorLines.before);
+			const top = cm.lineBlockAt(lines.line(first).from).top + cm.documentTop;
+			const bottom = cm.lineBlockAt(lines.line(last).from).bottom + cm.documentTop;
+			const column = cm.contentDOM.getBoundingClientRect();
+			parts = [{ getBoundingClientRect: () => ({ left: column.left, right: column.right, top, bottom, width: column.right - column.left, height: bottom - top }) }];
+			pad = ${EDITOR_LINES_PAD};
+		}
 	} else {
 		const HEADING = ".setting-item-heading";
 		const heads = [...doc.querySelectorAll(HEADING)];
 		const nameOf = (h) => __text(h.querySelector(".setting-item-name") || h);
 		const head = heads.find((h) => nameOf(h) === region.heading);
-		if (head) {
+		const from = head && region.through !== undefined ? heads.slice(heads.indexOf(head) + 1).find((h) => nameOf(h) === region.through) : head;
+		if (head && from) {
 			const level = (el) => { let n = 0; for (let g = el.parentElement && el.parentElement.closest(".setting-group"); g; g = g.parentElement && g.parentElement.closest(".setting-group")) n++; return n; };
-			const end = heads.slice(heads.indexOf(head) + 1).find((h) => level(h) <= level(head)) || null;
+			const leads = (h) => { const g = h.parentElement && h.parentElement.closest(".setting-group"); return !g || g.contains(head) || g.querySelector(".setting-item") === h; };
+			const end = heads.slice(heads.indexOf(from) + 1).find((h) => level(h) <= level(head) && leads(h)) || null;
 			const within = (el) => (head.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && !head.contains(el) && (!end || (!el.contains(end) && (el.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING)));
 			parts = [head, ...[...doc.querySelectorAll(".setting-item, .setting-group")].filter(within)];
 			const group = head.closest(".setting-group");
@@ -306,10 +344,10 @@ export function regionRectSnippet(region: string | { heading: string }): string 
 	}
 	const boxes = parts.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
 	if (boxes.length === 0) return null;
-	const left = Math.floor(Math.min(...boxes.map((r) => r.left)) + (view.scrollX || 0));
-	const top = Math.floor(Math.min(...boxes.map((r) => r.top)) + (view.scrollY || 0));
-	const right = Math.ceil(Math.max(...boxes.map((r) => r.right)) + (view.scrollX || 0));
-	const bottom = Math.ceil(Math.max(...boxes.map((r) => r.bottom)) + (view.scrollY || 0));
+	const left = Math.floor(Math.min(...boxes.map((r) => r.left)) - pad + (view.scrollX || 0));
+	const top = Math.floor(Math.min(...boxes.map((r) => r.top)) - pad + (view.scrollY || 0));
+	const right = Math.ceil(Math.max(...boxes.map((r) => r.right)) + pad + (view.scrollX || 0));
+	const bottom = Math.ceil(Math.max(...boxes.map((r) => r.bottom)) + pad + (view.scrollY || 0));
 	return { x: left, y: top, width: right - left, height: bottom - top };`);
 }
 
@@ -321,15 +359,24 @@ const CLEAN_STATE_CSS = `*, *::before, *::after { caret-color: transparent !impo
 .cm-cursorLayer, .cm-dropCursor { visibility: hidden !important; }
 .tooltip, .popover.hover-popover, .notice-container, .notice { display: none !important; }`;
 
-/** The clean state of the captured window before a shot (ADR-7): one style (see CLEAN_STATE_CSS), the active element blurred. */
-export function cleanStateSnippet(): string {
+/** Added for clipped shots: Obsidian's floating status bar lies over the bottom right of a note view or the side panel. */
+const HIDE_STATUS_BAR_CSS = `.status-bar { display: none !important; }`;
+
+/**
+ * The clean state of the captured window before a shot (ADR-7): one style
+ * (see CLEAN_STATE_CSS; with `hideStatusBar` also the status bar), the
+ * active element blurred. A second call sets the style's text anew.
+ */
+export function cleanStateSnippet(options: { hideStatusBar?: boolean } = {}): string {
+	const css = options.hideStatusBar === true ? `${CLEAN_STATE_CSS}\n${HIDE_STATUS_BAR_CSS}` : CLEAN_STATE_CSS;
 	return sync(`const doc = __captureDoc();
-	if (!doc.querySelector("style[" + ${lit(CLEAN_STATE_MARK)} + "]")) {
-		const style = doc.createElement("style");
+	let style = doc.querySelector("style[" + ${lit(CLEAN_STATE_MARK)} + "]");
+	if (!style) {
+		style = doc.createElement("style");
 		style.setAttribute(${lit(CLEAN_STATE_MARK)}, "");
-		style.textContent = ${lit(CLEAN_STATE_CSS)};
 		(doc.head || doc.documentElement).append(style);
 	}
+	style.textContent = ${lit(css)};
 	const active = doc.activeElement;
 	if (active && active !== doc.body && typeof active.blur === "function") active.blur();
 	return true;`);

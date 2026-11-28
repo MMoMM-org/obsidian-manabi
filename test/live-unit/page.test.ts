@@ -1120,6 +1120,87 @@ describe("region rects (regionRectSnippet)", () => {
 		expect(run<Box | null>(regionRectSnippet({ heading: "Nowhere" }))).toBeNull();
 		expect(run<Box | null>(regionRectSnippet({ heading: "Notes" }))).toBeNull(); // not laid out: no size
 	});
+
+	it("takes a following group that does not start with a heading whole, headings inside it included (Display's line order)", () => {
+		const other = settingsWindow(`<div class="vertical-tab-content">
+			<div class="setting-group" id="g1">${heading("Display")}<div class="setting-items">${row("d1")}</div></div>
+			<div class="setting-group" id="g2"><div class="setting-items">${row("help")}${heading("Sentence line order")}${row("ja")}${row("en")}</div></div>
+			<div class="setting-group" id="g3">${heading("Folders")}<div class="setting-items">${row("f1")}</div></div>
+		</div>`);
+		const [display, order, folders] = [...other.querySelectorAll(".setting-item-heading")];
+		place(other.querySelector("#g1"), 0, 0, 600, 100);
+		place(display ?? null, 0, 0, 600, 40);
+		place(other.querySelector("#d1"), 0, 40, 600, 100);
+		place(other.querySelector("#g2"), 0, 120, 600, 400);
+		place(other.querySelector("#help"), 0, 120, 600, 180);
+		place(order ?? null, 0, 180, 600, 220);
+		place(other.querySelector("#ja"), 0, 220, 600, 300);
+		place(other.querySelector("#en"), 0, 300, 600, 380);
+		place(other.querySelector("#g3"), 0, 420, 600, 500);
+		place(folders ?? null, 0, 420, 600, 460);
+		place(other.querySelector("#f1"), 0, 460, 600, 500);
+		expect(run<Box | null>(regionRectSnippet({ heading: "Display" }))).toEqual({ x: 0, y: 0, width: 600, height: 400 });
+		expect(run<Box | null>(regionRectSnippet({ heading: "Folders" }))).toEqual({ x: 0, y: 420, width: 600, height: 80 });
+	});
+
+	it("with `through`, runs on to the end of that later heading's section", () => {
+		const other = settingsWindow(`<div class="vertical-tab-content">
+			<div class="setting-group" id="g1">${heading("Display")}<div class="setting-items">${row("d1")}</div></div>
+			<div class="setting-group" id="g2"><div class="setting-items">${row("help")}</div></div>
+			<div class="setting-group" id="g3">${heading("Sentence line order")}<div class="setting-items">${row("ja")}</div></div>
+			<div class="setting-group" id="g4"><div class="setting-items">${row("icon")}</div></div>
+			<div class="setting-group" id="g5">${heading("Folders")}<div class="setting-items">${row("f1")}</div></div>
+		</div>`);
+		const [display, order, folders] = [...other.querySelectorAll(".setting-item-heading")];
+		place(other.querySelector("#g1"), 0, 0, 600, 100);
+		place(display ?? null, 0, 0, 600, 40);
+		place(other.querySelector("#d1"), 0, 40, 600, 100);
+		place(other.querySelector("#g2"), 0, 120, 600, 180);
+		place(other.querySelector("#help"), 0, 120, 600, 180);
+		place(other.querySelector("#g3"), 0, 200, 600, 300);
+		place(order ?? null, 0, 200, 600, 240);
+		place(other.querySelector("#ja"), 0, 240, 600, 300);
+		place(other.querySelector("#g4"), 0, 320, 600, 360);
+		place(other.querySelector("#icon"), 0, 320, 600, 360);
+		place(other.querySelector("#g5"), 0, 400, 600, 500);
+		place(folders ?? null, 0, 400, 600, 440);
+		place(other.querySelector("#f1"), 0, 440, 600, 500);
+		expect(run<Box | null>(regionRectSnippet({ heading: "Display" }))).toEqual({ x: 0, y: 0, width: 600, height: 180 });
+		expect(run<Box | null>(regionRectSnippet({ heading: "Display", through: "Sentence line order" }))).toEqual({ x: 0, y: 0, width: 600, height: 360 });
+		expect(run<Box | null>(regionRectSnippet({ heading: "Display", through: "Nowhere" }))).toBeNull();
+	});
+});
+
+describe("editor line regions (regionRectSnippet with editorLines)", () => {
+	/** A CodeMirror view of `lines`, each 20 px high from `documentTop`, its content column 100–700 px. */
+	function editor(lines: string[], documentTop: number): void {
+		const contentDOM = document.createElement("div");
+		contentDOM.getBoundingClientRect = () => ({ x: 100, y: 0, left: 100, top: 0, right: 700, bottom: 0, width: 600, height: 0, toJSON: () => ({}) });
+		const starts = lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0));
+		const doc = { lines: lines.length, line: (n: number) => ({ number: n, from: starts[n - 1] ?? 0, text: lines[n - 1] ?? "" }) };
+		const lineBlockAt = (pos: number) => {
+			const i = starts.filter((s) => s <= pos).length - 1;
+			return { top: i * 20, bottom: i * 20 + 20 };
+		};
+		const cm = { state: { doc }, lineBlockAt, documentTop, contentDOM };
+		g.app = { workspace: { activeLeaf: { view: { editor: { cm } } } } };
+	}
+
+	const NOTE = ["# Word", "", "Some text above.", "", "## Flashcard", "word:=:meaning", "", ""];
+
+	it("spans the lines from the one with the text (and `before` lines above) to the last non-empty line, padded", () => {
+		editor(NOTE, 50);
+		// Lines 3–6 (0-based 2–5): 40–120 below documentTop 50, padded 12 px.
+		expect(run<Box | null>(regionRectSnippet({ editorLines: { from: "## Flashcard", before: 2 } }))).toEqual({ x: 88, y: 78, width: 624, height: 104 });
+		expect(run<Box | null>(regionRectSnippet({ editorLines: { from: "## Flashcard", before: 0 } }))).toEqual({ x: 88, y: 118, width: 624, height: 64 });
+	});
+
+	it("is null without the line or without an editor", () => {
+		editor(NOTE, 50);
+		expect(run<Box | null>(regionRectSnippet({ editorLines: { from: "## Nowhere", before: 2 } }))).toBeNull();
+		g.app = { workspace: { activeLeaf: { view: {} } } };
+		expect(run<Box | null>(regionRectSnippet({ editorLines: { from: "## Flashcard", before: 2 } }))).toBeNull();
+	});
 });
 
 describe("the clean state (cleanStateSnippet / undoCleanStateSnippet)", () => {
@@ -1145,6 +1226,17 @@ describe("the clean state (cleanStateSnippet / undoCleanStateSnippet)", () => {
 			expect(el && getComputedStyle(el).display, selector).toBe("none");
 		}
 		expect(getComputedStyle(input as Element).display).not.toBe("none");
+	});
+
+	it("hides the status bar only when asked (clipped shots), also when the style is already there", () => {
+		const bar = html(`<div class="status-bar">1 backlink</div>`).querySelector(".status-bar") as Element;
+		run(cleanStateSnippet());
+		expect(getComputedStyle(bar).display).not.toBe("none");
+		run(cleanStateSnippet({ hideStatusBar: true }));
+		expect(styles(document)).toHaveLength(1);
+		expect(getComputedStyle(bar).display).toBe("none");
+		run(cleanStateSnippet({ hideStatusBar: false }));
+		expect(getComputedStyle(bar).display).not.toBe("none");
 	});
 
 	it("puts the style into the captured window, and the undo removes it", () => {

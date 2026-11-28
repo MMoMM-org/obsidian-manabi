@@ -3,8 +3,9 @@
  * scripts/docs-screenshots.ts): every shot of the registry
  * (test/live/docScenes.ts) in one Obsidian session on a copy of the demo
  * vault. Per shot: the window reset, the scene, a capture of the window that
- * shows it at 1200 × 800 @1x in the light theme with the clean state (no
- * caret, tooltip or notice), its region measured, the image checked to be
+ * shows it at 1200 × 800 @1x (a clipped shot may set a taller window) in
+ * the light theme with the clean state (no caret, tooltip or notice; no
+ * status bar in a clipped shot), its region measured, the image checked to be
  * light, then written next to its target and renamed over it. A failed shot
  * never touches `docs/images/<name>.png`; its whole window and window state
  * go to `<report>/failed/` (ADR-9). The loop is behind a stage
@@ -91,6 +92,18 @@ export function parseShotArgs(argv: readonly string[], names: readonly string[])
 
 // ── The loop ──────────────────────────────────────────────────────────
 
+/** How a shot's frame is opened: the window height, and whether the clean state hides the status bar (clipped shots). */
+export interface FrameOptions {
+	height: number;
+	hideStatusBar: boolean;
+}
+
+/** A README ("window") shot shows the whole app at 1200 × 800, status bar included; a clipped one may be taller and hides it. */
+function frameOptions(shot: DocShot): FrameOptions {
+	if (shot.region === "window") return { height: DOC_WINDOW.height, hideStatusBar: false };
+	return { height: shot.height ?? DOC_WINDOW.height, hideStatusBar: true };
+}
+
 /** One capture of the window that shows a shot's state (theme and clean state applied). */
 export interface ShotFrame {
 	/** The region's rectangle in that window, null when it is absent or has no size. */
@@ -99,7 +112,7 @@ export interface ShotFrame {
 	shoot(clip?: ScreenshotClip): Promise<Buffer>;
 	/** Before each attempt: the theme checked again and a painted frame. */
 	settle(): Promise<void>;
-	/** The clean state undone, the window back to its base size. */
+	/** The clean state undone, the window back to 1200 × 800. */
 	close(): Promise<void>;
 }
 
@@ -111,7 +124,7 @@ export interface ShotStage {
 	cleanups: CleanupStack;
 	/** Dialogs, forms and settings closed, the tabs and sidebars as at start, the mouse moved away. */
 	reset(): Promise<void>;
-	openFrame(): Promise<ShotFrame>;
+	openFrame(options: FrameOptions): Promise<ShotFrame>;
 	/** The window state for a failed shot's diagnosis. */
 	diagnose(): Promise<unknown>;
 }
@@ -131,11 +144,11 @@ export interface DocShotsOutput {
 const firstLine = (text: string): string => text.split("\n", 1)[0] ?? text;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** Throws when the region is missing or does not lie inside the window (a cut-off picture is a wrong one). */
-function checkClip(region: Exclude<Region, "window">, clip: ScreenshotClip | null): ScreenshotClip {
+/** Throws when the region is missing or does not lie inside the window of `height` (a cut-off picture is a wrong one). */
+function checkClip(region: Exclude<Region, "window">, clip: ScreenshotClip | null, height: number): ScreenshotClip {
 	if (clip === null) throw new Error(`region not found: ${describeRegion(region)}`);
-	const inside = clip.x >= 0 && clip.y >= 0 && clip.x + clip.width <= DOC_WINDOW.width && clip.y + clip.height <= DOC_WINDOW.height;
-	if (!inside) throw new Error(`region ${describeRegion(region)} is ${clip.width} × ${clip.height} at ${clip.x}, ${clip.y}: outside the ${DOC_WINDOW.width} × ${DOC_WINDOW.height} window`);
+	const inside = clip.x >= 0 && clip.y >= 0 && clip.x + clip.width <= DOC_WINDOW.width && clip.y + clip.height <= height;
+	if (!inside) throw new Error(`region ${describeRegion(region)} is ${clip.width} × ${clip.height} at ${clip.x}, ${clip.y}: outside the ${DOC_WINDOW.width} × ${height} window`);
 	return clip;
 }
 
@@ -201,10 +214,11 @@ async function takeShot(stage: ShotStage, shot: DocShot, images: string, failedD
 	const capture = async (): Promise<string[]> => {
 		let frame: ShotFrame | null = null;
 		try {
-			frame = await stage.openFrame();
+			const options = frameOptions(shot);
+			frame = await stage.openFrame(options);
 			if (sceneError !== null) throw new Error(sceneError);
 			const open = frame;
-			const clip = shot.region === "window" ? undefined : checkClip(shot.region, await open.rect(shot.region));
+			const clip = shot.region === "window" ? undefined : checkClip(shot.region, await open.rect(shot.region), options.height);
 			const taken = await verifiedShot("light", { prepare: () => open.settle(), take: () => open.shoot(clip), retry: () => Promise.resolve() });
 			const { width, height } = decodePng(taken.png);
 			await writeAtomic(path.join(images, result.file), taken.png);
@@ -369,15 +383,16 @@ export function driverStage(ui: Driver): ShotStage {
 			await pause(SETTLE_MS);
 		},
 		diagnose: () => ui.diagnose(),
-		openFrame: async () => {
+		openFrame: async ({ height, hideStatusBar }) => {
 			const frame = await CaptureWindow.open(ui, DOC_WINDOW, DOC_WINDOW.height);
 			const settle = async () => {
 				await ensureTheme(ui, "light");
 				await frame.frames();
 			};
 			try {
+				if (height !== DOC_WINDOW.height) await frame.setHeight(height);
 				await ensureTheme(ui, "light");
-				await ui.eval(cleanStateSnippet());
+				await ui.eval(cleanStateSnippet({ hideStatusBar }));
 				await pause(SETTLE_MS);
 				await frame.frames();
 			} catch (e) {

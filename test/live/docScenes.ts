@@ -13,22 +13,30 @@
 
 import { hashTemplate } from "../../src/core/template/hash";
 import type { Driver, NoteMode } from "./driver";
-import { SETTINGS_ROOT, lit, templateRowsSnippet } from "./page";
+import { SETTINGS_ROOT, lit, templateRowsSnippet, type EditorLines, type HeadingSpan } from "./page";
 
-/** What a shot clips: the whole 1200 × 800 window, the first visible match of a selector, or a settings section by its heading. */
-export type Region = "window" | { selector: string } | { heading: string };
+/**
+ * What a shot clips: the whole 1200 × 800 window, the first visible match
+ * of a selector, a settings section by its heading (see HeadingSpan) or
+ * lines of the active editor (see EditorLines).
+ */
+export type Region = "window" | { selector: string } | HeadingSpan | EditorLines;
 
 export interface DocShot {
 	/** Kebab-case; the file docs/images/<name>.png. */
 	name: string;
 	region: Region;
+	/** Window height (CSS px) for a clipped shot whose region is taller than 800; README ("window") shots never set it. */
+	height?: number;
 	/** Sets up the state; registers its undo steps with `ui.onCleanup`. */
 	scene: (ui: Driver) => Promise<void>;
 }
 
 export function describeRegion(region: Region): string {
 	if (region === "window") return "the whole window";
-	return "selector" in region ? region.selector : `the settings section "${region.heading}"`;
+	if ("selector" in region) return region.selector;
+	if ("editorLines" in region) return `the editor lines from "${region.editorLines.from}"`;
+	return `the settings section "${region.heading}"${region.through === undefined ? "" : ` through "${region.through}"`}`;
 }
 
 // ── Demo vault paths ──────────────────────────────────────────────────
@@ -43,7 +51,7 @@ export const DEMO_NOTES = {
 	vocab: `${PILLARS}/語彙 - ごい (Vocabulary)/いらっしゃる.md`,
 	kanji: `${PILLARS}/漢字 - かんじ (Kanji)/食.md`,
 	grammar: `${PILLARS}/文法 - ぶんぽう (Grammar)/Particle - を.md`,
-	collection: `${PILLARS}/語彙集 - ごいしゅう (Collections)/Question Words.md`,
+	collection: `${PILLARS}/語彙集 - ごいしゅう (Collections)/Name Suffixes.md`,
 	personal: "個人学習 - こじんがくしゅう (Personal Learning)/ノート - (Notes)/Godan Verbs.md",
 	book: `${GENKI}/Genki Vol 1.md`,
 	chapter: `${GENKI}/GenSV1C00 - Greetings and Numbers.md`,
@@ -58,6 +66,11 @@ const PROMPT = { selector: ".modal-container .prompt" };
 const SIDE_PANEL = { selector: '.workspace-leaf-content[data-type="manabi-side-panel"]' };
 const PROPERTIES = { selector: ".workspace-leaf.mod-active .metadata-container" };
 const SETTINGS_PAGE = { selector: ".vertical-tab-content" };
+/** The vocab note's Flashcard section with the paragraph above it, in the editor. */
+const FLASHCARD_SECTION = { editorLines: { from: "## Flashcard", before: 2 } };
+
+/** Window heights for settings shots taller than 800 px (the section is captured whole). */
+const TALL = { display: 1150, folders: 1150, templates: 950 } as const;
 
 // ── Steps ─────────────────────────────────────────────────────────────
 
@@ -75,11 +88,40 @@ async function viewNote(ui: Driver, note: string, language: string | null, mode:
 	await pause(RENDER_MS);
 }
 
-/** Opens a Manabi form by its command and types `fields` (never Create). */
-async function openForm(ui: Driver, command: string, fields: Array<[string, string]>): Promise<void> {
+/** A form field to type: its id, the value and the input in the field (reading rows: 0 reading, 1 example, 2 meaning). */
+type FormEntry = readonly [id: string, value: string, input?: number];
+
+/** Waits for the form `what` and types `fields` (never Create). */
+async function fillForm(ui: Driver, what: string, fields: readonly FormEntry[]): Promise<void> {
+	await ui.untilForm((f) => "title" in f.fields, what);
+	for (const [id, value, input] of fields) await ui.setField(id, value, input);
+	await pause(RENDER_MS);
+}
+
+/** Opens a Manabi form by its command and types `fields`. */
+async function openForm(ui: Driver, command: string, fields: readonly FormEntry[]): Promise<void> {
 	await ui.command(`manabi:${command}`);
-	await ui.untilForm((f) => "title" in f.fields, `the ${command} form`);
-	for (const [id, value] of fields) await ui.setField(id, value);
+	await fillForm(ui, `the ${command} form`, fields);
+}
+
+/** The chapter form as a user opens it: the book note's "Add chapter" button (Book and the next free number filled in). */
+async function newChapterOfBook(ui: Driver, title: string): Promise<void> {
+	await viewNote(ui, DEMO_NOTES.book, "manabi-actions");
+	await ui.click({ selector: ".workspace-leaf.mod-active .block-language-manabi-actions" }, "Add chapter");
+	await fillForm(ui, "the chapter form of Genki Vol 1", [["title", title]]);
+}
+
+/**
+ * The note's properties shown in the document (the demo vault hides them:
+ * `propertiesInDocument: "hidden"`); the setting is restored afterwards and
+ * the note opened after the change, so its view renders them.
+ */
+async function propertiesShown(ui: Driver, note: string): Promise<void> {
+	const before = await ui.eval<string | null>(`app.vault.getConfig("propertiesInDocument") ?? null`);
+	ui.onCleanup(() => ui.eval(`(() => { app.vault.setConfig("propertiesInDocument", ${lit(before ?? "visible")}); return true; })()`));
+	await ui.eval(`(() => { app.vault.setConfig("propertiesInDocument", "visible"); return true; })()`);
+	await viewNote(ui, note, null, "live");
+	await ui.untilTrue(`!!document.querySelector(${lit(`${PROPERTIES.selector} .metadata-property`)})`, "the note's properties");
 	await pause(RENDER_MS);
 }
 
@@ -144,17 +186,30 @@ async function scrollToEnd(ui: Driver): Promise<void> {
 	await pause(RENDER_MS);
 }
 
-const VOCAB_FORM: Array<[string, string]> = [
+/** A verb that is not in the demo vault, so the form shows no "already exists" banner (test/live-unit/docShots.test.ts checks it). */
+export const VOCAB_FORM: readonly FormEntry[] = [
 	["type", "verb"],
-	["title", "食べる"],
-	["reading", "たべる"],
+	["title", "飲む"],
+	["reading", "のむ"],
+];
+
+const KANJI_FORM: readonly FormEntry[] = [
+	["title", "本"],
+	["on_reading_rows", "ホン", 0],
+	["on_reading_rows", "日本", 1],
+	["on_reading_rows", "Japan", 2],
 ];
 
 // ── Registry ──────────────────────────────────────────────────────────
 
 const N = DEMO_NOTES;
 
-const settingsShot = (name: string, heading: string): DocShot => ({ name, region: { heading }, scene: (ui) => settingsSection(ui, heading) });
+const settingsShot = (name: string, region: HeadingSpan, height?: number): DocShot => ({
+	name,
+	region,
+	...(height === undefined ? {} : { height }),
+	scene: (ui) => settingsSection(ui, region.heading),
+});
 
 /** Every shot of the SDD's screenshot set ("User Interface & UX"). */
 export const DOC_SHOTS: readonly DocShot[] = [
@@ -191,15 +246,7 @@ export const DOC_SHOTS: readonly DocShot[] = [
 	},
 	{ name: "form-new-vocab", region: ACTIVE_VIEW, scene: (ui) => openForm(ui, "new-vocab", VOCAB_FORM) },
 	{ name: "note-book", region: ACTIVE_VIEW, scene: (ui) => viewNote(ui, N.book, "manabi-chapters") },
-	{
-		name: "form-new-chapter",
-		region: ACTIVE_VIEW,
-		scene: (ui) =>
-			openForm(ui, "new-chapter", [
-				["chapter_no", "1"],
-				["title", "New Friends"],
-			]),
-	},
+	{ name: "form-new-chapter", region: ACTIVE_VIEW, scene: (ui) => newChapterOfBook(ui, "New Friends") },
 	{ name: "note-chapter", region: ACTIVE_VIEW, scene: (ui) => viewNote(ui, N.chapter, "manabi-chapter-notes") },
 	{
 		name: "side-panel",
@@ -222,7 +269,7 @@ export const DOC_SHOTS: readonly DocShot[] = [
 		},
 	},
 	{ name: "note-kanji", region: ACTIVE_VIEW, scene: (ui) => viewNote(ui, N.kanji, null) },
-	{ name: "form-new-kanji", region: ACTIVE_VIEW, scene: (ui) => openForm(ui, "new-kanji", [["title", "本"]]) },
+	{ name: "form-new-kanji", region: ACTIVE_VIEW, scene: (ui) => openForm(ui, "new-kanji", KANJI_FORM) },
 	{ name: "note-grammar", region: ACTIVE_VIEW, scene: (ui) => viewNote(ui, N.grammar, null) },
 	{ name: "note-collection", region: ACTIVE_VIEW, scene: (ui) => viewNote(ui, N.collection, "manabi-collection") },
 	{ name: "note-personal", region: ACTIVE_VIEW, scene: (ui) => viewNote(ui, N.personal, null) },
@@ -231,24 +278,25 @@ export const DOC_SHOTS: readonly DocShot[] = [
 	// Flashcards and review.
 	{
 		name: "flashcard-line",
-		region: ACTIVE_VIEW,
+		region: FLASHCARD_SECTION,
 		scene: async (ui) => {
 			await viewNote(ui, N.vocab, null, "live");
 			await scrollToEnd(ui);
 		},
 	},
-	{ name: "review-tags", region: PROPERTIES, scene: (ui) => viewNote(ui, N.vocab, null, "live") },
+	{ name: "review-tags", region: PROPERTIES, scene: (ui) => propertiesShown(ui, N.vocab) },
 
 	// Settings: one section each, measured in the settings' own window.
-	settingsShot("settings-languages", "Languages and translation"),
-	settingsShot("settings-romaji", "Romaji"),
-	settingsShot("settings-linking", "Linking"),
-	settingsShot("settings-flashcards", "Flashcards"),
-	settingsShot("settings-reviews", "Reviews"),
-	settingsShot("settings-notes", "Notes"),
-	settingsShot("settings-display", "Display"),
-	settingsShot("settings-folders", "Folders"),
-	{ name: "settings-templates", region: SETTINGS_PAGE, scene: templatesPage },
+	settingsShot("settings-languages", { heading: "Languages and translation" }),
+	settingsShot("settings-romaji", { heading: "Romaji" }),
+	settingsShot("settings-linking", { heading: "Linking" }),
+	settingsShot("settings-flashcards", { heading: "Flashcards" }),
+	settingsShot("settings-reviews", { heading: "Reviews" }),
+	settingsShot("settings-notes", { heading: "Notes" }),
+	// The line order list has its own heading but belongs to Display.
+	settingsShot("settings-display", { heading: "Display", through: "Sentence line order" }, TALL.display),
+	settingsShot("settings-folders", { heading: "Folders" }, TALL.folders),
+	{ name: "settings-templates", region: SETTINGS_PAGE, height: TALL.templates, scene: templatesPage },
 
 	// Templates and Another Quick Switcher (Should).
 	{
