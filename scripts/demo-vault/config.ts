@@ -18,8 +18,14 @@ import { RELEASES, type VendorPlugins } from "./vendor";
 export const CONFIG_DIR = ".obsidian";
 export const THEMES: readonly string[] = ["Catppuccin", "Minimal"];
 const THEME_FILES = ["theme.css", "manifest.json"];
-export const SNIPPETS: readonly string[] = ["Vault_Japanese_Icon"];
-export const PLUGINS: readonly string[] = ["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "homepage"];
+export const SNIPPETS: readonly string[] = ["Vault_Japanese_Icon", "Quick_Switcher_Prefixes"];
+export const PLUGINS: readonly string[] = [
+	"obsidian-spaced-repetition",
+	"obsidian-style-settings",
+	"obsidian-minimal-settings",
+	"homepage",
+	"obsidian-another-quick-switcher",
+];
 /** Copied as they are; `data.json` is adapted. */
 const PLUGIN_CODE = ["main.js", "manifest.json", "styles.css"];
 /** A plugin without these does not load; it is not shipped. */
@@ -50,10 +56,17 @@ assertSafeIds([...THEMES, ...SNIPPETS, ...PLUGINS, ...VENDORED_PLUGINS]);
 /** Notebook Navigator's settings in the source vault: read for the banner only, never shipped. */
 const NAVIGATOR_SOURCE = `plugins/${NAVIGATOR_ID}/data.json`;
 
+/** Obsidian's hotkeys; shipped without those of plugins the demo lacks (`adaptHotkeys`). */
+const HOTKEYS = "hotkeys.json";
+/** The source vault's enabled plugins: read to tell plugin hotkeys from core ones, never shipped (the demo writes its own). */
+const SOURCE_PLUGIN_LIST = "community-plugins.json";
+
 /** Every path below `.obsidian/` the build may open, in a fixed order. */
 export function allowlistedPaths(): string[] {
 	return [
 		"appearance.json",
+		HOTKEYS,
+		SOURCE_PLUGIN_LIST,
 		...THEMES.flatMap((t) => THEME_FILES.map((f) => `themes/${t}/${f}`)),
 		...SNIPPETS.map((s) => `snippets/${s}.css`),
 		...PLUGINS.flatMap((id) => [...PLUGIN_CODE, "data.json"].map((f) => `plugins/${id}/${f}`)),
@@ -214,13 +227,53 @@ export function configFiles(config: SourceConfig, facts: DemoFacts, vendor: Vend
 		out.changes.push(`appearance.json: ${c}`),
 	);
 	out.files.set(at("appearance.json"), json(appearance));
-	out.files.set(at("community-plugins.json"), json(["manabi", ...plugins, ...vendored]));
+	const shipped = ["manabi", ...plugins, ...vendored];
+	out.files.set(at(SOURCE_PLUGIN_LIST), json(shipped));
+	const hotkeys = config.texts.get(HOTKEYS);
+	if (hotkeys !== undefined) {
+		const sourcePlugins = sourcePluginIds(config.texts.get(SOURCE_PLUGIN_LIST));
+		const adapted = adaptHotkeys(parse(HOTKEYS, hotkeys), sourcePlugins, shipped, (c) => out.changes.push(`${HOTKEYS}: ${c}`));
+		out.files.set(at(HOTKEYS), json(adapted));
+	}
 	for (const [rel, text] of out.files) {
 		if (!rel.endsWith(".json")) continue;
 		const findings = settingsFindings(JSON.parse(text));
 		if (findings.length > 0) throw new Error(`${rel} still holds values the demo must not ship:\n${findings.join("\n")}`);
 	}
 	out.copies.sort();
+	return out;
+}
+
+function sourcePluginIds(text: string | undefined): string[] {
+	const value: unknown = JSON.parse(text ?? "[]");
+	return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+function isHotkeyList(value: unknown): boolean {
+	return Array.isArray(value) && value.every(isHotkey);
+}
+
+/**
+ * Hotkeys of core commands and of shipped plugins; a command of a source
+ * plugin the demo does not ship (or an allowlisted one left out) is removed.
+ * A command id is `<plugin id>:<command>`. Throws unless every entry is a
+ * list of Obsidian hotkeys (modifiers and a short key name), so nothing else
+ * can travel in this file.
+ */
+export function adaptHotkeys(
+	source: Record<string, unknown>,
+	sourcePlugins: readonly string[],
+	shipped: readonly string[],
+	note: (change: string) => void,
+): Record<string, unknown> {
+	const plugins = new Set([...sourcePlugins, ...PLUGINS, ...VENDORED_PLUGINS]);
+	const out: Record<string, unknown> = {};
+	for (const [command, keys] of Object.entries(source)) {
+		if (!isHotkeyList(keys)) throw new Error(`${CONFIG_DIR}/${HOTKEYS}: ${command} is not a list of hotkeys`);
+		const owner = command.split(":")[0] ?? "";
+		if (plugins.has(owner) && !shipped.includes(owner)) note(`${command} removed (plugin not shipped)`);
+		else out[command] = keys;
+	}
 	return out;
 }
 
@@ -334,6 +387,21 @@ function adaptStyleSettings(data: Record<string, unknown>, ctx: AdaptContext): R
 	);
 }
 
+const MODIFIERS = new Set(["Mod", "Ctrl", "Meta", "Shift", "Alt"]);
+const KEY_NAME = /^\S{1,16}$/u;
+
+/**
+ * An Obsidian hotkey (`hotkeys.json`, and plugins that store their own the
+ * same way): modifiers, a short key name and only boolean flags besides
+ * (Another Quick Switcher's `hideHotkeyGuide`). Its `key` is no secret.
+ */
+function isHotkey(value: unknown): boolean {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+	const { modifiers, key, ...flags } = value as Record<string, unknown>;
+	const mods = Array.isArray(modifiers) && modifiers.every((m) => typeof m === "string" && MODIFIERS.has(m));
+	return mods && typeof key === "string" && KEY_NAME.test(key) && Object.values(flags).every((f) => typeof f === "boolean");
+}
+
 /** Words of a key name (camelCase, snake_case, kebab-case) that mark a secret. */
 const SECRET_WORDS = new Set([
 	"key",
@@ -384,12 +452,13 @@ function stringFindings(value: string, at: string, underHashKey: boolean): strin
  * Values a shipped settings file must not hold: a value under a secret-like
  * key, an absolute or `file:` path, an email address, or a string shaped like
  * a token (a lowercase hex digest under a `…Hash`/`…Hashes` key is a content
- * hash and passes). Paths in the result are JSON paths.
+ * hash and passes; an Obsidian hotkey's `key` is a key name and passes).
+ * Paths in the result are JSON paths.
  */
 export function settingsFindings(value: unknown, at = "$", underHashKey = false): string[] {
 	if (typeof value === "string") return stringFindings(value, at, underHashKey);
 	if (Array.isArray(value)) return value.flatMap((v, i) => settingsFindings(v, `${at}[${i}]`, underHashKey));
-	if (typeof value !== "object" || value === null) return [];
+	if (typeof value !== "object" || value === null || isHotkey(value)) return [];
 	return Object.entries(value).flatMap(([k, v]) => {
 		const here = `${at}.${k}`;
 		const secret = isSecretKey(k) && hasValue(v);

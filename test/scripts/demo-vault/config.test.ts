@@ -65,7 +65,7 @@ describe("assertSafeIds", () => {
 });
 
 describe("allowlistedPaths", () => {
-	it("names only the allowlisted files: appearance, two themes, a snippet, four plugins and Notebook Navigator's settings", () => {
+	it("names only the allowlisted files: appearance, hotkeys, the plugin list, two themes, two snippets, five plugins and Notebook Navigator's settings", () => {
 		const paths = allowlistedPaths();
 		expect(paths).toContain("appearance.json");
 		expect(paths).toContain("themes/Catppuccin/theme.css");
@@ -73,9 +73,10 @@ describe("allowlistedPaths", () => {
 		expect(paths).toContain("plugins/notebook-navigator/data.json");
 		expect(paths).toContain("plugins/homepage/data.json");
 		expect(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).toEqual(
-			expect.arrayContaining(["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "homepage"]),
+			expect.arrayContaining(["obsidian-spaced-repetition", "obsidian-style-settings", "obsidian-minimal-settings", "homepage", "obsidian-another-quick-switcher"]),
 		);
-		expect(new Set(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).size).toBe(5);
+		expect(new Set(paths.filter((p) => p.startsWith("plugins/")).map((p) => p.split("/")[1])).size).toBe(6);
+		expect(paths).toEqual(expect.arrayContaining(["hotkeys.json", "community-plugins.json", "snippets/Quick_Switcher_Prefixes.css"]));
 		expect(paths.some((p) => p.includes("translate") || p.endsWith("/"))).toBe(false);
 	});
 
@@ -226,6 +227,15 @@ describe("settingsFindings", () => {
 		]);
 	});
 
+	it("passes an Obsidian hotkey's key name, but not a key beside other values", () => {
+		const hotkeys = { up: [{ modifiers: ["Mod"], key: "p" }], open: [{ modifiers: [], key: "Enter", hideHotkeyGuide: true }] };
+		expect(settingsFindings({ hotkeys })).toEqual([]);
+		expect(settingsFindings({ x: { modifiers: ["Mod"], key: "p", note: "text" }, y: { modifiers: ["Hyper"], key: "p" } })).toEqual([
+			"$.x.key: secret-like key with a value",
+			"$.y.key: secret-like key with a value",
+		]);
+	});
+
 	it("finds token-shaped values under any key", () => {
 		const values = {
 			a: "sk-abcdefghijklmnopqrstuv",
@@ -307,6 +317,53 @@ describe("configFiles", () => {
 		expect(out.assets.size).toBe(0);
 		expect(out.skipped).toContain("plugin obsidian-style-settings: main.js missing in the source vault");
 		expect(out.skipped).toContain("plugin notebook-navigator: not vendored (npm run vendor)");
+	});
+
+	describe("hotkeys", () => {
+		const AQS = "obsidian-another-quick-switcher";
+		const hotkeys = {
+			[`${AQS}:search-command_kanji-search`]: [{ modifiers: ["Mod", "Shift"], key: "K" }],
+			"switcher:open": [],
+			"various-complements:reload-custom-dictionaries": [],
+			"homepage:open-homepage": [{ modifiers: ["Mod"], key: "H" }],
+		};
+		const withHotkeys = (extra: Record<string, string | null>): SourceConfig =>
+			source({
+				"appearance.json": "{}",
+				"hotkeys.json": JSON.stringify(hotkeys),
+				"community-plugins.json": JSON.stringify([AQS, "various-complements", "homepage"]),
+				"plugins/homepage/main.js": null,
+				"plugins/homepage/manifest.json": manifest("Homepage", "4.6.0"),
+				...extra,
+			});
+
+		it("keeps the hotkeys of core commands and shipped plugins and drops those of plugins the demo does not ship", () => {
+			const out = configFiles(withHotkeys({ [`plugins/${AQS}/main.js`]: null, [`plugins/${AQS}/manifest.json`]: manifest("Another Quick Switcher", "14.9.0") }), FACTS);
+			expect(JSON.parse(out.files.get(".obsidian/hotkeys.json") ?? "")).toEqual({
+				[`${AQS}:search-command_kanji-search`]: [{ modifiers: ["Mod", "Shift"], key: "K" }],
+				"switcher:open": [],
+				"homepage:open-homepage": [{ modifiers: ["Mod"], key: "H" }],
+			});
+			expect(out.changes).toContain("hotkeys.json: various-complements:reload-custom-dictionaries removed (plugin not shipped)");
+		});
+
+		it("drops the hotkeys of an allowlisted plugin that is not shipped", () => {
+			const out = configFiles(withHotkeys({}), FACTS);
+			expect(Object.keys(JSON.parse(out.files.get(".obsidian/hotkeys.json") ?? ""))).toEqual(["switcher:open", "homepage:open-homepage"]);
+		});
+
+		it.each([
+			["a value that is no list", { "app:x": "secret" }],
+			["an unknown field", { "app:x": [{ modifiers: [], key: "K", token: "abc" }] }],
+			["an unknown modifier", { "app:x": [{ modifiers: ["Hyper"], key: "K" }] }],
+			["a long key", { "app:x": [{ modifiers: [], key: "sk-0123456789abcdef" }] }],
+		])("refuses a hotkeys file with %s", (_name, file) => {
+			expect(() => configFiles(source({ "appearance.json": "{}", "hotkeys.json": JSON.stringify(file) }), FACTS)).toThrow(/is not a list of hotkeys/);
+		});
+
+		it("writes no hotkeys file when the source vault has none", () => {
+			expect(configFiles(full, FACTS).files.has(".obsidian/hotkeys.json")).toBe(false);
+		});
 	});
 
 	it("ships a vendored Notebook Navigator with the source vault's banner, enabled after the source plugins", () => {

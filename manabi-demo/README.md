@@ -19,6 +19,7 @@ Plugins (enabled):
 - Style Settings 1.0.9
 - Minimal Theme Settings 9.0.0
 - Homepage 4.6.0
+- Another Quick Switcher 14.9.0
 - Notebook Navigator 3.5.1
 
 Themes (Catppuccin is active):
@@ -31,6 +32,7 @@ Notebook Navigator replaces the file explorer and shows the vault logo (`学習�
 CSS snippets (enabled):
 
 - `Vault_Japanese_Icon`: the vault icon next to the vault name
+- `Quick_Switcher_Prefixes`: Another Quick Switcher's search prefixes and hotkeys below its hotkey guide
 
 ## Install Manabi by hand
 

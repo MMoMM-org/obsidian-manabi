@@ -1,0 +1,9 @@
+/* Another Quick Switcher: list the command prefixes below the hotkey guide. */
+.another-quick-switcher__modal-prompt .prompt-instructions::after {
+  content: ":e recent · :f file name · :l landmark · :k kanji (⇧⌘K) · :r romaji, meaning (⇧⌘R)";
+  flex-basis: 100%;
+  margin-top: 4px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}

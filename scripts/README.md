@@ -150,9 +150,9 @@ the generated note `Romaji input table`.
 
 #### Theme, snippets and plugins (`demo-vault/config.ts`, `demo-vault/notices.ts`)
 
-Shipped plugins (besides Manabi): Spaced Repetition (`obsidian-spaced-repetition`), Style Settings (`obsidian-style-settings`), Minimal Theme Settings (`obsidian-minimal-settings`), Homepage (`homepage`), Notebook Navigator (`notebook-navigator`).
+Shipped plugins (besides Manabi): Spaced Repetition (`obsidian-spaced-repetition`), Style Settings (`obsidian-style-settings`), Minimal Theme Settings (`obsidian-minimal-settings`), Homepage (`homepage`), Another Quick Switcher (`obsidian-another-quick-switcher`), Notebook Navigator (`notebook-navigator`).
 
-Themes: Catppuccin (active) and Minimal; snippet: `Vault_Japanese_Icon`.
+Themes: Catppuccin (active) and Minimal; snippets: `Vault_Japanese_Icon`, `Quick_Switcher_Prefixes`.
 
 Below the source vault's `.obsidian/` the build opens exactly these paths and nothing else (the folder holds
 a plugin API key; the plugins folder is never listed). Every path segment is checked with `lstat` and the real
@@ -161,10 +161,11 @@ anywhere on the way (for example `plugins/homepage -> translate`) stops the buil
 file `writeVault` copies, before the target is emptied. The ids are checked when the module loads (one plain
 segment, not one of `NEVER_SHIP`).
 
-- `appearance.json`, `themes/{Catppuccin,Minimal}/{theme.css,manifest.json}`;
-- `snippets/Vault_Japanese_Icon.css`;
+- `appearance.json`, `hotkeys.json`, `themes/{Catppuccin,Minimal}/{theme.css,manifest.json}`;
+- `community-plugins.json`, read to tell plugin hotkeys from core ones and never shipped;
+- `snippets/{Vault_Japanese_Icon,Quick_Switcher_Prefixes}.css`;
 - `plugins/<id>/{main.js,manifest.json,styles.css,data.json}` for `obsidian-spaced-repetition`,
-  `obsidian-style-settings`, `obsidian-minimal-settings`, `homepage`;
+  `obsidian-style-settings`, `obsidian-minimal-settings`, `homepage`, `obsidian-another-quick-switcher`;
 - `plugins/notebook-navigator/data.json`, read for the banner only and never shipped (below).
 
 `NEVER_SHIP` (`config.ts`) lists the plugin ids an allowlist may never name: `translate` (it holds the API key)
@@ -180,8 +181,9 @@ again. A finding stops the build: a value under a key whose camelCase, snake or 
 `token`, `secret`, `password`, `auth`, `private`, `access`, `pat`, `credential` or `cookie` (so `apiKey`,
 `private_key`, `accessToken`, but not `hotkey`); an absolute or `file:` path; an email address; or a value
 shaped like a token (`sk-…`, `ghp_…`, `github_pat_…`, `xoxb-`/`xoxp-`, a JWT, 32+ hex characters, or a 32+
-character run with letters and digits). Hex digests under a `…Hash` key (Manabi's template hashes) pass. The
-adaptations:
+character run with letters and digits). Hex digests under a `…Hash` key (Manabi's template hashes) pass, and so
+does the `key` of an Obsidian hotkey (`modifiers` from Mod, Ctrl, Meta, Shift, Alt, a key name of up to 16
+characters, other fields only booleans). The adaptations:
 
 - Spaced Repetition: Manabi's flashcard tag (`#ankikaado`) and separators (`:::`, `:=:`); `tagsToReview` is
   Manabi's review tag `#fukushuu` (`DemoFacts.reviewTag`), which the vocab, grammar and own notes carry; no
@@ -189,6 +191,10 @@ adaptations:
 - Homepage: every homepage opens `Manabi.md`.
 - Style Settings: only the sections of the shipped themes (`catppuccin-…`, `minimal-…`).
 - Minimal Theme Settings: unchanged.
+- Another Quick Switcher: unchanged, the author's search commands (the Kanji and Romaji searches filter the
+  vault's own folders, which the demo keeps).
+- `hotkeys.json`: the hotkeys of core commands and of shipped plugins; a hotkey of a source-vault plugin the
+  demo does not ship (Various Complements) is removed. Every entry must be a list of hotkeys, else the build stops.
 
 Notebook Navigator (user decision, 2026-11-19) is not in the source vault: it ships from its GitHub release
 3.5.1 (`main.js`, `manifest.json`, `styles.css`, `languages.json`), pinned by SHA-256 in `demo-vault/vendor.ts`.
@@ -221,7 +227,7 @@ fixture's synthetic plugin, `test/fixtures/demo/vendor`).
 licence and copyright of each shipped theme and plugin, followed by its upstream LICENSE text, kept in
 `demo-vault/licenses/`. The repositories come from `obsidianmd/obsidian-releases`
 (`community-plugins.json`, `community-css-themes.json`); a component without a licence entry is never
-shipped. Licences (checked 2026-11-17, Notebook Navigator 2026-11-20): MIT, except Style Settings and Notebook
+shipped. Licences (checked 2026-11-17, Notebook Navigator 2026-11-20, Another Quick Switcher 2026-11-28): MIT, except Style Settings and Notebook
 Navigator (GPL-3.0; the notices point to their source at the shipped tag; shipping Style Settings was approved
 by the user on 2026-11-17, Notebook Navigator came with the decision of 2026-11-19). The notices also credit the
 vault icon embedded in `Vault_Japanese_Icon.css` and the logo image as the author's own work ("© the author,

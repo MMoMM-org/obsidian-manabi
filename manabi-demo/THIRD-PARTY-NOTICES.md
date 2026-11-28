@@ -14,6 +14,7 @@ The vault icon embedded in `Vault_Japanese_Icon.css` and the vault logo `学習�
 | Style Settings | plugin | 1.0.9 | [obsidian-community/obsidian-style-settings](https://github.com/obsidian-community/obsidian-style-settings/tree/1.0.9) | GPL-3.0 | No copyright line in the LICENSE file; author mgmeyers (manifest) |
 | Minimal Theme Settings | plugin | 9.0.0 | [kepano/obsidian-minimal-settings](https://github.com/kepano/obsidian-minimal-settings/tree/9.0.0) | MIT | Copyright (c) 2020 Steph Ango |
 | Homepage | plugin | 4.6.0 | [mirnovov/obsidian-homepage](https://github.com/mirnovov/obsidian-homepage/tree/4.6.0) | MIT | Copyright (c) 2020-present Obsidian, novov |
+| Another Quick Switcher | plugin | 14.9.0 | [tadashi-aikawa/obsidian-another-quick-switcher](https://github.com/tadashi-aikawa/obsidian-another-quick-switcher/tree/14.9.0) | MIT | Copyright (c) 2021 Tadashi Aikawa |
 | Notebook Navigator | plugin | 3.5.1 | [johansan/notebook-navigator](https://github.com/johansan/notebook-navigator/tree/3.5.1) | GPL-3.0 | Copyright (c) 2025 Johan Sanneblad |
 
 ## Catppuccin 0.4.42
@@ -821,6 +822,34 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## Another Quick Switcher 14.9.0
+
+MIT, Copyright (c) 2021 Tadashi Aikawa. Source: https://github.com/tadashi-aikawa/obsidian-another-quick-switcher/tree/14.9.0
+
+```text
+MIT License
+
+Copyright (c) 2021 Tadashi Aikawa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ## Notebook Navigator 3.5.1
