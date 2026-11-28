@@ -576,6 +576,13 @@ describe("manabi-demo", () => {
 		expect(ignored(manabi).sort()).toEqual(manabi.sort());
 	});
 
+	it.runIf(existsSync(DEMO_VAULT))("opens its start layout on notes the demo ships", async () => {
+		const files = await readTree(DEMO_VAULT);
+		const opened = [...(files.get(".obsidian/workspace.json") ?? "").matchAll(/"file": "([^"]+)"/g)].map((m) => m[1] ?? "");
+		expect(opened.length).toBeGreaterThan(0);
+		expect(opened.filter((p) => !files.has(p))).toEqual([]);
+	});
+
 	it.runIf(existsSync(DEMO_VAULT))("DB-4.3 has a Manabi kind for every note outside the support and home notes, or is a plain note", async () => {
 		const settings = demoSettings();
 		const files = await readTree(DEMO_VAULT);

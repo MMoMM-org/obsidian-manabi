@@ -72,8 +72,8 @@ const GITIGNORE = `# Plugin files copied in from \`npm run build\` (see README.m
 .obsidian/plugins/manabi/manifest.json
 .obsidian/plugins/manabi/styles.css
 
-# Obsidian workspace state and trash
-.obsidian/workspace*.json
+# Obsidian's mobile workspace state and trash (the desktop layout ships)
+.obsidian/workspace-mobile.json
 .trash/
 `;
 
@@ -227,6 +227,9 @@ const CORE_PLUGINS = {
 /** Page preview's settings (set by the author in the demo, 2026-11-27). */
 const PAGE_PREVIEW = { editor: false } as const;
 
+/** The start layout, Obsidian's `workspace.json` as the author arranged it in the demo (2026-11-28), without its recent files. */
+const WORKSPACE = readFileSync(path.join(HERE, "workspace.json"), "utf8");
+
 /** The vault's own files besides the notes, the README and the third-party config, by vault-relative path. */
 export function scaffoldFiles(settings: Settings, templates: Readonly<Record<TemplateId, string>>, yaml: Yaml): Map<string, string> {
 	const files = new Map<string, string>([
@@ -234,6 +237,7 @@ export function scaffoldFiles(settings: Settings, templates: Readonly<Record<Tem
 		[".obsidian/app.json", json(APP_SETTINGS)],
 		[".obsidian/core-plugins.json", json(CORE_PLUGINS)],
 		[".obsidian/page-preview.json", json(PAGE_PREVIEW)],
+		[".obsidian/workspace.json", WORKSPACE],
 		[`${PLUGIN_DIR}/data.json`, json(demoData(settings, templates))],
 		[joinPath(settings.folders.home, HOME_NOTE_NAME), homeNote(templates, yaml)],
 	]);

@@ -209,7 +209,9 @@ the banner and the author's choices (start view navigation, tooltips and indent 
 
 Obsidian's own settings are written by the build, not read from the source vault (`scaffoldFiles` in
 `demo-vault/vault.ts`): `app.json` (properties hidden in notes, new notes in the inbox folder),
-`core-plugins.json` and `page-preview.json`. To change them, try the change in `npm run demo:open -- --keep`,
+`core-plugins.json`, `page-preview.json` and `workspace.json`, the start layout (`demo-vault/workspace.json`:
+Notebook Navigator in the left sidebar, the right sidebar collapsed; Obsidian rewrites it when the vault is
+opened, the mobile layout stays ignored). To change them, try the change in `npm run demo:open -- --keep`,
 then carry the values into `vault.ts` (or, for Notebook Navigator, `USER_SETTINGS` in `demo-vault/navigator.ts`)
 and rebuild; an edit in `manabi-demo/` is gone with the next build.
 `--vendor <dir>` reads the releases from another folder without checking the pins (only for the golden
