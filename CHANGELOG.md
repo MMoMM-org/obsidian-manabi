@@ -1,3 +1,19 @@
+## [0.6.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.5.1...0.6.0) (2026-11-29)
+
+### Features
+
+* **demo-vault:** ship Another Quick Switcher with the author's search commands ([5ab59d2](https://github.com/MMoMM-org/obsidian-manabi/commit/5ab59d29a0614044ab1ad9361982a88c5a3b5d47))
+* **live:** clipped capture, region rects and the clean state (spec 004 T1.2) ([06bcbd2](https://github.com/MMoMM-org/obsidian-manabi/commit/06bcbd2ce45d719e5a23829c7711568a32847d1e))
+* **live:** docs:screenshots — shot registry and runner (spec 004 T1.3) ([09c2952](https://github.com/MMoMM-org/obsidian-manabi/commit/09c2952b8af96a677c3e01e8ce70b482b318bfe9))
+* **live:** named vault copy that keeps file times (spec 004 T1.1) ([2d009e4](https://github.com/MMoMM-org/obsidian-manabi/commit/2d009e4d3e436060ec466389ff6eee603679eda6))
+
+### Bug Fixes
+
+* **docs-shots:** move the mouse away before each attempt (spec 004 T3.2) ([0ad14a7](https://github.com/MMoMM-org/obsidian-manabi/commit/0ad14a768ec46efc0ae2359b84634137638f2f8c))
+* **live:** docs shot scenes after the first Mac run (spec 004 T1.4) ([187f660](https://github.com/MMoMM-org/obsidian-manabi/commit/187f660a313df228ccda978dff81dc3ccd50181f))
+* **live:** docs shots clean up the temp file and keep the diagnosis (spec 004 T1.3) ([27e3db5](https://github.com/MMoMM-org/obsidian-manabi/commit/27e3db5b25e93d273006d022e4661da199a0729f))
+* **live:** docs shots set the start layout instead of finding the home tab (spec 004 T1.4) ([46f321a](https://github.com/MMoMM-org/obsidian-manabi/commit/46f321aa940d39624f612e8d3456f9ed2158e291))
+
 ## [0.5.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.5.0...0.5.1) (2026-11-28)
 
 ### Bug Fixes

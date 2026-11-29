@@ -1,7 +1,7 @@
 {
 	"id": "manabi",
 	"name": "Manabi",
-	"version": "0.5.1",
+	"version": "0.6.0",
 	"minAppVersion": "1.15.0",
 	"description": "Structured Japanese study notes for vocabulary, kanji, grammar and textbook chapters, with romaji, translations and flashcards.",
 	"author": "Marcus Breiden",
