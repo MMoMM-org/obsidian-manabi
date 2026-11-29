@@ -110,7 +110,7 @@ export interface ShotFrame {
 	rect(region: Exclude<Region, "window">): Promise<ScreenshotClip | null>;
 	/** PNG of that window, clipped when `clip` is given. */
 	shoot(clip?: ScreenshotClip): Promise<Buffer>;
-	/** Before each attempt: the theme checked again and a painted frame. */
+	/** Before each attempt: the mouse moved away, the theme checked again and a painted frame. */
 	settle(): Promise<void>;
 	/** The clean state undone, the window back to 1200 × 800. */
 	close(): Promise<void>;
@@ -385,7 +385,9 @@ export function driverStage(ui: Driver): ShotStage {
 		diagnose: () => ui.diagnose(),
 		openFrame: async ({ height, hideStatusBar }) => {
 			const frame = await CaptureWindow.open(ui, DOC_WINDOW, DOC_WINDOW.height);
+			// The mouse again: a real pointer over the window during a scene leaves a hover highlight (settings-folders, second run).
 			const settle = async () => {
+				await ui.mouseAway();
 				await ensureTheme(ui, "light");
 				await frame.frames();
 			};
