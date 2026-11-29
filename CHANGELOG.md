@@ -1,3 +1,9 @@
+## [0.7.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.6.0...0.7.0) (2026-11-29)
+
+### Features
+
+* **release:** attach the demo vault as manabi-demo.zip ([6b10529](https://github.com/MMoMM-org/obsidian-manabi/commit/6b105291e27f76a07bbd6c1fa8e867e01158afaf))
+
 ## [0.6.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.5.1...0.6.0) (2026-11-29)
 
 ### Features
