@@ -5,6 +5,7 @@ to the one you need.
 
 ## Start here
 
+- [Installation](installation.md): install Manabi, or try it first in the demo vault.
 - [Getting started](getting-started.md): from installing Manabi to a book with chapters and notes.
 
 ## Guides
@@ -14,8 +15,8 @@ to the one you need.
 - [Flashcards and review](flashcards-and-review.md): flashcard lines and note review with Spaced Repetition.
 - [Templates](templates.md): edit the templates of new notes, placeholders, validating and updating templates.
 - [Another Quick Switcher](another-quick-switcher.md): find notes by file name, alias, romaji and meaning.
-- [Migrating from a Templater vault](migrating-from-templater.md): Manabi does not convert existing notes; the tags,
-  properties and script blocks to change by hand.
+- [Migrating an existing vault](migrating-an-existing-vault.md): use your existing Japanese study notes with Manabi;
+  Manabi does not convert notes, this page lists the tags and properties to add.
 
 ## Reference
 

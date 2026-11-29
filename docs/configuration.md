@@ -54,6 +54,37 @@ text to the translation service you configured in it; see [PRIVACY.md](../PRIVAC
 | Style | `romaji.style` | Doubled vowels | Long vowels as doubled vowels (`toukyou`) or macrons (`tōkyō`). |
 | Romaji-to-kana typing help | `romaji.kanaAssist` | Off | In reading fields, romaji you type turns into kana. Type ん before a vowel as `nn` (`kinnenn` → きんえん). |
 
+### What romaji generation does
+
+Manabi writes romaji from kana, in Revised Hepburn:
+
+- **Where it comes from.** A vocab note takes the **Reading**, or the word itself when there is no reading. The **Add
+  example sentence** command takes the sentence when it is all kana, and its reading when the sentence has kanji.
+  Kanji notes have no romaji field.
+- **Long vowels.** **Style** decides: `とうきょう` → `toukyou` or `tōkyō`. `いい` and `えい` stay `ii` and `ei`
+  in both styles.
+- **ー** repeats the vowel before it: `コーヒー` → `koohii` or `kōhī`.
+- **Small っ** doubles the next consonant (`きって` → `kitte`), before ch it is written t (`まっちゃ` → `matcha`).
+- **ん** is always `n`, also before b, m and p. Before a vowel or y it is `n'`: `こんや` → `kon'ya`.
+- **Katakana** is read like hiragana, including sounds such as `ティ` (`ti`), `ファ` (`fa`) and `ヴァ` (`va`).
+- **Particles.** In example sentences, は, へ and を written as their own word (with a space, 、 or 。 around them)
+  become `wa`, `e` and `o`: `わたし は がくせい です` → `watashi wa gakusei desu`. In a vocab reading they stay
+  `ha`, `he` and `wo`. こんにちは and こんばんは are always `konnichiwa` and `konbanwa`.
+- Latin letters, digits and punctuation are kept as they are.
+
+**When it is filled.** The romaji field fills in while you type the reading, in the form for a new note and in the edit
+form. Once you type romaji yourself, Manabi no longer changes it. Romaji already in a note is kept; if you clear the
+field, it fills in again from the reading. With **Generate romaji** off, the field is hidden and nothing is filled in;
+romaji a note already has stays visible in the edit form.
+
+**What it cannot do.**
+
+- It cannot read kanji. Text with any kanji (`食べる`, `たべ物`) gets no romaji, and the field stays empty without an
+  error. Give the word a kana reading.
+- It does not know where words end. Put spaces between the words of a sentence reading to get spaces in the romaji.
+- It does not know from context whether は, へ or を is a particle. It decides only by the spaces: `はは は` →
+  `haha wa`.
+
 ## Linking
 
 ![The Linking section: Automatic links on, and the help line about excluded folders](images/settings-linking.png)
@@ -188,6 +219,39 @@ lets you choose your own names before anything is created.
 | Template folder | `folders.templates` | The note templates. Needs a reload. |
 | Home note | `folders.home` | The folder of the Manabi home note; empty means the vault root. |
 | Book folder pattern | `bookFolderPattern` | Sub-folders inside the books folder, default `{family}/{level}` (for example `Genki/Vol 1`). |
+
+### Book folder pattern
+
+The pattern decides the folder of a new book inside the books folder. Its chapters go in the same folder, and its
+exercises go in the same sub-folders inside the exercises folder. Each `{placeholder}` is replaced with a property of
+the book:
+
+| Placeholder | Book property | Value |
+|-------------|---------------|-------|
+| `{family}` | `book_family` | The family, for example `Genki`. |
+| `{level}` | `book_level` | The level, for example `Vol 1`. |
+| `{type}` | `book_type` | The type as shown in the form: `Study`, `Work` or `Utility`. Another value is used as written. |
+| `{code}` | `book_code` | The book code, for example `GenWV1`. |
+| `{name}` | `book_name` | The book's title. |
+
+A `/` in the pattern starts a sub-folder; a `/` inside a value does not, and characters not allowed in folder names
+are left out (family `A/B` gives the folder `AB`). A placeholder Manabi does not know, such as `{unknown}`, stays in
+the folder name as written.
+
+If a folder level comes out empty, for example `{level}` for a book without a level, Manabi cannot build the folder,
+and the book note goes directly in the books folder. The book form shows the folder before you create the note.
+
+Examples, with the books folder `B`:
+
+| Pattern | Book | Folder |
+|---------|------|--------|
+| `{family}/{level}` | family `Genki`, level `Vol 1` | `B/Genki/Vol 1/` |
+| `{type}/{family} {code}` | type work, family `Genki`, code `GenWV1` | `B/Work/Genki GenWV1/` |
+
+The field rejects a pattern that is empty, starts with `/`, `\` or a drive letter such as `C:`, contains a folder
+named `.` or `..`, contains an empty level (`{family}//{level}`), or contains a folder name Manabi would have to change
+(characters such as `:` or `?`, a space or dot at the start or end, or a reserved name such as `CON`). The message under
+the field says which rule applies.
 
 ## Templates
 

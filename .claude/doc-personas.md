@@ -2,7 +2,7 @@
 
 Project override for `/doc-product review` (replaces the skill's default personas). The default personas expect
 `docs/installation.md` and `docs/migration.md`; Manabi keeps installation in the README and migration in
-`docs/migrating-from-templater.md`, so the pages below point at the real files.
+`docs/migrating-an-existing-vault.md`, so the pages below point at the real files.
 
 Each question is self-contained: every persona × question runs as its own stateless reader.
 
@@ -87,5 +87,5 @@ personas:
       - id: migration-path
         required: false
         text: "If the document references migrating from another tool, summarise how the migration works. If no migration is described, answer 'no migration documented'."
-        pages: [README.md, docs/migrating-from-templater.md]
+        pages: [README.md, docs/migrating-an-existing-vault.md]
 ```
