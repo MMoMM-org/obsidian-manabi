@@ -5,8 +5,11 @@ a chapter, a note in that chapter, and you know where the views and the side pan
 
 ## Install Manabi
 
-Install and turn on Manabi (Obsidian 1.15.0 or later) as described under [Installation](../README.md#installation)
-in the README.
+Install and turn on Manabi (Obsidian 1.15.0 or later) as described in [Installation](installation.md).
+
+If you want to try Manabi before you use it on your notes, install it in a new, empty vault, or keep a separate vault
+just for your study. To see Manabi with sample notes and supporting plugins first, open the demo vault; see
+[The demo vault](installation.md#the-demo-vault).
 
 ## Set up your vault
 
@@ -161,4 +164,4 @@ sidebar. For a Manabi note it shows:
 
 - [Note kinds](note-kinds.md): every note type, its form fields and what Manabi writes.
 - [Flashcards and review](flashcards-and-review.md): turn your notes into flashcards and review them.
-- [Migrating from a Templater vault](migrating-from-templater.md): if your notes come from a scripted setup.
+- [Migrating an existing vault](migrating-an-existing-vault.md): if you already have Japanese study notes.

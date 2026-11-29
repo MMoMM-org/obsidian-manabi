@@ -7,6 +7,15 @@ It also covers editing, the `handsoff` tag and automatic links.
 Manabi notes are ordinary Markdown notes. Manabi creates them from a form and a [template](templates.md); after
 that they are yours to edit like any other note.
 
+The screenshots on this page are examples from the demo vault. The bundled templates are lean on purpose, especially
+those for grammar, personal notes, collections, books, chapters and exercises: a few headings, a callout and Manabi's
+views. They are a starting point and an idea, not a fixed format. Add the sections you need; see
+[Editing a template](templates.md#editing-a-template).
+
+Each kind section below has a **Set by Manabi** and a **You fill in** line. Manabi writes the first part itself from
+the form, the context and your settings. The second part is up to you: what you type in the form and everything in the
+note text.
+
 ## How Manabi recognizes a note
 
 A note's kind comes from its kind tag, nothing else: not its folder, not its file name. In the tags below, `R` is the
@@ -86,6 +95,13 @@ flashcard line and are link targets for [automatic links](#automatic-links).
 **Duplicates:** the form warns when a vocab note with the same title or alias exists. You can open it or create the new
 note anyway.
 
+**Set by Manabi:** the kind tag (from **Type**), `linker-include`, the flashcard tag and line, review tags, the
+context tags of a book or chapter, the file name (the word), the reading for a word in kana, the romaji, meaning
+suggestions, the description (until you type your own), and the aliases from the reading, kanji forms and word forms.
+
+**You fill in:** the word, reading, meanings, classes, later the kanji forms and the verb or adjective forms (Manabi
+does not conjugate), and the example sentences and notes in the note text.
+
 **Saved in:** the vocab folder, named after the word.
 
 **Views:** the vocab card (`manabi-vocab`) shows reading, romaji, meanings and class, with **Edit** and
@@ -125,6 +141,12 @@ dash stay only in the table. The note's description is the meaning, taken from t
 **Duplicates:** there is one note per kanji. When a kanji note for the character exists, the form only offers to open
 it.
 
+**Set by Manabi:** `R/kanji`, `linker-include`, the flashcard tag and line, review tags, context tags, the file name
+(the kanji), meaning suggestions, the description (the meaning), the readings table, and `on_readings` and
+`kun_readings` from your reading rows.
+
+**You fill in:** the kanji, meanings, reading rows with example words, strokes, JLPT level and your notes.
+
 **Saved in:** the kanji folder, named after the kanji.
 
 **Views:** none; the readings table and the description callout come from the template.
@@ -143,6 +165,10 @@ A grammar point: a particle, a pattern, a form.
 
 **Duplicates:** warns when a grammar note with the same title or alias exists.
 
+**Set by Manabi:** `R/grammar`, `linker-include`, review tags, context tags and the file name (the title).
+
+**You fill in:** the title, description, pattern, JLPT level, and the usage, examples and notes in the note text.
+
 **Saved in:** the grammar folder, named after the title.
 
 **Views:** none. The template shows the pattern and description in a callout when a pattern is set.
@@ -150,7 +176,7 @@ A grammar point: a particle, a pattern, a form.
 ## Collection
 
 A themed list, for example name suffixes or words for food. A note belongs to a collection when it has the
-collection's tag `R/collection/<code>`; you add that tag to the notes yourself.
+collection's tag `R/collection/<code>`; you add that tag to the notes yourself (see [Working with study material](#working-with-study-material)).
 
 ![A collection note "Name Suffixes" with its description in a callout and a table of suffixes with kana, romaji and meanings](images/note-collection.png)
 
@@ -163,6 +189,12 @@ collection's tag `R/collection/<code>`; you add that tag to the notes yourself.
 
 **Duplicates:** warns when a collection with the same title exists; a code that is already used is an error at the
 **Code** field.
+
+**Set by Manabi:** `R/collection`, `R/collection/<code>`, context tags, the file name (the title) and a code
+suggestion.
+
+**You fill in:** the title, code, description, the note text, and the collection tag on each note that belongs to the
+collection.
 
 **Saved in:** the collections folder, named after the title.
 
@@ -193,14 +225,49 @@ Without a personal tag or sub-folder the note is tagged `R/note`.
 
 **Duplicates:** warns when a personal note with the same title or alias exists.
 
+**Set by Manabi:** `R/note`, or `R/note/<tag>` from the personal tag or sub-folder, review tags, context tags and the
+file name (the title).
+
+**You fill in:** the title, description, personal tag and all the note text.
+
 **Saved in:** the notes folder, or the sub-folder you started from.
 
 **Views:** none by default. Any note can show a verb list: a `manabi-verbs` code block with `godan`, `ichidan` or
 `irregular` lists the vocab verbs of that class.
 
+## Working with study material
+
+Books, chapters, exercises and collections let you follow a textbook. The idea: your vocab, grammar and notes stay in
+their own folders, and tags connect them to the place in the book where you met them.
+
+- **A book** is one textbook or study material. Its family, level and type describe it (for example Genki, Vol 1,
+  Study), and its book code (for example `GenSV1`) identifies it. The book note lists its chapters and collections.
+- **A chapter** belongs to one book and has a number. Its file name and chapter code come from the book code and the
+  number: `GenSV1C00 - Greetings and Numbers`. You create it from the book note or the side panel.
+- **Notes created in a chapter** belong to it. Vocab, grammar, personal notes and collections you create with the
+  chapter's **Add …** buttons, and vocab, kanji, grammar, collections and personal notes you create with a **New …**
+  command while the chapter note is active, get the tags `R/book/<code>` and `R/chapter/<chapter code>`. The chapter
+  note lists every Manabi note with its chapter tag, grouped by kind. A note you create from the book note gets only
+  the book tag.
+- **An exercise** always belongs to a chapter: you choose the book and chapter in its form, or they are filled in
+  when you start with **Add exercise** in the chapter. It gets the same two tags from those fields.
+- **A collection** groups notes by theme, across chapters and books: every note with the tag `R/collection/<code>`
+  is listed in it, wherever the note came from. A collection created in a book or chapter also appears in the book
+  note's collection list.
+
+The **Add …** buttons are in the book and chapter notes and in the side panel (**Open side panel**). With a book note
+open, the side panel offers **＋ Add chapter**, **＋ Add collection**, **＋ Add note** and **＋ Add vocab**; with a
+chapter note open, it offers **＋ Add vocab to** the chapter code, **＋ Add grammar** and **＋ Add exercise**, and lists
+the chapter's notes under **In this chapter**. For any Manabi note it shows **Where this note belongs**: book, chapter
+and the note.
+
+The tags do the work, so you can also add an existing note to a chapter by giving it the book and chapter tags
+yourself (see [Properties and tags](#properties-and-tags)).
+
 ## Book
 
-A textbook or other study material. Chapters and exercises belong to a book through its book code.
+A textbook or other study material. Chapters and exercises belong to a book through its book code (see
+[Working with study material](#working-with-study-material)).
 
 ![A book note "Genki Vol 1": the description callout, buttons Add chapter, Add collection, Add note and Add vocab, and the Learning material section](images/note-book.png)
 
@@ -219,6 +286,11 @@ A textbook or other study material. Chapters and exercises belong to a book thro
 
 **Duplicates:** warns when a book with the same name exists; a book code that is already used is an error at the field.
 
+**Set by Manabi:** `R/book`, `R/book/<code>`, a book code proposal, `book_name` and the file name (the name), the
+folder from the pattern, and `next_chapter` (1 at first, then updated with each new chapter).
+
+**You fill in:** the name, type, family, level, code, description, and the learning material in the note text.
+
 **Saved in:** the books folder, in a sub-folder from the **Book folder pattern** setting (default `{family}/{level}`),
 named after the name.
 
@@ -227,7 +299,7 @@ chapter list (`manabi-chapters`, ordered by chapter number) and the book's colle
 
 ## Chapter
 
-A chapter of a book. Its notes (vocab, grammar, exercises and more) carry the chapter's tag and are listed in it.
+A chapter of a book. Its notes (vocab, grammar, exercises and more) carry the chapter's tag and are listed in it (see [Working with study material](#working-with-study-material)).
 
 ![A chapter note "GenSV1C00 - Greetings and Numbers": a callout "Chapter of Genki Vol 1", buttons Add vocab, Add grammar, Add exercise, Add collection and Add note, and the list "Notes of this chapter" with one grammar note](images/note-chapter.png)
 
@@ -249,6 +321,11 @@ is `GenSV1C00`. After the chapter is created, Manabi updates the book's `next_ch
 
 **Duplicates:** warns when the book already has a chapter with that number.
 
+**Set by Manabi:** `R/chapter`, `R/book/<code>`, `R/chapter/<chapter code>`, the number proposal, `chapter_code`,
+`book_code`, the `book` link, the file name, the folder, and the copied book properties.
+
+**You fill in:** the number (if not the proposed one), title, description, and your own material in the note text.
+
 **Saved in:** the book's folder.
 
 **Views:** the buttons bar (`manabi-actions`: **Add vocab**, **Add grammar**, **Add exercise**, **Add collection**,
@@ -257,7 +334,7 @@ links in the chapter that point to notes that no longer exist.
 
 ## Exercise
 
-An exercise for a chapter: tasks, answers, notes.
+An exercise for a chapter: tasks, answers, notes (see [Working with study material](#working-with-study-material)).
 
 ![An exercise note "MSA1C01 - Reading Hiragana": a callout "Exercise for MSA1C01 - Hiragana", a numbered task list of words, and Answers and Notes sections](images/note-exercise.png)
 
@@ -275,6 +352,12 @@ An exercise for a chapter: tasks, answers, notes.
 The note is named `<chapter code> - <title>`, for example `MSA1C01 - Reading Hiragana`.
 
 **Duplicates:** warns when an exercise with the same file name exists.
+
+**Set by Manabi:** `R/exercise`, `R/book/<code>`, `R/chapter/<chapter code>`, `book_code`, `chapter_code`, the
+`chapter` link, the file name, the folder, and the copied book properties.
+
+**You fill in:** the book and chapter (unless you start from a chapter), title, description, and the tasks, answers
+and notes in the note text.
 
 **Saved in:** the exercises folder, in the same sub-folder as the book.
 

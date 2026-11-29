@@ -34,9 +34,13 @@ CSS snippets (enabled):
 - `Vault_Japanese_Icon`: the vault icon next to the vault name
 - `Quick_Switcher_Prefixes`: Another Quick Switcher's search prefixes and hotkeys below its hotkey guide
 
-## Install Manabi by hand
+## Manabi in this vault
 
-Manabi itself is not included. Until it is in the community plugin directory:
+The `manabi-demo.zip` of each release
+(https://github.com/MMoMM-org/obsidian-manabi/releases/latest) contains this vault with Manabi of that
+release installed: unzip it, open the `Manabi demo` folder as a vault in Obsidian and trust its plugins.
+
+In the repository, Manabi's own files are not included. To add them by hand:
 
 1. In the plugin repository, run `npm install` and `npm run build`.
 2. Copy `main.js`, `manifest.json` and `styles.css` from the repository root into

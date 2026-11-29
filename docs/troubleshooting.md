@@ -33,8 +33,8 @@ not its folder or file name.
   one. A new tag root takes effect after you reload Manabi or restart Obsidian. See [Notes](configuration.md#notes).
 - Notes in the template folder and saved template versions (`*.new.md`) are never Manabi notes.
 
-Notes from a Templater or other scripted setup need their tags and properties adjusted first; see
-[Migrating from a Templater vault](migrating-from-templater.md).
+Notes you wrote before Manabi need its kind tags and property names first; see
+[Migrating an existing vault](migrating-an-existing-vault.md).
 
 ## The New chapter command cannot create the chapter
 
@@ -90,7 +90,7 @@ templates at once. See [Validate templates](templates.md#validate-templates).
 
 Templater folder templates, Templater's "trigger on new file creation" or a folder-notes template can rewrite the
 notes Manabi creates. Turn them off for Manabi's folders. See
-[Switch off what rewrites new notes](migrating-from-templater.md#switch-off-what-rewrites-new-notes).
+[Switch off what rewrites new notes](migrating-an-existing-vault.md#switch-off-what-rewrites-new-notes).
 
 ## Still stuck
 
