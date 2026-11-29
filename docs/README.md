@@ -14,11 +14,13 @@ to the one you need.
 - [Flashcards and review](flashcards-and-review.md): flashcard lines and note review with Spaced Repetition.
 - [Templates](templates.md): edit the templates of new notes, placeholders, validating and updating templates.
 - [Another Quick Switcher](another-quick-switcher.md): find notes by file name, alias, romaji and meaning.
-- [Migrating from a Templater vault](migrating-from-templater.md): what Manabi needs from notes of a scripted setup.
+- [Migrating from a Templater vault](migrating-from-templater.md): Manabi does not convert existing notes; the tags,
+  properties and script blocks to change by hand.
 
 ## Reference
 
 - [Settings](configuration.md): every setting, section by section.
+- [Troubleshooting](troubleshooting.md): common problems by symptom, and what to do.
 
 ## For developers
 

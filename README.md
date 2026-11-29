@@ -86,11 +86,21 @@ Manabi requires Obsidian 1.15.0 or later (desktop or mobile).
 1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/MMoMM-org/obsidian-manabi/releases/latest)
 2. Create folder `<vault>/.obsidian/plugins/manabi/`
 3. Copy the downloaded files into that folder
-4. Restart Obsidian and enable the plugin
+4. Restart Obsidian and enable Manabi under Settings → Community plugins
 
 ### BRAT (beta)
 1. Install [BRAT](https://github.com/TfTHacker/obsidian42-brat)
 2. Add beta plugin: `MMoMM-org/obsidian-manabi`
+3. Enable Manabi under Settings → Community plugins
+
+Community plugins can only be installed and enabled while Obsidian's **Restricted mode** is off (Settings → Community
+plugins).
+
+### Check that it works
+
+Manabi works when, right after you enable it, it offers to set up the vault, and **New vocab** in the command palette
+opens the vocab form. If the setup offer does not appear, run **Initialize vault** from the command palette. For
+other problems, see [Troubleshooting](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/troubleshooting.md).
 
 ## Documentation
 
@@ -101,8 +111,9 @@ All pages are listed in the [documentation index](https://github.com/MMoMM-org/o
 - [Flashcards and review](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/flashcards-and-review.md): flashcard lines and note review with Spaced Repetition.
 - [Templates](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/templates.md): edit the templates of new notes and take over template updates.
 - [Another Quick Switcher](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/another-quick-switcher.md): find notes by romaji and meaning.
-- [Migrating from a Templater vault](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/migrating-from-templater.md): what Manabi needs from notes of a scripted setup.
+- [Migrating from a Templater vault](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/migrating-from-templater.md): Manabi does not convert existing notes; this page lists the tags, properties and script blocks to change by hand.
 - [Settings](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/configuration.md): every setting, section by section.
+- [Troubleshooting](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/troubleshooting.md): common problems by symptom, and what to do.
 
 Building Manabi from source, the test vault and the demo vault: [Development](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/development.md).
 

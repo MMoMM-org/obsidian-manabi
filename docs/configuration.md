@@ -141,7 +141,7 @@ How the review tags are built: [Review tags](flashcards-and-review.md#review-tag
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
-| Tag root | `tagRoot` | `manabi` | The first segment of every Manabi tag, for example `#manabi/vocab`. One segment, without `#`, `/` or spaces. Existing notes keep their old root when you change it. Needs a reload. |
+| Tag root | `tagRoot` | `manabi` | The first segment of every Manabi tag, for example `#manabi/vocab`. One segment, without `#`, `/` or spaces. Existing notes keep their old root when you change it, and Manabi no longer recognizes them until their tags use the new root. Needs a reload. |
 | Open after create | `openAfterCreate` | New tab | Where a new note opens: in a new tab, in a split view, or not at all. |
 | Copy book properties | `copyBookProperties` | `banner, icon` | New chapters and exercises get the properties of their book whose names start with one of these prefixes, for example the banner. Separate prefixes with commas. |
 | Template update notices | `templateNotices` | On | Show a notice when a Manabi update brings a newer version of a bundled template. |
