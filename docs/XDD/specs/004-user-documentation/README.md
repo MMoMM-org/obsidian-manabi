@@ -46,6 +46,8 @@
 | 2026-11-28 | UD-7.3 added (Should): a guide page for Another Quick Switcher with a Romaji search shot; the demo vault ships the plugin with the author's search commands, the prefix snippet and its hotkeys (5ab59d2) | User: the plugin is really helpful; handoff manabi-privat `2026-11-28-quick-switcher-guide.md` (romaji search broke with the old property names) |
 | 2026-11-28 | Phase 1 drift: spec updated to the implementation | Start layout instead of an empty tab, editorLines/through regions, per-shot height for clipped settings shots, status bar hidden in clipped shots, ShotStage/ShotFrame runner; found by the phase 1 drift check, user chose "update the spec" |
 | 2026-11-28 | Phase 2 drift: spec updated to the docs as built | Settings = configuration.md, captions as italic paragraphs, one home per topic (SR behaviour, install, privacy), developer pages without Next, docs check resolves absolute repo links and uses a word-boundary "own note" check; README shots as proposed (readme-vocab-form, readme-chapter, readme-home) |
+| 2026-11-29 | T3.2: second full run reproduces every shot | 27 of 30 byte-identical; readme-home differs only in time labels and the order of notes changed in the same minute, readme-chapter only in encoding noise (both kept as committed); settings-folders showed a hover from the real pointer, fixed by moving the mouse away before each attempt (0ad14a7) |
+| 2026-11-29 | Open after the merge to main: check the README images in Obsidian's plugin browser (UD-1.2, CON-4) | The browser shows the README from main via raw.githubusercontent.com; the branch cannot show it |
 
 ## Context
 

@@ -46,7 +46,8 @@ Every kind is created from a form that opens in a tab. Ways to open one:
 - In a book or chapter note: the **Add …** buttons in the note and in the side panel (**Open side panel**). The new note
   belongs to that book or chapter.
 - With text selected in the editor: **Create vocab from selection** (one line of text) and
-  **Create kanji from selection** (exactly one kanji) open the form with the selection as the title.
+  **Create kanji from selection** (exactly one kanji) open the form with the selection as the title. Both are also in
+  the editor's right-click menu while text is selected, next to **Add example sentence**.
 
 When you run a **New …** command for vocab, kanji, grammar, collection or personal note while a book or chapter note is
 active, the new note belongs to that book or chapter as well. The form shows this as a locked **Context** chip.

@@ -1239,6 +1239,14 @@ describe("the clean state (cleanStateSnippet / undoCleanStateSnippet)", () => {
 		expect(getComputedStyle(bar).display).not.toBe("none");
 	});
 
+	it("always hides Spaced Repetition's due count, which changes from day to day (README shots keep the status bar)", () => {
+		const bar = html(`<div class="status-bar"><div class="status-bar-item plugin-obsidian-spaced-repetition">240 card(s) due</div><div class="status-bar-item">1 backlink</div></div>`);
+		const [due, backlinks] = [...bar.querySelectorAll(".status-bar-item")] as Element[];
+		run(cleanStateSnippet());
+		expect(getComputedStyle(due!).display).toBe("none");
+		expect(getComputedStyle(backlinks!).display).not.toBe("none");
+	});
+
 	it("puts the style into the captured window, and the undo removes it", () => {
 		const other = otherDocument("Settings");
 		g.__mnbMarked = other;

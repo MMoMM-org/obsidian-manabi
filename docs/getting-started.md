@@ -142,7 +142,7 @@ Manabi shows your notes in views inside the notes themselves. They update when y
 - **Home note**: how many notes of each type you have, **Continue with** (the chapter of the last changed note that
   belongs to a chapter) and the notes you changed recently (books and chapters not included). Open it with the
   **Open home note** command. While you have no Manabi notes, it shows a welcome with **Create your first vocab** and
-  **Add a book**.
+  **Add a book**. The view is the `manabi-home` code block in the home note.
 
 The side panel follows the note you are reading. Open it with the **Open side panel** command; it opens in the right
 sidebar. For a Manabi note it shows:

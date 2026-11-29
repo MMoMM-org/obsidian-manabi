@@ -354,10 +354,15 @@ export function regionRectSnippet(region: string | HeadingSpan | EditorLines): s
 /** Attribute of the style element the clean state adds. */
 export const CLEAN_STATE_MARK = "data-mnb-clean-state";
 
-/** What the clean state hides: the caret (native and CodeMirror's), tooltips, hover popovers, notices. */
+/**
+ * What the clean state hides: the caret (native and CodeMirror's), tooltips,
+ * hover popovers, notices, and Spaced Repetition's due count in the status bar
+ * (it changes from day to day; spec 004 risk "Screenshots differ run to run").
+ */
 const CLEAN_STATE_CSS = `*, *::before, *::after { caret-color: transparent !important; }
 .cm-cursorLayer, .cm-dropCursor { visibility: hidden !important; }
-.tooltip, .popover.hover-popover, .notice-container, .notice { display: none !important; }`;
+.tooltip, .popover.hover-popover, .notice-container, .notice { display: none !important; }
+.status-bar-item.plugin-obsidian-spaced-repetition { display: none !important; }`;
 
 /** Added for clipped shots: Obsidian's floating status bar lies over the bottom right of a note view or the side panel. */
 const HIDE_STATUS_BAR_CSS = `.status-bar { display: none !important; }`;
