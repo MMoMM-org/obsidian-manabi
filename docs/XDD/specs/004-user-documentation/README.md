@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-28 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-11-28 |
+| **Last Updated** | 2026-11-29 |
 
 ## Documents
 
@@ -48,6 +48,7 @@
 | 2026-11-28 | Phase 2 drift: spec updated to the docs as built | Settings = configuration.md, captions as italic paragraphs, one home per topic (SR behaviour, install, privacy), developer pages without Next, docs check resolves absolute repo links and uses a word-boundary "own note" check; README shots as proposed (readme-vocab-form, readme-chapter, readme-home) |
 | 2026-11-29 | T3.2: second full run reproduces every shot | 27 of 30 byte-identical; readme-home differs only in time labels and the order of notes changed in the same minute, readme-chapter only in encoding noise (both kept as committed); settings-folders showed a hover from the real pointer, fixed by moving the mouse away before each attempt (0ad14a7) |
 | 2026-11-29 | Open after the merge to main: check the README images in Obsidian's plugin browser (UD-1.2, CON-4) | The browser shows the README from main via raw.githubusercontent.com; the branch cannot show it |
+| 2026-11-29 | Implementation complete | Implemented on feat/004-user-documentation (not merged): docs:screenshots runner (30 shots from a copy of manabi-demo), README with 3 shots, 9 user and developer pages under docs/, PRIVACY.md, docs checks in the suite (links, images, shots, commands); two full Mac runs reproduce every shot; 4283 tests green |
 
 ## Context
 

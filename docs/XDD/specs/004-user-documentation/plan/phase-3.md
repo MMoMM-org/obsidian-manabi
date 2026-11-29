@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Demo examples, second run and final validation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -35,7 +35,7 @@ Completes the pictures with the new demo notes and checks the whole set on a sec
   - Run `npm run demo:build` (default source); review the `manabi-demo/` diff (the new kanji, exercise, adjective, kanji-titled vocab, grammar pattern and JLPT, chapter tags, the fixed romaji of `いらっしゃる`); build twice, no diff; commit. Adjust scenes to the new paths; ask the maintainer for `--only` the shots that failed for missing content (and those whose content changed). Review them as in T1.4, commit, empty T2.6's exception set, update the pages that waited for them (`note-kinds.md` and others).
   - Success: every `DOC_SHOTS` entry has its PNG and every image check is on `[ref: PRD/UD-2.3, UD-4.6]`
 
-- [ ] **T3.2 Second full run and final validation** `[activity: validate]`
+- [x] **T3.2 Second full run and final validation** `[activity: validate]`
 
   - Ask the maintainer for a full run. Compare with the committed PNGs: only time labels may differ (UD-4.4); a difference beyond that is a scene defect to fix. Do not commit pictures that changed only in time labels. Run `npm test`, lint, typecheck, `npm run build`. Check `manabi-demo/` is unchanged by the runs (UD-4.1) and no Obsidian or temp vault remains (UD-5.5). Final review of every page against the PRD (UD-1.1 … UD-8.1) and the code; record in the spec README that the README images are checked in Obsidian's plugin browser after the merge to `main` (UD-1.2, CON-4).
   - Success: all PRD criteria met; suite green `[ref: PRD/UD-4.1, UD-4.4, UD-5.5]` `[ref: SDD/Acceptance Criteria]`
