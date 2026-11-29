@@ -1,5 +1,6 @@
 /**
- * The demo vault docs follow the build (spec 003 T3.2): the root README and
+ * The demo vault docs follow the build (spec 003 T3.2): the developer docs
+ * (`docs/development.md`, moved from the README in spec 004 UD-6.1) and
  * `scripts/README.md` list exactly the plugins the demo ships, and
  * `scripts/README.md` describes the copy build, not the old conversion.
  * The shipped plugins come from the build's allowlist (config.ts) and their
@@ -39,16 +40,16 @@ function section(doc: string, heading: string): string {
 const sorted = (values: Iterable<string>): string[] => [...values].sort();
 
 describe("demo vault documentation", () => {
-	const readme = read("README.md");
+	const development = read("docs/development.md");
 	const scripts = read("scripts/README.md");
-	const demo = section(readme, "### Demo vault");
+	const demo = section(development, "## Demo vault");
 
 	it("finds the shipped plugins and their names", () => {
 		expect(shippedPlugins().get("notebook-navigator")).toBe("Notebook Navigator");
 		expect(shippedPlugins().size).toBe(PLUGINS.length + VENDORED_PLUGINS.length);
 	});
 
-	it("DB-6.3 the root README's demo section lists exactly the shipped plugins", () => {
+	it("DB-6.3 the developer docs' demo section lists exactly the shipped plugins", () => {
 		const list = /community plugins \(([^;)]+)[;)]/.exec(demo)?.[1] ?? "";
 		const listed = list.split(",").map((name) => name.trim());
 

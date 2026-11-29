@@ -25,7 +25,7 @@ export interface LicenseInfo {
 	tag?: (version: string) => string;
 }
 
-/** By theme name or plugin id; checked 2026-11-17 against the upstream repositories. */
+/** By theme name or plugin id; checked 2026-11-17 against the upstream repositories (Another Quick Switcher 2026-11-28, tag 14.9.0). */
 export const LICENSES: Readonly<Record<string, LicenseInfo>> = {
 	Catppuccin: { repo: "catppuccin/obsidian", license: "MIT", copyright: "Copyright (c) 2021 Catppuccin", file: "catppuccin_obsidian.txt" },
 	Minimal: {
@@ -61,6 +61,13 @@ export const LICENSES: Readonly<Record<string, LicenseInfo>> = {
 		license: "MIT",
 		copyright: "Copyright (c) 2020-present Obsidian, novov",
 		file: "mirnovov_obsidian-homepage.txt",
+		tag: (v) => v,
+	},
+	"obsidian-another-quick-switcher": {
+		repo: "tadashi-aikawa/obsidian-another-quick-switcher",
+		license: "MIT",
+		copyright: "Copyright (c) 2021 Tadashi Aikawa",
+		file: "tadashi-aikawa_obsidian-another-quick-switcher.txt",
 		tag: (v) => v,
 	},
 	"notebook-navigator": {

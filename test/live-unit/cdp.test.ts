@@ -160,7 +160,15 @@ describe("CdpClient", () => {
 		const bytes = await new CdpClient(fake.transport).screenshot();
 
 		expect(Buffer.compare(bytes, png)).toBe(0);
-		expect(fake.sent[0]).toMatchObject({ method: "Page.captureScreenshot", params: { format: "png" } });
+		expect(fake.sent[0]).toEqual({ id: 1, method: "Page.captureScreenshot", params: { format: "png" } });
+	});
+
+	it("screenshot({ clip }) captures only that rectangle, in CSS pixels at scale 1", async () => {
+		const fake = fakeTransport(() => ({ result: { data: "" } }));
+
+		await new CdpClient(fake.transport).screenshot({ clip: { x: 10, y: 20, width: 300, height: 150 } });
+
+		expect(fake.sent[0]).toEqual({ id: 1, method: "Page.captureScreenshot", params: { format: "png", clip: { x: 10, y: 20, width: 300, height: 150, scale: 1 } } });
 	});
 
 	it("imeSetComposition() and pressKey() send the Input domain events", async () => {

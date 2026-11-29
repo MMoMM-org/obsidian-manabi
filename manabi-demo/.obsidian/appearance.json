@@ -1,6 +1,7 @@
 {
   "cssTheme": "Catppuccin",
   "enabledCssSnippets": [
-    "Vault_Japanese_Icon"
+    "Vault_Japanese_Icon",
+    "Quick_Switcher_Prefixes"
   ]
 }

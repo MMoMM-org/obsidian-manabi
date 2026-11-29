@@ -7,7 +7,9 @@ _Last updated: 2026-11-07._
 Manabi works entirely inside your vault. It contacts no hosts, sends no
 telemetry and stores nothing outside your vault. The only way text can leave
 your device is through the optional Translate plugin, if you install it and
-use it.
+use it. Besides that, a network connection happens only when you choose it:
+Obsidian loads a web image you use as a sentence icon, and a link opens in
+your browser when you click it.
 
 ## What Manabi does with your data
 
@@ -31,7 +33,10 @@ rules and a repository test forbid `fetch`, `XMLHttpRequest`, `WebSocket`,
 `EventSource`, `sendBeacon` and Obsidian's `requestUrl`/`request` in the
 source, and the test suite builds and scans the production bundle for network
 APIs, Node/Electron modules and unknown URLs (`test/guards.test.ts`). The
-only URL in the bundle is the project's documentation link.
+only URLs in the bundle are links that open in your browser when you click
+them: the project's documentation (the guide link on the home note and the
+Documentation link in the settings) and the community plugin pages of
+Translate and Spaced Repetition (linked from the settings).
 
 ## Translate delegation (optional)
 
@@ -43,6 +48,21 @@ configured in Translate**. Which provider receives the text, and under which
 terms, is your choice and is governed by Translate and that provider, not by
 Manabi. Without Translate, or with translation suggestions switched off, no
 text leaves your device. Manabi never asks Translate to detect languages.
+
+## Web images as sentence icons
+
+A sentence icon (Settings → Display) can be text, an emoji or a one-line image
+embed. If the embed links to an image on the web, Obsidian loads that image
+every time a note with the sentence line is shown, like any web image in a
+note. Manabi does not load it itself. Text, emoji and images from your vault
+need no network.
+
+## Links you click
+
+The guide link on the home note and the **Documentation**, **Translate plugin ↗**
+and **Spaced Repetition plugin ↗** links in the settings open web pages in your
+browser only when you click them: this repository, or the plugin's page on
+community.obsidian.md.
 
 ## What Manabi does NOT do
 

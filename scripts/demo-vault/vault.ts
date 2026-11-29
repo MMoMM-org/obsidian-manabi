@@ -149,6 +149,7 @@ ${attribution}`;
 
 const SNIPPET_PURPOSE: Readonly<Record<string, string>> = {
 	Vault_Japanese_Icon: "the vault icon next to the vault name",
+	Quick_Switcher_Prefixes: "Another Quick Switcher's search prefixes and hotkeys below its hotkey guide",
 };
 
 function origin(plugins: readonly Component[]): string {

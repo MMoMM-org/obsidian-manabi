@@ -54,7 +54,7 @@ covers what the scorecard checks that can be verified in the repository.
 | PRIVACY.md and SECURITY.md present | Pass |
 | Release assets `main.js`, `manifest.json`, `styles.css` attached to the GitHub release | Configured (`.releaserc.json`, `.github/workflows/release.yml`) |
 | Build provenance attestation for the release assets | Configured (`actions/attest-build-provenance` in the release workflow) |
-| Release gates: build, tests with coverage, guard scan, traceability, lint, mutation | See README, "Release gates" |
+| Release gates: build, tests with coverage, guard scan, traceability, lint, mutation | See [development.md](development.md#release-gates) |
 
 ## Open review items
 

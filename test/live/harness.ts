@@ -24,7 +24,7 @@ import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVau
 import { resolveLiveConfig, type LiveConfig } from "./config";
 import { sizeWindow } from "./window";
 import { createEmergencyCleanup } from "./emergency";
-import { copyTempVault, createTempVault, newVaultId, PLUGIN_ID, writeProfile } from "./vault";
+import { type CopyVaultOptions, copyTempVault, createTempVault, newVaultId, ownedVaultDir, PLUGIN_ID, writeProfile } from "./vault";
 import { logStamp } from "./runLog";
 import { asarVersionOf, versionProblem } from "./version";
 import { waitFor } from "./wait";
@@ -72,8 +72,8 @@ export interface LiveSession {
 	close(): Promise<void>;
 }
 
-/** Vaults made by `buildVault`: only these are deleted on close. */
-const ownedVaults = new Set<string>();
+/** Vaults made by `buildVault` or `copyVault`, each with the folder deleted on close (the vault or its temp parent). */
+const ownedVaults = new Map<string, string>();
 /**
  * Last resort if the worker exits or gets Ctrl-C (SIGINT/SIGTERM) before
  * close(): kill Obsidian and synchronously remove the launch's own temp dirs.
@@ -86,17 +86,20 @@ const emergency = createEmergencyCleanup(process, (dir) =>
 /** The committed demo vault (`npm run demo:build`). */
 export const DEMO_VAULT_DIR = path.join(REPO_ROOT, "manabi-demo");
 
-/** A temporary copy of the vault at `source` with the built plugin installed; removed on close like `buildVault`'s. */
-export async function copyVault(source: string): Promise<string> {
-	const vault = await copyTempVault(source, { pluginDir: liveConfig.pluginDir });
-	ownedVaults.add(vault);
+/**
+ * A temporary copy of the vault at `source` with the built plugin installed;
+ * removed on close like `buildVault`'s, together with its temp parent when named.
+ */
+export async function copyVault(source: string, options: Pick<CopyVaultOptions, "name" | "keepTimes"> = {}): Promise<string> {
+	const vault = await copyTempVault(source, { ...options, pluginDir: liveConfig.pluginDir });
+	ownedVaults.set(vault, ownedVaultDir(vault, options.name));
 	return vault;
 }
 
 /** Writes a temporary vault with `files`, the built plugin installed and enabled. */
 export async function buildVault(files: Record<string, string>): Promise<string> {
 	const vault = await createTempVault(files, { pluginDir: liveConfig.pluginDir });
-	ownedVaults.add(vault);
+	ownedVaults.set(vault, vault);
 	return vault;
 }
 
@@ -228,12 +231,13 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 	let child: ChildProcess | null = null;
 	let cdp: CdpClient | null = null;
 	const log = openLaunchLog();
+	const ownedDir = ownedVaults.get(vault);
 	let closing: Promise<void> | null = null;
 	const unregister = emergency.register({
 		kill: () => {
 			if (child && !exited(child)) child.kill("SIGKILL");
 		},
-		dirs: ownedVaults.has(vault) ? [profileDir, vault] : [profileDir],
+		dirs: ownedDir === undefined ? [profileDir] : [profileDir, ownedDir],
 	});
 
 	const close = (): Promise<void> => {
@@ -243,7 +247,7 @@ export async function launchObsidian(vaultPath: string): Promise<LiveSession> {
 				if (child) await stopProcess(child);
 				log.stream.end();
 				await removeDir(profileDir);
-				if (ownedVaults.delete(vault)) await removeDir(vault);
+				if (ownedDir !== undefined && ownedVaults.delete(vault)) await removeDir(ownedDir);
 			} finally {
 				unregister();
 			}

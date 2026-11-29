@@ -15,6 +15,7 @@
 		"test:live": "vitest run --config vitest.live.config.ts",
 		"live:open": "vite-node scripts/live-open.ts --",
 		"demo:open": "vite-node scripts/live-open.ts -- --demo",
+		"docs:screenshots": "vite-node scripts/docs-screenshots.ts --",
 		"vault:seed": "vite-node scripts/seed-test-vault.ts --",
 		"test:mutation": "stryker run stryker.config.mjs",
 		"test:mutation:core": "stryker run stryker.core.config.mjs",

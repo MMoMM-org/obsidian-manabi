@@ -40,6 +40,18 @@ export interface CallOptions {
 	timeoutMs?: number;
 }
 
+/** A rectangle of the page in CSS pixels (integers), as `Page.captureScreenshot` clips it. */
+export interface ScreenshotClip {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+export interface ScreenshotOptions extends CallOptions {
+	clip?: ScreenshotClip;
+}
+
 export interface KeyPress {
 	key: string;
 	code: string;
@@ -101,9 +113,11 @@ export class CdpClient {
 		return reply.result.value as T;
 	}
 
-	/** PNG bytes of the page as rendered (ADR-15 mockup comparison). */
-	async screenshot(options: CallOptions = {}): Promise<Buffer> {
-		const { data } = await this.send<{ data: string }>("Page.captureScreenshot", { format: "png" }, options);
+	/** PNG bytes of the page as rendered (ADR-15 mockup comparison), or of the `clip` rectangle only (spec 004 ADR-5). */
+	async screenshot(options: ScreenshotOptions = {}): Promise<Buffer> {
+		const { clip, ...call } = options;
+		const params = clip === undefined ? { format: "png" } : { format: "png", clip: { ...clip, scale: 1 } };
+		const { data } = await this.send<{ data: string }>("Page.captureScreenshot", params, call);
 		return Buffer.from(data, "base64");
 	}
 
