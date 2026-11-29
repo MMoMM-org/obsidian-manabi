@@ -61,7 +61,7 @@ describe("readmeText", () => {
 	const homepage = { kind: "plugin" as const, id: "homepage", name: "Homepage", version: "4.2.2" };
 	const theme = { kind: "theme" as const, id: "Catppuccin", name: "Catppuccin", version: "0.4.42" };
 
-	it("lists the shipped plugins, theme and snippets and says that Manabi's own files are copied by hand", () => {
+	it("lists the shipped plugins, theme and snippets and where Manabi's own files come from (the release ZIP, or copied by hand)", () => {
 		const text = readmeText({ components: [homepage, theme], images: [], snippets: ["Vault_Japanese_Icon"] });
 		expect(text.split("\n", 1)[0]).toBe(README_TITLE);
 		expect(text).toContain("- Homepage 4.2.2");
@@ -69,7 +69,9 @@ describe("readmeText", () => {
 		expect(text).toContain("`Vault_Japanese_Icon`: the vault icon");
 		expect(text).not.toContain("Notebook Navigator");
 		expect(text).toContain("THIRD-PARTY-NOTICES.md");
-		expect(text).toContain("## Install Manabi by hand");
+		expect(text).toContain("## Manabi in this vault");
+		expect(text).toContain("manabi-demo.zip");
+		expect(text).toContain("releases/latest");
 		expect(text).not.toContain("Icons8");
 	});
 
