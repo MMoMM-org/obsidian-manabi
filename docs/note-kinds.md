@@ -306,8 +306,8 @@ A chapter of a book. Its notes (vocab, grammar, exercises and more) carry the ch
 *A chapter note: the link to its book, the Add buttons and the notes tagged with the chapter.*
 
 **Create:** create a chapter from its book: **Add chapter** in the book note, in its empty chapter list, or in the side
-panel while the book note is open. See [Add a chapter](getting-started.md#add-a-chapter) for the **New chapter**
-command.
+panel while the book note is open, or the **New chapter** command while the book or one of its chapters is open. See
+[Add a chapter](getting-started.md#add-a-chapter).
 
 **Form fields:**
 

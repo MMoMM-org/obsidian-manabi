@@ -36,11 +36,10 @@ not its folder or file name.
 Notes you wrote before Manabi need its kind tags and property names first; see
 [Migrating an existing vault](migrating-an-existing-vault.md).
 
-## The New chapter command cannot create the chapter
+## The New chapter command is missing
 
-The **New chapter** command does not take the open book yet
-([issue #26](https://github.com/MMoMM-org/obsidian-manabi/issues/26)). Create the chapter from its book: **Add
-chapter** in the book note or **＋ Add chapter** in the side panel. See [Add a chapter](getting-started.md#add-a-chapter).
+**New chapter** is offered only while a book note or one of its chapters is open, because a chapter needs its book.
+Open the book first, or use **Add chapter** in the book note. See [Add a chapter](getting-started.md#add-a-chapter).
 
 ## Automatic links are missing
 

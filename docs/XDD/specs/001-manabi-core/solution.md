@@ -702,7 +702,7 @@ Property validation after rendering (`template-property`): `tags` and `aliases` 
 | `manabi-actions` | book or chapter | add buttons per PRD AC-13.6 |
 | `manabi-home` | home note | counts, recent notes, last chapter, welcome / initialise |
 
-**Commands** (ids without plugin id; no default hotkeys): `new-vocab`, `new-kanji`, `new-grammar`, `new-collection`, `new-note`, `new-book`, `new-chapter`, `new-exercise`, `new-any` ("New note…"), `edit-vocab` (checkCallback: active vocab note), `add-example-sentence` (editorCallback), `create-vocab-from-selection`, `create-kanji-from-selection` (editorCheckCallback), `initialize-vault`, `validate-templates`, `check-template-updates`, `insert-placeholder` (editorCheckCallback: file in template folder), `open-side-panel`, `open-home`.
+**Commands** (ids without plugin id; no default hotkeys): `new-vocab`, `new-kanji`, `new-grammar`, `new-collection`, `new-note`, `new-book`, `new-chapter` (checkCallback: active book or chapter note, opens with that book; #26), `new-exercise`, `new-any` ("New note…"), `edit-vocab` (checkCallback: active vocab note), `add-example-sentence` (editorCallback), `create-vocab-from-selection`, `create-kanji-from-selection` (editorCheckCallback), `initialize-vault`, `validate-templates`, `check-template-updates`, `insert-placeholder` (editorCheckCallback: file in template folder), `open-side-panel`, `open-home`.
 
 #### Application Data Models
 
