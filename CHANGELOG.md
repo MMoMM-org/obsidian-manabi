@@ -1,3 +1,9 @@
+## [0.7.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.0...0.7.1) (2026-11-30)
+
+### Bug Fixes
+
+* **commands:** New chapter takes the active book ([#26](https://github.com/MMoMM-org/obsidian-manabi/issues/26)) ([#34](https://github.com/MMoMM-org/obsidian-manabi/issues/34)) ([e889f96](https://github.com/MMoMM-org/obsidian-manabi/commit/e889f96c9b6bd4b75e7c2fa130b4124bf446cfbf))
+
 ## [0.7.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.6.0...0.7.0) (2026-11-29)
 
 ### Features
