@@ -1,3 +1,9 @@
+## [0.7.4](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.3...0.7.4) (2026-11-30)
+
+### Bug Fixes
+
+* **settings:** Follow Spaced Repetition names "Tags to review" ([#31](https://github.com/MMoMM-org/obsidian-manabi/issues/31)) ([#37](https://github.com/MMoMM-org/obsidian-manabi/issues/37)) ([98df36a](https://github.com/MMoMM-org/obsidian-manabi/commit/98df36a897ae3c7931090781822cc432dbf9d030))
+
 ## [0.7.3](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.2...0.7.3) (2026-11-30)
 
 ### Bug Fixes
