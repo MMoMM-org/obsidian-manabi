@@ -1,3 +1,9 @@
+## [0.7.3](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.2...0.7.3) (2026-11-30)
+
+### Bug Fixes
+
+* **sentence:** one blank line around an inserted example sentence ([#28](https://github.com/MMoMM-org/obsidian-manabi/issues/28)) ([#36](https://github.com/MMoMM-org/obsidian-manabi/issues/36)) ([34e2068](https://github.com/MMoMM-org/obsidian-manabi/commit/34e2068fd884774297d1e531974a15337a98a7b1))
+
 ## [0.7.2](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.1...0.7.2) (2026-11-30)
 
 ### Bug Fixes
