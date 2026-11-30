@@ -167,8 +167,9 @@ describe("view action Add example sentence", () => {
 		await confirm(env, "猫です。");
 		const lines = editorText(env).split("\n");
 		expect(lines[5]).toBe("First line");
-		expect(lines[6]).toContain("猫です。");
-		expect(lines.indexOf("## Notes")).toBeGreaterThan(6);
+		expect(lines[6]).toBe("");
+		expect(lines[7]).toContain("猫です。");
+		expect(lines.indexOf("## Notes")).toBeGreaterThan(7);
 	});
 
 	it("reuses the open note and inserts at the end of the note without that section", async () => {
@@ -180,7 +181,7 @@ describe("view action Add example sentence", () => {
 		expect(env.openNotes()).toEqual([VOCAB]);
 		await confirm(env, "猫です。");
 		const lines = note.editor.getValue().split("\n");
-		expect(lines.slice(0, 2)).toEqual(["Intro", "Last"]);
-		expect(lines[2]).toContain("猫です。");
+		expect(lines.slice(0, 3)).toEqual(["Intro", "Last", ""]);
+		expect(lines[3]).toContain("猫です。");
 	});
 });

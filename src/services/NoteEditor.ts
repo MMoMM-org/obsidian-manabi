@@ -16,6 +16,7 @@ import { mergeAliases } from "../core/aliases";
 import { DEFAULT_SEPARATORS, planCard } from "../core/flashcard";
 import { isReviewKind, reviewTags, reviewTagsIn } from "../core/review";
 import { HANDSOFF_MESSAGE, PROP, frontmatterList, hasHandsoffTag, isHandsoffTag } from "../core/schema";
+import { sentenceSeparators } from "../core/sentence";
 import type { Settings } from "../core/settings";
 import { errorText, nfc, pathKey, sanitizeFileName, tagKey } from "../core/text";
 import type { EditSession, FieldDef, KindId, ManabiError, Value } from "../core/types";
@@ -364,8 +365,8 @@ export class NoteEditor {
 		if (lines.length === 0) return;
 		const from = editor.getCursor("from");
 		const to = editor.getCursor("to");
-		const before = editor.getLine(from.line).slice(0, from.ch).trim() === "" ? "" : "\n";
-		const after = editor.getLine(to.line).slice(to.ch).trim() === "" ? "" : "\n";
+		const doc = { line: (n: number) => editor.getLine(n), lineCount: editor.lineCount() };
+		const { before, after } = sentenceSeparators(doc, from, to);
 		editor.replaceSelection(`${before}${lines.join("\n")}${after}`);
 	}
 

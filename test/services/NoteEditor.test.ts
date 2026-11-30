@@ -744,7 +744,7 @@ describe("NoteEditor.insertSentence", () => {
 		ed.setCursor({ line: 1, ch: 0 });
 		editor.insertSentence(ed as never, sentenceOutput(values, settings));
 		expect(ed.getValue()).toBe(
-			"before\n🇯🇵 毎朝パンを食べます。\nあ まいあさぱんをたべます。\n🌐 Jeden Morgen esse ich Brot.\n🇬🇧 I eat bread every morning.\n🎌 maiasa pan o tabemasu.\nafter",
+			"before\n\n🇯🇵 毎朝パンを食べます。\nあ まいあさぱんをたべます。\n🌐 Jeden Morgen esse ich Brot.\n🇬🇧 I eat bread every morning.\n🎌 maiasa pan o tabemasu.\n\nafter",
 		);
 	});
 
@@ -755,18 +755,28 @@ describe("NoteEditor.insertSentence", () => {
 		ed.setSelection({ line: 1, ch: 0 }, { line: 1, ch: selected.length });
 		editor.insertSentence(ed as never, sentenceOutput({ ...values, [JAPANESE_FIELD]: ed.getSelection() }, settings));
 		const lines = ed.getValue().split("\n");
-		expect(lines[1]).toBe(`🇯🇵 ${selected}`);
+		expect(lines[2]).toBe(`🇯🇵 ${selected}`);
 		expect(lines.filter((l) => l.includes(selected))).toHaveLength(1);
 		expect(lines[0]).toBe("x");
 		expect(lines[lines.length - 1]).toBe("y");
 	});
 
-	it("insertSentence with no selection puts the lines on their own lines when the cursor is mid-line", () => {
+	it("#28 insertSentence with no selection puts the lines on their own block when the cursor is mid-line", () => {
 		const { editor } = setup();
 		const ed = new Editor("left right");
 		ed.setCursor({ line: 0, ch: 5 });
 		editor.insertSentence(ed as never, ["A", "B"]);
-		expect(ed.getValue()).toBe("left \nA\nB\nright");
+		expect(ed.getValue()).toBe("left \n\nA\nB\n\nright");
+	});
+
+	it("#28 insertSentence twice at the end of the section leaves one blank line between the sentences", () => {
+		const { editor } = setup();
+		const ed = new Editor("## Example sentences\n\n## Notes");
+		ed.setCursor({ line: 0, ch: 20 });
+		editor.insertSentence(ed as never, ["A", "B"]);
+		ed.setCursor({ line: 3, ch: 1 });
+		editor.insertSentence(ed as never, ["C"]);
+		expect(ed.getValue()).toBe("## Example sentences\n\nA\nB\n\nC\n\n## Notes");
 	});
 
 	it("insertSentence with no lines leaves the editor unchanged", () => {
