@@ -174,7 +174,7 @@ describe("SettingsTab reviews", () => {
 	it("RV-2.2 the Follow Spaced Repetition description mentions the review tag", async () => {
 		const h = await openTab(SR_WITH_REVIEW);
 		expect(descOf(groupRow(h.tab.containerEl, "Flashcards", "Follow Spaced Repetition"))).toBe(
-			"Use the separators, the first flashcard tag and the first review tag set in Spaced Repetition.",
+			"Use the separators, the first flashcard tag and the first “Tags to review” entry set in Spaced Repetition.",
 		);
 	});
 
