@@ -79,6 +79,8 @@ export interface Opt {
 export interface FieldBase {
 	id: string;
 	label: string;
+	/** A label that follows the form state (adjective endings by class, #29); `label` where no state is at hand. */
+	labelOf?: (s: FormState) => string;
 	help?: string;
 	modes: FormMode[];
 	/** `advanced` collapses on mobile. */

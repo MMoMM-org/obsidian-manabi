@@ -64,6 +64,23 @@ describe("FormView edit mode", () => {
 		expect(button(h, "Save").textContent).toBe("SaveCtrl+↵");
 	});
 
+	it("#29 the adjective form labels follow the adjective class", async () => {
+		const ADJ = "Vocab/静か.md";
+		const fm = "tags:\n  - manabi/vocab/adjective\nreading: しずか\nadjective_class: na\nforms_adj_adverb: 静かに\n";
+		const env = await formEnv({ files: { [ADJ]: `---\n${fm}---\n` } });
+		const view = await env.open({ mode: "edit", path: ADJ });
+		if (!view) throw new Error("no form");
+		await settle();
+		const h = env.h(view);
+		const labelOf = (field: string) => h.query(`[data-field="${field}"] .mnb-label`)?.textContent;
+		expect(labelOf("forms_adj_adverb")).toBe("Adverb · 〜に");
+		expect(labelOf("forms_adj_pres_neg_plain")).toBe("Present negative, plain · 〜じゃない");
+		h.query<HTMLButtonElement>('[data-field="adjective_class"] button[data-value="i"]')?.click();
+		await settle();
+		expect(labelOf("forms_adj_adverb")).toBe("Adverb · 〜く");
+		expect(input(h, "Present negative, plain · 〜くない")).toBeTruthy();
+	});
+
 	it("reuses the tab already editing the same note", async () => {
 		const env = await formEnv({ files: { [PATH]: NOTE } });
 		const { view } = await editForm(env);

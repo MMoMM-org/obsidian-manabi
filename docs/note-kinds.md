@@ -90,7 +90,8 @@ flashcard line and are link targets for [automatic links](#automatic-links).
   **Flashcard preview**.
 
 **Kanji form** and the verb or adjective forms are not in the new vocab form; add them later with **Edit vocab** (see
-[Editing vocab notes](#editing-vocab-notes)).
+[Editing vocab notes](#editing-vocab-notes)). The adjective form labels show the endings of the adjective class: 〜い,
+〜くない, 〜く, … for i-adjectives, 〜だ, 〜じゃない, 〜に, … for na-adjectives.
 
 **Duplicates:** the form warns when a vocab note with the same title or alias exists. You can open it or create the new
 note anyway.
@@ -105,8 +106,8 @@ does not conjugate), and the example sentences and notes in the note text.
 **Saved in:** the vocab folder, named after the word.
 
 **Views:** the vocab card (`manabi-vocab`) shows reading, romaji, meanings and class, with **Edit** and
-**Add example sentence** buttons. The forms table (`manabi-forms`) shows the 6 verb forms or 9 adjective forms; for
-other types it shows nothing.
+**Add example sentence** buttons. The forms table (`manabi-forms`) shows the 6 verb forms or 9 adjective forms, the
+adjective endings by class; for other types it shows nothing.
 
 **Add example sentence** (also a command, in any note) opens a form for one example sentence and inserts it at the
 cursor.
