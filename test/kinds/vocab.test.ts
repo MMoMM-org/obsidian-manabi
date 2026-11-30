@@ -449,6 +449,26 @@ describe("vocab forms in edit mode (AC-11.2, AC-11.3)", () => {
 		]);
 	});
 
+	it("#29 labels the adjective forms with na endings for a na-adjective, i endings otherwise", () => {
+		const { kind, store } = form({ mode: "edit", values: { [VOCAB_TYPE_FIELD]: "adjective", [PROP.adjectiveClass]: "na" } });
+		const dynamic = (s: FormState) => ADJECTIVE_FORM_FIELDS.map((id) => fieldOf(kind, id).labelOf?.(s));
+		expect(dynamic(store.state())).toEqual([
+			"Present affirmative, plain · 〜だ",
+			"Present affirmative, polite · 〜です",
+			"Present negative, plain · 〜じゃない",
+			"Present negative, polite · 〜じゃないです / 〜ではありません",
+			"Past affirmative, plain · 〜だった",
+			"Past affirmative, polite · 〜でした",
+			"Past negative, plain · 〜じゃなかった",
+			"Past negative, polite · 〜ではありませんでした",
+			"Adverb · 〜に",
+		]);
+		const plain = form({ mode: "edit", values: { [VOCAB_TYPE_FIELD]: "adjective", [PROP.adjectiveClass]: "i" } });
+		expect(dynamic(plain.store.state())).toEqual(labels(kind, ADJECTIVE_FORM_FIELDS));
+		const unset = form({ mode: "edit", values: { [VOCAB_TYPE_FIELD]: "adjective" } });
+		expect(dynamic(unset.store.state())).toEqual(labels(kind, ADJECTIVE_FORM_FIELDS));
+	});
+
 	it.each<VocabType>(["noun", "adverb", "other"])("AC-11.2 shows no forms for a %s", (type) => {
 		const { store } = form({ mode: "edit", values: { [VOCAB_TYPE_FIELD]: type } });
 		expect(visibleIds(store, formIds)).toEqual([]);

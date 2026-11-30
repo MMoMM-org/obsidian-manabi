@@ -386,6 +386,7 @@ export class FormSession {
 			locked: this.setup.locked.has(id),
 			readOnly: this.setup.readOnly,
 			note: id === TITLE_FIELD ? this.titleNote() : null,
+			label: control.field.labelOf?.(this.state()) ?? control.field.label,
 		});
 	}
 

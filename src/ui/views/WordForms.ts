@@ -1,12 +1,13 @@
 /**
  * `manabi-forms` (mockups/index.html: Vocab note, states Normal and No
- * forms): the 6 verb or 9 adjective forms with the form labels; other vocab
- * types render nothing.
+ * forms): the 6 verb or 9 adjective forms with the form labels (adjective
+ * endings follow `adjective_class`, #29); other vocab types render nothing.
  */
 
 import type { BlockDef, BlockView } from "./block";
-import { ADJECTIVE_FORMS, VERB_FORMS } from "../../kinds/vocab";
-import { kvRow, listProp, renderEmpty, renderNotice, vocabTypeOf } from "./shared";
+import { PROP } from "../../core/schema";
+import { ADJECTIVE_FORMS, VERB_FORMS, adjectiveEnding } from "../../kinds/vocab";
+import { kvRow, listProp, renderEmpty, renderNotice, textProp, vocabTypeOf } from "./shared";
 
 type FormRow = readonly [property: string, english: string, japanese: string];
 
@@ -16,7 +17,10 @@ function formsFor(view: BlockView): readonly FormRow[] | null {
 	const note = view.host();
 	if (note === undefined) return null;
 	const type = vocabTypeOf(note, view.deps.settings().tagRoot);
-	return type === "verb" ? VERB_FORMS : type === "adjective" ? ADJECTIVE_FORMS : null;
+	if (type === "verb") return VERB_FORMS;
+	if (type !== "adjective") return null;
+	const cls = textProp(note, PROP.adjectiveClass);
+	return ADJECTIVE_FORMS.map((form) => [form[0], form[1], adjectiveEnding(form, cls)] as const);
 }
 
 function render(view: BlockView): void {

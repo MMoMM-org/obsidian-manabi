@@ -67,17 +67,25 @@ export const VERB_FORMS = [
 	[PROP.formsVolitional, "Volitional (let's)", "意向形 · ikou-kei"],
 ] as const;
 
+/** [property, English expression, i-adjective ending, na-adjective ending] (#29). */
 export const ADJECTIVE_FORMS = [
-	[PROP.formsAdjPresAffPlain, "Present affirmative, plain", "〜い"],
-	[PROP.formsAdjPresAffPolite, "Present affirmative, polite", "〜いです"],
-	[PROP.formsAdjPresNegPlain, "Present negative, plain", "〜くない"],
-	[PROP.formsAdjPresNegPolite, "Present negative, polite", "〜くないです / 〜くありません"],
-	[PROP.formsAdjPastAffPlain, "Past affirmative, plain", "〜かった"],
-	[PROP.formsAdjPastAffPolite, "Past affirmative, polite", "〜かったです"],
-	[PROP.formsAdjPastNegPlain, "Past negative, plain", "〜くなかった"],
-	[PROP.formsAdjPastNegPolite, "Past negative, polite", "〜くなかったです"],
-	[PROP.formsAdjAdverb, "Adverb", "〜く"],
+	[PROP.formsAdjPresAffPlain, "Present affirmative, plain", "〜い", "〜だ"],
+	[PROP.formsAdjPresAffPolite, "Present affirmative, polite", "〜いです", "〜です"],
+	[PROP.formsAdjPresNegPlain, "Present negative, plain", "〜くない", "〜じゃない"],
+	[PROP.formsAdjPresNegPolite, "Present negative, polite", "〜くないです / 〜くありません", "〜じゃないです / 〜ではありません"],
+	[PROP.formsAdjPastAffPlain, "Past affirmative, plain", "〜かった", "〜だった"],
+	[PROP.formsAdjPastAffPolite, "Past affirmative, polite", "〜かったです", "〜でした"],
+	[PROP.formsAdjPastNegPlain, "Past negative, plain", "〜くなかった", "〜じゃなかった"],
+	[PROP.formsAdjPastNegPolite, "Past negative, polite", "〜くなかったです", "〜ではありませんでした"],
+	[PROP.formsAdjAdverb, "Adverb", "〜く", "〜に"],
 ] as const;
+
+type AdjectiveForm = (typeof ADJECTIVE_FORMS)[number];
+
+/** The ending a form row shows for an adjective class; i endings unless the class is `na`. */
+export function adjectiveEnding(form: AdjectiveForm, adjectiveClass: Value | undefined): string {
+	return adjectiveClass === "na" ? form[3] : form[2];
+}
 
 export const VERB_FORM_FIELDS: readonly string[] = VERB_FORMS.map(([id]) => id);
 export const ADJECTIVE_FORM_FIELDS: readonly string[] = ADJECTIVE_FORMS.map(([id]) => id);
@@ -172,16 +180,29 @@ function classField(id: string, label: string, options: Opt[], type: VocabType):
 	return { ...classVisibility(id, type), label, type: "segmented", options };
 }
 
-function formFields(forms: ReadonlyArray<readonly [string, string, string]>, type: VocabType): FieldDef[] {
-	return forms.map(([id, english, japanese]) => ({
+function formField(id: string, label: string, type: VocabType): FieldDef {
+	return {
 		id,
-		label: `${english} · ${japanese}`,
+		label,
 		type: "multi",
 		modes: ["edit"],
 		group: "forms",
 		visible: (s: FormState) => isType(s, type),
 		out: { property: id, placeholder: id, alias: true, omitWhenEmpty: true },
-	}));
+	};
+}
+
+function verbFormFields(): FieldDef[] {
+	return VERB_FORMS.map(([id, english, japanese]) => formField(id, `${english} · ${japanese}`, "verb"));
+}
+
+/** Labels follow the adjective class: na endings for `na`, i endings otherwise (#29). */
+function adjectiveFormFields(): FieldDef[] {
+	return ADJECTIVE_FORMS.map((form) => {
+		const [id, english] = form;
+		const labelOf = (s: FormState): string => `${english} · ${adjectiveEnding(form, s.values[PROP.adjectiveClass])}`;
+		return { ...formField(id, `${english} · ${adjectiveEnding(form, undefined)}`, "adjective"), labelOf };
+	});
 }
 
 /**
@@ -246,8 +267,8 @@ function vocabFields(settings: Settings): FieldDef[] {
 		meaningNativeField(settings, { derive: translationDerivation({ from: TITLE_FIELD, to: "native" }) }),
 		verbClassField(),
 		classField(PROP.adjectiveClass, "Adjective class", [{ value: "i", label: "i" }, { value: "na", label: "na" }], "adjective"),
-		...formFields(VERB_FORMS, "verb"),
-		...formFields(ADJECTIVE_FORMS, "adjective"),
+		...verbFormFields(),
+		...adjectiveFormFields(),
 		descriptionField(settings, { group: "advanced", fromMeaning: true }),
 		...flashcardFields(settings),
 	];

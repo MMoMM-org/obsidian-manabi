@@ -47,6 +47,8 @@ export interface FieldView {
 	/** Read-only form (handsoff note): disabled, no badge. */
 	readOnly: boolean;
 	note?: FieldNote | null;
+	/** The current label (`FieldBase.labelOf`); the field's static label when absent. */
+	label?: string;
 }
 
 export interface FieldControl {
@@ -182,6 +184,7 @@ export function renderField(parent: HTMLElement, field: FieldDef, ctx: FieldCont
 		focusTarget: widget.focus,
 		update(view) {
 			parts.rowEl.hidden = !view.flags.visible;
+			if (field.type !== "toggle" && view.label !== undefined && parts.labelEl.textContent !== view.label) parts.labelEl.setText(view.label);
 			parts.labelEl.toggleClass("is-required", view.flags.required);
 			widget.setValue(view.value, view);
 			widget.setDisabled(view.locked || view.readOnly);

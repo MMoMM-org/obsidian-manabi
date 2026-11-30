@@ -37,6 +37,15 @@ describe("manabi-forms", () => {
 		expect(rows(block.el)[8]).toBe("Adverb 〜く 高く");
 	});
 
+	it("#29 labels a na-adjective's forms with na endings", async () => {
+		const props = { adjective_class: "na", forms_adj_pres_aff_plain: "静かだ", forms_adj_adverb: "静かに" };
+		const env = await viewEnv({ files: { [PATH]: note([`${R}/vocab/adjective`], props) } });
+		const block = await env.render("manabi-forms", PATH);
+		expect(rows(block.el)[0]).toBe("Present affirmative, plain 〜だ 静かだ");
+		expect(rows(block.el)[3]).toBe("Present negative, polite 〜じゃないです / 〜ではありません —");
+		expect(rows(block.el)[8]).toBe("Adverb 〜に 静かに");
+	});
+
 	it("AC-13.2 without form values shows No forms yet with Add forms opening the edit form", async () => {
 		const env = await viewEnv({ files: { [PATH]: note([`${R}/vocab/verb`], { reading: "たべる" }) } });
 		const block = await env.render("manabi-forms", PATH);
