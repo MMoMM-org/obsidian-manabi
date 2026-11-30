@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Notice } from "../__mocks__/obsidian";
 import { PLUGIN_ID, choose, commandEnv, pickerRows, settle, type CommandEnv } from "./commandsHarness";
-import { CH1, chapter, tagged, vocabIn } from "./views/fixtures";
+import { BOOK, CH1, book, chapter, tagged, vocabIn } from "./views/fixtures";
 import { HANDSOFF_MESSAGE, KIND_IDS } from "../../src/core/schema";
 import { SIDE_PANEL_VIEW_TYPE } from "../../src/ui/SidePanelView";
 
@@ -53,7 +53,7 @@ describe("command registry (AC-2.10)", () => {
 		expect(list.find((c) => c.id.endsWith(":new-note"))?.name).toBe("New personal note");
 	});
 
-	it.each(KIND_IDS)("new-%s opens the create form of that type", async (kind) => {
+	it.each(KIND_IDS.filter((k) => k !== "chapter"))("new-%s opens the create form of that type", async (kind) => {
 		const env = await commandEnv();
 		expect(await env.run(`new-${kind}`)).toBe(true);
 		expect(targets(env)).toEqual([{ mode: "create", kind, context: null }]);
@@ -76,6 +76,30 @@ describe("command registry (AC-2.10)", () => {
 		const [vocab, book] = targets(env) as Array<{ kind: string; context: { path: string; chapterCode?: string } | null }>;
 		expect(vocab?.context).toMatchObject({ path: CH1, kind: "chapter", chapterCode: "GenSV1C01" });
 		expect(book?.context).toBeNull();
+	});
+
+	it("#26 new-chapter is offered only while a book or one of its chapters is active", async () => {
+		const env = await commandEnv({ files: { [BOOK]: book("GenSV1"), [VOCAB]: vocabIn(null) } });
+		expect(await env.run("new-chapter")).toBe(false);
+		await env.openNote(VOCAB);
+		expect(await env.run("new-chapter")).toBe(false);
+		expect(env.forms()).toEqual([]);
+	});
+
+	it("#26 new-chapter on a book note opens the chapter form with that book", async () => {
+		const env = await commandEnv({ files: { [BOOK]: book("GenSV1") } });
+		await env.openNote(BOOK);
+		expect(await env.run("new-chapter")).toBe(true);
+		const [form] = targets(env) as Array<{ kind: string; context: { path: string; kind: string; bookCode: string } | null }>;
+		expect(form).toMatchObject({ mode: "create", kind: "chapter", context: { path: BOOK, kind: "book", bookCode: "GenSV1" } });
+	});
+
+	it("#26 new-chapter on a chapter note opens the chapter form with the chapter's book", async () => {
+		const env = await commandEnv({ files: { [BOOK]: book("GenSV1"), [CH1]: chapter("GenSV1", 1) } });
+		await env.openNote(CH1);
+		expect(await env.run("new-chapter")).toBe(true);
+		const [form] = targets(env) as Array<{ context: { path: string; kind: string } | null }>;
+		expect(form?.context).toMatchObject({ path: BOOK, kind: "book" });
 	});
 
 	it("unloading the plugin removes every command", async () => {

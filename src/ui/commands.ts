@@ -95,6 +95,19 @@ function activeContext(deps: CommandDeps, kindId: KindId): ContextNote | null {
 	return contextOf(app, index, file.path);
 }
 
+/**
+ * The book a "New chapter" form needs (issue #26): the active book note, or
+ * the book of the active chapter note; null when neither is active.
+ */
+function activeBook(deps: CommandDeps): ContextNote | null {
+	const { app, index } = deps.forms;
+	const file = app.workspace.getActiveFile();
+	const ctx = file === null ? null : contextOf(app, index, file.path);
+	if (ctx === null || ctx.kind === "book") return ctx;
+	const book = index.bookByCode(ctx.bookCode);
+	return book === undefined ? null : contextOf(app, index, book.path);
+}
+
 function createForm(deps: CommandDeps, kind: KindId, prefill?: Record<string, Value>): void {
 	launch(deps.forms, { mode: "create", kind, context: activeContext(deps, kind), ...(prefill === undefined ? {} : { prefill }) });
 }
@@ -183,7 +196,14 @@ export function registerCommands(plugin: CommandHost, deps: CommandDeps): void {
 }
 
 function registerCreateCommands(plugin: CommandHost, deps: CommandDeps): void {
-	for (const kind of KIND_IDS) plugin.addCommand({ id: `new-${kind}`, name: NEW_NAMES[kind], callback: () => createForm(deps, kind) });
+	for (const kind of KIND_IDS) {
+		if (kind !== "chapter") plugin.addCommand({ id: `new-${kind}`, name: NEW_NAMES[kind], callback: () => createForm(deps, kind) });
+	}
+	plugin.addCommand({
+		id: "new-chapter",
+		name: NEW_NAMES.chapter,
+		checkCallback: (checking) => whenSome(activeBook(deps), checking, (context) => launch(deps.forms, { mode: "create", kind: "chapter", context })),
+	});
 	plugin.addCommand({ id: "new-any", name: "New note…", callback: () => openTypePicker(deps) });
 	plugin.addCommand({
 		id: "edit-vocab",

@@ -105,11 +105,8 @@ The new book note has buttons to add notes to the book and a list of its chapter
 
 Create a chapter from its book: choose **Add chapter** in the book note, or open the book note and choose
 **＋ Add chapter** in the side panel. While a book has no chapters, its chapter list shows another **Add chapter**
-button.
-
-> [!NOTE]
-> Do not use the **New chapter** command for now: it does not take the open book, so the form cannot create the
-> chapter ([issue #26](https://github.com/MMoMM-org/obsidian-manabi/issues/26)).
+button. The **New chapter** command works too while the book note or one of its chapters is open; it takes that
+book. With any other note open, the command is not offered.
 
 The chapter form shows the book as locked. **Number** is the next free number in this book; change it if you want.
 Enter the chapter's title. The preview shows the file name: the book code, `C`, the two-digit number and the title,
