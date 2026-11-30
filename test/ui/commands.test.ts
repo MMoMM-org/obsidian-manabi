@@ -254,7 +254,7 @@ describe("add-example-sentence (AC-12.1)", () => {
 		expect(lines.at(-1)).toBe("End");
 	});
 
-	it("without a selection the lines go on their own lines at the cursor", async () => {
+	it("without a selection the lines go on their own block at the cursor, set off by blank lines", async () => {
 		const env = await commandEnv({ files: { [VOCAB]: "Before\nAfter" } });
 		const note = await env.openNote(VOCAB);
 		note.editor.setCursor({ line: 0, ch: 6 });
@@ -263,9 +263,9 @@ describe("add-example-sentence (AC-12.1)", () => {
 		h.type(h.getByLabel("Japanese") as HTMLInputElement, "猫です。");
 		await submit(env);
 		const lines = note.editor.getValue().split("\n");
-		expect(lines[0]).toBe("Before");
-		expect(lines[1]).toContain("猫です。");
-		expect(lines.at(-1)).toBe("After");
+		expect(lines.slice(0, 2)).toEqual(["Before", ""]);
+		expect(lines[2]).toContain("猫です。");
+		expect(lines.slice(-2)).toEqual(["", "After"]);
 	});
 });
 

@@ -110,7 +110,7 @@ does not conjugate), and the example sentences and notes in the note text.
 adjective endings by class; for other types it shows nothing.
 
 **Add example sentence** (also a command, in any note) opens a form for one example sentence and inserts it at the
-cursor.
+cursor, with one blank line before and after it (blank lines already there count).
 
 ## Kanji
 

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { SentencePart } from "../../src/core/settings";
-import { READING_ICON, sentenceLines, type SentenceInput, type SentenceSettings } from "../../src/core/sentence";
+import { READING_ICON, sentenceLines, sentenceSeparators, type SentenceInput, type SentenceSettings } from "../../src/core/sentence";
 
 const DEFAULT_ORDER: SentencePart[] = ["ja", "reading", "native", "en", "romaji"];
 
@@ -100,5 +100,51 @@ describe("sentenceLines (AC-12.2)", () => {
 
 	it("writes each part once even when the order repeats it", () => {
 		expect(sentenceLines(input(), settings({ sentenceOrder: ["ja", "ja"] }))).toEqual(["🇯🇵 毎朝パンを食べます。"]);
+	});
+});
+
+describe("sentenceSeparators (#28)", () => {
+	/** Inserts "S" between `from` and `to` of `doc` with the separators, as NoteEditor does. */
+	function insert(doc: string, from: { line: number; ch: number }, to = from): string {
+		const lines = doc.split("\n");
+		const { before, after } = sentenceSeparators({ line: (n) => lines[n] ?? "", lineCount: lines.length }, from, to);
+		const offset = (p: { line: number; ch: number }) => lines.slice(0, p.line).reduce((n, l) => n + l.length + 1, 0) + p.ch;
+		return doc.slice(0, offset(from)) + before + "S" + after + doc.slice(offset(to));
+	}
+
+	it("adds a blank line after a filled line and before following text", () => {
+		expect(insert("text\nmore", { line: 0, ch: 4 })).toBe("text\n\nS\n\nmore");
+	});
+
+	it("on an empty line between filled lines adds one line break on each side", () => {
+		expect(insert("above\n\nbelow", { line: 1, ch: 0 })).toBe("above\n\nS\n\nbelow");
+	});
+
+	it("keeps existing blank lines and adds none", () => {
+		expect(insert("above\n\n\n\nbelow", { line: 2, ch: 0 })).toBe("above\n\nS\n\nbelow");
+	});
+
+	it("adds nothing at the start and at the end of the note", () => {
+		expect(insert("", { line: 0, ch: 0 })).toBe("S");
+		expect(insert("text", { line: 0, ch: 4 })).toBe("text\n\nS");
+		expect(insert("\ntext", { line: 0, ch: 0 })).toBe("S\n\ntext");
+	});
+
+	it("adds nothing directly below the frontmatter", () => {
+		expect(insert("---\na: 1\n---\n", { line: 3, ch: 0 })).toBe("---\na: 1\n---\nS");
+	});
+
+	it("separates the first sentence from the heading above it", () => {
+		expect(insert("## Example sentences", { line: 0, ch: 20 })).toBe("## Example sentences\n\nS");
+	});
+
+	it("splits a line at a mid-line cursor with a blank line on each side", () => {
+		expect(insert("left right", { line: 0, ch: 5 })).toBe("left \n\nS\n\nright");
+	});
+
+	it("two inserts in a row leave exactly one blank line between the blocks", () => {
+		const once = insert("## Example sentences\n\n## Notes", { line: 0, ch: 20 });
+		expect(once).toBe("## Example sentences\n\nS\n\n## Notes");
+		expect(insert(once, { line: 2, ch: 1 })).toBe("## Example sentences\n\nS\n\nS\n\n## Notes");
 	});
 });
