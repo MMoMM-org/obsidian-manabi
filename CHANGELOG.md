@@ -1,3 +1,9 @@
+## [0.7.2](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.1...0.7.2) (2026-11-30)
+
+### Bug Fixes
+
+* **vocab:** adjective form labels follow the adjective class ([#29](https://github.com/MMoMM-org/obsidian-manabi/issues/29)) ([#35](https://github.com/MMoMM-org/obsidian-manabi/issues/35)) ([db9fd0c](https://github.com/MMoMM-org/obsidian-manabi/commit/db9fd0c58f016f555076f0ed993d884070eaa0d7))
+
 ## [0.7.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.0...0.7.1) (2026-11-30)
 
 ### Bug Fixes
