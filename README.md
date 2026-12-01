@@ -18,6 +18,20 @@ on desktop and mobile and makes no network requests of its own.
 
 *The home note: counts per note type, the chapter worked on last and the recently changed notes.*
 
+## In a study vault
+
+Manabi notes are plain Markdown with properties, so they work with the plugins you already use for the look of your
+vault. A book's `banner` and `icon` properties are copied to each new chapter and exercise, so a banner plugin such as
+Pixel Banner shows the book's cover on every chapter of it.
+
+![The author's study vault: the Manabi home note with a note graph and counts per note type, the folder tree with books, exercises, grammar, kanji and vocabulary, and the side panel](https://raw.githubusercontent.com/MMoMM-org/obsidian-manabi/main/docs/images/showcase-home.png)
+
+*The home note in the author's vault, next to the folder tree and the side panel.*
+
+![A chapter note of Marugoto Rikai A1 with the book's cover as its banner, the chapter's info and add buttons, its vocab list, and the side panel listing the notes of the chapter](https://raw.githubusercontent.com/MMoMM-org/obsidian-manabi/main/docs/images/showcase-chapter-banner.png)
+
+*A chapter with its book's cover as banner (Pixel Banner): the property was copied from the book when the chapter was created.*
+
 ## Features
 
 - **Vault setup.** On first start Manabi offers to create its folders, templates and a home note. It shows a preview
