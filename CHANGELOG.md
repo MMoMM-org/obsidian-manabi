@@ -1,3 +1,9 @@
+## [0.8.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.4...0.8.0) (2026-12-01)
+
+### Features
+
+* **settings:** show the plugin icon in the settings sidebar ([#25](https://github.com/MMoMM-org/obsidian-manabi/issues/25)) ([#39](https://github.com/MMoMM-org/obsidian-manabi/issues/39)) ([4d00a12](https://github.com/MMoMM-org/obsidian-manabi/commit/4d00a1221c93f3f21ab4fa854ec08627c7a4681b))
+
 ## [0.7.4](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.3...0.7.4) (2026-11-30)
 
 ### Bug Fixes
