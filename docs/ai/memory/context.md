@@ -37,4 +37,4 @@
 
 ## Never
 - Copy `manabi-privat/vault/.obsidian/plugins/translate/data.json` anywhere: it holds a live DeepL key.
-- Ship book cover banners or the textbook PDFs from the mirror.
+- Ship book cover banners or the textbook PDFs from the mirror. Exception (user, 2026-12-01): README/community screenshots taken by hand in the author's vault may show a cover as banner (`docs/images/showcase-*.png`, listed in `MANUAL_SHOTS` in `test/docs/user-docs.test.ts`); the demo vault itself still ships no covers.

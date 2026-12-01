@@ -39,6 +39,11 @@ const PAGES_COMPLETE = true;
 
 /** Registry shots no page references yet, with the reason (name → reason). */
 const UNREFERENCED_SHOT_EXCEPTIONS: ReadonlyMap<string, string> = new Map();
+/** Images taken by hand in the author's vault, not by `docs:screenshots` (name → what they show). */
+const MANUAL_SHOTS: ReadonlyMap<string, string> = new Map([
+	["showcase-home", "home note with the vault logo banner in a real study vault"],
+	["showcase-chapter-banner", "chapter note with the book cover as Pixel Banner, copied from its book"],
+]);
 /** Registered commands the docs need not name, with the reason (full id → reason). */
 const UNDOCUMENTED_COMMAND_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
 	[`manabi:${DUMP_SYNTAX_NODES_COMMAND_ID}`, "development-only: registered in dev builds only (UD-3.1)"],
@@ -360,7 +365,7 @@ describe("user docs: complete pages", () => {
 	});
 
 	if (PAGES_COMPLETE) {
-		it("UD-4.6 references every shot of the registry and only those, and each file exists", () => {
+		it("UD-4.6 references every shot of the registry and the manual shots, only those, and each file exists", () => {
 			const referenced = allImages()
 				.map(({ src }) => shotNameOf(src))
 				.filter((name): name is string => name !== null);
@@ -368,7 +373,7 @@ describe("user docs: complete pages", () => {
 				.filter((name) => name.endsWith(".png"))
 				.map((name) => name.slice(0, -".png".length));
 
-			const drift = registryDrift({ registry: DOC_SHOTS.map((shot) => shot.name), referenced, files }, new Set(UNREFERENCED_SHOT_EXCEPTIONS.keys()));
+			const drift = registryDrift({ registry: [...DOC_SHOTS.map((shot) => shot.name), ...MANUAL_SHOTS.keys()], referenced, files }, new Set(UNREFERENCED_SHOT_EXCEPTIONS.keys()));
 
 			expect(drift).toEqual({ unreferenced: [], unregistered: [], missingFiles: [], unusedFiles: [] });
 		});
