@@ -64,8 +64,17 @@ jobs:
             # commits entirely). If semantic-release cut a release, the new tag is
             # now the most recent reachable one and the range below is empty of
             # feat/fix. If it did not, the dropped commit is still in range → fail.
+            # When main moved on during this run (two merges in quick succession),
+            # semantic-release skips on purpose ("local branch is behind the
+            # remote") and the run for the newer commit releases both, so the
+            # guard stands down instead of reporting a false drop.
             - name: Guard against silently-dropped releases
               run: |
+                  REMOTE_HEAD=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+                  if [ -n "$REMOTE_HEAD" ] && [ "$REMOTE_HEAD" != "$(git rev-parse HEAD)" ]; then
+                      echo "::notice::$GITHUB_REF_NAME moved on to ${REMOTE_HEAD} during this run; the run for that commit releases, so the guard is skipped."
+                      exit 0
+                  fi
                   LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
                   RANGE="${LAST_TAG:+$LAST_TAG..}HEAD"
                   if git log "$RANGE" --format='%s' | grep -qE '^(feat|fix)(\(.+\))?!?:'; then
