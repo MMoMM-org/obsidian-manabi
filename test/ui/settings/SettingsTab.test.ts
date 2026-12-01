@@ -6,6 +6,7 @@
 
 import type { SettingGroup } from "obsidian";
 import { describe, expect, it } from "vitest";
+import { PLUGIN_ICON } from "../../../src/ui/pluginIcon";
 import { SettingsTab } from "../../../src/ui/settings/SettingsTab";
 import { validateIcon } from "../../../src/ui/settings/definitions/display";
 import { Setting, augmentEl } from "../../__mocks__/obsidian";
@@ -25,6 +26,12 @@ describe("SettingsTab structure", () => {
 		expect(setting.settingEl.classList.contains("mnb-settings-header")).toBe(true);
 		expect(setting.settingEl.querySelector("[data-stale]")).toBeNull();
 		expect(setting.settingEl.textContent).toContain("Japanese study notes");
+	});
+
+	it("#25 shows the plugin icon in the settings sidebar", async () => {
+		const { tab } = await openTab({ render: false });
+		expect(tab.icon).toBe(PLUGIN_ICON);
+		expect(PLUGIN_ICON).toBe("languages");
 	});
 
 	it("is fully declarative: no display() override", () => {

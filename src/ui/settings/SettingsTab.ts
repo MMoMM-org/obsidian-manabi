@@ -10,6 +10,7 @@
 
 import { PluginSettingTab, type App, type Setting } from "obsidian";
 import type ManabiPlugin from "../../main";
+import { PLUGIN_ICON } from "../pluginIcon";
 import { HeaderSection } from "./HeaderSection";
 import { bannerItem, type Item, type SettingsContext, type SettingsTabDeps } from "./context";
 import { displayItems, validateIcon } from "./definitions/display";
@@ -40,6 +41,7 @@ export class SettingsTab extends PluginSettingTab {
 	constructor(app: App, plugin: ManabiPlugin, deps: SettingsTabDeps) {
 		super(app, plugin);
 		this.plugin = plugin;
+		this.icon = PLUGIN_ICON;
 		this.header = new HeaderSection({ plugin });
 		this.ctx = {
 			app,

@@ -22,6 +22,7 @@ import { TEMPLATE_IDS } from "../services/TemplateCatalogue";
 import type { TemplateStore } from "../services/TemplateStore";
 import { openForm, type FormServices, type FormTarget } from "./forms/FormView";
 import { PlaceholderPicker } from "./modals/PlaceholderPicker";
+import { PLUGIN_ICON } from "./pluginIcon";
 import { TypePicker } from "./modals/TypePicker";
 import { validationText } from "./settings/definitions/templates";
 import { openSidePanel } from "./SidePanelView";
@@ -69,7 +70,6 @@ const ROLE_KINDS: Partial<Record<FolderRole, KindId>> = {
 	exercises: "exercise",
 };
 
-const ICON = "languages";
 const NEW_NOTE_TITLE = "New note";
 const FOLDER_ITEM = "New Manabi note here";
 const VOCAB_FROM_SELECTION = "Create vocab from selection";
@@ -289,12 +289,12 @@ export function registerMenus(plugin: MenuHost, deps: CommandDeps): void {
 			const preselect = role === null ? undefined : ROLE_KINDS[role];
 			// Only the notes folder and its sub-folders place a note (PRD AC-5.4).
 			const folder = role === "notes" ? file.path : undefined;
-			menu.addItem((item) => item.setTitle(FOLDER_ITEM).setIcon(ICON).onClick(() => openTypePicker(deps, preselect, folder)));
+			menu.addItem((item) => item.setTitle(FOLDER_ITEM).setIcon(PLUGIN_ICON).onClick(() => openTypePicker(deps, preselect, folder)));
 		}),
 	);
 	plugin.registerEvent(
 		workspace.on("editor-menu", (menu, editor, info) => {
-			for (const [title, run] of selectionItems(deps, editor, fileOf(info))) menu.addItem((item) => item.setTitle(title).setIcon(ICON).onClick(run));
+			for (const [title, run] of selectionItems(deps, editor, fileOf(info))) menu.addItem((item) => item.setTitle(title).setIcon(PLUGIN_ICON).onClick(run));
 		}),
 	);
 }
@@ -316,7 +316,7 @@ export function registerRibbon(plugin: Pick<Plugin, "addRibbonIcon">, deps: Comm
 	let icon: HTMLElement | null = null;
 	const sync = (): void => {
 		const on = deps.forms.settings().ribbon;
-		if (on && icon === null) icon = plugin.addRibbonIcon(ICON, NEW_NOTE_TITLE, () => openTypePicker(deps));
+		if (on && icon === null) icon = plugin.addRibbonIcon(PLUGIN_ICON, NEW_NOTE_TITLE, () => openTypePicker(deps));
 		else if (on) icon?.show();
 		else icon?.hide();
 	};
