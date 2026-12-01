@@ -166,7 +166,7 @@ function closed(deps: SubmitDeps): SubmitOutcome {
 function conflictBanner(deps: SubmitDeps, keys: string[]): Banner {
 	const label = (key: string) => deps.setup.spec.fields.find((f) => f.out?.property === key)?.label ?? key;
 	const names = keys.map(label);
-	const list = names.length <= 1 ? (names[0] ?? "A field") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+	const list = names.length <= 1 ? (names[0] ?? "A field") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
 	return {
 		tone: "warning",
 		message: `${list} changed in the note since this form opened.`,
