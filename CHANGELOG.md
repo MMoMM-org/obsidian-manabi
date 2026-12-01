@@ -1,3 +1,9 @@
+## [0.8.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.8.0...0.8.1) (2026-12-01)
+
+### Bug Fixes
+
+* **forms:** avoid Array.prototype.at in the conflict banner ([#43](https://github.com/MMoMM-org/obsidian-manabi/issues/43)) ([a020e8b](https://github.com/MMoMM-org/obsidian-manabi/commit/a020e8bf5e2465e2ad11cb28f09d3a75459ffd30))
+
 ## [0.8.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.7.4...0.8.0) (2026-12-01)
 
 ### Features
