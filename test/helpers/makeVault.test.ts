@@ -29,6 +29,9 @@ function frontmatterOf(content: string): Record<string, unknown> {
 	return parse(match[1]) as Record<string, unknown>;
 }
 
+/** A 20k-note vault under coverage on a shared CI runner can take longer than the 5 s default (correctness, not a perf budget). */
+const LARGE_VAULT_TIMEOUT_MS = 30_000;
+
 describe("generateVaultFiles", () => {
 	it("is deterministic for a seed and differs across seeds", () => {
 		const a = generateVaultFiles({ seed: 7, notes: 20 });
@@ -57,7 +60,7 @@ describe("generateVaultFiles", () => {
 
 		expect(kinds.filter((k) => k === null)).toHaveLength(0);
 		expect(new Set(kinds)).toEqual(new Set(["vocab", "kanji", "grammar"]));
-	});
+	}, LARGE_VAULT_TIMEOUT_MS);
 
 	it("uses NFC paths by default", () => {
 		const files = generateVaultFiles({ seed: 1, notes: 50 });
