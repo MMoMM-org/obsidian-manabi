@@ -1,7 +1,7 @@
 # Submission checklist
 
 Obsidian community-plugin rules that can be checked locally, with their status
-before submission. Last run: 2026-11-12 (T7.6).
+before submission. Last run: 2026-12-01 (release 0.7.4); first run 2026-11-12 (T7.6).
 
 The **community developer scorecard** (PRD Success Metrics: ≥ 90 with no
 failures) cannot be measured locally. Only the submission portal or bot
@@ -13,14 +13,14 @@ covers what the scorecard checks that can be verified in the repository.
 | Rule | Status |
 |------|--------|
 | `id` does not contain "obsidian" (`manabi`) | Pass |
-| `id` is still free in the community list | Re-check at publish |
+| `id` is still free in the community list | Free on 2026-12-01 (11 051 plugins); re-check at publish |
 | `author` contains no email address (`authorUrl` holds the link) | Pass |
 | `description` ≤ 250 characters (127) | Pass |
 | `description` ends with `.`, `!`, `?` or `)` | Pass |
 | `description` does not contain "Obsidian", emoji or special characters, and does not start with "This is a plugin" | Pass |
 | `fundingUrl` is set only if donations are accepted (ko-fi, GitHub Sponsors) | Done (2026-11-17), same links as the other MMoMM plugins |
-| `minAppVersion` = 1.15.0, the live-tested version (decision 2026-11-12) | Pass on `feat/001-manabi-core` (a3788ad) |
-| `versions.json` maps each release to its `minAppVersion` | Filled by `version-bump.mjs` during the release; `{}` before the first one |
+| `minAppVersion` = 1.15.0, the live-tested version (decision 2026-11-12) | Pass; the newest API in use, `SettingTab.icon` (#25), needs 1.11 |
+| `versions.json` maps each release to its `minAppVersion` | Pass: 0.1.0 … 0.7.4 → 1.15.0, filled by `version-bump.mjs` during each release |
 | `isDesktopOnly: false`, no Node or Electron modules in the bundle | Pass (`obsidianmd/no-nodejs-modules`, `test/guards.test.ts`) |
 
 ## Code
@@ -52,12 +52,13 @@ covers what the scorecard checks that can be verified in the repository.
 | README describes features, usage and privacy | Pass ([README.md](../README.md)) |
 | LICENSE present (MIT) | Pass |
 | PRIVACY.md and SECURITY.md present | Pass |
-| Release assets `main.js`, `manifest.json`, `styles.css` attached to the GitHub release | Configured (`.releaserc.json`, `.github/workflows/release.yml`) |
-| Build provenance attestation for the release assets | Configured (`actions/attest-build-provenance` in the release workflow) |
+| Release assets `main.js`, `manifest.json`, `styles.css` attached to the GitHub release | Pass: release 0.7.4 carries them, plus `manabi-demo.zip` |
+| Build provenance attestation for the release assets | Configured; skipped while the repo is private (attestations need a public repo). After going public, check that the next release runs the step and `gh attestation verify main.js --owner MMoMM-org` passes |
 | Release gates: build, tests with coverage, guard scan, traceability, lint, mutation | See [development.md](development.md#release-gates) |
 
 ## Open review items
 
 1. `fundingUrl`: done (2026-11-17): ko-fi and GitHub Sponsors, as in the other MMoMM plugins.
-2. Plugin id `manabi` is free in the community plugin list (checked 2026-11-17, 10 521 plugins); re-check at submission.
+2. Plugin id `manabi` is free in the community plugin list (checked 2026-11-17 with 10 521 plugins, 2026-12-01 with 11 051); re-check at submission.
 3. Community developer scorecard ≥ 90 with no failures: checked at submission (T7.7, user).
+4. After making the repository public: the first release must attest its assets (see Repository and release), the README images (raw.githubusercontent URLs) and the guide link on the home note must load (UD-1.2), and the merge guard ruleset from #20 must be applied.
