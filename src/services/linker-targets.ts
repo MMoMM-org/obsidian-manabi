@@ -1,0 +1,338 @@
+/**
+ * Interaction with ambiguous automatic links (spec 005 SDD, ADR-4): the
+ * renderers (Live Preview, Reading view) route DOM events of
+ * `a.mnb-auto-link.mnb-ambiguous` to one `TargetController`, which
+ *
+ * - opens the primary target on click / Enter (new tab with Mod or middle button);
+ * - shows a floating `TargetStrip` above the word (below without room) on
+ *   pointer enter, or after a 500 ms touch/pen hold or a touch `contextmenu`;
+ *   a hold swallows the click that follows it;
+ * - hides the strip 300 ms after the pointer left the word, the strip and the
+ *   strip's page preview (one hover area, or Obsidian moves the orphaned
+ *   popover to the top-left corner), and at once on scroll, Escape, outside
+ *   pointerdown, composition start or `hideStrip()`.
+ *
+ * Strip entries are links of their own: hover asks Page preview for the entry
+ * (`hover-link`, source `TARGETS_HOVER_SOURCE`, the strip as hover parent),
+ * click opens it. At most one strip is visible per controller; its element is
+ * created once per document (popout windows) and reused.
+ */
+
+import { Component, Keymap, type HoverParent, type HoverPopover, type PaneType, type Workspace } from "obsidian";
+import type { LinkTarget } from "../core/linker/trie";
+import { linkTextOf, targetsOf } from "./autoLink";
+
+/** Page-preview hover source of strip entries; previews without Mod by default. */
+export const TARGETS_HOVER_SOURCE = "manabi-targets";
+/** Its name in Settings → Page preview. */
+export const TARGETS_HOVER_DISPLAY = "Manabi link targets";
+
+export const STRIP_HIDE_DELAY_MS = 300;
+export const LONG_PRESS_MS = 500;
+export const LONG_PRESS_SLOP_PX = 10;
+/** Distance between word and strip, and the strip's left shift (mockup `.strip`). */
+const STRIP_GAP_PX = 4;
+const STRIP_LEFT_SHIFT_PX = 6;
+
+const STRIP_CLASS = "mnb-target-strip";
+const ENTRY_CLASS = "mnb-target-entry";
+const ENTRY_NUMBER_CLASS = "mnb-target-entry-number";
+const ENTRY_KIND_CLASS = "mnb-target-entry-kind";
+
+/** What the renderer knows about the note an ambiguous link sits in. */
+export interface TargetHost {
+	workspace: Workspace;
+	/** Path of the note the link is drawn in; resolves link text. */
+	sourcePath: string;
+	/** The view's hover parent (editor info / Reading view); for previews outside the strip. */
+	hoverParent: HoverParent;
+	/** True while an input method composes in the view; no strip then. Default: never. */
+	isComposing?: () => boolean;
+}
+
+type DocListener = [type: string, listener: (event: Event) => void];
+
+function isNode(target: EventTarget | null): target is Node {
+	return target !== null && "nodeType" in target;
+}
+
+function isMiddleButton(event: Event): boolean {
+	return "button" in event && event.button === 1;
+}
+
+/** `openLinkText`'s `newLeaf` for a click or key event. */
+function newLeafOf(event: MouseEvent | KeyboardEvent): PaneType | boolean {
+	return Keymap.isModEvent(event) || (isMiddleButton(event) ? "tab" : false);
+}
+
+function titleOf(path: string): string {
+	const name = path.slice(path.lastIndexOf("/") + 1);
+	return name.replace(/\.md$/i, "");
+}
+
+function isComposing(host: TargetHost): boolean {
+	return host.isComposing?.() ?? false;
+}
+
+interface ShownStrip {
+	link: HTMLElement;
+	el: HTMLElement;
+	doc: Document;
+	win: Window;
+	listeners: DocListener[];
+}
+
+/** The floating list of an ambiguous link's targets; the hover parent of their previews. */
+export class TargetStrip implements HoverParent {
+	hoverPopover: HoverPopover | null = null;
+	private readonly elements = new WeakMap<Document, HTMLElement>();
+	private shown: ShownStrip | null = null;
+	private hideTimer: number | null = null;
+
+	/** The word whose strip is visible; null while hidden. */
+	get link(): HTMLElement | null {
+		return this.shown?.link ?? null;
+	}
+
+	show(link: HTMLElement, targets: readonly LinkTarget[], host: TargetHost): void {
+		this.hide();
+		const doc = link.doc;
+		const win = link.win;
+		const el = this.elementFor(doc);
+		el.empty();
+		targets.forEach((target, i) => this.addEntry(el, i + 1, target, host));
+		el.setCssStyles({ position: "fixed", top: "0px", left: "0px" });
+		doc.body.appendChild(el);
+		this.place(el, link, win);
+
+		const listeners: DocListener[] = [
+			["mouseover", (e) => this.onPointerOver(e)],
+			["pointerdown", (e) => this.onOutside(e)],
+			["scroll", (e) => this.onOutside(e)],
+			["keydown", (e) => {
+				if ((e as KeyboardEvent).key === "Escape") this.hide();
+			}],
+			["compositionstart", () => this.hide()],
+		];
+		for (const [type, listener] of listeners) doc.addEventListener(type, listener, true);
+		this.shown = { link, el, doc, win, listeners };
+	}
+
+	/** Hide after the grace period unless the pointer comes back to the word, strip or preview. */
+	scheduleHide(): void {
+		const shown = this.shown;
+		if (shown === null || this.hideTimer !== null) return;
+		this.hideTimer = shown.win.setTimeout(() => {
+			this.hideTimer = null;
+			this.hide();
+		}, STRIP_HIDE_DELAY_MS);
+	}
+
+	cancelHide(): void {
+		if (this.hideTimer === null) return;
+		this.shown?.win.clearTimeout(this.hideTimer);
+		this.hideTimer = null;
+	}
+
+	hide(): void {
+		this.cancelHide();
+		const shown = this.shown;
+		if (shown === null) return;
+		this.shown = null;
+		for (const [type, listener] of shown.listeners) shown.doc.removeEventListener(type, listener, true);
+		shown.el.detach();
+		const popover = this.hoverPopover;
+		this.hoverPopover = null;
+		// Its anchor (an entry) is gone: close it rather than leave it orphaned.
+		popover?.unload();
+	}
+
+	/** The strip element of `doc`, created in its body on first use (popout windows get their own). */
+	private elementFor(doc: Document): HTMLElement {
+		const existing = this.elements.get(doc);
+		if (existing !== undefined) return existing;
+		const el = doc.body.createDiv({ cls: STRIP_CLASS });
+		this.elements.set(doc, el);
+		return el;
+	}
+
+	private addEntry(el: HTMLElement, number: number, target: LinkTarget, host: TargetHost): void {
+		const linktext = linkTextOf(target.path);
+		const entry = el.createEl("a", { cls: ENTRY_CLASS, attr: { "data-href": linktext } });
+		entry.createSpan({ cls: ENTRY_NUMBER_CLASS, text: String(number) });
+		entry.appendText(`${titleOf(target.path)} `);
+		entry.createSpan({ cls: ENTRY_KIND_CLASS, text: `· ${target.kind}` });
+
+		entry.addEventListener("mouseover", (event) => {
+			host.workspace.trigger("hover-link", {
+				event,
+				source: TARGETS_HOVER_SOURCE,
+				hoverParent: this,
+				targetEl: entry,
+				linktext,
+				sourcePath: host.sourcePath,
+			});
+		});
+		const open = (event: MouseEvent): void => {
+			event.preventDefault();
+			this.hide();
+			void host.workspace.openLinkText(linktext, host.sourcePath, newLeafOf(event));
+		};
+		entry.addEventListener("click", open);
+		entry.addEventListener("auxclick", (event) => {
+			if (isMiddleButton(event)) open(event);
+		});
+	}
+
+	/** Above the word, below it when there is no room; inside the window horizontally. */
+	private place(el: HTMLElement, link: HTMLElement, win: Window): void {
+		const word = link.getBoundingClientRect();
+		const size = el.getBoundingClientRect();
+		const above = word.top - size.height - STRIP_GAP_PX;
+		const top = above >= 0 ? above : word.bottom + STRIP_GAP_PX;
+		const maxLeft = Math.max(0, win.innerWidth - size.width);
+		const left = Math.min(Math.max(0, word.left - STRIP_LEFT_SHIFT_PX), maxLeft);
+		el.setCssStyles({ top: `${top}px`, left: `${left}px` });
+	}
+
+	private inHoverArea(target: EventTarget | null): boolean {
+		const shown = this.shown;
+		if (shown === null || !isNode(target)) return false;
+		return shown.link.contains(target) || this.inStripOrPreview(target);
+	}
+
+	private inStripOrPreview(target: EventTarget | null): boolean {
+		if (!isNode(target) || this.shown === null) return false;
+		return this.shown.el.contains(target) || (this.hoverPopover?.hoverEl.contains(target) ?? false);
+	}
+
+	private onPointerOver(event: Event): void {
+		if (this.inHoverArea(event.target)) this.cancelHide();
+		else this.scheduleHide();
+	}
+
+	private onOutside(event: Event): void {
+		if (!this.inStripOrPreview(event.target)) this.hide();
+	}
+}
+
+interface LongPress {
+	link: HTMLElement;
+	host: TargetHost;
+	doc: Document;
+	win: Window;
+	timer: number;
+	listeners: DocListener[];
+}
+
+/** Routes the events of ambiguous links; one per plugin, hides on unload. */
+export class TargetController extends Component {
+	readonly strip = new TargetStrip();
+	private press: LongPress | null = null;
+	/** The link whose next click a long-press consumed. */
+	private swallowClickOn: HTMLElement | null = null;
+
+	/** Open the primary target (click, middle click, Enter). */
+	open(link: HTMLElement, host: TargetHost, event: MouseEvent | KeyboardEvent): void {
+		if (this.swallowClickOn === link && "button" in event) {
+			this.swallowClickOn = null;
+			event.preventDefault();
+			return;
+		}
+		const primary = targetsOf(link)?.[0];
+		const linktext = primary === undefined ? link.getAttribute("data-href") : linkTextOf(primary.path);
+		if (linktext === null || linktext === "") return;
+		event.preventDefault();
+		this.hideStrip();
+		void host.workspace.openLinkText(linktext, host.sourcePath, newLeafOf(event));
+	}
+
+	/** Desktop hover: show the strip for `link`. */
+	pointerEnter(link: HTMLElement, host: TargetHost): void {
+		if (this.strip.link === link) {
+			this.strip.cancelHide();
+			return;
+		}
+		this.showStrip(link, host);
+	}
+
+	/** The pointer left the word: hide after the grace period. */
+	pointerLeave(link: HTMLElement): void {
+		if (this.strip.link === link) this.strip.scheduleHide();
+	}
+
+	/** Touch (Android long-press): the strip; mouse: the desktop menu. */
+	contextMenu(link: HTMLElement, host: TargetHost, event: MouseEvent): void {
+		const touch = this.isTouch(event) || this.press?.link === link;
+		if (!touch) {
+			this.desktopContextMenu(link, host, event);
+			return;
+		}
+		event.preventDefault();
+		this.cancelPress();
+		this.showAfterLongPress(link, host);
+	}
+
+	/** Long-press start for touch and pen pointers; any pointerdown ends a pending click swallow. */
+	pointerDown(link: HTMLElement, host: TargetHost, event: PointerEvent): void {
+		this.swallowClickOn = null;
+		this.cancelPress();
+		if (!this.isTouch(event) || isComposing(host)) return;
+		const doc = link.doc;
+		const win = link.win;
+		const { clientX: x, clientY: y, pointerId } = event;
+		const listeners: DocListener[] = [
+			["pointermove", (e) => {
+				const move = e as PointerEvent;
+				if (move.pointerId !== pointerId) return;
+				if (Math.hypot(move.clientX - x, move.clientY - y) > LONG_PRESS_SLOP_PX) this.cancelPress();
+			}],
+			["pointerup", () => this.cancelPress()],
+			["pointercancel", () => this.cancelPress()],
+		];
+		for (const [type, listener] of listeners) doc.addEventListener(type, listener, true);
+		const timer = win.setTimeout(() => {
+			this.cancelPress();
+			this.showAfterLongPress(link, host);
+		}, LONG_PRESS_MS);
+		this.press = { link, host, doc, win, timer, listeners };
+	}
+
+	/** Hide at once: document change, scroll, linker change, unload. */
+	hideStrip(): void {
+		this.cancelPress();
+		this.strip.hide();
+	}
+
+	onunload(): void {
+		this.hideStrip();
+		this.swallowClickOn = null;
+	}
+
+	/** Desktop right-click on an ambiguous word; the browser's and Obsidian's default for now. */
+	protected desktopContextMenu(_link: HTMLElement, _host: TargetHost, _event: MouseEvent): void {}
+
+	private showStrip(link: HTMLElement, host: TargetHost): boolean {
+		const targets = targetsOf(link);
+		if (targets === null || isComposing(host)) return false;
+		this.strip.show(link, targets, host);
+		return true;
+	}
+
+	private showAfterLongPress(link: HTMLElement, host: TargetHost): void {
+		if (this.showStrip(link, host)) this.swallowClickOn = link;
+	}
+
+	private isTouch(event: MouseEvent): boolean {
+		const type = (event as Partial<PointerEvent>).pointerType;
+		return type === "touch" || type === "pen";
+	}
+
+	private cancelPress(): void {
+		const press = this.press;
+		if (press === null) return;
+		this.press = null;
+		press.win.clearTimeout(press.timer);
+		for (const [type, listener] of press.listeners) press.doc.removeEventListener(type, listener, true);
+	}
+}

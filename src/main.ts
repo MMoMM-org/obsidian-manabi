@@ -6,6 +6,7 @@ import { type ManabiData, type Settings, defaultData, migrate, readStoredSetting
 import { registerLivePreviewLinker } from "./services/linker-cm6";
 import { registerSyntaxNodeDump } from "./services/linker-dev";
 import { registerReadingLinker } from "./services/linker-reading";
+import { TARGETS_HOVER_DISPLAY, TARGETS_HOVER_SOURCE, TargetController } from "./services/linker-targets";
 import { registerCommands, registerMenus, registerRibbon, type RibbonHandle } from "./ui/commands";
 import { FORM_VIEW_TYPE, FormView } from "./ui/forms/FormView";
 import { SettingsTab, type SettingsTabDeps } from "./ui/settings/SettingsTab";
@@ -18,6 +19,8 @@ export default class ManabiPlugin extends Plugin {
 	settings: Settings = this.data.settings;
 	/** The service graph while loaded; null before onload and after unload. */
 	services: ManabiServices | null = null;
+	/** Routes the events of ambiguous automatic links while loaded; null before onload and after unload. */
+	targets: TargetController | null = null;
 	private ribbon: RibbonHandle | null = null;
 	/** Set when data.json comes from a newer schema: it is never overwritten. */
 	private storedDataIsNewer = false;
@@ -39,6 +42,7 @@ export default class ManabiPlugin extends Plugin {
 		this.services = services;
 		this.register(() => {
 			this.services = null;
+			this.targets = null;
 			this.ribbon = null;
 		});
 		// The index waits for layout-ready itself; unload stops its build and the linker's rebuild.
@@ -51,6 +55,10 @@ export default class ManabiPlugin extends Plugin {
 		registerCommands(this, services.commands);
 		registerMenus(this, services.commands);
 		this.ribbon = registerRibbon(this, services.commands);
+		const targets = this.addChild(new TargetController());
+		this.targets = targets;
+		this.registerHoverLinkSource(TARGETS_HOVER_SOURCE, { display: TARGETS_HOVER_DISPLAY, defaultMod: false });
+		this.register(services.linker.onChange(() => targets.hideStrip()));
 		registerLivePreviewLinker(this, services.linker);
 		registerReadingLinker(this, services.linker);
 		if (__MANABI_DEV__) registerSyntaxNodeDump(this);
