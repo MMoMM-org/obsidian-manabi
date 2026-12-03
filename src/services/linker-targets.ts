@@ -265,7 +265,10 @@ interface LongPress {
 	listeners: DocListener[];
 }
 
-/** Armed by a touch/pen pointerdown; a mouse pointer event in `doc` disarms it. */
+/**
+ * Armed by a touch/pen pointerdown; a mouse pointer event in `doc` disarms it.
+ * No timeout: on a touch-only device the guard stays armed until a mouse is used.
+ */
 interface TouchGuard {
 	doc: Document;
 	listeners: DocListener[];

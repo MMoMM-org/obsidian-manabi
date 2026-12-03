@@ -557,6 +557,95 @@ describe("TargetController hover after touch", () => {
 	});
 });
 
+// The guard's two capture listeners share one handler; a touch press adds its
+// own capture `pointermove` too, so the guard is found by its `pointerdown`.
+describe("TargetController touch guard lifecycle", () => {
+	/** The recorded calls of a spied `addEventListener`: type, listener, options. */
+	interface AddSpy {
+		mock: { calls: readonly (readonly unknown[])[] };
+	}
+
+	function touch(link: HTMLElement): void {
+		controller.pointerDown(link, host, pointer("pointerdown", { pointerType: "touch", clientX: 100, clientY: 200 }));
+	}
+
+	function guardListenerOf(add: AddSpy): unknown {
+		const calls = add.mock.calls.filter(([type, , capture]) => type === "pointerdown" && capture === true);
+		expect(calls).toHaveLength(1);
+		return calls[0]![1];
+	}
+
+	function expectGuardRemoved(remove: unknown, listener: unknown): void {
+		expect(remove).toHaveBeenCalledWith("pointermove", listener, true);
+		expect(remove).toHaveBeenCalledWith("pointerdown", listener, true);
+	}
+
+	it("removes both capture listeners on unload, and hovers normally after a re-load or in a fresh controller", () => {
+		const link = mountLink();
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		touch(link);
+		const listener = guardListenerOf(add);
+		controller.unload();
+		expectGuardRemoved(remove, listener);
+		controller.load();
+		controller.pointerEnter(link, host);
+		expect(strips()).toHaveLength(1);
+		controller.unload();
+		const fresh = new TargetController();
+		fresh.load();
+		fresh.pointerEnter(link, host);
+		expect(strips()).toHaveLength(1);
+		fresh.unload();
+	});
+
+	it("adds the guard listeners once for two touches in the same document", () => {
+		const link = mountLink();
+		const add = vi.spyOn(document, "addEventListener");
+		touch(link);
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		touch(link);
+		const listener = guardListenerOf(add);
+		const guardCalls = add.mock.calls.filter(([, fn, capture]) => fn === listener && capture === true);
+		expect(guardCalls.map(([type]) => type).sort()).toEqual(["pointerdown", "pointermove"]);
+	});
+
+	it("removes both capture listeners when a mouse moves in the document", () => {
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		touch(mountLink());
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		const listener = guardListenerOf(add);
+		document.dispatchEvent(pointer("pointermove", { pointerType: "mouse" }));
+		expectGuardRemoved(remove, listener);
+	});
+
+	it("removes both capture listeners on a mouse pointerdown on an ambiguous link", () => {
+		const link = mountLink();
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		touch(link);
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		const listener = guardListenerOf(add);
+		controller.pointerDown(link, host, pointer("pointerdown", { pointerType: "mouse" }));
+		expectGuardRemoved(remove, listener);
+	});
+
+	it("removes the first document's listeners when a touch arms the guard in another document", () => {
+		const popout = document.implementation.createHTMLDocument("popout");
+		const other = popout.body.createEl("p").appendChild(createAutoLink("さん", SAN, { numberedTargets: false }));
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		const popoutAdd = vi.spyOn(popout, "addEventListener");
+		touch(mountLink());
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		const listener = guardListenerOf(add);
+		touch(other);
+		expectGuardRemoved(remove, listener);
+		guardListenerOf(popoutAdd);
+	});
+});
+
 function lastMenu(): Menu {
 	const menu = Menu._instances.at(-1);
 	expect(menu).toBeDefined();
