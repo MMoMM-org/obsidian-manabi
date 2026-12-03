@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Ranked targets, own-note fallback and settings model"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -65,7 +65,7 @@ Delivers ranked target lists per match, the own-note fallback, and the settings 
   4. Validate: `npm test`, build, lint
   5. Success: live re-ranking without restart `[ref: SDD/AC-1.4]` `[ref: PRD/F1.4]`; numbered toggle redraw-only `[ref: SDD/AC-6.3]`
 
-- [ ] **T2.5 Perf scenario with shared keys** `[activity: performance]` `[parallel: true]`
+- [x] **T2.5 Perf scenario with shared keys** `[activity: performance]` `[parallel: true]`
 
   1. Prime: `test/perf/linker.test.ts` (generator :26-57, budgets), `test/perf/budget.ts`, `docs/ai/memory/tools.md` (rules, baseline) `[ref: SDD/Quality Requirements; lines: 676-683]`
   2. Test: add a generator variant where 10 % of keys are owned by 2–3 notes of mixed kinds; budgets unchanged (heap < 20 MB at 100k keys, viewport ≤ 4 ms, patch < 5 ms) via `expectBudget` (warn-only)
@@ -73,6 +73,6 @@ Delivers ranked target lists per match, the own-note fallback, and the settings 
   4. Validate: `npm test` unaffected; ask the user before running `npm run test:perf` (never unannounced); record results in `docs/ai/memory/tools.md`
   5. Success: performance of ranked targets measured against spec 001 budgets `[ref: SDD/Quality Requirements]` `[ref: PRD/Success Metrics Quality]`
 
-- [ ] **T2.6 Phase Validation** `[activity: validate]`
+- [x] **T2.6 Phase Validation** `[activity: validate]`
 
   - Run `npm test`, `npm run lint`, `npm run build`. Verify ranking and fallback against the SDD walkthroughs and SDD/AC-1.x, AC-3.x, AC-4.3, AC-6.3. Single-target link output unchanged (existing renderer tests green).
