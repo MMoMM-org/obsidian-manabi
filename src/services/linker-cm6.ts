@@ -124,13 +124,13 @@ export class AutoLinkWidget extends WidgetType {
 		return this.targets[0]?.path ?? "";
 	}
 
-	/** Text, every target path and the numbers: anything else would reuse a stale DOM. */
+	/** Text, every target path and kind, and the numbers: anything else would reuse a stale DOM. */
 	eq(other: AutoLinkWidget): boolean {
 		return (
 			other.text === this.text &&
 			other.display.numberedTargets === this.display.numberedTargets &&
 			other.targets.length === this.targets.length &&
-			other.targets.every((target, i) => target.path === this.targets[i]?.path)
+			other.targets.every((target, i) => target.path === this.targets[i]?.path && target.kind === this.targets[i]?.kind)
 		);
 	}
 

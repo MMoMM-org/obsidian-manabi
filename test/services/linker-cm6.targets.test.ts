@@ -54,6 +54,11 @@ describe("AutoLinkWidget with several targets", () => {
 		expect(a.eq(new AutoLinkWidget("友達", [VOCAB, GRAMMAR], NUMBERED))).toBe(false);
 		expect(a.eq(new AutoLinkWidget("ともだち", [VOCAB, GRAMMAR], PLAIN))).toBe(false);
 	});
+
+	it("tells targets apart by kind: the strip and the menu render it", () => {
+		const a = new AutoLinkWidget("友達", [VOCAB, GRAMMAR], PLAIN);
+		expect(a.eq(new AutoLinkWidget("友達", [VOCAB, { ...GRAMMAR, kind: "kanji" }], PLAIN))).toBe(false);
+	});
 });
 
 describe("Live Preview ambiguous links", () => {
@@ -130,6 +135,18 @@ describe("Live Preview ambiguous links", () => {
 		expect(controller.pointerLeave.mock.calls).toEqual([[link]]);
 	});
 
+	it("ignores mouseout into the link itself or a node inside it", () => {
+		const { e, controller } = mount();
+		const link = firstLink(e);
+		const inside = link.firstChild;
+		if (inside === null) throw new Error("ambiguous link has no child node");
+		link.dispatchEvent(mouse("mouseout", { relatedTarget: link }));
+		link.dispatchEvent(mouse("mouseout", { relatedTarget: inside as EventTarget }));
+		expect(controller.pointerLeave).not.toHaveBeenCalled();
+		link.dispatchEvent(mouse("mouseout", { relatedTarget: e.view.contentDOM }));
+		expect(controller.pointerLeave.mock.calls).toEqual([[link]]);
+	});
+
 	it("routes contextmenu and pointerdown to the controller", () => {
 		const { e, controller } = mount();
 		const link = firstLink(e);
@@ -167,6 +184,30 @@ describe("Live Preview ambiguous links", () => {
 		expect(seen).toEqual([]);
 		expect(open).not.toHaveBeenCalled();
 		expect(controller.open).toHaveBeenCalledTimes(1);
+	});
+
+	it("leaves ambiguous links unhandled without a target controller", () => {
+		editor = mountEditor({ doc: DOC, notes: SHARED, options: {} });
+		const link = firstLink(editor);
+		const reachedObsidian: Event[] = [];
+		// Stands in for Obsidian's delegation; also keeps jsdom from navigating.
+		const delegate = (event: Event): void => {
+			reachedObsidian.push(event);
+			event.preventDefault();
+		};
+		document.addEventListener("click", delegate);
+		const click = mouse("click");
+		expect(() => {
+			link.dispatchEvent(mouse("mouseover"));
+			link.dispatchEvent(mouse("mouseout"));
+			link.dispatchEvent(mouse("contextmenu", { button: 2 }));
+			link.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
+			link.dispatchEvent(click);
+			editor?.view.dispatch({ changes: { from: 0, insert: "x" } });
+		}).not.toThrow();
+		document.removeEventListener("click", delegate);
+		expect(link.classList.contains("mnb-ambiguous")).toBe(true);
+		expect(reachedObsidian).toEqual([click]);
 	});
 
 	it("does not route single-target links to the controller", () => {
