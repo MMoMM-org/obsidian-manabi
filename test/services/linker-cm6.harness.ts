@@ -44,7 +44,7 @@ export class FeedLinker implements LinkerFeed {
 	readonly asked: Array<[string, number]> = [];
 
 	constructor(notes: Record<string, string[]>) {
-		this.config = { enabled: true, trie: trieOf(notes), version: 0 };
+		this.config = { enabled: true, trie: trieOf(notes), display: { numberedTargets: false }, version: 0 };
 	}
 
 	shouldLink(path: string, size: number): LinkDecision {
@@ -59,7 +59,7 @@ export class FeedLinker implements LinkerFeed {
 
 	/** Publishes a new snapshot, like a patch or swap. */
 	publish(notes: Record<string, string[]>): void {
-		this.config = { enabled: true, trie: trieOf(notes), version: this.config.version + 1 };
+		this.config = { ...this.config, trie: trieOf(notes), version: this.config.version + 1 };
 		for (const listener of this.listeners) listener(this.config);
 	}
 }

@@ -3,8 +3,9 @@
  * owns the link trie built from vocab, kanji and grammar titles and aliases,
  * patches it from index changes and rebuilds it, time-sliced into a fresh trie
  * with an atomic swap, only when `reconfigure()` is called after a settings
- * change. The Live Preview facet and the Reading-view post-processor read
- * `config` and `shouldLink`, and redraw on `onChange`. A note refused for its
+ * change (kind order included); display options only republish the snapshot
+ * through `refreshDisplay()`. The Live Preview facet and the Reading-view
+ * post-processor read `config` and `shouldLink`, and redraw on `onChange`. A note refused for its
  * size gets one notice per session (decision 2026-11-11 D2).
  * Add it with `plugin.addChild(...)` so unload stops a rebuild and the subscription.
  */
@@ -36,11 +37,17 @@ const TRAILING_SLASHES = /\/+$/;
 
 export type LinkerSettings = Pick<Settings, "linker" | "folders">;
 
+/** How links are drawn; changing it redraws without a rebuild. */
+export interface LinkerDisplay {
+	readonly numberedTargets: boolean;
+}
+
 /** Immutable snapshot for the editor facet; a new object on every change. */
 export interface LinkerConfig {
 	readonly enabled: boolean;
 	readonly trie: LinkTrie;
-	/** Increases on every patch and swap. */
+	readonly display: LinkerDisplay;
+	/** Increases on every patch, swap and display refresh. */
 	readonly version: number;
 }
 
@@ -93,7 +100,7 @@ export class Linker extends Component {
 		this.now = options.now ?? (() => performance.now());
 		this.sliceBudgetMs = options.sliceBudgetMs ?? DEFAULT_SLICE_BUDGET_MS;
 		this.current = this.generation();
-		this.snapshot = { enabled: this.current.enabled, trie: this.current.trie, version: 0 };
+		this.snapshot = { enabled: this.current.enabled, trie: this.current.trie, display: this.display(), version: 0 };
 	}
 
 	// ── Read side ───────────────────────────────────────────────────────
@@ -134,7 +141,7 @@ export class Linker extends Component {
 		return { link: true };
 	}
 
-	/** Called after every swap and patch; returns the unsubscribe. */
+	/** Called after every swap, patch and display refresh; returns the unsubscribe. */
 	onChange(cb: (config: LinkerConfig) => void): () => void {
 		this.listeners.add(cb);
 		return () => this.listeners.delete(cb);
@@ -183,6 +190,12 @@ export class Linker extends Component {
 		});
 	}
 
+	/** Publishes a new snapshot when the display options changed; never rebuilds. */
+	refreshDisplay(): void {
+		if (this.unloaded || this.display().numberedTargets === this.snapshot.display.numberedTargets) return;
+		this.publish();
+	}
+
 	// ── Internals ───────────────────────────────────────────────────────
 
 	private noticeTooLarge(path: string): void {
@@ -196,10 +209,14 @@ export class Linker extends Component {
 		const settings = this.options.settings();
 		return {
 			enabled: effectiveLinkerEnabled(settings.linker, this.options.shim),
-			trie: new LinkTrie(),
+			trie: new LinkTrie({ kindOrder: settings.linker.kindOrder }),
 			excludedFolders: settings.linker.excludedFolders.map(folderPrefix).filter((prefix) => prefix !== "/"),
 			templates: { folders: { ...settings.folders } },
 		};
+	}
+
+	private display(): LinkerDisplay {
+		return { numberedTargets: this.options.settings().linker.numberedTargets };
 	}
 
 	private swap(rebuild: Rebuild): void {
@@ -225,7 +242,7 @@ export class Linker extends Component {
 	}
 
 	private publish(): void {
-		this.snapshot = { enabled: this.current.enabled, trie: this.current.trie, version: this.snapshot.version + 1 };
+		this.snapshot = { enabled: this.current.enabled, trie: this.current.trie, display: this.display(), version: this.snapshot.version + 1 };
 		for (const listener of this.listeners) listener(this.snapshot);
 	}
 }
