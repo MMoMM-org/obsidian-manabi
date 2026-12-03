@@ -822,6 +822,172 @@ export function linkEventsSnippet(): string {
 	return out;`);
 }
 
+// ── Ambiguous automatic links (spec 005, #46) ─────────────────────────
+
+export interface AmbiguousLinkSeen {
+	text: string;
+	/** `data-href`: the primary target's link text. */
+	href: string;
+	/** `aria-label`: "<text>, <n> targets". */
+	label: string;
+	role: string;
+	tabindex: string;
+	/** An `href` would let Obsidian preview and open the word itself. */
+	hasHref: boolean;
+	/** `internal-link` would do the same through Obsidian's delegation. */
+	internal: boolean;
+	/** Text of the `[1|2…]` numbers after the word, null when off. */
+	numbers: string | null;
+	/** `data-href` of each number's native link. */
+	numberHrefs: string[];
+}
+
+/** Every ambiguous automatic link (`a.mnb-auto-link.mnb-ambiguous`) under the visible matches of `rootSelector`. */
+export function ambiguousLinksSnippet(rootSelector: string): string {
+	return sync(`const roots = [...document.querySelectorAll(${lit(rootSelector)})].filter(__visible);
+	const out = [];
+	for (const root of roots) for (const a of root.querySelectorAll("a.mnb-auto-link.mnb-ambiguous")) {
+		const next = a.nextElementSibling;
+		const numbers = next && next.classList.contains("mnb-target-numbers") ? next : null;
+		out.push({
+			text: __text(a),
+			href: a.getAttribute("data-href") || "",
+			label: a.getAttribute("aria-label") || "",
+			role: a.getAttribute("role") || "",
+			tabindex: a.getAttribute("tabindex") || "",
+			hasHref: a.hasAttribute("href"),
+			internal: a.classList.contains("internal-link"),
+			numbers: numbers ? __text(numbers) : null,
+			numberHrefs: numbers ? [...numbers.querySelectorAll("a")].map((n) => n.getAttribute("data-href") || "") : [],
+		});
+	}
+	return out;`);
+}
+
+export interface LinkStyle {
+	borderBottomStyle: string;
+	borderBottomWidth: string;
+	textDecorationLine: string;
+	color: string;
+	/** `var(--link-color)` as computed in the link's place, to compare with `color`. */
+	linkColor: string;
+}
+
+/** Computed underline and colour of the first visible match of `selector`, null when none. */
+export function linkStyleSnippet(selector: string): string {
+	return sync(`const el = [...document.querySelectorAll(${lit(selector)})].filter(__visible)[0];
+	if (!el) return null;
+	const cs = __win(el).getComputedStyle(el);
+	const probe = el.ownerDocument.createElement("span");
+	probe.setAttribute("data-mnb-color-probe", "");
+	probe.style.color = "var(--link-color)";
+	(el.parentElement || el.ownerDocument.body).appendChild(probe);
+	const linkColor = __win(el).getComputedStyle(probe).color;
+	probe.remove();
+	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, linkColor };`);
+}
+
+export interface StripEntrySeen {
+	number: string;
+	title: string;
+	kind: string;
+	/** `data-href`: the entry's link text. */
+	href: string;
+}
+
+export interface TargetStripSeen {
+	shown: boolean;
+	entries: StripEntrySeen[];
+	rect: Box | null;
+	zIndex: string;
+}
+
+/** The target strip (`.mnb-target-strip`) in any window; a hidden strip is detached, so `shown` is false then. */
+export function targetStripSnippet(): string {
+	return sync(`const strip = __all(".mnb-target-strip").filter(__visible)[0];
+	if (!strip) return { shown: false, entries: [], rect: null, zIndex: "" };
+	const entries = [...strip.querySelectorAll(".mnb-target-entry")].map((e) => {
+		const c = e.cloneNode(true);
+		const number = c.querySelector(".mnb-target-entry-number");
+		const kind = c.querySelector(".mnb-target-entry-kind");
+		const n = __text(number);
+		const k = __text(kind).replace(/^·/, "").trim();
+		if (number) number.remove();
+		if (kind) kind.remove();
+		return { number: n, title: __text(c), kind: k, href: e.getAttribute("data-href") || "" };
+	});
+	const r = strip.getBoundingClientRect();
+	return { shown: true, entries, rect: { x: r.x, y: r.y, width: r.width, height: r.height }, zIndex: __win(strip).getComputedStyle(strip).zIndex };`);
+}
+
+export interface PopoverSeen {
+	text: string;
+	rect: Box;
+	zIndex: string;
+}
+
+/** Every visible hover popover (Obsidian's page preview) in any window: its text (first 300 characters) and box. */
+export function hoverPopoversSnippet(): string {
+	return sync(`return __all(".popover.hover-popover").filter(__visible).map((p) => {
+		const r = p.getBoundingClientRect();
+		const z = __win(p).getComputedStyle(p).zIndex;
+		return { text: __text(p).slice(0, 300), rect: { x: r.x, y: r.y, width: r.width, height: r.height }, zIndex: z === "auto" ? "" : z };
+	});`);
+}
+
+export interface MenuSeen {
+	items: string[];
+	rect: Box;
+}
+
+/** The topmost visible Obsidian menu (`.menu`) in any window: its item titles; null without one. */
+export function menuSnippet(): string {
+	return sync(`const menus = __all(".menu").filter(__visible);
+	const menu = menus[menus.length - 1];
+	if (!menu) return null;
+	const r = menu.getBoundingClientRect();
+	return { items: [...menu.querySelectorAll(".menu-item")].map((i) => __text(i.querySelector(".menu-item-title") || i)), rect: { x: r.x, y: r.y, width: r.width, height: r.height } };`);
+}
+
+export interface FocusSeen {
+	/** tag.classes of the focused element. */
+	name: string;
+	label: string;
+	text: string;
+}
+
+/** The focused element of the focused window. */
+export function activeElementSnippet(): string {
+	return sync(`const doc = typeof activeDocument !== "undefined" ? activeDocument : document;
+	const el = doc.activeElement;
+	if (!el) return { name: "", label: "", text: "" };
+	return { name: __name(el), label: el.getAttribute("aria-label") || "", text: __text(el).slice(0, 80) };`);
+}
+
+/** A hover link source registered with `registerHoverLinkSource` (listed in Settings → Page preview), null when missing. */
+export function hoverSourceSnippet(id: string): string {
+	return sync(`const sources = app.workspace && app.workspace.hoverLinkSources;
+	if (!sources) return null;
+	const info = sources instanceof Map ? sources.get(${lit(id)}) : sources[${lit(id)}];
+	return info ? { display: info.display, defaultMod: info.defaultMod } : null;`);
+}
+
+/** The box of the `index`-th visible match of `selector` in any window, not scrolled into view (fixed elements such as the strip); null when none. */
+export function boxOfSnippet(selector: string, index = 0): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[${lit(index)}];
+	if (!el) return null;
+	const r = el.getBoundingClientRect();
+	return { x: r.x, y: r.y, width: r.width, height: r.height };`);
+}
+
+/** Fires a `scroll` event on the first visible match of `selector` (a note too short to scroll); false when none. */
+export function dispatchScrollSnippet(selector: string): string {
+	return sync(`const el = [...document.querySelectorAll(${lit(selector)})].filter(__visible)[0];
+	if (!el) return false;
+	el.dispatchEvent(new (__win(el).Event)("scroll"));
+	return true;`);
+}
+
 /**
  * Captures `console.debug` calls whose first argument starts with `prefix`
  * while `run` (an expression) runs; resolves to their arguments (JSON-safe).

@@ -7,6 +7,21 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	activeElementSnippet,
+	boxOfSnippet,
+	ambiguousLinksSnippet,
+	dispatchScrollSnippet,
+	hoverPopoversSnippet,
+	hoverSourceSnippet,
+	linkStyleSnippet,
+	menuSnippet,
+	targetStripSnippet,
+	type AmbiguousLinkSeen,
+	type FocusSeen,
+	type LinkStyle,
+	type MenuSeen,
+	type PopoverSeen,
+	type TargetStripSeen,
 	autoLinksSnippet,
 	captureDebugSnippet,
 	endCompositionSnippet,
@@ -1255,5 +1270,122 @@ describe("the clean state (cleanStateSnippet / undoCleanStateSnippet)", () => {
 		expect(styles(document)).toHaveLength(0);
 		expect(run<boolean>(undoCleanStateSnippet())).toBe(true);
 		expect(styles(other)).toHaveLength(0);
+	});
+});
+
+// ── Ambiguous automatic links (spec 005, #46) ─────────────────────────
+
+const AMBIGUOUS_DOM = `<div class="view-content"><div class="markdown-preview-view">
+	<p>田中<span class="mnb-ambiguous-group"><a class="mnb-auto-link mnb-ambiguous" role="link" tabindex="0" aria-label="さん, 3 targets" data-href="Vocab/さん" style="color: rgb(1, 2, 3); border-bottom: 3px double rgb(1, 2, 3)">さん</a><span class="mnb-target-numbers" aria-hidden="true">[<a class="internal-link" href="Vocab/さん" data-href="Vocab/さん" tabindex="-1">1</a>|<a class="internal-link" href="Grammar/〜さん" data-href="Grammar/〜さん" tabindex="-1">2</a>]</span></span>は先生です。</p>
+	<p><a class="internal-link mnb-auto-link" href="Kanji/山" data-href="Kanji/山">山</a>に登りました。</p>
+	<p><a class="mnb-auto-link mnb-ambiguous" role="link" tabindex="0" aria-label="かみ, 2 targets" data-href="Vocab/神">かみ</a></p>
+</div></div>`;
+
+describe("ambiguousLinksSnippet", () => {
+	it("lists ambiguous anchors with their name, primary target, focusability and target numbers; single-target links are left out", () => {
+		html(AMBIGUOUS_DOM);
+		expect(run<AmbiguousLinkSeen[]>(ambiguousLinksSnippet(".markdown-preview-view"))).toEqual([
+			{ text: "さん", href: "Vocab/さん", label: "さん, 3 targets", role: "link", tabindex: "0", hasHref: false, internal: false, numbers: "[1|2]", numberHrefs: ["Vocab/さん", "Grammar/〜さん"] },
+			{ text: "かみ", href: "Vocab/神", label: "かみ, 2 targets", role: "link", tabindex: "0", hasHref: false, internal: false, numbers: null, numberHrefs: [] },
+		]);
+		expect(run(ambiguousLinksSnippet(".nothing"))).toEqual([]);
+	});
+});
+
+describe("linkStyleSnippet", () => {
+	it("reads the computed underline and colour of the first visible match and leaves no probe behind", () => {
+		html(AMBIGUOUS_DOM);
+		const style = run<LinkStyle | null>(linkStyleSnippet("a.mnb-ambiguous"));
+		expect(style).toMatchObject({ borderBottomStyle: "double", borderBottomWidth: "3px", color: "rgb(1, 2, 3)" });
+		expect(typeof style?.linkColor).toBe("string");
+		expect(document.querySelectorAll("[data-mnb-color-probe]")).toHaveLength(0);
+		expect(run(linkStyleSnippet(".none"))).toBeNull();
+	});
+});
+
+const STRIP_DOM = `<div class="mnb-target-strip" style="position: fixed; top: 10px; left: 20px; z-index: 30">
+	<a class="mnb-target-entry" data-href="Vocab/さん"><span class="mnb-target-entry-number">1</span>さん <span class="mnb-target-entry-kind">· vocab</span></a><a class="mnb-target-entry" data-href="Grammar/〜さん"><span class="mnb-target-entry-number">2</span>〜さん <span class="mnb-target-entry-kind">· grammar</span></a>
+</div>`;
+
+describe("targetStripSnippet", () => {
+	it("reads the visible strip's entries as number, title, kind and link text", () => {
+		html(STRIP_DOM);
+		const strip = run<TargetStripSeen>(targetStripSnippet());
+		expect(strip.shown).toBe(true);
+		expect(strip.entries).toEqual([
+			{ number: "1", title: "さん", kind: "vocab", href: "Vocab/さん" },
+			{ number: "2", title: "〜さん", kind: "grammar", href: "Grammar/〜さん" },
+		]);
+		expect(strip.zIndex).toBe("30");
+		expect(strip.rect).toMatchObject({ width: 0, height: 0 });
+	});
+
+	it("reports no strip when none is in the document (hidden strips are detached)", () => {
+		expect(run<TargetStripSeen>(targetStripSnippet())).toEqual({ shown: false, entries: [], rect: null, zIndex: "" });
+	});
+});
+
+describe("hoverPopoversSnippet", () => {
+	it("lists visible hover popovers with their text and box", () => {
+		html(`<div class="popover hover-popover"><div class="markdown-embed"><h1>〜さん</h1>
+<p>polite</p></div></div><div class="popover">not a hover</div>`);
+		expect(run<PopoverSeen[]>(hoverPopoversSnippet())).toEqual([{ text: "〜さん polite", rect: { x: 0, y: 0, width: 0, height: 0 }, zIndex: "" }]);
+	});
+});
+
+describe("menuSnippet", () => {
+	it("reads the item titles of the visible menu, or null without one", () => {
+		expect(run(menuSnippet())).toBeNull();
+		html(`<div class="menu"><div class="menu-scroll"><div class="menu-item"><div class="menu-item-icon"></div><div class="menu-item-title">1 さん · vocab</div></div><div class="menu-separator"></div><div class="menu-item"><div class="menu-item-title">2 山 · kanji</div></div></div></div>`);
+		expect(run<MenuSeen>(menuSnippet())).toEqual({ items: ["1 さん · vocab", "2 山 · kanji"], rect: { x: 0, y: 0, width: 0, height: 0 } });
+	});
+});
+
+describe("activeElementSnippet", () => {
+	it("names the focused element with its accessible name", () => {
+		html(AMBIGUOUS_DOM);
+		document.querySelector<HTMLElement>("a.mnb-ambiguous")?.focus();
+		expect(run<FocusSeen>(activeElementSnippet())).toEqual({ name: "a.mnb-auto-link.mnb-ambiguous", label: "さん, 3 targets", text: "さん" });
+	});
+});
+
+describe("hoverSourceSnippet", () => {
+	it("reads a registered hover link source from Obsidian's object or a Map, null when missing", () => {
+		g.app = { workspace: { hoverLinkSources: { "manabi-targets": { display: "Manabi link targets", defaultMod: false } } } };
+		expect(run(hoverSourceSnippet("manabi-targets"))).toEqual({ display: "Manabi link targets", defaultMod: false });
+		expect(run(hoverSourceSnippet("other"))).toBeNull();
+		g.app = { workspace: { hoverLinkSources: new Map([["manabi-targets", { display: "X", defaultMod: true }]]) } };
+		expect(run(hoverSourceSnippet("manabi-targets"))).toEqual({ display: "X", defaultMod: true });
+		g.app = { workspace: {} };
+		expect(run(hoverSourceSnippet("manabi-targets"))).toBeNull();
+	});
+});
+
+describe("dispatchScrollSnippet", () => {
+	it("fires a scroll event on the first visible match, seen by capture listeners on the document", () => {
+		html(`<div class="markdown-preview-view"><p>x</p></div>`);
+		const seen: string[] = [];
+		const listener = (e: Event) => seen.push((e.target as Element).className);
+		document.addEventListener("scroll", listener, true);
+		try {
+			expect(run(dispatchScrollSnippet(".markdown-preview-view"))).toBe(true);
+			expect(run(dispatchScrollSnippet(".none"))).toBe(false);
+		} finally {
+			document.removeEventListener("scroll", listener, true);
+		}
+		expect(seen).toEqual(["markdown-preview-view"]);
+	});
+});
+
+describe("boxOfSnippet", () => {
+	it("reads the box of the index-th visible match in any window without scrolling it into view, null when none", () => {
+		html(STRIP_DOM);
+		let scrolled = false;
+		Element.prototype.scrollIntoView = () => {
+			scrolled = true;
+		};
+		expect(run(boxOfSnippet(".mnb-target-entry", 1))).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+		expect(run(boxOfSnippet(".mnb-target-entry", 2))).toBeNull();
+		expect(scrolled).toBe(false);
 	});
 });

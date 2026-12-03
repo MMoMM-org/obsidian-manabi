@@ -5,6 +5,8 @@
 
 import { describe, expect, it } from "vitest";
 import { CHAPTER_CODE_PATTERN } from "../../src/core/codes";
+import { linkMatches } from "../../src/core/linker/exclude";
+import { buildTrie, type LinkKind } from "../../src/core/linker/trie";
 import { DEFAULT_FOLDERS, migrate } from "../../src/core/settings";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
@@ -13,7 +15,9 @@ import {
 	LINKED_LINES,
 	LINKER_LINES,
 	LIVE_FOLDERS,
+	REORDERED_KINDS,
 	SAMPLE_WORD,
+	SHARED_TERM_LINES,
 	UNLINKED_LINES,
 	bookNote,
 	chapterNote,
@@ -25,6 +29,7 @@ import {
 	manabiData,
 	nfd,
 	note,
+	sharedTermFixture,
 	vocabNote,
 } from "../live/fixtures";
 
@@ -124,5 +129,68 @@ describe("nfd", () => {
 		expect(nfd("ご")).not.toBe("ご");
 		expect(nfd("ご").normalize("NFC")).toBe("ご");
 		expect(nfd("Vocab")).toBe("Vocab");
+	});
+});
+
+describe("sharedTermFixture (spec 005, #46)", () => {
+	/** The trie the plugin builds from these notes: title and frontmatter aliases of each vocab, grammar and kanji note. */
+	function linkTargets(files: Record<string, string>, text: string, ownPath: string | null, kindOrder?: readonly LinkKind[]): string[][] {
+		const notes = Object.entries(files)
+			.filter(([p]) => p.endsWith(".md"))
+			.flatMap(([path, body]) => {
+				const parsed = parseNote(body);
+				const kind = classify({ path, tags: tagsOf(parsed) }, settings);
+				if (kind !== "vocab" && kind !== "grammar" && kind !== "kanji") return [];
+				const title = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+				const aliases = Array.isArray(parsed.frontmatter["aliases"]) ? (parsed.frontmatter["aliases"] as string[]) : [];
+				return [{ path, kind, terms: [{ key: title, source: "title" as const }, ...aliases.map((key) => ({ key, source: "alias" as const }))] }];
+			});
+		const trie = buildTrie(notes, kindOrder === undefined ? undefined : { kindOrder });
+		return linkMatches(text, trie, { excluded: [], ownPath }).map((m) => m.targets.map((t) => t.path));
+	}
+
+	it.each([
+		["with the grammar note", sharedTermFixture()],
+		["without it (the mockup's two targets)", sharedTermFixture({ grammar: false })],
+	])("ranks the shared word's targets as the plugin does, %s", (_, fixture) => {
+		const text = fixture.files[fixture.diary] ?? "";
+		expect(text).toContain(SHARED_TERM_LINES.shared);
+		expect(linkTargets(fixture.files, SHARED_TERM_LINES.shared, fixture.diary)).toEqual([fixture.ranked]);
+		expect(linkTargets(fixture.files, SHARED_TERM_LINES.shared, fixture.diary, REORDERED_KINDS)).toEqual([fixture.reordered]);
+	});
+
+	it("puts the vocab title first, then the aliases by kind order: grammar before kanji by default, kanji first after the reorder", () => {
+		const f = sharedTermFixture();
+		expect(f.ranked).toEqual([f.vocab, f.grammar, f.kanji]);
+		expect(f.reordered).toEqual([f.vocab, f.kanji, f.grammar]);
+		expect(new Set(REORDERED_KINDS)).toEqual(new Set(["vocab", "grammar", "kanji"]));
+	});
+
+	it("links the word in the vocab note itself to the other owners only (own-note fallback)", () => {
+		for (const fixture of [sharedTermFixture(), sharedTermFixture({ grammar: false })]) {
+			const own = fixture.files[fixture.vocab] ?? "";
+			expect(own).toContain(SHARED_TERM_LINES.shared);
+			expect(linkTargets(fixture.files, SHARED_TERM_LINES.shared, fixture.vocab)).toEqual([fixture.ownNote]);
+			expect(fixture.ownNote).not.toContain(fixture.vocab);
+		}
+		expect(sharedTermFixture({ grammar: false }).ownNote).toHaveLength(1);
+	});
+
+	it("has one line without any linked word (the command's notice) and one word with a single target", () => {
+		const f = sharedTermFixture();
+		expect(linkTargets(f.files, SHARED_TERM_LINES.none, f.diary)).toEqual([]);
+		expect(linkTargets(f.files, SHARED_TERM_LINES.single, f.diary)).toEqual([[f.kanji]]);
+		expect(f.diaryLines.indexOf(SHARED_TERM_LINES.none)).toBeGreaterThan(0);
+		expect(f.diaryLines).toEqual((f.files[f.diary] ?? "").split("\n"));
+	});
+
+	it("classifies every note as its kind and leaves the grammar note out on request", () => {
+		const f = sharedTermFixture();
+		const kindOf = (p: string) => classify({ path: p, tags: tagsOf(parseNote(f.files[p] ?? "")) }, settings);
+		expect([kindOf(f.vocab), kindOf(f.kanji), kindOf(f.grammar ?? "")]).toEqual(["vocab", "kanji", "grammar"]);
+		expect(f.files[f.diary]?.startsWith("# ")).toBe(true);
+		const two = sharedTermFixture({ grammar: false });
+		expect(two.grammar).toBeNull();
+		expect(Object.keys(two.files).some((p) => p.startsWith(`${LIVE_FOLDERS.grammar}/`))).toBe(false);
 	});
 });

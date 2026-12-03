@@ -15,9 +15,24 @@
 import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
 import type { TemplateId } from "../../src/core/types";
-import { Driver, MOD } from "./driver";
-import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
-import { MANABI_TAB_SHOWN, SETTINGS_ROOT, lit, templateRowsSnippet, settingsLayoutSnippet, type SettingsLayout } from "./page";
+import { Driver, ESCAPE, MOD } from "./driver";
+import { LIVE_FOLDERS, SHARED_TERM_LINES, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, sharedTermFixture, vocabNote } from "./fixtures";
+import {
+	MANABI_TAB_SHOWN,
+	SETTINGS_ROOT,
+	boxOfSnippet,
+	lit,
+	menuSnippet,
+	settingShownSnippet,
+	targetStripSnippet,
+	templateRowsSnippet,
+	settingsLayoutSnippet,
+	type Box,
+	type MenuSeen,
+	type SettingShown,
+	type SettingsLayout,
+	type TargetStripSeen,
+} from "./page";
 import { templateMixMismatches, templateSetup, type TemplateRowShown } from "./templateMix";
 
 /** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
@@ -51,12 +66,15 @@ const HOME: [string, string] = ["Manabi.md", note({ cssclasses: ["manabi-home"] 
 const SENTENCES: [string, string] = ["Notes/Sentences.md", "# Sentences\n\n学生が来ました。\n"];
 const OTHER: [string, string] = ["Notes/Other.md", "# Other\n\nA note that is not a Manabi note.\n"];
 const SAMPLE: [string, string] = ["Notes/Sample.md", linkerSampleNote()];
+/** Spec 005 (#46): the mockup's shared word さん, owned by the vocab note さん and the kanji 山; the diary uses it. */
+const SHARED = sharedTermFixture({ grammar: false });
 
 /** The shared vault of the screenshot run: set up, short folders, one note per view the mockups show. */
 export function screenshotVaultFiles(): Record<string, string> {
 	return {
 		...dataFile(),
 		...Object.fromEntries([KAKU, YOMU, IKU, AKAI, GAKUSEI, HANASU, BROKEN, kanjiNote("学"), grammarNote("〜ている"), BOOK, CHAPTER_1, CHAPTER_2, CHAPTER_3, EMPTY_BOOK, COLLECTION, HOME, SENTENCES, OTHER, SAMPLE]),
+		...SHARED.files,
 	};
 }
 
@@ -111,6 +129,11 @@ async function logSettingsLayout(ui: Driver): Promise<void> {
 	}
 }
 
+/** Manabi's Linking page (spec 005): its last row is "Numbered targets". */
+function linkingPage(ui: Driver): Promise<void> {
+	return settingsPage(ui, "Linking", "Numbered targets");
+}
+
 async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
 	await ui.openSettings("manabi");
 	await logSettingsLayout(ui);
@@ -121,6 +144,16 @@ async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
 		row?.scrollIntoView({ block: "center" });
 		return !!row;
 	})()`);
+}
+
+/**
+ * Opens the settings page entry `page` of Manabi's tab (Linking, Templates)
+ * by clicking its row, and waits until the page shows its row `ready`.
+ */
+async function settingsPage(ui: Driver, page: string, ready: string): Promise<void> {
+	await settingsAt(ui, new RegExp(`^${page}$`));
+	await ui.eval(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === ${lit(page)}); row?.click(); return !!row; })()`);
+	await ui.until(() => ui.eval<SettingShown>(settingShownSnippet(ready)), (s) => s.row, `the ${page} page with its row "${ready}"`);
 }
 
 async function viewNote(ui: Driver, notePath: string): Promise<void> {
@@ -270,6 +303,32 @@ async function createTaberu(ui: Driver): Promise<void> {
 	await form(ui, "new-vocab", [["type", "verb"], ["title", "食べる"], ["reading", "たべる"]]);
 	await ui.setCheck("Create kanji note 食", true);
 	await ui.click("form", "Create");
+}
+
+/** The diary's ambiguous word さん in the active leaf. */
+const AMBIGUOUS = ".workspace-leaf.mod-active a.mnb-auto-link.mnb-ambiguous";
+
+/** The diary in `mode`, its first line holding the cursor (Live Preview draws no link on the cursor line), once さん is drawn. */
+async function diary(ui: Driver, mode: "live" | "preview"): Promise<void> {
+	await ui.open(SHARED.diary, mode);
+	if (mode === "live") await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: 0, ch: 0 }); return true; })()`);
+	await ui.untilTrue(`document.querySelector(${lit(AMBIGUOUS)}) !== null`, "the double-underlined word さん");
+}
+
+/**
+ * The strip of さん, from a real hover in Reading view (the strip there
+ * hides only on scroll, Escape, outside clicks and linker changes, not on
+ * editor viewport updates). On the emulated phone the hover is a mouse
+ * hover too; a long-press stays a device check (T5.2).
+ */
+async function strip(ui: Driver): Promise<void> {
+	await diary(ui, "preview");
+	ui.onCleanup(async () => {
+		await ui.mouseAway();
+		await ui.eval(`(() => { app.plugins.plugins.manabi.targets?.hideStrip(); return true; })()`);
+	});
+	await ui.hover(AMBIGUOUS);
+	await ui.until(() => ui.eval<TargetStripSeen>(targetStripSnippet()), (s) => s.shown, "the target strip above さん");
 }
 
 // ── Scenarios ─────────────────────────────────────────────────────────
@@ -429,6 +488,32 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.open(SAMPLE[0], "live");
 		await new Promise((r) => setTimeout(r, 800));
 	},
+	"linker:ambiguous": (ui) => diary(ui, "live"),
+	"linker:strip": strip,
+	"linker:strip-preview": async (ui) => {
+		await strip(ui);
+		// Straight from the word onto entry 2 (山 · kanji): no Mod, the strip's hover source previews without it.
+		const entry = await ui.eval<Box | null>(boxOfSnippet(".mnb-target-strip .mnb-target-entry", 1));
+		if (entry === null) throw new Error("The strip has no entry 2");
+		await ui.moveTo({ x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 });
+		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the page preview of entry 2", 4_000);
+		await new Promise((r) => setTimeout(r, 600));
+	},
+	"linker:menu": async (ui) => {
+		await diary(ui, "preview");
+		ui.onCleanup(() => ui.cdp.pressKey(ESCAPE));
+		await ui.clickAt(AMBIGUOUS, 0, 0, "right");
+		await ui.until(() => ui.eval<MenuSeen | null>(menuSnippet()), (m) => m !== null && m.items.length === SHARED.ranked.length, "the target menu of さん");
+	},
+	"linker:numbered": async (ui) => {
+		await withPluginUndone(ui, `p.settings.linker.numberedTargets = true`, `p.settings.linker.numberedTargets = false`);
+		await diary(ui, "live");
+		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active .mnb-target-numbers") !== null`, "the target numbers [1|2]");
+	},
+	"linker:own-note": async (ui) => {
+		await viewNote(ui, SHARED.vocab);
+		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active a.internal-link.mnb-auto-link") !== null`, "the dotted link to 山 in the note さん");
+	},
 
 	"panel:chapter": (ui) => sidePanel(ui, CHAPTER_1[0]),
 	"panel:vocab": (ui) => sidePanel(ui, KAKU[0]),
@@ -438,21 +523,34 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"settings:notranslate": (ui) => settingsAt(ui, /translat/i),
 	"settings:vlinker": async (ui) => {
 		await virtualLinkerOn(ui);
-		await settingsAt(ui, /^Automatic links$/);
+		await linkingPage(ui);
 	},
 	"settings:vlinker-on": async (ui) => {
 		await virtualLinkerOn(ui);
 		await ui.withPlugin(`p.settings.linker.enabled = true`);
-		await settingsAt(ui, /^Automatic links$/);
+		await linkingPage(ui);
 	},
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:reviews": (ui) => settingsAt(ui, /note review/i),
 	"settings:templates": async (ui) => {
 		await templateMix(ui);
-		await settingsAt(ui, /^Templates$/);
-		await ui.eval(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
+		await settingsPage(ui, "Templates", "Vocab");
 		// The page must show the planned mix, so a wrong state cannot pass as the screenshot.
 		await ui.until(async () => templateMixMismatches(await ui.eval<TemplateRowShown[]>(templateRowsSnippet())), (m) => m.length === 0, "the template status mix (Vocab default, Kanji update, Grammar modified, Book default, Chapter missing)");
+	},
+	// Spec 005: the Linking page. Links on with Virtual Linker enabled too (the warning), off by choice, off because of Virtual Linker.
+	"settings:linking-page": async (ui) => {
+		await virtualLinkerOn(ui);
+		await ui.withPlugin(`p.settings.linker.enabled = true`);
+		await linkingPage(ui);
+	},
+	"settings:linking-page-off": async (ui) => {
+		await withPluginUndone(ui, `p.settings.linker.enabled = false`, `p.settings.linker.enabled = null`);
+		await linkingPage(ui);
+	},
+	"settings:linking-page-vlinker": async (ui) => {
+		await virtualLinkerOn(ui);
+		await linkingPage(ui);
 	},
 
 	"modals:picker": async (ui) => {
@@ -520,6 +618,13 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.eval(`app.plugins.plugins.manabi.services.templates.notifyUpdatesOnce().then(() => true)`);
 		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("newer templates")), "the template-updates notice");
 	},
+	"notices:no-link-at-cursor": async (ui) => {
+		await ui.open(SHARED.diary, "live");
+		const line = SHARED.diaryLines.indexOf(SHARED_TERM_LINES.none);
+		await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: ${lit(line)}, ch: 2 }); return true; })()`);
+		await ui.command("manabi:show-link-targets");
+		await ui.until(() => ui.notices(), (n) => n.includes("No automatic link at the cursor."), "the no-link-at-cursor notice");
+	},
 	"notices:toolarge": async (ui) => {
 		await ui.vaultSwap(LARGE_NOTE, largeNote());
 		await ui.open(LARGE_NOTE, "live");
@@ -534,6 +639,10 @@ export const SCENARIOS: Record<string, Scenario> = {
  */
 export const CAPTURE_FIT: Readonly<Record<string, "none">> = {
 	"notices:toolarge": "none",
+	// The strip and the menu are fixed at the word's position when shown: a taller viewport moves the note under them, and the menu closes on resize.
+	"linker:strip": "none",
+	"linker:strip-preview": "none",
+	"linker:menu": "none",
 };
 
 /**
@@ -548,21 +657,7 @@ export const UNREACHABLE: Record<string, string> = {
 	"panel:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
 	"settings:reviews-collide": "Needs Spaced Repetition's Tags to review set to the tag root; compare by hand.",
 	"linker:hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers AC-10.4.",
-	// Spec 005 (#46): the states below are mockup-only until the feature exists; T5.1 replaces them with scenarios.
-	"linker:ambiguous": "Ambiguous-link marker is implemented in spec 005 phase 3 (T3.1); scenario added in T5.1.",
-	"linker:strip":
-		"Target strip is implemented in spec 005 phase 3 (T3.2); scenario added in T5.1 and needs pointer simulation (hover on desktop, long-press on mobile).",
-	"linker:strip-preview":
-		"Strip entry preview is implemented in spec 005 phase 3 (T3.2); scenario added in T5.1 and needs pointer simulation (hover on the strip entry).",
+	"linker:strip-preview@mobile": "Phones have no hover, so Obsidian's page preview of a strip entry needs a pointer (tapping an entry opens it). Desktop capture covers spec 005 AC-2.4.",
 	"linker:strip-below":
-		"Strip placement below the word is implemented in spec 005 phase 3 (T3.2); scenario added in T5.1 (needs pointer simulation and a word scrolled to the top edge).",
-	"linker:menu": "Target menu is implemented in spec 005 phase 3 (T3.3); scenario added in T5.1 and needs a simulated right-click or the command.",
-	"linker:numbered": "Numbered targets are implemented in spec 005 phase 3 (T3.1); scenario added in T5.1.",
-	"linker:own-note": "Own-note fallback is implemented in spec 005 phase 2 (T2.2); scenario added in T5.1.",
-	"settings:linking-page": "Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1.",
-	"settings:linking-page-off": "Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1.",
-	"settings:linking-page-vlinker":
-		"Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1 (needs the Virtual Linker fake enabled).",
-	"notices:no-link-at-cursor":
-		"The command “Show all targets of the link at the cursor” is implemented in spec 005 phase 3 (T3.3); scenario added in T5.1.",
+		"The strip goes below the word only when the window has no room above it (TargetStrip.place measures from the window's top edge). In Obsidian the tab and view headers keep note text about 80 px below the window's top edge, so a word at the top edge of the view still gets the strip above it, over the view header. Mockup-only review; see the spec 005 T5.1 report.",
 };

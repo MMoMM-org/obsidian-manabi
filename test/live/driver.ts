@@ -65,6 +65,27 @@ export const MOD = process.platform === "darwin" ? MODIFIER.meta : MODIFIER.ctrl
 
 export const ENTER = { key: "Enter", code: "Enter", keyCode: 13, text: "\r" } as const;
 export const ESCAPE = { key: "Escape", code: "Escape", keyCode: 27 } as const;
+export const TAB = { key: "Tab", code: "Tab", keyCode: 9 } as const;
+
+export type MouseType = "mouseMoved" | "mousePressed" | "mouseReleased";
+export type MouseButton = "left" | "middle" | "right";
+
+/** Chromium's pressed-buttons mask (`MouseEvent.buttons`) of each button. */
+const BUTTON_MASK: Record<MouseButton, number> = { left: 1, right: 2, middle: 4 };
+
+/** `Input.dispatchMouseEvent` parameters: a move carries no button; a press holds `button` down, a release lets it go. */
+export function mouseEventParams(type: MouseType, x: number, y: number, modifiers = 0, button: MouseButton = "left"): Record<string, unknown> {
+	const moved = type === "mouseMoved";
+	return {
+		type,
+		x,
+		y,
+		modifiers,
+		button: moved ? "none" : button,
+		buttons: type === "mousePressed" ? BUTTON_MASK[button] : 0,
+		clickCount: moved ? 0 : 1,
+	};
+}
 
 export type NoteMode = "live" | "source" | "preview";
 
@@ -384,8 +405,8 @@ export class Driver {
 
 	// ── Input ──────────────────────────────────────────────────────────
 
-	async mouse(type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, modifiers = 0): Promise<void> {
-		await this.cdp.send("Input.dispatchMouseEvent", { type, x, y, modifiers, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: type === "mouseMoved" ? 0 : 1 });
+	async mouse(type: MouseType, x: number, y: number, modifiers = 0, button: MouseButton = "left"): Promise<void> {
+		await this.cdp.send("Input.dispatchMouseEvent", mouseEventParams(type, x, y, modifiers, button));
 	}
 
 	/** Centre of the `index`-th visible match of `selector`; fails with the selector when none. */
@@ -401,11 +422,17 @@ export class Driver {
 		await this.mouse("mouseMoved", x, y, modifiers);
 	}
 
-	async clickAt(selector: string, modifiers = 0, index = 0): Promise<void> {
+	/** Moves to the centre of the match and presses and releases `button` there (right: Chromium fires `contextmenu`; middle: `auxclick`). */
+	async clickAt(selector: string, modifiers = 0, index = 0, button: MouseButton = "left"): Promise<void> {
 		const { x, y } = await this.centerOf(selector, index);
 		await this.mouse("mouseMoved", x, y, modifiers);
-		await this.mouse("mousePressed", x, y, modifiers);
-		await this.mouse("mouseReleased", x, y, modifiers);
+		await this.mouse("mousePressed", x, y, modifiers, button);
+		await this.mouse("mouseReleased", x, y, modifiers, button);
+	}
+
+	/** Moves the pointer to a point without leaving through another element first (into a popover, onto a strip entry). */
+	async moveTo(point: { x: number; y: number }, modifiers = 0): Promise<void> {
+		await this.mouse("mouseMoved", point.x, point.y, modifiers);
 	}
 
 	/** Moves the mouse to a corner, so hover popovers close. */
