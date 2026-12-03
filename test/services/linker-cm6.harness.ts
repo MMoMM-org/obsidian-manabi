@@ -31,7 +31,7 @@ export const testMarkdown = StreamLanguage.define<null>({
 export function trieOf(notes: Record<string, string[]>): LinkTrie {
 	const trie = new LinkTrie();
 	for (const [path, keys] of Object.entries(notes)) {
-		trie.setNote(path, keys.map((key, i) => ({ key, source: i === 0 ? "title" : "alias" })));
+		trie.setNote(path, keys.map((key, i) => ({ key, source: i === 0 ? "title" : "alias" })), "vocab");
 	}
 	return trie;
 }

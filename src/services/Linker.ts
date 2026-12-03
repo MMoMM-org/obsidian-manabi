@@ -12,14 +12,18 @@
 import { Component, Notice } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
 import { isVirtualLinkerEnabled } from "../adapters/PluginShim";
-import { LinkTrie, type LinkTerm } from "../core/linker/trie";
+import { LINK_KIND_IDS, LinkTrie, type LinkKind, type LinkTerm } from "../core/linker/trie";
 import type { Settings } from "../core/settings";
 import { nfc } from "../core/text";
 import type { IndexChange, KindId, NoteSummary, VaultIndex } from "../core/types";
 import { isIndexExcluded } from "../kinds/registry";
 
 /** Kinds whose notes are link targets. */
-export const LINK_KINDS: readonly KindId[] = ["vocab", "kanji", "grammar"];
+export const LINK_KINDS: readonly LinkKind[] = LINK_KIND_IDS;
+
+function isLinkKind(kind: KindId | null): kind is LinkKind {
+	return kind !== null && (LINK_KINDS as readonly string[]).includes(kind);
+}
 
 /** Notes above this size are not linked (SDD Quality Requirements). */
 export const MAX_LINKED_NOTE_BYTES = 500 * 1024;
@@ -246,10 +250,10 @@ function patchGeneration(generation: Generation, change: IndexChange): boolean {
 
 /** Sets `summary`'s terms when it is a link target of `generation`; false when it is not one. */
 function setTarget(generation: Generation, summary: NoteSummary): boolean {
-	if (summary.kind === null || !LINK_KINDS.includes(summary.kind) || isExcludedDocument(summary.path, generation)) return false;
+	if (!isLinkKind(summary.kind) || isExcludedDocument(summary.path, generation)) return false;
 	const terms: LinkTerm[] = [{ key: summary.title, source: "title" }];
 	for (const alias of summary.aliases) terms.push({ key: alias, source: "alias" });
-	generation.trie.setNote(summary.path, terms);
+	generation.trie.setNote(summary.path, terms, summary.kind);
 	return true;
 }
 

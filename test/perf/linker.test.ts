@@ -52,7 +52,7 @@ function makeNotes(rand: () => number): NoteTerms[] {
 		const title = word(rand, 1, 4);
 		const terms: LinkTerm[] = [{ key: title, source: "title" }];
 		for (let k = 1; k < KEYS_PER_NOTE; k++) terms.push({ key: title + word(rand, 1, 3), source: "alias" });
-		return { path: `Vocab/${n}.md`, terms };
+		return { path: `Vocab/${n}.md`, kind: "vocab", terms };
 	});
 }
 
@@ -192,7 +192,7 @@ describe("linker trie at 100k keys", () => {
 		let flip = false;
 		const ms = time(() => {
 			flip = !flip;
-			if (flip) trie.setNote(note.path, [...note.terms, { key: "新しい言葉", source: "alias" }]);
+			if (flip) trie.setNote(note.path, [...note.terms, { key: "新しい言葉", source: "alias" }], note.kind);
 			else trie.removeNote(note.path);
 		});
 		console.debug(`linker patch: median ${ms.toFixed(3)} ms`);

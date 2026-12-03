@@ -9,7 +9,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildTrie, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
+import { buildTrie, LINK_KIND_IDS, type LinkKind, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
 import { KIND_IDS } from "../../src/core/schema";
 import { defaultData } from "../../src/core/settings";
 import type { NoteSummary } from "../../src/core/types";
@@ -33,6 +33,11 @@ function percentile(values: number[], p: number): number {
 	return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? Infinity;
 }
 
+/** The note's link kind; notes of other kinds (this test indexes every kind) count as vocab. */
+function kindOf(summary: NoteSummary): LinkKind {
+	return LINK_KIND_IDS.find((kind) => kind === summary.kind) ?? "vocab";
+}
+
 function termsOf(summary: NoteSummary): LinkTerm[] {
 	return [{ key: summary.title, source: "title" }, ...summary.aliases.map((key): LinkTerm => ({ key, source: "alias" }))];
 }
@@ -51,7 +56,7 @@ describe.sequential("incremental note update at 20k notes", () => {
 		index.load();
 		await index.whenReady();
 		notes = KIND_IDS.flatMap((kind) => index.byKind(kind));
-		trie = buildTrie(notes.map((s): NoteTerms => ({ path: s.path, terms: termsOf(s) })));
+		trie = buildTrie(notes.map((s): NoteTerms => ({ path: s.path, kind: kindOf(s), terms: termsOf(s) })));
 	}, 60_000);
 
 	afterAll(() => index.unload());
@@ -76,7 +81,7 @@ describe.sequential("incremental note update at 20k notes", () => {
 			const t0 = performance.now();
 			app.metadataCache.trigger("changed", file, text, cache);
 			const summary = index.get(file.path);
-			if (summary !== undefined) trie.setNote(summary.path, termsOf(summary));
+			if (summary !== undefined) trie.setNote(summary.path, termsOf(summary), kindOf(summary));
 			timings.push(performance.now() - t0);
 			expect(summary?.aliases).toContain(`かわった${n}`);
 		}

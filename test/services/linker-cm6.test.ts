@@ -62,7 +62,7 @@ describe("autoLinkRanges", () => {
 			{ name: "strong", from: 12, to: 18 },
 		];
 		const matches = autoLinkRanges(input(text, { nodes }));
-		expect(matches).toEqual([{ from: 14, to: 16, target: "Vocab/友達.md" }]);
+		expect(matches).toEqual([{ from: 14, to: 16, target: "Vocab/友達.md", targets: [{ path: "Vocab/友達.md", kind: "vocab" }] }]);
 	});
 
 	it("AC-10.3 never links to the note being viewed", () => {

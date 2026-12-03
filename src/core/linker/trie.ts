@@ -7,7 +7,9 @@
  * Layout keeps the structure under 20 MB at 100k keys (SDD Quality
  * Requirements): edges are char codes, children are one node, a small array
  * or (when wide) a Map, and a node holds its winning owner inline; the full
- * owner list exists only for keys shared by several notes.
+ * owner list exists only for keys shared by several notes. Owners rank title
+ * before alias, then by kind order, then by path (spec 005, SDD "Ranking with
+ * the sole-owner code").
  */
 
 import { nfc } from "../text";
@@ -19,20 +21,41 @@ export interface LinkTerm {
 	source: TermSource;
 }
 
+/** Kinds whose notes are link targets. */
+export type LinkKind = "vocab" | "grammar" | "kanji";
+
+/** Fixed kind index for the sole-owner code; also the default kind order. */
+export const LINK_KIND_IDS: readonly LinkKind[] = ["vocab", "grammar", "kanji"];
+
+export interface LinkTarget {
+	readonly path: string;
+	readonly kind: LinkKind;
+}
+
 export interface NoteTerms {
 	path: string;
+	kind: LinkKind;
 	terms: readonly LinkTerm[];
 }
 
 export interface Match {
 	from: number;
 	to: number;
+	/** The primary target, `targets[0].path`. */
 	target: string;
+	/** Every owner of the matched key, ranked. */
+	targets: readonly LinkTarget[];
+}
+
+export interface LinkTrieOptions {
+	/** Rank of the kinds among owners of equal title/alias status; default `LINK_KIND_IDS`. */
+	kindOrder?: readonly LinkKind[];
 }
 
 interface Owner {
 	path: string;
 	isTitle: boolean;
+	kind: LinkKind;
 }
 
 type Children = TrieNode | TrieNode[] | Map<number, TrieNode>;
@@ -41,19 +64,17 @@ interface TrieNode {
 	/** Folded UTF-16 unit of the edge from the parent. */
 	code: number;
 	kids: Children | null;
-	/** Winning owner (exact title before alias, then path), or null when no key ends here. */
+	/** Winning owner (title before alias, then kind order, then path), or null when no key ends here. */
 	path: string | null;
 	/**
-	 * `SOLE_TITLE` when the only owner holds the key as its title, null for a
-	 * sole alias owner (or none), or every owner in priority order while two or
-	 * more notes share the key.
+	 * The sole owner's code (see `soleCode`) when one note owns the key, every
+	 * owner ranked while two or more notes share it, or null when no key ends here.
 	 */
-	owners: Owner[] | typeof SOLE_TITLE | null;
+	owners: Owner[] | number | null;
 }
 
 /** Above this many children a node switches from a linear array to a Map. */
 const MAX_ARRAY_KIDS = 16;
-const SOLE_TITLE = 1;
 const LATIN_LETTER = /\p{Script=Latin}/u;
 
 function newNode(code: number): TrieNode {
@@ -117,37 +138,54 @@ function removeChild(node: TrieNode, code: number): void {
 	} else node.kids = null;
 }
 
-function outranks(a: Owner, b: Owner): boolean {
-	if (a.isTitle !== b.isTitle) return a.isTitle;
-	return a.path < b.path;
+/** A sole owner's kind and title flag as one number (≥ 1): `1 + kindIndex * 2 + (isTitle ? 1 : 0)`. */
+function soleCode(owner: Owner): number {
+	return 1 + LINK_KIND_IDS.indexOf(owner.kind) * 2 + (owner.isTitle ? 1 : 0);
+}
+
+function kindOfCode(code: number): LinkKind {
+	return LINK_KIND_IDS[Math.floor((code - 1) / 2)]!;
+}
+
+function fromCode(path: string, code: number): Owner {
+	return { path, isTitle: (code - 1) % 2 === 1, kind: kindOfCode(code) };
 }
 
 function setOwners(node: TrieNode, owners: Owner[]): void {
 	const top = owners[0];
 	node.path = top?.path ?? null;
 	if (owners.length > 1) node.owners = owners;
-	else node.owners = top?.isTitle ? SOLE_TITLE : null;
+	else node.owners = top ? soleCode(top) : null;
 }
 
 function ownersOf(node: TrieNode): Owner[] {
-	if (Array.isArray(node.owners)) return node.owners;
-	return node.path === null ? [] : [{ path: node.path, isTitle: node.owners === SOLE_TITLE }];
+	const owners = node.owners;
+	if (Array.isArray(owners)) return owners;
+	return owners === null || node.path === null ? [] : [fromCode(node.path, owners)];
 }
 
-function addOwner(node: TrieNode, owner: Owner): void {
-	const owners = ownersOf(node);
-	let i = 0;
-	while (i < owners.length && outranks(owners[i]!, owner)) i++;
-	owners.splice(i, 0, owner);
-	setOwners(node, owners);
+function targetsOf(node: TrieNode): LinkTarget[] {
+	const owners = node.owners;
+	if (Array.isArray(owners)) return owners.map((owner) => ({ path: owner.path, kind: owner.kind }));
+	return owners === null || node.path === null ? [] : [{ path: node.path, kind: kindOfCode(owners) }];
 }
 
 export class LinkTrie {
 	readonly root: TrieNode = newNode(0);
+	/** Index of a kind in the kind order; lower ranks first. */
+	private readonly rank: (kind: LinkKind) => number;
 	/** Folded keys per note path, so a note can be patched without a rebuild. */
 	private readonly keysByPath = new Map<string, string[]>();
 	private nodes = 1;
 	private keys = 0;
+
+	constructor(options: LinkTrieOptions = {}) {
+		const order = options.kindOrder ?? LINK_KIND_IDS;
+		this.rank = (kind) => {
+			const index = order.indexOf(kind);
+			return index === -1 ? order.length : index;
+		};
+	}
 
 	get nodeCount(): number {
 		return this.nodes;
@@ -157,8 +195,8 @@ export class LinkTrie {
 		return this.keys;
 	}
 
-	/** Replaces every term of `path` with `terms`. */
-	setNote(path: string, terms: readonly LinkTerm[]): void {
+	/** Replaces every term of `path` with `terms`; the note's kind ranks it among owners of equal status. */
+	setNote(path: string, terms: readonly LinkTerm[], kind: LinkKind): void {
 		this.removeNote(path);
 		const isTitleByKey = new Map<string, boolean>();
 		for (const term of terms) {
@@ -167,7 +205,7 @@ export class LinkTrie {
 			isTitleByKey.set(key, term.source === "title" || (isTitleByKey.get(key) ?? false));
 		}
 		if (isTitleByKey.size === 0) return;
-		for (const [key, isTitle] of isTitleByKey) this.insert(key, { path, isTitle });
+		for (const [key, isTitle] of isTitleByKey) this.insert(key, { path, isTitle, kind });
 		this.keysByPath.set(path, [...isTitleByKey.keys()]);
 	}
 
@@ -191,7 +229,24 @@ export class LinkTrie {
 			node = child;
 		}
 		if (node.path === null) this.keys++;
-		addOwner(node, owner);
+		this.addOwner(node, owner);
+	}
+
+	private addOwner(node: TrieNode, owner: Owner): void {
+		const owners = ownersOf(node);
+		let i = 0;
+		while (i < owners.length && this.outranks(owners[i]!, owner)) i++;
+		owners.splice(i, 0, owner);
+		setOwners(node, owners);
+	}
+
+	/** Title before alias, then kind order, then path. */
+	private outranks(a: Owner, b: Owner): boolean {
+		if (a.isTitle !== b.isTitle) return a.isTitle;
+		const ra = this.rank(a.kind);
+		const rb = this.rank(b.kind);
+		if (ra !== rb) return ra < rb;
+		return a.path < b.path;
 	}
 
 	private remove(key: string, path: string): void {
@@ -210,9 +265,9 @@ export class LinkTrie {
 	}
 }
 
-export function buildTrie(notes: Iterable<NoteTerms>): LinkTrie {
-	const trie = new LinkTrie();
-	for (const note of notes) trie.setNote(note.path, note.terms);
+export function buildTrie(notes: Iterable<NoteTerms>, options?: LinkTrieOptions): LinkTrie {
+	const trie = new LinkTrie(options);
+	for (const note of notes) trie.setNote(note.path, note.terms, note.kind);
 	return trie;
 }
 
@@ -242,7 +297,7 @@ export function scan(text: string, trie: LinkTrie, from = 0): Match[] {
 		let node: TrieNode | undefined = trie.root;
 		let j = i;
 		let bestEnd = -1;
-		let bestTarget = "";
+		let best: TrieNode | null = null;
 		while (j < text.length) {
 			let next = childOf(node, foldedCode(text, j));
 			if (next === undefined && j > i && isKanaMark(text, j)) {
@@ -254,11 +309,11 @@ export function scan(text: string, trie: LinkTrie, from = 0): Match[] {
 			j++;
 			if (node.path !== null) {
 				bestEnd = j;
-				bestTarget = node.path;
+				best = node;
 			}
 		}
-		if (bestEnd > 0) {
-			out.push({ from: from + i, to: from + bestEnd, target: bestTarget });
+		if (best !== null && best.path !== null) {
+			out.push({ from: from + i, to: from + bestEnd, target: best.path, targets: targetsOf(best) });
 			i = bestEnd;
 		} else i++;
 	}

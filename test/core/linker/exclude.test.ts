@@ -19,9 +19,9 @@ const OWN = "物.md";
 
 function trie(): LinkTrie {
 	return buildTrie([
-		{ path: "食べる.md", terms: [{ key: "食べる", source: "title" }, { key: "食べ", source: "alias" }] },
-		{ path: "食べ物.md", terms: [{ key: "食べ物", source: "title" }] },
-		{ path: OWN, terms: [{ key: "物", source: "title" }] },
+		{ path: "食べる.md", kind: "vocab", terms: [{ key: "食べる", source: "title" }, { key: "食べ", source: "alias" }] },
+		{ path: "食べ物.md", kind: "vocab", terms: [{ key: "食べ物", source: "title" }] },
+		{ path: OWN, kind: "vocab", terms: [{ key: "物", source: "title" }] },
 	]);
 }
 
@@ -166,7 +166,7 @@ describe("linkMatches", () => {
 
 	it("reports document offsets", () => {
 		expect(linkMatches("xx物", trie(), { excluded: [{ from: 0, to: 1 }], ownPath: null })).toEqual([
-			{ from: 2, to: 3, target: OWN },
+			{ from: 2, to: 3, target: OWN, targets: [{ path: OWN, kind: "vocab" }] },
 		]);
 	});
 });
