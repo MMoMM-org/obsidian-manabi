@@ -561,4 +561,8 @@ export const UNREACHABLE: Record<string, string> = {
 	"linker:own-note": "Own-note fallback is implemented in spec 005 phase 2 (T2.2); scenario added in T5.1.",
 	"settings:linking-page": "Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1.",
 	"settings:linking-page-off": "Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1.",
+	"settings:linking-page-vlinker":
+		"Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1 (needs the Virtual Linker fake enabled).",
+	"notices:no-link-at-cursor":
+		"The command “Show all targets of the link at the cursor” is implemented in spec 005 phase 3 (T3.3); scenario added in T5.1.",
 };

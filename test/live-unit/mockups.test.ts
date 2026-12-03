@@ -22,7 +22,7 @@ describe("parseMockupScreens", () => {
 		expect(vocab).toMatchObject({ group: "Forms (main-area tab)", name: "New vocab" });
 		expect(vocab?.states[0]).toEqual({ id: "empty", label: "Empty", covers: ["AC-2.1", "AC-2.4", "AC-3.1"] });
 		expect(vocab?.states.map((s) => s.id)).toEqual(["empty", "kana", "kanji", "ime", "pending", "unavailable", "edited", "duplicate", "invalid", "template", "failed", "index"]);
-		expect(screens.find((s) => s.id === "notices")?.states.at(-1)).toEqual({ id: "toolarge", label: "Note over 500 KB", covers: ["AC-10.5"] });
+		expect(screens.find((s) => s.id === "notices")?.states.at(-1)).toEqual({ id: "no-link-at-cursor", label: "No link at cursor", covers: ["005:AC-5.2"] });
 	});
 
 	it("parses a minimal registry and rejects HTML without one", () => {

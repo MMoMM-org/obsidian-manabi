@@ -750,7 +750,7 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
       strip: "Pointer resting on さん (on a phone: press and hold). The strip floats above the word, the text does not move, and the word itself shows no page preview. Entry 1 is the vocab note: it owns さん as its title, so it comes first.",
       "strip-preview": "Pointer on entry 2: Obsidian's page preview of 山 opens beside the strip. Clicking an entry opens that note (with the modifier key: in a new tab). The strip hides 300 ms after the pointer has left the word, the strip and the preview.",
       "strip-below": "No room above the word, so the strip opens below it. Entries that do not fit on one line wrap; all are listed. Same kind and same way of owning: ordered by file path.",
-      menu: "Right-click on さん: a menu with every target in ranking order; Obsidian's editor menu does not open. The command “Show all targets of the link at the cursor” opens the same menu at the word. Escape closes it and returns focus to the note.",
+      menu: "Right-click on さん: a menu with every target in ranking order; Obsidian's editor menu does not open. The command “Show all targets of the link at the cursor” opens the same menu at the word; with no automatic link at the cursor it shows a notice instead (Notices · No link at cursor). Escape closes it and returns focus to the note.",
       numbered: "Numbered targets on (Settings → Linking): small numbers follow every word with several targets, always visible. Each number previews and opens its target like a normal link.",
     }[s];
     const body = `<div class="ed">
@@ -786,14 +786,15 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
     const rvRoot = rvOwn ? "fukushuu" : "review";
     const t = (on) => `<span class="tog${on ? " on" : ""}"></span>`;
     const set = (n, d, c, dis) => `<div class="set${dis ? " dis" : ""}"><div class="t"><div>${n}</div><div>${d}</div></div>${c}</div>`;
-    const lp = s === "linking-page" || s === "linking-page-off";
+    const lp = s === "linking-page" || s === "linking-page-off" || s === "linking-page-vlinker";
     const lpOn = s === "linking-page";
+    const lpVl = s === "linking-page" || s === "linking-page-vlinker";
     // Spec 005: the Linking group becomes a page; the main page keeps one entry with a display value.
     const linkingPage = `<p class="help" style="margin:0 0 4px">Main page, entry that opens the page:</p>
-        <div class="sgroup">${set("Linking", "Automatic links, excluded folders, target order and numbered targets.", `<div class="setc"><span class="help">${lpOn ? "On" : "Off — Virtual Linker"}</span><span class="help">›</span></div>`)}</div>
+        <div class="sgroup">${set("Linking", "Automatic links, excluded folders, target order and numbered targets.", `<div class="setc"><span class="help">${lpOn ? "On" : lpVl ? "Off — Virtual Linker" : "Off"}</span><span class="help">›</span></div>`)}</div>
         <p class="help" style="margin:0 0 4px">The page:</p>
         <div class="sgroup"><h5><span class="help">‹</span> Linking</h5>
-          ${set("Automatic links", lpOn ? "On. Virtual Linker is enabled too, so words may be linked twice." : "Off by default because Virtual Linker is enabled. You can turn it on.", t(lpOn))}
+          ${set("Automatic links", lpOn ? "On. Virtual Linker is enabled too, so words may be linked twice." : lpVl ? "Off by default because Virtual Linker is enabled. You can turn it on." : "Link words, forms and readings to their notes while reading.", t(lpOn))}
           ${lpOn ? '<div class="banner warn"><p>Both Manabi and Virtual Linker add links. Turn off linking in Virtual Linker, or turn Manabi\'s automatic links off again.</p><span class="btn">Open Virtual Linker settings</span></div>' : ""}
           ${set("Excluded folders", "Notes in excluded folders get no automatic links and are not linked to from other notes.", '<span class="btn">Add folder</span>')}
           <ul class="list" style="margin:0 0 8px"><li>Archive<span>✕</span></li><li>Support/Templates<span>✕</span></li></ul>
@@ -860,6 +861,7 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
       placeholder: "Template “vocab” uses an unknown placeholder {{meaning_fr}}. It was left as written.",
       updates: "Manabi 1.1 has newer templates. <a class='il'>Check for template updates</a>",
       toolarge: "Automatic links are off for this note because it is larger than 500 KB.",
+      "no-link-at-cursor": "No automatic link at the cursor.",
     }[s];
     const body = `<div class="note"><h1>食べる</h1><p class="help">(note content)</p></div><div class="notice">${n}</div>`;
     return frame({ tabs: [["食べる", true]], body, active: "taberu" });
@@ -894,11 +896,11 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
     { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
       states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel.", "Order: actions for this note first, then where it belongs and its neighbours, then Continue with; Recent is collapsed by default. Counts live only on the home note."] },
     { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
-      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["nosr", "Spaced Repetition missing", ["AC-9.2"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]], ["reviews", "Reviews", ["AC-17.1"]], ["reviews-collide", "Reviews, tag clash", ["AC-17.1"]], ["linking-page", "Linking page", ["005:AC-4.1", "005:AC-1.2", "005:AC-1.4", "005:AC-6.3", "AC-10.6"]], ["linking-page-off", "Linking page, links off", ["005:AC-4.2", "AC-10.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders.", "Reviews group: spec 002 (RV-2.1–2.4); state Reviews shows Spaced Repetition followed without a “Tags to review” entry, so Manabi's review tag is used.", "The live capture of Reviews shows Spaced Repetition's default #review entry.", "Linking page (spec 005): the main page shows On, Off or Off — Virtual Linker; while links are off, target order and numbered targets are disabled. Settings from a newer Manabi version make the page read-only like the rest of the tab."] },
+      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["nosr", "Spaced Repetition missing", ["AC-9.2"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]], ["reviews", "Reviews", ["AC-17.1"]], ["reviews-collide", "Reviews, tag clash", ["AC-17.1"]], ["linking-page", "Linking page", ["005:AC-4.1", "005:AC-1.2", "005:AC-1.4", "AC-10.6"]], ["linking-page-off", "Linking page, links off", ["005:AC-4.2"]], ["linking-page-vlinker", "Linking page, Virtual Linker on", ["005:AC-4.2", "AC-10.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders.", "Reviews group: spec 002 (RV-2.1–2.4); state Reviews shows Spaced Repetition followed without a “Tags to review” entry, so Manabi's review tag is used.", "The live capture of Reviews shows Spaced Repetition's default #review entry.", "Linking page (spec 005): the main page shows On, Off or Off — Virtual Linker; while links are off, target order and numbered targets are disabled. Settings from a newer Manabi version make the page read-only like the rest of the tab."] },
     { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,
       states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template update · unchanged", ["AC-16.2", "AC-16.4"]], ["update-mod", "Template update · modified", ["AC-16.3", "AC-16.4"]], ["rollback", "Rollback report", ["AC-2.8"]]], notes: ["Keep forms (AC-11.5) and Overwrite/Reload (AC-11.6) are banners inside the form, not dialogs: see Edit vocab · Type change and Changed meanwhile."] },
     { g: "Dialogs and notices", id: "notices", name: "Notices", file: "Notice", render: notices,
-      states: [["first", "First run", ["AC-1.2"]], ["kanji", "Kanji created", ["AC-4.4"]], ["placeholder", "Unknown placeholder", ["AC-15.3"]], ["updates", "Template updates", ["AC-16.1"]], ["toolarge", "Note over 500 KB", ["AC-10.5"]]], notes: ["The 500 KB notice appears once per note and session."] },
+      states: [["first", "First run", ["AC-1.2"]], ["kanji", "Kanji created", ["AC-4.4"]], ["placeholder", "Unknown placeholder", ["AC-15.3"]], ["updates", "Template updates", ["AC-16.1"]], ["toolarge", "Note over 500 KB", ["AC-10.5"]], ["no-link-at-cursor", "No link at cursor", ["005:AC-5.2"]]], notes: ["The 500 KB notice appears once per note and session."] },
   ];
 
   // ---------- state & render ----------
