@@ -23,6 +23,22 @@ row per device and release; keep earlier rows as history.
 | AC-18.3 | checklist.md C: re-check after the navbar fix (forms with the on-screen keyboard up) | iOS (physical) | 1.15.0 | pass: Create, Save and Cancel stay visible above the mobile navbar and the keyboard | 2026-11-17 |
 | AC-18.4 | checklist.md D: re-check after the fixes (New exercise for Genki, edit vocab meaning with card line, vocab without meaning) | iOS (physical) | 1.15.0 | pass: exercise created, description and card line follow the edited meaning, no card line without a meaning; also checked on macOS | 2026-11-17 |
 
+## Ambiguous links (spec 005, #46)
+
+Checks the live tests cannot drive or judge ([docs/live-testing.md](../../docs/live-testing.md#manual-checks-for-ambiguous-links)).
+Not part of the traceability gate (no `AC` column); fill in Result (`pass: …` / `fail: …`) and Date as for the rows above.
+
+| Check | Procedure | Device | Obsidian | Result | Date |
+|-------|-----------|--------|----------|--------|------|
+| IME composition | Compose Japanese with the system IME on a line, hover a word with several targets: no strip while composing, the strip after the commit | macOS, Japanese IME | | open | |
+| Popout window | Move the diary note to a popout: hover shows the strip, entry hover previews, entry and word clicks open, right-click shows the menu | macOS | | open | |
+| Strip placement in a popout | In the popout: strip above the word, below it when the word is at the top of the view, inside the popout's edges | macOS | | open | |
+| Shift+F10 / Menu key | Reading view, Tab to the word, Shift+F10 (and the Menu key where there is one): the target menu opens at the word | macOS | | open | |
+| Focus after a menu item | Right-click the word, choose entry 2: the note opens and typing goes to it, not to the old editor | macOS | | open | |
+| Hover colour | Hover the double-underlined word in the default theme, light and dark: the hover colour matches Obsidian's links | macOS | | open | |
+| Long-press (T5.2) | Long-press shows the strip and opens neither the link nor Obsidian's menu; tap opens the primary; tap on an entry opens it; tap outside or scroll closes the strip; target order reorders by touch | iOS (physical) | | open | |
+| Long-press (T5.2) | Same as above | Android (physical) | | open | |
+
 ## Timing (indicators, not gates)
 
 | Measurement | Procedure | Device | Obsidian | Value | Date |

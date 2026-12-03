@@ -988,6 +988,61 @@ export function dispatchScrollSnippet(selector: string): string {
 	return true;`);
 }
 
+export interface WordLayout {
+	/** One box per line the word is laid out on (`getClientRects`), in DOM order. */
+	lines: Box[];
+	/** The size of the word's window. */
+	viewport: { width: number; height: number };
+}
+
+/** The line boxes of the first visible match of `selector` and its window's size (strip placement checks); null when none. */
+export function wordLayoutSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
+	if (!el) return null;
+	const win = __win(el);
+	const lines = [...el.getClientRects()].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+	return { lines, viewport: { width: win.innerWidth, height: win.innerHeight } };`);
+}
+
+/**
+ * Narrows the paragraph (or block) holding the first visible match of
+ * `selector` so that its line ends in the middle of the word, which wraps
+ * the word onto two lines; marked `data-mnb-wrapped` for
+ * {@link unwrapWordSnippet}. Resolves to the word's line count and the width
+ * set; null when none.
+ */
+export function wrapWordSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
+	if (!el) return null;
+	const block = el.closest("p, li, .cm-line") || el.parentElement;
+	if (!block) return null;
+	const word = el.getBoundingClientRect();
+	const left = block.getBoundingClientRect().left;
+	const width = Math.max(0, Math.round(word.left - left + word.width / 2)) + "px";
+	block.setAttribute("data-mnb-wrapped", "");
+	block.style.width = width;
+	return { lines: el.getClientRects().length, width };`);
+}
+
+/** Restores every block {@link wrapWordSnippet} narrowed; resolves to how many. */
+export function unwrapWordSnippet(): string {
+	return sync(`const blocks = __all("[data-mnb-wrapped]");
+	for (const b of blocks) {
+		b.style.width = "";
+		b.removeAttribute("data-mnb-wrapped");
+	}
+	return blocks.length;`);
+}
+
+/** Scrolls the first visible match of `selector` to the middle of its scroller; resolves to the scroller's `scrollTop`, null when none. */
+export function centerInScrollerSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
+	if (!el) return null;
+	el.scrollIntoView({ block: "center" });
+	const scroller = el.closest(".cm-scroller, .markdown-preview-view");
+	return { scrollTop: scroller ? scroller.scrollTop : null };`);
+}
+
 /**
  * Captures `console.debug` calls whose first argument starts with `prefix`
  * while `run` (an expression) runs; resolves to their arguments (JSON-safe).

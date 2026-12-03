@@ -26,6 +26,7 @@ import {
 	grammarNote,
 	kanjiNote,
 	linkerSampleNote,
+	longSharedTermNote,
 	manabiData,
 	nfd,
 	note,
@@ -182,6 +183,18 @@ describe("sharedTermFixture (spec 005, #46)", () => {
 		expect(linkTargets(f.files, SHARED_TERM_LINES.single, f.diary)).toEqual([[f.kanji]]);
 		expect(f.diaryLines.indexOf(SHARED_TERM_LINES.none)).toBeGreaterThan(0);
 		expect(f.diaryLines).toEqual((f.files[f.diary] ?? "").split("\n"));
+	});
+
+	it("has a long diary that scrolls, with the shared word once in its middle and no other linked word", () => {
+		const f = sharedTermFixture();
+		const long = longSharedTermNote();
+		expect(long.path).not.toBe(f.diary);
+		expect(long.lines.length).toBeGreaterThanOrEqual(150);
+		expect(long.lines.filter((l) => l === SHARED_TERM_LINES.shared)).toHaveLength(1);
+		expect(long.lines[long.sharedLine]).toBe(SHARED_TERM_LINES.shared);
+		expect(Math.abs(long.sharedLine - long.lines.length / 2)).toBeLessThan(5);
+		expect(long.text.split("\n")).toEqual(long.lines);
+		expect(linkTargets(f.files, long.text, long.path)).toEqual([f.ranked]);
 	});
 
 	it("classifies every note as its kind and leaves the grammar note out on request", () => {

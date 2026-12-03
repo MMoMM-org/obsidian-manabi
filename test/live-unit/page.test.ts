@@ -90,6 +90,10 @@ import {
 	undoCleanStateSnippet,
 	CLEAN_STATE_MARK,
 	type Box,
+	centerInScrollerSnippet,
+	unwrapWordSnippet,
+	wordLayoutSnippet,
+	wrapWordSnippet,
 } from "../live/page";
 
 type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean; __mnbMarked?: unknown };
@@ -1387,5 +1391,47 @@ describe("boxOfSnippet", () => {
 		expect(run(boxOfSnippet(".mnb-target-entry", 1))).toEqual({ x: 0, y: 0, width: 0, height: 0 });
 		expect(run(boxOfSnippet(".mnb-target-entry", 2))).toBeNull();
 		expect(scrolled).toBe(false);
+	});
+});
+
+describe("word layout (wordLayoutSnippet / wrapWordSnippet / unwrapWordSnippet / centerInScrollerSnippet)", () => {
+	const WORD_DOM = `<div class="markdown-preview-view"><p id="para">田中<a class="mnb-auto-link mnb-ambiguous">さん</a>は先生です。</p></div>`;
+	const rect = (x: number, y: number) => ({ x, y, width: 20, height: 18, left: x, top: y, right: x + 20, bottom: y + 18, toJSON: () => ({}) }) as DOMRect;
+
+	it("reads the word's line boxes and the window size; null without a match", () => {
+		html(WORD_DOM);
+		const word = document.querySelector("a.mnb-ambiguous") as HTMLElement;
+		word.getClientRects = () => [rect(700, 300), rect(10, 330)] as unknown as DOMRectList;
+		const seen = run<{ lines: Box[]; viewport: { width: number; height: number } } | null>(wordLayoutSnippet("a.mnb-ambiguous"));
+		expect(seen?.lines).toEqual([
+			{ x: 700, y: 300, width: 20, height: 18 },
+			{ x: 10, y: 330, width: 20, height: 18 },
+		]);
+		expect(seen?.viewport).toEqual({ width: window.innerWidth, height: window.innerHeight });
+		expect(run(wordLayoutSnippet(".none"))).toBeNull();
+	});
+
+	it("narrows the word's paragraph to end inside the word, marks it, and restores it", () => {
+		html(WORD_DOM);
+		const para = document.getElementById("para") as HTMLElement;
+		para.style.width = "";
+		expect(run<{ lines: number; width: string } | null>(wrapWordSnippet("a.mnb-ambiguous"))).toEqual({ lines: 0, width: "0px" });
+		expect(para.style.width).toBe("0px");
+		expect(para.hasAttribute("data-mnb-wrapped")).toBe(true);
+		expect(run(unwrapWordSnippet())).toBe(1);
+		expect(para.style.width).toBe("");
+		expect(para.hasAttribute("data-mnb-wrapped")).toBe(false);
+		expect(run(wrapWordSnippet(".none"))).toBeNull();
+	});
+
+	it("scrolls the word to the middle of its scroller and reports the scroller's offset; null without a match", () => {
+		html(WORD_DOM);
+		const calls: unknown[] = [];
+		const word = document.querySelector("a.mnb-ambiguous") as HTMLElement;
+		word.scrollIntoView = (arg?: boolean | ScrollIntoViewOptions) => void calls.push(arg);
+		(document.querySelector(".markdown-preview-view") as HTMLElement).scrollTop = 0;
+		expect(run(centerInScrollerSnippet("a.mnb-ambiguous"))).toEqual({ scrollTop: 0 });
+		expect(calls).toEqual([{ block: "center" }]);
+		expect(run(centerInScrollerSnippet(".none"))).toBeNull();
 	});
 });

@@ -12,19 +12,22 @@
  *
  * Diagnostics, never asserted (timing or Electron-specific), are printed as
  * `[live] TARGETS …` lines: hover colour, strip and popover z-index, strip
- * hide delay, strip placement, menu position, the focus after choosing a
- * menu item, Tab order, and what Shift+F10 / the Menu key do.
+ * hide delay, strip placement (also for a wrapped word and in a scrolled
+ * note), menu position, the focus after choosing a menu item, Tab order,
+ * what Shift+F10 / the Menu key do, and whether a CDP composition was seen.
+ * What stays manual is listed in docs/live-testing.md.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Driver, ENTER, ESCAPE, MOD, TAB, type MouseButton } from "./driver";
-import { REORDERED_KINDS, SHARED_TERM_LINES, dataFile, sharedTermFixture } from "./fixtures";
+import { REORDERED_KINDS, SHARED_TERM_LINES, dataFile, longSharedTermNote, sharedTermFixture } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
 import {
 	activeElementSnippet,
 	ambiguousLinksSnippet,
 	autoLinksSnippet,
 	boxOfSnippet,
+	centerInScrollerSnippet,
 	dispatchScrollSnippet,
 	hoverPopoversSnippet,
 	hoverSourceSnippet,
@@ -34,6 +37,9 @@ import {
 	lit,
 	menuSnippet,
 	targetStripSnippet,
+	unwrapWordSnippet,
+	wordLayoutSnippet,
+	wrapWordSnippet,
 	type AmbiguousLinkSeen,
 	type AutoLinkSeen,
 	type Box,
@@ -44,9 +50,12 @@ import {
 	type PopoverSeen,
 	type StripEntrySeen,
 	type TargetStripSeen,
+	type WordLayout,
 } from "./page";
+import { stripPlacement } from "./placement";
 
 const SHARED = sharedTermFixture();
+const LONG = longSharedTermNote();
 const TERM = "さん";
 const DIARY_TEXT = SHARED.files[SHARED.diary] ?? "";
 const SHARED_LINE = SHARED.diaryLines.indexOf(SHARED_TERM_LINES.shared);
@@ -147,7 +156,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 	};
 
 	beforeAll(async () => {
-		session = await launchObsidian(await buildVault({ ...dataFile(), ...SHARED.files }));
+		session = await launchObsidian(await buildVault({ ...dataFile(), ...SHARED.files, [LONG.path]: LONG.text }));
 		ui = new Driver(session);
 		await ui.indexReady();
 		await ui.eval(installLinkProbeSnippet());
@@ -432,6 +441,105 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 			await hidesOn("Live Preview", "an edit", () => ui.eval(`(() => { app.workspace.activeLeaf.view.editor.replaceRange("x", { line: ${lit(last)}, ch: 0 }); return true; })()`));
 		} finally {
 			await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; if (e.getLine(${lit(last)}) === "x") e.replaceRange("", { line: ${lit(last)}, ch: 0 }, { line: ${lit(last)}, ch: 1 }); return true; })()`);
+		}
+		await reset();
+	});
+
+	// SDD AC-2.2 (above the word, below it without room, inside the window) and the drift check's placement items.
+	describe("strip placement", () => {
+		const layoutOf = (view: View) => ui.eval<WordLayout | null>(wordLayoutSnippet(anchorIn(view)));
+
+		it("strip of a wrapped shared word stays in the window next to one of its line boxes", async () => {
+			await openDiary("Reading view");
+			try {
+				const wrapped = await ui.eval<{ lines: number; width: string } | null>(wrapWordSnippet(anchorIn("Reading view")));
+				const layout = await ui.until(() => layoutOf("Reading view"), (l) => (l?.lines.length ?? 0) >= 2, `${TERM} wrapped onto two lines (${JSON.stringify(wrapped)})`, 2_000);
+				const [firstLine] = layout?.lines ?? [];
+				if (layout === null || firstLine === undefined) throw new Error(`${TERM} has no line boxes`);
+				// Onto a line box, not the word's bounding box: its centre can lie on the text around the wrapped word.
+				const { x, y } = center(firstLine);
+				await ui.moveTo({ x: x - 30, y });
+				await ui.moveTo({ x, y });
+				const shown = await ui.until(strip, (s) => s.shown, `the target strip of the wrapped ${TERM}`);
+				if (shown.rect === null) throw new Error("The strip has no box");
+				const placed = stripPlacement(shown.rect, layout.lines, layout.viewport);
+				note("strip placement", { case: "wrapped word", view: "Reading view", placed, strip: shown.rect, lines: layout.lines, viewport: layout.viewport });
+				const seen = `strip ${JSON.stringify(shown.rect)}, lines ${JSON.stringify(layout.lines)}`;
+				expect(placed.side, `attached to the first or last line box; ${seen}`).not.toBe("detached");
+				expect(placed.inViewport, `inside the window ${JSON.stringify(layout.viewport)}; ${seen}`).toBe(true);
+			} finally {
+				await ui.eval(unwrapWordSnippet());
+				await reset();
+			}
+		});
+
+		for (const view of ["Live Preview", "Reading view"] as const) {
+			it(`strip sits right above the shared word in a scrolled note in ${view}`, async () => {
+				await reset();
+				await ui.open(LONG.path, view === "Live Preview" ? "live" : "preview");
+				if (view === "Live Preview") await setCursor(0);
+				// Both views render lazily: bring the word's line into the rendered range, then the word to the middle.
+				await ui.eval(`(() => {
+					const v = app.workspace.activeLeaf.view;
+					const line = ${lit(LONG.sharedLine)};
+					if (v.getMode() === "preview") v.previewMode.applyScroll(line);
+					else v.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
+					return true;
+				})()`);
+				await ui.until(() => ambiguous(view), (l) => l.length > 0, `${TERM} rendered in the long note (${view})`);
+				const scrolled = await ui.eval<{ scrollTop: number | null } | null>(centerInScrollerSnippet(anchorIn(view)));
+				expect(scrolled?.scrollTop ?? 0, `the note is scrolled; ${JSON.stringify(scrolled)}`).toBeGreaterThan(100);
+				// The strip hides on scroll: let the scrolling settle before the hover.
+				await sleep(300);
+				const shown = await showStrip(view);
+				const layout = await layoutOf(view);
+				if (shown.rect === null || layout === null) throw new Error(`No strip or word box: ${JSON.stringify({ shown, layout })}`);
+				const placed = stripPlacement(shown.rect, layout.lines, layout.viewport);
+				note("strip placement", { case: "scrolled note", view, scrollTop: scrolled?.scrollTop, placed, strip: shown.rect, lines: layout.lines, viewport: layout.viewport });
+				const seen = `strip ${JSON.stringify(shown.rect)}, word ${JSON.stringify(layout.lines)}`;
+				expect(placed.side, `above the word's current box; ${seen}`).toBe("above");
+				expect(placed.inViewport, `inside the window ${JSON.stringify(layout.viewport)}; ${seen}`).toBe(true);
+				await reset();
+			});
+		}
+	});
+
+	// SDD: no strip while an IME composes (pointer enter and long press check the editor's composition).
+	it("no strip appears while Japanese text is composed", async () => {
+		await openDiary("Live Preview");
+		await setCursor(NONE_LINE, SHARED_TERM_LINES.none.length);
+		const composing = () => ui.eval<boolean>(`app.workspace.activeLeaf.view.editor.cm.compositionStarted === true`);
+		let composed = false;
+		try {
+			await ui.cdp.imeSetComposition("たべ");
+			composed = await ui.until(composing, (c) => c, "a composition in the editor", 1_000).then(() => true, () => false);
+			if (composed) {
+				await ui.hover(anchorIn("Live Preview"));
+				await sleep(800);
+				const during = await strip();
+				note("ime", { composed, stripShownWhileComposing: during.shown });
+				expect(during.shown, "no strip while composing").toBe(false);
+			} else {
+				note("ime", { composed, reason: "CodeMirror saw no composition from Input.imeSetComposition: check by hand (docs/live-testing.md)" });
+			}
+		} finally {
+			await ui.cdp.insertText("");
+			const restored = await ui.eval<boolean>(`(() => {
+				const e = app.workspace.activeLeaf.view.editor;
+				const want = ${lit(SHARED_TERM_LINES.none)};
+				if (e.getLine(${lit(NONE_LINE)}) !== want) e.setLine(${lit(NONE_LINE)}, want);
+				return e.getLine(${lit(NONE_LINE)}) === want;
+			})()`);
+			expect(restored, "the composed text is gone again").toBe(true);
+		}
+		if (composed) {
+			// Control: once the composition has ended, the same hover shows the strip.
+			const ended = await ui.until(composing, (c) => !c, "the composition to end", 2_000).then(() => true, () => false);
+			note("ime end", { ended });
+			if (ended) {
+				await ui.mouseAway();
+				expect((await showStrip("Live Preview")).shown, "the strip after the composition").toBe(true);
+			}
 		}
 		await reset();
 	});

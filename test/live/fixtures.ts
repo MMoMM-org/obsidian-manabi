@@ -268,6 +268,28 @@ export function sharedTermFixture(options: { grammar?: boolean } = {}): SharedTe
 	};
 }
 
+/** How many filler paragraphs stand before and after the shared word in {@link longSharedTermNote}. */
+const LONG_NOTE_FILLER = 40;
+
+export interface LongSharedTermNote {
+	path: string;
+	text: string;
+	lines: string[];
+	/** The line holding {@link SHARED_TERM_LINES.shared}, about in the middle. */
+	sharedLine: number;
+}
+
+/**
+ * A diary note long enough to scroll in any window (strip placement in a
+ * scrolled note): filler paragraphs without a linked word around the
+ * shared word's line. Add its file next to {@link sharedTermFixture}'s.
+ */
+export function longSharedTermNote(): LongSharedTermNote {
+	const filler = Array.from({ length: LONG_NOTE_FILLER }, () => [SHARED_TERM_LINES.none, ""]).flat();
+	const lines = ["# Long diary 2026-12-03", "", ...filler, SHARED_TERM_LINES.shared, "", ...filler];
+	return { path: `${LIVE_FOLDERS.notes}/Long diary 2026-12-03.md`, text: lines.join("\n"), lines, sharedLine: lines.indexOf(SHARED_TERM_LINES.shared) };
+}
+
 /** The decomposed (NFD) spelling macOS used to write to disk; generated at run time. */
 export function nfd(text: string): string {
 	return text.normalize("NFD");
