@@ -27,7 +27,7 @@ describe("defaultData", () => {
 				romaji: { enabled: true, style: "doubled", kanaAssist: false },
 				translate: { english: true, native: true },
 				flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: true },
-				linker: { enabled: null, excludedFolders: [] },
+				linker: { enabled: null, excludedFolders: [], kindOrder: ["vocab", "grammar", "kanji"], numberedTargets: false },
 				folders: DEFAULT_FOLDERS,
 				bookFolderPattern: "{family}/{level}",
 				openAfterCreate: "tab",
@@ -106,7 +106,7 @@ describe("migrate", () => {
 				romaji: { enabled: false, style: "macron", kanaAssist: true },
 				translate: { english: false, native: false },
 				flashcards: { enabled: false, direction: "one", tag: "cards", followSr: false },
-				linker: { enabled: false, excludedFolders: ["Inbox"] },
+				linker: { enabled: false, excludedFolders: ["Inbox"], kindOrder: ["kanji", "vocab", "grammar"], numberedTargets: true },
 				folders: { ...DEFAULT_FOLDERS, home: "Home" },
 				bookFolderPattern: "{family}",
 				openAfterCreate: "split",
@@ -129,6 +129,50 @@ describe("migrate", () => {
 
 	it.each([true, false, null])("keeps linker.enabled = %j", (enabled) => {
 		expect(migrated({ settings: { linker: { enabled } } }).settings.linker.enabled).toBe(enabled);
+	});
+
+	// Spec 005 (linker ambiguous targets) AC-4.3 / PRD F4.3: kind order and numbered targets.
+	describe("linker kind order and numbered targets", () => {
+		const DEFAULT_ORDER = ["vocab", "grammar", "kanji"];
+
+		it("defaults to vocab, grammar, kanji and no numbered targets", () => {
+			const { linker } = defaultData().settings;
+			expect(linker.kindOrder).toEqual(DEFAULT_ORDER);
+			expect(linker.numberedTargets).toBe(false);
+		});
+
+		it("keeps enabled and excluded folders of data saved without the new keys and adds the defaults", () => {
+			const data = migrated({ schemaVersion: 1, settings: { linker: { enabled: true, excludedFolders: ["Inbox"] } } });
+			expect(data.schemaVersion).toBe(1);
+			expect(data.settings.linker).toEqual({ enabled: true, excludedFolders: ["Inbox"], kindOrder: DEFAULT_ORDER, numberedTargets: false });
+		});
+
+		it.each([["kanji", "grammar", "vocab"], ["grammar", "vocab", "kanji"]])("keeps the valid permutation %j", (...order) => {
+			expect(migrated({ settings: { linker: { kindOrder: order } } }).settings.linker.kindOrder).toEqual(order);
+		});
+
+		it.each([
+			["a missing kind", ["vocab", "grammar"]],
+			["a duplicate kind", ["vocab", "vocab", "kanji"]],
+			["an unknown kind", ["vocab", "grammar", "note"]],
+			["an extra kind", ["vocab", "grammar", "kanji", "note"]],
+			["an empty list", []],
+			["a non-array", "vocab"],
+			["a non-string item", ["vocab", "grammar", 3]],
+		])("falls back to the default kind order for %s", (_label, kindOrder) => {
+			expect(migrated({ settings: { linker: { kindOrder } } }).settings.linker.kindOrder).toEqual(DEFAULT_ORDER);
+		});
+
+		it.each(["yes", 1, null])("falls back to no numbered targets for %j", (numberedTargets) => {
+			expect(migrated({ settings: { linker: { numberedTargets } } }).settings.linker.numberedTargets).toBe(false);
+		});
+
+		it("does not share the stored kind order with the raw data", () => {
+			const kindOrder = ["kanji", "grammar", "vocab"];
+			const data = migrated({ settings: { linker: { kindOrder } } });
+			kindOrder.reverse();
+			expect(data.settings.linker.kindOrder).toEqual(["kanji", "grammar", "vocab"]);
+		});
 	});
 
 	it("drops unknown keys at every level", () => {

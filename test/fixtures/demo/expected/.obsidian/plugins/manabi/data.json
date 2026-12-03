@@ -24,7 +24,13 @@
     },
     "linker": {
       "enabled": null,
-      "excludedFolders": []
+      "excludedFolders": [],
+      "kindOrder": [
+        "vocab",
+        "grammar",
+        "kanji"
+      ],
+      "numberedTargets": false
     },
     "folders": {
       "vocab": "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)",

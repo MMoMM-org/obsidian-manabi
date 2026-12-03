@@ -2,6 +2,7 @@
  * `data.json` shape, defaults and `migrate()` (SDD "Data Storage Changes").
  */
 
+import { LINK_KIND_IDS, type LinkKind } from "./linker/trie";
 import type { ReviewKind } from "./review";
 import { DEFAULT_TAG_ROOT, KIND_IDS, VOCAB_TYPES } from "./schema";
 import { nfc } from "./text";
@@ -28,8 +29,11 @@ export interface Settings {
 	translate: { english: boolean; native: boolean };
 	/** `followSr`: separators and tag from Spaced Repetition while it is enabled (AC-9.2). */
 	flashcards: { enabled: boolean; direction: "both" | "one"; tag: string; followSr: boolean };
-	/** `enabled: null` = auto. */
-	linker: { enabled: boolean | null; excludedFolders: string[] };
+	/**
+	 * `enabled: null` = auto. `kindOrder`: rank of the kinds when one text has
+	 * several targets, always a permutation of `LINK_KIND_IDS`.
+	 */
+	linker: { enabled: boolean | null; excludedFolders: string[]; kindOrder: LinkKind[]; numberedTargets: boolean };
 	/** NFC. */
 	folders: Record<FolderRole, string>;
 	bookFolderPattern: string;
@@ -99,7 +103,7 @@ export function defaultData(): ManabiData {
 			romaji: { enabled: true, style: "doubled", kanaAssist: false },
 			translate: { english: true, native: true },
 			flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: true },
-			linker: { enabled: null, excludedFolders: [] },
+			linker: { enabled: null, excludedFolders: [], kindOrder: [...LINK_KIND_IDS], numberedTargets: false },
 			folders: { ...DEFAULT_FOLDERS },
 			bookFolderPattern: "{family}/{level}",
 			openAfterCreate: "tab",
@@ -172,7 +176,10 @@ function readSettings(raw: unknown, defaults: Settings): Settings {
 		romaji: section({ style: oneOf(ROMAJI_STYLES) }),
 		translate: section(),
 		flashcards: section({ direction: oneOf(CARD_DIRECTIONS) }),
-		linker: section({ enabled: (value, fallback) => (value === null || typeof value === "boolean" ? value : fallback) }),
+		linker: section({
+			enabled: (value, fallback) => (value === null || typeof value === "boolean" ? value : fallback),
+			kindOrder: permutationOf(LINK_KIND_IDS),
+		}),
 		folders: (value, fallback) => mapValues(readSection(value, fallback, {}), nfc),
 		openAfterCreate: oneOf(OPEN_MODES),
 		icons: section(),
@@ -223,6 +230,15 @@ function oneOf<T extends string>(allowed: readonly T[]): Read<T> {
 
 function listOf<T>(isItem: (item: unknown) => item is T): Read<T[]> {
 	return (value, fallback) => (Array.isArray(value) && value.every(isItem) ? [...value] : fallback);
+}
+
+/** A list holding every allowed value exactly once, in any order. */
+function permutationOf<T>(allowed: readonly T[]): Read<T[]> {
+	const read = listOf((item): item is T => (allowed as readonly unknown[]).includes(item));
+	return (value, fallback) => {
+		const list = read(value, fallback);
+		return list.length === allowed.length && new Set(list).size === allowed.length ? list : fallback;
+	};
 }
 
 function mapValues<K extends string>(record: Record<K, string>, map: (s: string) => string): Record<K, string> {
