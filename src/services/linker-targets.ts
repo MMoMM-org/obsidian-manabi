@@ -6,7 +6,9 @@
  * - opens the primary target on click / Enter (new tab with Mod or middle button);
  * - shows a floating `TargetStrip` above the word (below without room) on
  *   pointer enter, or after a 500 ms touch/pen hold or a touch `contextmenu`;
- *   a hold swallows the click that follows it;
+ *   a hold swallows the click that follows it; after a touch/pen pointerdown,
+ *   pointer enter/leave (the browser's compatibility mouseover/mouseout) are
+ *   ignored until a mouse pointer moves or presses again;
  * - hides the strip 300 ms after the pointer left the word, the strip and the
  *   strip's page preview (one hover area, or Obsidian moves the orphaned
  *   popover to the top-left corner), and at once on scroll, Escape, outside
@@ -263,10 +265,18 @@ interface LongPress {
 	listeners: DocListener[];
 }
 
+/** Armed by a touch/pen pointerdown; a mouse pointer event in `doc` disarms it. */
+interface TouchGuard {
+	doc: Document;
+	listeners: DocListener[];
+}
+
 /** Routes the events of ambiguous links; one per plugin, hides on unload. */
 export class TargetController extends Component {
 	readonly strip = new TargetStrip();
 	private press: LongPress | null = null;
+	/** Set while the last pointer on an ambiguous link was touch or pen: hover events are compatibility events then. */
+	private touchGuard: TouchGuard | null = null;
 	/** The link whose next click a long-press consumed. */
 	private swallowClickOn: HTMLElement | null = null;
 
@@ -287,6 +297,7 @@ export class TargetController extends Component {
 
 	/** Desktop hover: show the strip for `link`. */
 	pointerEnter(link: HTMLElement, host: TargetHost): void {
+		if (this.touchGuard !== null) return;
 		if (this.strip.link === link) {
 			this.strip.cancelHide();
 			return;
@@ -296,7 +307,7 @@ export class TargetController extends Component {
 
 	/** The pointer left the word: hide after the grace period. */
 	pointerLeave(link: HTMLElement): void {
-		if (this.strip.link === link) this.strip.scheduleHide();
+		if (this.touchGuard === null && this.strip.link === link) this.strip.scheduleHide();
 	}
 
 	/** Touch (Android long-press): the strip; mouse: the target menu (ambiguous links only). */
@@ -315,7 +326,12 @@ export class TargetController extends Component {
 	pointerDown(link: HTMLElement, host: TargetHost, event: PointerEvent): void {
 		this.swallowClickOn = null;
 		this.cancelPress();
-		if (!this.isTouch(event) || isComposing(host)) return;
+		if (!this.isTouch(event)) {
+			this.disarmTouchGuard();
+			return;
+		}
+		this.armTouchGuard(link.doc);
+		if (isComposing(host)) return;
 		const doc = link.doc;
 		const win = link.win;
 		const { clientX: x, clientY: y, pointerId } = event;
@@ -344,6 +360,7 @@ export class TargetController extends Component {
 
 	onunload(): void {
 		this.hideStrip();
+		this.disarmTouchGuard();
 		this.swallowClickOn = null;
 	}
 
@@ -395,6 +412,32 @@ export class TargetController extends Component {
 	private isTouch(event: MouseEvent): boolean {
 		const type = (event as Partial<PointerEvent>).pointerType;
 		return type === "touch" || type === "pen";
+	}
+
+	/**
+	 * Compatibility mouse events carry no pointer type, so they are told apart
+	 * by what came before: a real mouse fires `pointermove`/`pointerdown` of
+	 * type "mouse" before its mouseover, a touch or pen never does.
+	 */
+	private armTouchGuard(doc: Document): void {
+		if (this.touchGuard?.doc === doc) return;
+		this.disarmTouchGuard();
+		const onMouse = (e: Event): void => {
+			if ((e as Partial<PointerEvent>).pointerType === "mouse") this.disarmTouchGuard();
+		};
+		const listeners: DocListener[] = [
+			["pointermove", onMouse],
+			["pointerdown", onMouse],
+		];
+		for (const [type, listener] of listeners) doc.addEventListener(type, listener, true);
+		this.touchGuard = { doc, listeners };
+	}
+
+	private disarmTouchGuard(): void {
+		const guard = this.touchGuard;
+		if (guard === null) return;
+		this.touchGuard = null;
+		for (const [type, listener] of guard.listeners) guard.doc.removeEventListener(type, listener, true);
 	}
 
 	private cancelPress(): void {

@@ -486,6 +486,77 @@ describe("TargetController long-press", () => {
 	});
 });
 
+// Touch browsers fire compatibility mouseover/mouseout after a tap or a hold;
+// they must not act as desktop hover (spec 005 SDD AC-2.7 vs AC-2.2).
+describe("TargetController hover after touch", () => {
+	function press(link: HTMLElement, pointerType: string): void {
+		controller.pointerDown(link, host, pointer("pointerdown", { pointerType, clientX: 100, clientY: 200 }));
+	}
+
+	it("shows no strip for the compatibility mouseover of a brief tap, and the click opens the primary", () => {
+		const link = mountLink();
+		press(link, "touch");
+		vi.advanceTimersByTime(100);
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		controller.pointerEnter(link, host);
+		expect(strips()).toHaveLength(0);
+		controller.open(link, host, mouse("click"));
+		expect(workspace.openLinkText).toHaveBeenCalledWith("Vocab/さん", SOURCE, false);
+	});
+
+	it("keeps the strip of a pen hold through the compatibility mouseout", () => {
+		const link = mountLink();
+		press(link, "pen");
+		vi.advanceTimersByTime(500);
+		document.dispatchEvent(pointer("pointerup", { pointerType: "pen" }));
+		controller.pointerEnter(link, host);
+		controller.pointerLeave(link);
+		vi.advanceTimersByTime(1000);
+		expect(strips()).toHaveLength(1);
+	});
+
+	it("keeps the strip of a touch hold through the compatibility mouseout", () => {
+		const link = mountLink();
+		press(link, "touch");
+		vi.advanceTimersByTime(500);
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		controller.pointerEnter(link, host);
+		controller.pointerLeave(link);
+		vi.advanceTimersByTime(1000);
+		expect(strips()).toHaveLength(1);
+	});
+
+	it("shows the strip on hover after a mouse pointerdown as before", () => {
+		const link = mountLink();
+		press(link, "mouse");
+		controller.pointerEnter(link, host);
+		expect(strips()).toHaveLength(1);
+		controller.pointerLeave(link);
+		vi.advanceTimersByTime(300);
+		expect(strips()).toHaveLength(0);
+	});
+
+	it("hovers again once a mouse moves after a touch (hybrid devices)", () => {
+		const link = mountLink();
+		press(link, "touch");
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		controller.pointerEnter(link, host);
+		expect(strips()).toHaveLength(0);
+		document.dispatchEvent(pointer("pointermove", { pointerType: "mouse" }));
+		controller.pointerEnter(link, host);
+		expect(strips()).toHaveLength(1);
+	});
+
+	it("hovers again after a mouse pointerdown on a link following a touch", () => {
+		const link = mountLink();
+		press(link, "touch");
+		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
+		press(link, "mouse");
+		controller.pointerEnter(link, host);
+		expect(strips()).toHaveLength(1);
+	});
+});
+
 function lastMenu(): Menu {
 	const menu = Menu._instances.at(-1);
 	expect(menu).toBeDefined();
