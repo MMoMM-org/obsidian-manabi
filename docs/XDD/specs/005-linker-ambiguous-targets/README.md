@@ -1,0 +1,50 @@
+# Specification: 005-linker-ambiguous-targets
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-12-03 |
+| **Current Phase** | PRD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-12-03 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | completed | Approved v1.0, 30 ACs |
+| solution.md | pending | |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-03 | Spec created for GitHub issue #46 | Ambiguous automatic links: show all targets, configurable kind priority, own-note fallback, linking settings sub-page |
+| 2026-12-03 | Start with PRD; Standard research mode | User choice (recommended defaults) |
+| 2026-12-03 | Primary UI: floating target strip on hover (long-press on mobile); each entry is a real link with its own page preview and click | User: readers must see that there is more than one target and must be able to preview every target; a right-click menu cannot offer previews. Strip floats, so the text does not reflow (VL's hover swap reflows) |
+| 2026-12-03 | Ambiguity marker: double underline (regular auto links keep the dotted one) | User choice over the recommended zero-width dot |
+| 2026-12-03 | Additionally: VL-style numbered targets as an opt-in setting (default off), right-click menu with all targets, keyboard command | User choice; menu and command cover accessibility and users without hover |
+| 2026-12-03 | Default kind priority vocab > grammar > kanji, between "title before alias" and "path" | User choice (recommended): a kanji alias is usually a reading, rarely the intended word |
+| 2026-12-03 | Own-note fallback to the next owner of the same term; no retry of shorter matches | Matches Virtual Linker's `excludeLinksToOwnNote`; in `食べ物.md` the term 食べ物 must not become 食べ |
+| 2026-12-03 | Mockup: extend the 001 mockup (screens `linker` and `settings`) instead of a separate 005 mockup | User choice (recommended): the 001 mockup is the visual contract and the live screenshot test already covers it |
+| 2026-12-03 | Hovering an ambiguous word shows only the strip, no preview of the word; entry 1 previews the primary target | User choice (recommended): avoids preview and strip covering each other; click on the word and single-target links stay native |
+| 2026-12-03 | PRD approved (v1.0, 30 ACs) | User approval after review; next phase SDD |
+
+## Context
+
+- Issue: https://github.com/MMoMM-org/obsidian-manabi/issues/46
+- Extends 001-manabi-core Feature 10 (automatic links, ADR-4, longest-match trie).
+- Current tie-break: exact title > alias > lexicographic path (`src/core/linker/trie.ts`, `outranks`); own-note matches are dropped without fallback (`src/core/linker/exclude.ts`, `linkMatches`).
+- Agreed direction (2026-12-02): subtle marker + target menu as default; Virtual-Linker-style numbered targets `[1,2]` as an optional style; configurable kind priority; own-note fallback; linking settings move to their own sub-page. Clickable mockup to be approved before implementation.
+
+---
+*This file is managed by the xdd-meta skill.*
