@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-03 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | Ready |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-03 |
 
 ## Documents
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | Approved v1.0, 30 ACs |
 | solution.md | completed | Approved v1.0, ADR-1..6, 33 ACs |
-| plan/ | pending | |
+| plan/ | completed | 5 phases, 19 tasks; Phase 1 (mockup approval) gates the UI phases |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -40,6 +40,9 @@
 | 2026-12-03 | PRD approved (v1.0, 30 ACs) | User approval after review; next phase SDD |
 | 2026-12-03 | ADR-1..6 confirmed: ranking in trie with sole-owner code; Manabi handles ambiguous words (no internal-link class); strip previews via hover source `manabi-targets` without Mod; one floating strip per window, long-press on touch; kindOrder + numberedTargets without schema bump; command via EditorView.findFromDOM | User confirmation; strip preview without Mod chosen (recommended) |
 | 2026-12-03 | SDD approved (v1.0, 33 ACs) | User approval; next phase Decomposition |
+| 2026-12-03 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature; 4 Must-Have features, 30 ACs; 1 new component linker-targets, others modified; no parallel markers). Accepted. |
+| 2026-12-03 | Model tier: hard | Classifier recommended hard (adr_count=6; high_risks=1; no new patterns). Accepted. |
+| 2026-12-03 | PLAN approved (5 phases, 19 tasks); spec Ready | User approval; commit only, no push/PR yet |
 
 ## Context
 
