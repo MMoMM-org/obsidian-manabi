@@ -1043,6 +1043,121 @@ export function centerInScrollerSnippet(selector: string): string {
 	return { scrollTop: scroller ? scroller.scrollTop : null };`);
 }
 
+// ── Editor and workspace (ambiguous-link tests) ───────────────────────
+
+/** The active view's editor, or null, as a self-contained expression. */
+const ACTIVE_EDITOR = `((app.workspace.activeLeaf && app.workspace.activeLeaf.view && app.workspace.activeLeaf.view.editor) || null)`;
+
+/** The Markdown leaves showing `path`, as an expression. */
+const leavesOn = (path: string) => `app.workspace.getLeavesOfType("markdown").filter((l) => l.view.file && l.view.file.path === ${lit(path)})`;
+
+/** Focuses the active editor and puts the cursor at `line`/`ch` (0-based); true. */
+export function setCursorSnippet(line: number, ch = 0): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	e.focus();
+	e.setCursor({ line: ${lit(line)}, ch: ${lit(ch)} });
+	return true;`);
+}
+
+/** Hides Manabi's target strip and removes every hover popover, in any window; true. */
+export function resetTargetsSnippet(): string {
+	return sync(`const p = app.plugins.plugins.manabi;
+	if (p && p.targets) p.targets.hideStrip();
+	__all(".popover.hover-popover").forEach((el) => el.remove());
+	return true;`);
+}
+
+/** How many Markdown leaves show `path`. */
+export function leavesOnSnippet(path: string): string {
+	return sync(`return ${leavesOn(path)}.length;`);
+}
+
+/** Closes every Markdown leaf showing `path`; true. */
+export function closeLeavesOnSnippet(path: string): string {
+	return sync(`${leavesOn(path)}.forEach((l) => l.detach());
+	return true;`);
+}
+
+/** The cursor line of the first Markdown leaf showing `path`; null when none. */
+export function cursorLineOnSnippet(path: string): string {
+	return sync(`const leaf = ${leavesOn(path)}[0];
+	return leaf ? leaf.view.editor.getCursor().line : null;`);
+}
+
+/** Screen coordinates (`left`, `bottom`) of `line`/`ch` (0-based) in the active editor; null when the line or editor is missing. */
+export function coordsAtSnippet(line: number, ch: number): string {
+	return sync(`try {
+		const cm = ${ACTIVE_EDITOR}.cm;
+		const c = cm.coordsAtPos(cm.state.doc.line(${lit(line + 1)}).from + ${lit(ch)});
+		return c ? { left: c.left, bottom: c.bottom } : null;
+	} catch (e) {
+		return null;
+	}`);
+}
+
+/** Inserts `text` at the start of `line` in the active editor; true. */
+export function insertAtLineSnippet(line: number, text: string): string {
+	return sync(`${ACTIVE_EDITOR}.replaceRange(${lit(text)}, { line: ${lit(line)}, ch: 0 });
+	return true;`);
+}
+
+/** Undoes {@link insertAtLineSnippet} when `line` is exactly `text`; whether it did. */
+export function undoInsertAtLineSnippet(line: number, text: string): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	if (e.getLine(${lit(line)}) !== ${lit(text)}) return false;
+	e.replaceRange("", { line: ${lit(line)}, ch: 0 }, { line: ${lit(line)}, ch: ${lit(text.length)} });
+	return true;`);
+}
+
+/** Sets `line` of the active editor back to `want` when it differs; whether it holds `want` afterwards. */
+export function restoreLineSnippet(line: number, want: string): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	if (e.getLine(${lit(line)}) !== ${lit(want)}) e.setLine(${lit(line)}, ${lit(want)});
+	return e.getLine(${lit(line)}) === ${lit(want)};`);
+}
+
+/** Brings `line` (0-based) of the active note into the rendered range: the preview in Reading view, else the editor; true. */
+export function scrollToLineSnippet(line: number): string {
+	return sync(`const v = app.workspace.activeLeaf.view;
+	const line = ${lit(line)};
+	if (v.getMode() === "preview") v.previewMode.applyScroll(line);
+	else v.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
+	return true;`);
+}
+
+/** Whether CodeMirror in the active editor has a composition started; false without an editor. */
+export function editorComposingSnippet(): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	return Boolean(e && e.cm && e.cm.compositionStarted === true);`);
+}
+
+/** Whether the active editor has the focus; false without an editor. */
+export function editorHasFocusSnippet(): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	return Boolean(e && e.hasFocus());`);
+}
+
+/** Blurs the active editor's content and focuses the editor again (the browser ends a composition on blur); true. */
+export function refocusEditorSnippet(): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	e.cm.contentDOM.blur();
+	e.focus();
+	return true;`);
+}
+
+/** Focuses the first match of `selector` in any window; false when none. */
+export function focusSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)})[0];
+	if (!el) return false;
+	el.focus();
+	return true;`);
+}
+
+/** Runs command `id`; resolves to what `executeCommandById` returns (false when unavailable). */
+export function executeCommandSnippet(id: string): string {
+	return sync(`return app.commands.executeCommandById(${lit(id)});`);
+}
+
 /**
  * Captures `console.debug` calls whose first argument starts with `prefix`
  * while `run` (an expression) runs; resolves to their arguments (JSON-safe).

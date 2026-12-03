@@ -23,6 +23,7 @@ import {
 	boxOfSnippet,
 	lit,
 	menuSnippet,
+	setCursorSnippet,
 	settingShownSnippet,
 	targetStripSnippet,
 	templateRowsSnippet,
@@ -34,6 +35,7 @@ import {
 	type TargetStripSeen,
 } from "./page";
 import { templateMixMismatches, templateSetup, type TemplateRowShown } from "./templateMix";
+import { sleep } from "./wait";
 
 /** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
 export const TYPE_PICKER_PLACEHOLDER = "Type to filter\u2026";
@@ -88,7 +90,7 @@ async function form(ui: Driver, command: string, fields: Array<[string, string |
 	await ui.command(`manabi:${command}`);
 	await ui.untilForm((f) => "title" in f.fields || "ja" in f.fields, `the ${command} form`);
 	for (const [id, value] of fields) await ui.setField(id, value);
-	await new Promise((r) => setTimeout(r, 300));
+	await sleep(300);
 }
 
 async function editOf(ui: Driver, notePath: string): Promise<void> {
@@ -101,7 +103,7 @@ async function sidePanel(ui: Driver, notePath: string): Promise<void> {
 	await ui.open(notePath, "preview");
 	await ui.command("manabi:open-side-panel");
 	await ui.untilTrue(`app.workspace.getLeavesOfType("manabi-side-panel").length > 0`, "the side panel");
-	await new Promise((r) => setTimeout(r, 500));
+	await sleep(500);
 }
 
 let settingsLayoutLogged = false;
@@ -118,7 +120,7 @@ async function logSettingsLayout(ui: Driver): Promise<void> {
 	try {
 		const manabi = await ui.eval<SettingsLayout>(settingsLayoutSnippet());
 		const coreTab = await ui.eval<string>(`(() => { const tabs = app.setting.settingTabs || []; const id = tabs[0] ? tabs[0].id : "about"; app.setting.openTabById(id); return id; })()`);
-		await new Promise((r) => setTimeout(r, 500));
+		await sleep(500);
 		const general = await ui.eval<SettingsLayout>(settingsLayoutSnippet());
 		console.log(`[live] SETTINGS-LAYOUT ${JSON.stringify({ manabi, core: { id: coreTab, ...general } })}`);
 	} catch (e) {
@@ -158,7 +160,7 @@ async function settingsPage(ui: Driver, page: string, ready: string): Promise<vo
 
 async function viewNote(ui: Driver, notePath: string): Promise<void> {
 	await ui.open(notePath, "preview");
-	await new Promise((r) => setTimeout(r, 800));
+	await sleep(800);
 }
 
 /** Selects line `line` of the active editor (whole line). */
@@ -311,7 +313,7 @@ const AMBIGUOUS = ".workspace-leaf.mod-active a.mnb-auto-link.mnb-ambiguous";
 /** The diary in `mode`, its first line holding the cursor (Live Preview draws no link on the cursor line), once さん is drawn. */
 async function diary(ui: Driver, mode: "live" | "preview"): Promise<void> {
 	await ui.open(SHARED.diary, mode);
-	if (mode === "live") await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: 0, ch: 0 }); return true; })()`);
+	if (mode === "live") await ui.eval(setCursorSnippet(0));
 	await ui.untilTrue(`document.querySelector(${lit(AMBIGUOUS)}) !== null`, "the double-underlined word さん");
 }
 
@@ -349,7 +351,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"vocab:pending": async (ui) => {
 		await stubPlugin(ui, "translate", translateStub("pending"));
 		await form(ui, "new-vocab", [["title", "ねこ"]]);
-		await new Promise((r) => setTimeout(r, 1_000));
+		await sleep(1_000);
 	},
 	"vocab:unavailable": async (ui) => {
 		await stubPlugin(ui, "translate", translateStub("failing"));
@@ -384,7 +386,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await editOf(ui, KAKU[0]);
 		await ui.setField("meaning_en", "to write (edited in the form)");
 		await ui.vaultPut(KAKU[0], KAKU[1].replace("meaning_en: to write", "meaning_en: to write (changed meanwhile)"));
-		await new Promise((r) => setTimeout(r, 800));
+		await sleep(800);
 		await ui.eval(`(() => { app.workspace.setActiveLeaf(app.workspace.getLeavesOfType("manabi-form")[0], { focus: true }); return true; })()`);
 		await ui.click("form", "Save");
 		await ui.untilForm((f) => f.banners.some((b) => b.buttons.includes("Overwrite")), "the conflict banner");
@@ -424,7 +426,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 	"sentence:noreading": async (ui) => {
 		await ui.open(SENTENCES[0], "live");
-		await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: 3, ch: 0 }); return true; })()`);
+		await ui.eval(setCursorSnippet(3));
 		await form(ui, "add-example-sentence", [["ja", "先生が来ました。"]]);
 	},
 	"sentence:reading": async (ui) => {
@@ -473,7 +475,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 	"linker:normal": async (ui) => {
 		await ui.open(SAMPLE[0], "live");
-		await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: 5, ch: 0 }); return true; })()`);
+		await ui.eval(setCursorSnippet(5));
 		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active .cm-content a.mnb-auto-link") !== null`, "automatic links");
 	},
 	"linker:hover": async (ui) => {
@@ -481,12 +483,12 @@ export const SCENARIOS: Record<string, Scenario> = {
 		ui.onCleanup(() => ui.mouseAway());
 		await ui.hover(".workspace-leaf.mod-active .cm-content a.mnb-auto-link", MOD);
 		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the hover preview", 4_000);
-		await new Promise((r) => setTimeout(r, 600));
+		await sleep(600);
 	},
 	"linker:vlinker": async (ui) => {
 		await virtualLinkerOn(ui);
 		await ui.open(SAMPLE[0], "live");
-		await new Promise((r) => setTimeout(r, 800));
+		await sleep(800);
 	},
 	"linker:ambiguous": (ui) => diary(ui, "live"),
 	"linker:strip": strip,
@@ -497,7 +499,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 		if (entry === null) throw new Error("The strip has no entry 2");
 		await ui.moveTo({ x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 });
 		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the page preview of entry 2", 4_000);
-		await new Promise((r) => setTimeout(r, 600));
+		await sleep(600);
 	},
 	"linker:menu": async (ui) => {
 		await diary(ui, "preview");
@@ -621,7 +623,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"notices:no-link-at-cursor": async (ui) => {
 		await ui.open(SHARED.diary, "live");
 		const line = SHARED.diaryLines.indexOf(SHARED_TERM_LINES.none);
-		await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: ${lit(line)}, ch: 2 }); return true; })()`);
+		await ui.eval(setCursorSnippet(line, 2));
 		await ui.command("manabi:show-link-targets");
 		await ui.until(() => ui.notices(), (n) => n.includes("No automatic link at the cursor."), "the no-link-at-cursor notice");
 	},

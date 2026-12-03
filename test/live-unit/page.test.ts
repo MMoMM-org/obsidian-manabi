@@ -94,6 +94,21 @@ import {
 	unwrapWordSnippet,
 	wordLayoutSnippet,
 	wrapWordSnippet,
+	closeLeavesOnSnippet,
+	coordsAtSnippet,
+	cursorLineOnSnippet,
+	editorComposingSnippet,
+	editorHasFocusSnippet,
+	executeCommandSnippet,
+	focusSnippet,
+	insertAtLineSnippet,
+	leavesOnSnippet,
+	refocusEditorSnippet,
+	resetTargetsSnippet,
+	restoreLineSnippet,
+	scrollToLineSnippet,
+	setCursorSnippet,
+	undoInsertAtLineSnippet,
 } from "../live/page";
 
 type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean; __mnbMarked?: unknown };
@@ -1433,5 +1448,153 @@ describe("word layout (wordLayoutSnippet / wrapWordSnippet / unwrapWordSnippet /
 		expect(run(centerInScrollerSnippet("a.mnb-ambiguous"))).toEqual({ scrollTop: 0 });
 		expect(calls).toEqual([{ block: "center" }]);
 		expect(run(centerInScrollerSnippet(".none"))).toBeNull();
+	});
+});
+
+describe("editor and workspace snippets of the ambiguous-link tests", () => {
+	/** A fake Markdown view on `path` whose editor holds `lines`, with the calls the snippets make recorded. */
+	function fakeView(path: string, lines: string[], mode: "source" | "preview" = "source") {
+		const calls: unknown[][] = [];
+		let cursor = { line: 0, ch: 0 };
+		let focused = false;
+		const starts = () => lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0));
+		const contentDOM = { blur: () => { focused = false; calls.push(["blur"]); } };
+		const cm = {
+			compositionStarted: false,
+			contentDOM,
+			state: { doc: { line: (n: number) => { if (n < 1 || n > lines.length) throw new RangeError(`no line ${n}`); return { from: starts()[n - 1] ?? 0 }; } } },
+			coordsAtPos: (pos: number) => ({ left: pos * 10, right: pos * 10 + 10, top: 5, bottom: 25 }),
+		};
+		const editor = {
+			cm,
+			focus: () => { focused = true; calls.push(["focus"]); },
+			hasFocus: () => focused,
+			setCursor: (pos: { line: number; ch: number }) => { cursor = pos; calls.push(["setCursor", pos]); },
+			getCursor: () => cursor,
+			getLine: (n: number) => lines[n] ?? "",
+			setLine: (n: number, text: string) => { lines[n] = text; },
+			replaceRange: (text: string, from: { line: number; ch: number }, to?: { line: number; ch: number }) => {
+				const line = lines[from.line] ?? "";
+				lines[from.line] = line.slice(0, from.ch) + text + line.slice((to ?? from).ch);
+			},
+			scrollIntoView: (range: unknown, center: boolean) => calls.push(["scrollIntoView", range, center]),
+		};
+		const view = { file: { path }, editor, getMode: () => mode, previewMode: { applyScroll: (line: number) => calls.push(["applyScroll", line]) } };
+		const leaf = { view, detached: false, detach() { this.detached = true; } };
+		return { leaf, lines, calls, cm };
+	}
+
+	function install(active: ReturnType<typeof fakeView>, others: ReturnType<typeof fakeView>[] = []) {
+		const all = [active, ...others];
+		g.app = { workspace: { activeLeaf: active.leaf, getLeavesOfType: (type: string) => (type === "markdown" ? all.map((v) => v.leaf).filter((l) => l.detached === false) : []) } };
+	}
+
+	it("setCursorSnippet focuses the active editor and sets the cursor (ch 0 by default)", () => {
+		const v = fakeView("a.md", ["one", "two"]);
+		install(v);
+		expect(run<boolean>(setCursorSnippet(1, 2))).toBe(true);
+		expect(run<boolean>(setCursorSnippet(0))).toBe(true);
+		expect(v.calls).toEqual([["focus"], ["setCursor", { line: 1, ch: 2 }], ["focus"], ["setCursor", { line: 0, ch: 0 }]]);
+	});
+
+	it("leavesOnSnippet counts and closeLeavesOnSnippet detaches the Markdown leaves on a path, quotes kept as data", () => {
+		const odd = `a "b".md`;
+		const a = fakeView(odd, []);
+		const b = fakeView(odd, []);
+		const c = fakeView("c.md", []);
+		install(a, [b, c]);
+		expect(run<number>(leavesOnSnippet(odd))).toBe(2);
+		expect(run<number>(leavesOnSnippet("none.md"))).toBe(0);
+		expect(run<boolean>(closeLeavesOnSnippet(odd))).toBe(true);
+		expect([a.leaf.detached, b.leaf.detached, c.leaf.detached]).toEqual([true, true, false]);
+		expect(run<number>(leavesOnSnippet(odd))).toBe(0);
+	});
+
+	it("cursorLineOnSnippet reads the cursor line of the first leaf on a path; null when none", () => {
+		const v = fakeView("d.md", ["x", "y"]);
+		install(fakeView("other.md", []), [v]);
+		v.leaf.view.editor.setCursor({ line: 1, ch: 0 });
+		expect(run<number | null>(cursorLineOnSnippet("d.md"))).toBe(1);
+		expect(run<number | null>(cursorLineOnSnippet("none.md"))).toBeNull();
+	});
+
+	it("coordsAtSnippet reads the screen coordinates of line/ch (0-based) in the active editor; null for a missing line", () => {
+		const v = fakeView("a.md", ["abc", "田中さん"]);
+		install(v);
+		// Line 1 starts at offset 4; ch 2 is offset 6.
+		expect(run(coordsAtSnippet(1, 2))).toEqual({ left: 60, bottom: 25 });
+		expect(run(coordsAtSnippet(9, 0))).toBeNull();
+	});
+
+	it("insertAtLineSnippet / undoInsertAtLineSnippet add text at a line start and remove it only when the line is that text", () => {
+		const v = fakeView("a.md", ["one", ""]);
+		install(v);
+		expect(run<boolean>(insertAtLineSnippet(1, "x"))).toBe(true);
+		expect(v.lines).toEqual(["one", "x"]);
+		expect(run<boolean>(undoInsertAtLineSnippet(1, "x"))).toBe(true);
+		expect(v.lines).toEqual(["one", ""]);
+		v.lines[1] = "xy";
+		expect(run<boolean>(undoInsertAtLineSnippet(1, "x"))).toBe(false);
+		expect(v.lines).toEqual(["one", "xy"]);
+	});
+
+	it("restoreLineSnippet sets a changed line back and reports whether it holds the wanted text", () => {
+		const v = fakeView("a.md", ["one", "たべ山です"]);
+		install(v);
+		expect(run<boolean>(restoreLineSnippet(1, "山です"))).toBe(true);
+		expect(v.lines).toEqual(["one", "山です"]);
+		expect(run<boolean>(restoreLineSnippet(1, "山です"))).toBe(true);
+	});
+
+	it("scrollToLineSnippet scrolls the editor to the line, or the preview in Reading view", () => {
+		const live = fakeView("a.md", ["a", "b"]);
+		install(live);
+		expect(run<boolean>(scrollToLineSnippet(1))).toBe(true);
+		expect(live.calls).toEqual([["scrollIntoView", { from: { line: 1, ch: 0 }, to: { line: 1, ch: 0 } }, true]]);
+		const reading = fakeView("a.md", ["a", "b"], "preview");
+		install(reading);
+		expect(run<boolean>(scrollToLineSnippet(1))).toBe(true);
+		expect(reading.calls).toEqual([["applyScroll", 1]]);
+	});
+
+	it("editorComposingSnippet reads CodeMirror's composition flag; refocusEditorSnippet blurs then focuses the editor", () => {
+		const v = fakeView("a.md", []);
+		install(v);
+		expect(run<boolean>(editorComposingSnippet())).toBe(false);
+		v.cm.compositionStarted = true;
+		expect(run<boolean>(editorComposingSnippet())).toBe(true);
+		expect(run<boolean>(refocusEditorSnippet())).toBe(true);
+		expect(v.calls).toEqual([["blur"], ["focus"]]);
+		expect(run<boolean>(editorHasFocusSnippet())).toBe(true);
+		g.app = { workspace: { activeLeaf: null } };
+		expect(run<boolean>(editorComposingSnippet())).toBe(false);
+		expect(run<boolean>(editorHasFocusSnippet())).toBe(false);
+	});
+
+	it("resetTargetsSnippet hides the strip and removes hover popovers; works without the plugin", () => {
+		html(`<div class="popover hover-popover">a</div><div class="popover hover-popover">b</div><div class="popover other">c</div>`);
+		const hidden: string[] = [];
+		g.app = { workspace: {}, plugins: { plugins: { manabi: { targets: { hideStrip: () => hidden.push("hide") } } } } };
+		expect(run<boolean>(resetTargetsSnippet())).toBe(true);
+		expect(hidden).toEqual(["hide"]);
+		expect(document.querySelectorAll(".popover.hover-popover")).toHaveLength(0);
+		expect(document.querySelectorAll(".popover")).toHaveLength(1);
+		g.app = { workspace: {}, plugins: { plugins: {} } };
+		expect(run<boolean>(resetTargetsSnippet())).toBe(true);
+	});
+
+	it("focusSnippet focuses the first match; false when none", () => {
+		html(`<a id="w" tabindex="0">さん</a>`);
+		expect(run<boolean>(focusSnippet("#w"))).toBe(true);
+		expect(document.activeElement?.id).toBe("w");
+		expect(run<boolean>(focusSnippet(".none"))).toBe(false);
+	});
+
+	it("executeCommandSnippet returns what executeCommandById returns", () => {
+		const ran: string[] = [];
+		g.app = { workspace: {}, commands: { executeCommandById: (id: string) => (ran.push(id), id === "manabi:ok") } };
+		expect(run<boolean>(executeCommandSnippet("manabi:ok"))).toBe(true);
+		expect(run<boolean>(executeCommandSnippet("manabi:off"))).toBe(false);
+		expect(ran).toEqual(["manabi:ok", "manabi:off"]);
 	});
 });

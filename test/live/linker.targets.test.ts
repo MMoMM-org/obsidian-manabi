@@ -19,6 +19,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LINK_KIND_IDS } from "../../src/core/linker/trie";
 import { Driver, ENTER, ESCAPE, MOD, TAB, type MouseButton } from "./driver";
 import { REORDERED_KINDS, SHARED_TERM_LINES, dataFile, longSharedTermNote, sharedTermFixture } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
@@ -28,15 +29,30 @@ import {
 	autoLinksSnippet,
 	boxOfSnippet,
 	centerInScrollerSnippet,
+	closeLeavesOnSnippet,
+	coordsAtSnippet,
+	cursorLineOnSnippet,
 	dispatchScrollSnippet,
+	editorComposingSnippet,
+	editorHasFocusSnippet,
+	executeCommandSnippet,
+	focusSnippet,
 	hoverPopoversSnippet,
 	hoverSourceSnippet,
+	insertAtLineSnippet,
 	installLinkProbeSnippet,
+	leavesOnSnippet,
 	linkEventsSnippet,
 	linkStyleSnippet,
 	lit,
 	menuSnippet,
+	refocusEditorSnippet,
+	resetTargetsSnippet,
+	restoreLineSnippet,
+	scrollToLineSnippet,
+	setCursorSnippet,
 	targetStripSnippet,
+	undoInsertAtLineSnippet,
 	unwrapWordSnippet,
 	wordLayoutSnippet,
 	wrapWordSnippet,
@@ -53,6 +69,7 @@ import {
 	type WordLayout,
 } from "./page";
 import { stripPlacement } from "./placement";
+import { sleep } from "./wait";
 
 const SHARED = sharedTermFixture();
 const LONG = longSharedTermNote();
@@ -79,7 +96,6 @@ const titleOf = (path: string) => linkText(path.slice(path.lastIndexOf("/") + 1)
 const stripOf = (paths: readonly string[]): StripEntrySeen[] => paths.map((p, i) => ({ number: String(i + 1), title: titleOf(p), kind: KINDS[p] ?? "?", href: linkText(p) }));
 const menuOf = (paths: readonly string[]): string[] => paths.map((p, i) => `${i + 1} ${titleOf(p)} · ${KINDS[p] ?? "?"}`);
 const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hoverTotal = (e: LinkEvents) => Object.values(e.hover).reduce((a, b) => a + b, 0);
 
 describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveConfig.label})`, () => {
@@ -110,14 +126,14 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 	};
 
 	const setCursor = async (line: number, ch = 0): Promise<void> => {
-		await ui.eval(`(() => { const v = app.workspace.activeLeaf.view; v.editor.focus(); v.editor.setCursor({ line: ${lit(line)}, ch: ${lit(ch)} }); return true; })()`);
+		await ui.eval(setCursorSnippet(line, ch));
 	};
 
 	/** No strip, popover or menu left from the step before; the pointer in the corner. */
 	const reset = async (): Promise<void> => {
 		await ui.mouseAway();
 		if ((await menu()) !== null) await ui.cdp.pressKey(ESCAPE);
-		await ui.eval(`(() => { app.plugins.plugins.manabi.targets?.hideStrip(); document.querySelectorAll(".popover.hover-popover").forEach((p) => p.remove()); return true; })()`);
+		await ui.eval(resetTargetsSnippet());
 	};
 
 	/** The diary in `view` (Live Preview: the cursor on the heading line), once さん is drawn there. */
@@ -143,8 +159,9 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		return shown;
 	};
 
-	const leavesOn = (path: string) => ui.eval<number>(`app.workspace.getLeavesOfType("markdown").filter((l) => l.view.file?.path === ${lit(path)}).length`);
-	const closeLeavesOn = (path: string) => ui.eval(`(() => { app.workspace.getLeavesOfType("markdown").filter((l) => l.view.file?.path === ${lit(path)}).forEach((l) => l.detach()); return true; })()`);
+	const leavesOn = (path: string) => ui.eval<number>(leavesOnSnippet(path));
+	const closeLeavesOn = (path: string) => ui.eval(closeLeavesOnSnippet(path));
+	const editorHasFocus = () => ui.eval<boolean>(editorHasFocusSnippet());
 	const untilActive = (path: string) => ui.until(() => ui.activeFile(), (p) => p === path, `${path} to open`, 5_000);
 
 	/** Changes Manabi's settings through the plugin (as the settings tab does) and waits for a rebuild it starts. */
@@ -196,8 +213,11 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				await openDiary(view);
 				const shown = await showStrip(view);
 				expect(shown.entries).toEqual(stripOf(SHARED.ranked));
-				const word = await boxOf(anchorIn(view));
-				expect((shown.rect?.y ?? 0) + (shown.rect?.height ?? 0), `strip above the word; strip ${JSON.stringify(shown.rect)}, word ${JSON.stringify(word)}`).toBeLessThanOrEqual(word.y + 1);
+				// Above or below (the diary's word sits near the top of the view); the strict "above" check is the scrolled-note test's.
+				const layout = await ui.eval<WordLayout | null>(wordLayoutSnippet(anchorIn(view)));
+				if (shown.rect === null || layout === null) throw new Error(`No strip or word box: ${JSON.stringify({ shown, layout })}`);
+				const placed = stripPlacement(shown.rect, layout.lines, layout.viewport);
+				expect(placed.side, `strip attached to the word; strip ${JSON.stringify(shown.rect)}, word ${JSON.stringify(layout.lines)}`).not.toBe("detached");
 				await sleep(1_500);
 				expect(await popovers(), "no page preview of the word itself").toEqual([]);
 				// With the modifier held, the word still gets no preview of its own (no href, no internal-link).
@@ -280,7 +300,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 					const seen = await events();
 					expect(seen.opens.map((o) => o.linktext), `${how}: ${JSON.stringify(seen)}`).toEqual([linkText(primary)]);
 					if (view === "Live Preview") {
-						const line = await ui.eval<number>(`app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${lit(SHARED.diary)}).view.editor.getCursor().line`);
+						const line = await ui.eval<number | null>(cursorLineOnSnippet(SHARED.diary));
 						expect(line, `${how}: the cursor stays off the line of ${TERM}`).not.toBe(SHARED_LINE);
 					}
 				}
@@ -296,7 +316,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				await ui.cdp.pressKey(ESCAPE);
 				await ui.until(menu, (m) => m === null, "the menu to close on Escape");
 				if (view === "Live Preview") {
-					expect(await ui.eval<boolean>(`app.workspace.activeLeaf.view.editor.hasFocus()`), "focus back in the editor").toBe(true);
+					expect(await editorHasFocus(), "focus back in the editor").toBe(true);
 				} else {
 					expect((await focused()).label, "focus back on the word").toBe(`${TERM}, ${SHARED.ranked.length} targets`);
 				}
@@ -325,13 +345,11 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				await ui.command("manabi:show-link-targets");
 				const shown = await ui.until(menu, (m) => m !== null, `the target menu (${mode}, ch ${ch})`);
 				expect(shown?.items, `${mode}, ch ${ch}`).toEqual(menuOf(SHARED.ranked));
-				const word = await ui.eval<{ left: number; bottom: number } | null>(
-					`(() => { try { const cm = app.workspace.activeLeaf.view.editor.cm; const line = cm.state.doc.line(${lit(SHARED_LINE + 1)}); const c = cm.coordsAtPos(line.from + ${lit(TERM_FROM)}); return c ? { left: c.left, bottom: c.bottom } : null; } catch (e) { return null; } })()`,
-				);
+				const word = await ui.eval<{ left: number; bottom: number } | null>(coordsAtSnippet(SHARED_LINE, TERM_FROM));
 				note("command menu position", { mode, ch, menu: shown?.rect, term: word });
 				await ui.cdp.pressKey(ESCAPE);
 				await ui.until(menu, (m) => m === null, "the menu to close on Escape");
-				expect(await ui.eval<boolean>(`app.workspace.activeLeaf.view.editor.hasFocus()`), `${mode}: focus back in the editor`).toBe(true);
+				expect(await editorHasFocus(), `${mode}: focus back in the editor`).toBe(true);
 			};
 			// Inside the term, at its start and right after it; Live Preview and source mode.
 			await at(TERM_FROM + 1, "live");
@@ -352,12 +370,12 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		it("command is unavailable in Reading view and where automatic links are off", async () => {
 			await reset();
 			await ui.open(SHARED.diary, "preview");
-			expect(await ui.eval<boolean>(`app.commands.executeCommandById("manabi:show-link-targets")`), "Reading view").toBe(false);
+			expect(await ui.eval<boolean>(executeCommandSnippet("manabi:show-link-targets")), "Reading view").toBe(false);
 			await ui.open(SHARED.diary, "live");
 			await setCursor(SHARED_LINE, TERM_FROM + 1);
 			try {
 				await changeSettings(`p.settings.linker.enabled = false`);
-				expect(await ui.eval<boolean>(`app.commands.executeCommandById("manabi:show-link-targets")`), "links off").toBe(false);
+				expect(await ui.eval<boolean>(executeCommandSnippet("manabi:show-link-targets")), "links off").toBe(false);
 			} finally {
 				await changeSettings(`p.settings.linker.enabled = null`);
 			}
@@ -418,7 +436,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				await reset();
 			}
 		} finally {
-			await changeSettings(`p.settings.linker.kindOrder = ["vocab", "grammar", "kanji"]`);
+			await changeSettings(`p.settings.linker.kindOrder = ${lit(LINK_KIND_IDS)}`);
 		}
 		await openDiary("Reading view");
 		expect((await showStrip("Reading view")).entries, "the default order back").toEqual(stripOf(SHARED.ranked));
@@ -438,9 +456,9 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		await hidesOn("Live Preview", "Escape", () => ui.cdp.pressKey(ESCAPE));
 		const last = SHARED.diaryLines.length - 1;
 		try {
-			await hidesOn("Live Preview", "an edit", () => ui.eval(`(() => { app.workspace.activeLeaf.view.editor.replaceRange("x", { line: ${lit(last)}, ch: 0 }); return true; })()`));
+			await hidesOn("Live Preview", "an edit", () => ui.eval(insertAtLineSnippet(last, "x")));
 		} finally {
-			await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; if (e.getLine(${lit(last)}) === "x") e.replaceRange("", { line: ${lit(last)}, ch: 0 }, { line: ${lit(last)}, ch: 1 }); return true; })()`);
+			await ui.eval(undoInsertAtLineSnippet(last, "x"));
 		}
 		await reset();
 	});
@@ -479,13 +497,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				await ui.open(LONG.path, view === "Live Preview" ? "live" : "preview");
 				if (view === "Live Preview") await setCursor(0);
 				// Both views render lazily: bring the word's line into the rendered range, then the word to the middle.
-				await ui.eval(`(() => {
-					const v = app.workspace.activeLeaf.view;
-					const line = ${lit(LONG.sharedLine)};
-					if (v.getMode() === "preview") v.previewMode.applyScroll(line);
-					else v.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
-					return true;
-				})()`);
+				await ui.eval(scrollToLineSnippet(LONG.sharedLine));
 				await ui.until(() => ambiguous(view), (l) => l.length > 0, `${TERM} rendered in the long note (${view})`);
 				const scrolled = await ui.eval<{ scrollTop: number | null } | null>(centerInScrollerSnippet(anchorIn(view)));
 				expect(scrolled?.scrollTop ?? 0, `the note is scrolled; ${JSON.stringify(scrolled)}`).toBeGreaterThan(100);
@@ -508,7 +520,27 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 	it("no strip appears while Japanese text is composed", async () => {
 		await openDiary("Live Preview");
 		await setCursor(NONE_LINE, SHARED_TERM_LINES.none.length);
-		const composing = () => ui.eval<boolean>(`app.workspace.activeLeaf.view.editor.cm.compositionStarted === true`);
+		const composing = () => ui.eval<boolean>(editorComposingSnippet());
+		/**
+		 * CDP's insertText("") commits a composition in Chromium, but nothing
+		 * guarantees it: each next way out runs only while CodeMirror still
+		 * composes. Resolves to the way that ended it, null when none did.
+		 */
+		const endComposition = async (): Promise<string | null> => {
+			const ways: Array<[string, () => Promise<unknown>]> = [
+				["insertText", () => ui.cdp.insertText("")],
+				["imeSetComposition + insertText", async () => {
+					await ui.cdp.imeSetComposition("");
+					await ui.cdp.insertText("");
+				}],
+				["blur and refocus", () => ui.eval(refocusEditorSnippet())],
+			];
+			for (const [way, run] of ways) {
+				await run();
+				if (await ui.until(composing, (c) => !c, `the composition to end (${way})`, 1_000).then(() => true, () => false)) return way;
+			}
+			return null;
+		};
 		let composed = false;
 		try {
 			await ui.cdp.imeSetComposition("たべ");
@@ -523,23 +555,17 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				note("ime", { composed, reason: "CodeMirror saw no composition from Input.imeSetComposition: check by hand (docs/live-testing.md)" });
 			}
 		} finally {
-			await ui.cdp.insertText("");
-			const restored = await ui.eval<boolean>(`(() => {
-				const e = app.workspace.activeLeaf.view.editor;
-				const want = ${lit(SHARED_TERM_LINES.none)};
-				if (e.getLine(${lit(NONE_LINE)}) !== want) e.setLine(${lit(NONE_LINE)}, want);
-				return e.getLine(${lit(NONE_LINE)}) === want;
-			})()`);
+			const endedBy = await endComposition();
+			note("ime end", { composed, endedBy });
+			// A composition left open would swallow the restore and every later keystroke: fail here, by name.
+			await ui.until(composing, (c) => !c, "the IME composition to end after cleanup (insertText, imeSetComposition + insertText, blur and refocus)", 2_000);
+			const restored = await ui.eval<boolean>(restoreLineSnippet(NONE_LINE, SHARED_TERM_LINES.none));
 			expect(restored, "the composed text is gone again").toBe(true);
 		}
 		if (composed) {
 			// Control: once the composition has ended, the same hover shows the strip.
-			const ended = await ui.until(composing, (c) => !c, "the composition to end", 2_000).then(() => true, () => false);
-			note("ime end", { ended });
-			if (ended) {
-				await ui.mouseAway();
-				expect((await showStrip("Live Preview")).shown, "the strip after the composition").toBe(true);
-			}
+			await ui.mouseAway();
+			expect((await showStrip("Live Preview")).shown, "the strip after the composition").toBe(true);
 		}
 		await reset();
 	});
@@ -570,7 +596,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 			["Menu key", { key: "ContextMenu", code: "ContextMenu", keyCode: 93 }],
 		] as const) {
 			await openDiary("Reading view");
-			await ui.eval(`(() => { document.querySelector(${lit(anchorIn("Reading view"))})?.focus(); return true; })()`);
+			await ui.eval(focusSnippet(anchorIn("Reading view")));
 			await ui.cdp.pressKey(key);
 			const shown = await ui.until(menu, (m) => m !== null, `a menu on ${name}`, 1_500).catch(() => null);
 			note("keyboard menu", { key: name, items: shown?.items ?? null, menu: shown?.rect ?? null, word: await boxOf(anchorIn("Reading view")) });
