@@ -545,6 +545,11 @@
 	color: var(--text-muted);
 }
 
+/* A list that cannot change right now (lists have no disabled state of their own). */
+.mnb-settings-disabled {
+	opacity: 0.55;
+}
+
 .mnb-settings-warning {
 	margin-top: 4px;
 	color: var(--text-warning);

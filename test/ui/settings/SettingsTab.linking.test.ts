@@ -6,11 +6,64 @@
 
 import { describe, expect, it } from "vitest";
 import { SR_PLUGIN_URL } from "../../../src/ui/settings/links";
-import { button, clickToggle, descOf, isDisabled, openTab } from "./harness";
+import { openSettingPage, reorderSettingList } from "../../__mocks__/obsidian";
+import { button, clickToggle, descOf, groupIn, isDisabled, openTab, savedCount, type Harness, type HarnessOptions } from "./harness";
+
+/** The Linking page opened from the main page (spec 005 Phase 4, mockup states linking-page*). */
+async function linkingPage(options: HarnessOptions = {}): Promise<Harness> {
+	const h = await openTab(options);
+	openSettingPage(h.tab as never, "Linking");
+	await h.flush();
+	return h;
+}
+
+const LINKING_ROWS = ["Automatic links", "Double linking", "Excluded folders help", "Target order help", "Numbered targets"];
+
+function listRows(root: ParentNode, heading: string): string[] {
+	return Array.from(groupIn(root, heading).querySelectorAll<HTMLElement>(".setting-item")).map((r) => r.dataset["settingName"] ?? "");
+}
+
+function dragHandles(root: ParentNode, heading: string): number {
+	return groupIn(root, heading).querySelectorAll(".setting-list-drag").length;
+}
+
+describe("SettingsTab linking page entry", () => {
+	// Spec 005 AC-4.1: one "Linking" page entry; none of the linking rows stay on the main page.
+	it("shows one Linking page entry and none of the linking rows on the main page", async () => {
+		const h = await openTab();
+		const root = h.tab.containerEl;
+		expect(root.querySelectorAll('[data-setting-name="Linking"]')).toHaveLength(1);
+		const entry = h.row("Linking");
+		expect(entry.dataset["page"]).toBe("true");
+		expect(descOf(entry)).toBe("Automatic links, excluded folders, target order and numbered targets.");
+		for (const name of LINKING_ROWS) expect(root.querySelector(`[data-setting-name="${name}"]`)).toBeNull();
+		expect(() => groupIn(root, "Excluded folders")).toThrow();
+		expect(() => groupIn(root, "Target order")).toThrow();
+	});
+
+	// Spec 005 AC-4.2: the entry's display value says whether links are on.
+	it.each<[string, HarnessOptions, string]>([
+		["links on", {}, "On"],
+		["links turned off", { stored: { settings: { linker: { enabled: false } } } }, "Off"],
+		["Virtual Linker enabled", { plugins: { virtualLinker: true } }, "Off — Virtual Linker"],
+		["Virtual Linker enabled, links turned off", { plugins: { virtualLinker: true }, stored: { settings: { linker: { enabled: false } } } }, "Off"],
+		["both linkers on", { plugins: { virtualLinker: true }, stored: { settings: { linker: { enabled: true } } } }, "On"],
+	])("shows the linking state as the entry's value: %s", async (_case, options, value) => {
+		const h = await openTab(options);
+		expect(h.row("Linking").querySelector(".setting-page-value")?.textContent).toBe(value);
+	});
+
+	it("opens the page from the entry", async () => {
+		const h = await openTab();
+		h.row("Linking").click();
+		await h.flush();
+		expect(h.row("Automatic links")).toBeTruthy();
+	});
+});
 
 describe("SettingsTab linking", () => {
 	it("AC-10.6 explains that automatic links start off while Virtual Linker is enabled", async () => {
-		const h = await openTab({ plugins: { virtualLinker: true } });
+		const h = await linkingPage({ plugins: { virtualLinker: true } });
 		const row = h.row("Automatic links");
 		expect(descOf(row)).toContain("Off by default because Virtual Linker is enabled. You can turn it on.");
 		expect(row.querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("false");
@@ -18,7 +71,7 @@ describe("SettingsTab linking", () => {
 	});
 
 	it("AC-10.6 lets the user turn links on despite Virtual Linker and then warns about double links", async () => {
-		const h = await openTab({ plugins: { virtualLinker: true } });
+		const h = await linkingPage({ plugins: { virtualLinker: true } });
 		clickToggle(h.row("Automatic links"));
 		await h.flush();
 
@@ -33,14 +86,14 @@ describe("SettingsTab linking", () => {
 	});
 
 	it("AC-10.6 hides the Virtual Linker settings button when the settings window cannot be opened", async () => {
-		const h = await openTab({ plugins: { virtualLinker: true }, stored: { settings: { linker: { enabled: true } } } });
+		const h = await linkingPage({ plugins: { virtualLinker: true }, stored: { settings: { linker: { enabled: true } } } });
 		delete (h.app as unknown as Record<string, unknown>)["setting"];
 		h.tab.update();
 		expect(h.row("Double linking").querySelector("button")).toBeNull();
 	});
 
 	it("AC-10.5 shows links on without Virtual Linker and lets the user turn them off", async () => {
-		const h = await openTab();
+		const h = await linkingPage();
 		expect(h.row("Automatic links").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("true");
 		expect(descOf(h.row("Automatic links"))).toContain("Link words, forms and readings to their notes while reading.");
 		expect(h.row("Double linking").hidden).toBe(true);
@@ -53,7 +106,7 @@ describe("SettingsTab linking", () => {
 
 	it("AC-10.5 adds an excluded folder through the folder picker, once, in NFC", async () => {
 		const folder = "練習";
-		const h = await openTab({ files: { [`${folder.normalize("NFD")}/a.md`]: "x" } });
+		const h = await linkingPage({ files: { [`${folder.normalize("NFD")}/a.md`]: "x" } });
 		const add = h.tab.containerEl.querySelector<HTMLElement>(".setting-list-add");
 		expect(add?.getAttribute("aria-label")).toBe("Add folder");
 
@@ -71,8 +124,8 @@ describe("SettingsTab linking", () => {
 	});
 
 	it("AC-10.5 removes an excluded folder and shows the empty state", async () => {
-		const h = await openTab({ stored: { settings: { linker: { excludedFolders: ["Inbox"] } } } });
-		h.tab.containerEl.querySelector<HTMLElement>(".setting-list-delete")?.click();
+		const h = await linkingPage({ stored: { settings: { linker: { excludedFolders: ["Inbox"] } } } });
+		groupIn(h.tab.containerEl, "Excluded folders").querySelector<HTMLElement>(".setting-list-delete")?.click();
 		await h.flush();
 		expect(h.plugin.settings.linker.excludedFolders).toEqual([]);
 		expect(h.tab.containerEl.querySelector(".setting-list-empty")?.textContent).toBe("No excluded folders.");
@@ -81,13 +134,89 @@ describe("SettingsTab linking", () => {
 	it("AC-10.5 states above the list, empty or not, that excluded notes are neither linked nor link targets", async () => {
 		const statement = "Notes in excluded folders get no automatic links and are not linked to from other notes.";
 		for (const excludedFolders of [["Inbox"], []]) {
-			const h = await openTab({ stored: { settings: { linker: { excludedFolders } } } });
+			const h = await linkingPage({ stored: { settings: { linker: { excludedFolders } } } });
 			const help = h.row("Excluded folders help");
 			expect(help.hidden).toBe(false);
 			expect(help.textContent).toBe(statement);
-			const list = h.tab.containerEl.querySelector(".setting-list-add")?.closest(".setting-group");
-			expect(help.compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+			const list = groupIn(h.tab.containerEl, "Excluded folders");
+			expect(help.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		}
+	});
+});
+
+describe("SettingsTab linking targets", () => {
+	// Spec 005 PRD F1.4 / AC-4.1: the kind order is a reorderable list on the Linking page.
+	it("lists the target order in the stored order with help above it", async () => {
+		const h = await linkingPage({ stored: { settings: { linker: { kindOrder: ["grammar", "kanji", "vocab"] } } } });
+		const root = h.tab.containerEl;
+		expect(listRows(root, "Target order")).toEqual(["Grammar", "Kanji", "Vocab"]);
+		const help = h.row("Target order help");
+		expect(help.textContent).toBe(
+			"Which note a word with several targets opens first. A note whose title is the word always comes first. Drag to reorder.",
+		);
+		expect(help.compareDocumentPosition(groupIn(root, "Target order")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(dragHandles(root, "Target order")).toBe(3);
+	});
+
+	it("shows the default target order Vocab, Grammar, Kanji", async () => {
+		const h = await linkingPage();
+		expect(listRows(h.tab.containerEl, "Target order")).toEqual(["Vocab", "Grammar", "Kanji"]);
+	});
+
+	it("saves the new order when a kind is dragged, e.g. Kanji to the top", async () => {
+		const h = await linkingPage();
+		reorderSettingList(h.tab as never, "Target order", 2, 0);
+		await h.flush();
+		expect(h.plugin.settings.linker.kindOrder).toEqual(["kanji", "vocab", "grammar"]);
+		expect(savedCount(h.plugin)).toBeGreaterThan(0);
+		expect(listRows(h.tab.containerEl, "Target order")).toEqual(["Kanji", "Vocab", "Grammar"]);
+	});
+
+	it("binds the Numbered targets toggle to linker.numberedTargets", async () => {
+		const h = await linkingPage();
+		const row = h.row("Numbered targets");
+		expect(descOf(row)).toBe("Show numbers after words with several targets, like さん[1|2], so every target is one click away.");
+		expect(row.querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("false");
+		expect(isDisabled(row)).toBe(false);
+
+		clickToggle(row);
+		await h.flush();
+		expect(h.plugin.settings.linker.numberedTargets).toBe(true);
+		expect(h.row("Numbered targets").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("true");
+	});
+
+	// Spec 005 AC-4.2: with automatic links off, target order and numbered targets are disabled.
+	it.each<[string, HarnessOptions]>([
+		["links turned off", { stored: { settings: { linker: { enabled: false } } } }],
+		["Virtual Linker enabled", { plugins: { virtualLinker: true } }],
+	])("disables target order and numbered targets while links are off: %s", async (_case, options) => {
+		const h = await linkingPage(options);
+		const root = h.tab.containerEl;
+		expect(isDisabled(h.row("Numbered targets"))).toBe(true);
+		expect(groupIn(root, "Target order").classList.contains("mnb-settings-disabled")).toBe(true);
+		expect(dragHandles(root, "Target order")).toBe(0);
+		expect(isDisabled(h.row("Automatic links"))).toBe(false);
+	});
+
+	it("enables target order and numbered targets again when links are turned on", async () => {
+		const h = await linkingPage({ stored: { settings: { linker: { enabled: false } } } });
+		clickToggle(h.row("Automatic links"));
+		await h.flush();
+		expect(isDisabled(h.row("Numbered targets"))).toBe(false);
+		expect(groupIn(h.tab.containerEl, "Target order").classList.contains("mnb-settings-disabled")).toBe(false);
+		expect(dragHandles(h.tab.containerEl, "Target order")).toBe(3);
+	});
+
+	// Spec 005 AC-4.4: settings from a newer schema render the Linking page read-only.
+	it("renders the page read-only for data from a newer schema", async () => {
+		const h = await linkingPage({ stored: { schemaVersion: 99, settings: { linker: { excludedFolders: ["Inbox"] } } } });
+		const root = h.tab.containerEl;
+		expect(isDisabled(h.row("Automatic links"))).toBe(true);
+		expect(isDisabled(h.row("Numbered targets"))).toBe(true);
+		expect(dragHandles(root, "Target order")).toBe(0);
+		expect(groupIn(root, "Excluded folders").querySelector(".setting-list-delete")).toBeNull();
+		expect(groupIn(root, "Excluded folders").querySelector(".setting-list-add")).toBeNull();
+		expect(listRows(root, "Excluded folders")).toEqual(["Inbox"]);
 	});
 });
 

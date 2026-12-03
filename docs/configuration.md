@@ -91,6 +91,11 @@ romaji a note already has stays visible in the edit form.
 
 *Linking: automatic links and the excluded folders.*
 
+The linking settings live on their own **Linking** page: the main settings page shows one **Linking** entry with the
+current state, "On", "Off", or "Off — Virtual Linker" while the Virtual Linker plugin keeps automatic links off. While
+automatic links are off, **Target order** and **Numbered targets** are disabled. Drag the kinds in **Target order** to
+reorder them.
+
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
 | Automatic links | `linker.enabled` | Automatic | Link words, forms and readings to their notes while you read. Automatic means on, but off while the Virtual Linker plugin is enabled. |

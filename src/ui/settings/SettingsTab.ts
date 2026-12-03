@@ -8,7 +8,7 @@
  * hidden is dropped.
  */
 
-import { PluginSettingTab, type App, type Setting } from "obsidian";
+import { PluginSettingTab, type App, type Setting, type SettingDefinitionList } from "obsidian";
 import type ManabiPlugin from "../../main";
 import { PLUGIN_ICON } from "../pluginIcon";
 import { HeaderSection } from "./HeaderSection";
@@ -126,12 +126,19 @@ function readOnlyBanner(ctx: SettingsContext): Item {
 	});
 }
 
-/** Every control and action disabled; lists and pages keep their items, also disabled. */
+/** Every control and action disabled; groups, lists and pages keep their items, also disabled; lists lose add, delete and reorder. */
 function asReadOnly(item: Item): Item {
 	if ("type" in item && item.type !== undefined) {
-		return item.items ? ({ ...item, items: item.items.map(asReadOnly) } as Item) : item;
+		// SettingDefinitionGroup also admits type "list", so the check does not narrow.
+		const shown = item.type === "list" ? withoutMutations(item as SettingDefinitionList) : item;
+		return shown.items ? ({ ...shown, items: shown.items.map(asReadOnly) } as Item) : shown;
 	}
 	if ("control" in item && item.control) return { ...item, control: { ...item.control, disabled: true } };
 	if ("action" in item && item.action) return { ...item, disabled: true };
 	return item;
+}
+
+function withoutMutations(list: SettingDefinitionList): SettingDefinitionList {
+	const { onReorder: _reorder, onDelete: _delete, addItem: _add, ...rest } = list;
+	return rest;
 }
