@@ -171,6 +171,14 @@ describe("linkReadingSection", () => {
 		expect(p.firstChild!.nodeType).toBe(Node.TEXT_NODE);
 	});
 
+	// Spec 005 own-note fallback (AC-3.1): a shared key links to the next owner.
+	it("links a key the own note shares to the next owner", async () => {
+		const notes = { "Vocab/さん.md": ["さん"], "Kanji/山.md": ["山", "さん"] };
+		const { render } = mount(notes, { "Vocab/さん.md": "san" });
+		const section = await render((el) => el.createEl("p", { text: "田中さん" }), "Vocab/さん.md");
+		expect(links(section).map((a) => [a.textContent, a.getAttribute("data-href")])).toEqual([["さん", "Kanji/山"]]);
+	});
+
 	it("is usable directly on a section with a trie and own path", () => {
 		const linker = new FeedLinker(NOTES);
 		const el = document.body.createDiv();

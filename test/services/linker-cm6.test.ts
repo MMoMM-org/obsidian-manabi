@@ -181,6 +181,12 @@ describe("Live Preview linker view plugin", () => {
 		expect(e.links().map((a) => a.textContent)).toEqual(["食べ物"]);
 	});
 
+	// Spec 005 own-note fallback (AC-3.1): a shared key links to the next owner.
+	it("links a key the own note shares to the next owner", () => {
+		const e = mount({ doc: "田中さん\n", notes: { "Vocab/さん.md": ["さん"], "Kanji/山.md": ["山", "さん"] }, path: "Vocab/さん.md" });
+		expect(e.links().map((a) => [a.textContent, a.getAttribute("data-href")])).toEqual([["さん", "Kanji/山"]]);
+	});
+
 	it("draws nothing while composing and redraws once the composition ends", async () => {
 		const e = mount({ doc: "友達\n", notes: NOTES });
 		expect(e.links()).toHaveLength(1);
