@@ -148,7 +148,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 - [x] [Phase 1: Mockup states and approval](phase-1.md)
 - [x] [Phase 2: Ranked targets, own-note fallback and settings model](phase-2.md)
-- [ ] [Phase 3: Ambiguous link rendering and interaction](phase-3.md)
+- [x] [Phase 3: Ambiguous link rendering and interaction](phase-3.md)
 - [ ] [Phase 4: Linking settings page](phase-4.md)
 - [ ] [Phase 5: Live integration, devices and docs](phase-5.md)
 
