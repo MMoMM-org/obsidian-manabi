@@ -49,7 +49,7 @@ Delivers ranked target lists per match, the own-note fallback, and the settings 
   4. Validate: `npm test`, build, lint
   5. Success: `[ref: SDD/AC-3.1, AC-3.2, AC-3.3, AC-3.4]` `[ref: PRD/F3]`
 
-- [ ] **T2.3 Settings model: kindOrder and numberedTargets** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.3 Settings model: kindOrder and numberedTargets** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Data Storage Changes; lines: 322-332]`; `readSettings`, `section`, `listOf`, defaults in `src/core/settings.ts`
   2. Test: defaults `kindOrder = ["vocab","grammar","kanji"]`, `numberedTargets = false`; data saved without the keys keeps `enabled` and `excludedFolders` and gets defaults; `kindOrder` with a missing, duplicate or unknown kind falls back to the default; a valid permutation is kept; `numberedTargets` non-boolean falls back; `writeSetting` round-trips both keys; `schemaVersion` unchanged
@@ -57,7 +57,7 @@ Delivers ranked target lists per match, the own-note fallback, and the settings 
   4. Validate: `npm test`, build, lint
   5. Success: `[ref: SDD/AC-4.3]` `[ref: PRD/F4.3]`
 
-- [ ] **T2.4 Linker: kind order on rebuild, display options without rebuild** `[activity: backend-service]`
+- [x] **T2.4 Linker: kind order on rebuild, display options without rebuild** `[activity: backend-service]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 333-384]` (`LinkerDisplay`, `LinkerConfig.display`, `refreshDisplay`); `[ref: SDD/Runtime View, Settings change; lines: 544-552]`; `Linker.generation`, `publish`; `composition.ts` `linkerKey`/`settingsChanged`
   2. Test: `generation()` builds the trie with `settings.linker.kindOrder`; changing `kindOrder` triggers `reconfigure()` and the swapped trie ranks by the new order; changing `numberedTargets` does not rebuild (`rebuildCount` unchanged) but publishes a snapshot with the new `display` and increments `version`; unchanged settings do neither; external changes still reconfigure
