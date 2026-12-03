@@ -60,7 +60,7 @@ export default class ManabiPlugin extends Plugin {
 		this.registerHoverLinkSource(TARGETS_HOVER_SOURCE, { display: TARGETS_HOVER_DISPLAY, defaultMod: false });
 		this.register(services.linker.onChange(() => targets.hideStrip()));
 		registerTargetCommand(this, services.linker, targets);
-		registerLivePreviewLinker(this, services.linker);
+		registerLivePreviewLinker(this, services.linker, { targets });
 		registerReadingLinker(this, services.linker);
 		if (__MANABI_DEV__) registerSyntaxNodeDump(this);
 

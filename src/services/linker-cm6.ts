@@ -8,6 +8,12 @@
  * It reads the linker through a facet; `registerLivePreviewLinker` swaps the
  * facet value on every `Linker.onChange` and calls `workspace.updateOptions()`,
  * the documented reconfigure path.
+ *
+ * Ambiguous links (spec 005, AC-2.10 parity with Reading view): the widget
+ * draws `a.mnb-auto-link.mnb-ambiguous` (and the target numbers when
+ * `display.numberedTargets`), and the editor routes its click, middle click,
+ * hover, context menu and pointerdown to the target controller; a document
+ * or viewport change hides the strip. Single-target links stay native.
  */
 
 import { syntaxTree } from "@codemirror/language";
@@ -24,8 +30,9 @@ import {
 	type SyntaxNodeSpan,
 } from "../core/linker/exclude";
 import type { LinkTarget, LinkTrie, Match } from "../core/linker/trie";
-import { AUTO_LINK_CLASS, createAutoLink } from "./autoLink";
+import { AUTO_LINK_CLASS, TARGET_NUMBERS_CLASS, createAutoLink, targetsOf } from "./autoLink";
 import type { Linker, LinkerDisplay } from "./Linker";
+import type { TargetController, TargetHost } from "./linker-targets";
 
 export { AUTO_LINK_CLASS } from "./autoLink";
 
@@ -80,11 +87,21 @@ export interface AutoLinkEvents {
 	open(link: AutoLinkEvent): void;
 }
 
+/** The controller side the editor routes ambiguous links to (`TargetController`). */
+export type AmbiguousLinkEvents = Pick<TargetController, "open" | "pointerEnter" | "pointerLeave" | "contextMenu" | "pointerDown" | "hideStrip">;
+
+export interface AmbiguousLinkRouting {
+	readonly controller: AmbiguousLinkEvents;
+	readonly workspace: Workspace;
+}
+
 export interface LivePreviewLinkerSource {
 	readonly config: Linker["config"];
 	shouldLink: Linker["shouldLink"];
 	/** Null (the default) leaves hover and click to Obsidian's own delegation. */
 	readonly events: AutoLinkEvents | null;
+	/** Null leaves ambiguous links without click, hover and menu handling. */
+	readonly targets: AmbiguousLinkRouting | null;
 }
 
 export const livePreviewLinkerFacet = Facet.define<LivePreviewLinkerSource, LivePreviewLinkerSource | null>({
@@ -107,8 +124,14 @@ export class AutoLinkWidget extends WidgetType {
 		return this.targets[0]?.path ?? "";
 	}
 
+	/** Text, every target path and the numbers: anything else would reuse a stale DOM. */
 	eq(other: AutoLinkWidget): boolean {
-		return other.text === this.text && other.target === this.target;
+		return (
+			other.text === this.text &&
+			other.display.numberedTargets === this.display.numberedTargets &&
+			other.targets.length === this.targets.length &&
+			other.targets.every((target, i) => target.path === this.targets[i]?.path)
+		);
 	}
 
 	/** CM6 inserts the node into the editor's own window (popouts adopt it). */
@@ -221,27 +244,65 @@ function needsRebuild(update: ViewUpdate, wasComposing: boolean): boolean {
 	);
 }
 
-/** The automatic link holding the event target, popout-safe. */
-function autoLinkOf(target: EventTarget | null): HTMLElement | null {
+/** The element holding the event target, popout-safe. */
+function elementOf(target: EventTarget | null): HTMLElement | null {
 	if (typeof target !== "object" || target === null || !("instanceOf" in target)) return null;
 	const node = target as Node;
-	const el = node.instanceOf(HTMLElement) ? node : node.parentElement;
-	return el?.closest<HTMLElement>(`a.${AUTO_LINK_CLASS}`) ?? null;
+	return node.instanceOf(HTMLElement) ? node : node.parentElement;
 }
 
-/** True when `event` hit an automatic link in an editor with a file. */
+/** The automatic link holding the event target. */
+function autoLinkOf(target: EventTarget | null): HTMLElement | null {
+	return elementOf(target)?.closest<HTMLElement>(`a.${AUTO_LINK_CLASS}`) ?? null;
+}
+
+/** True when `event` hit an automatic link or one of its target numbers in an editor with a file. */
 function onAutoLink(event: MouseEvent, view: EditorView): boolean {
-	return autoLinkOf(event.target) !== null && editorFile(view.state) !== null;
+	const hit = elementOf(event.target)?.closest(`a.${AUTO_LINK_CLASS}, .${TARGET_NUMBERS_CLASS} a`) ?? null;
+	return hit !== null && editorFile(view.state) !== null;
 }
 
-/** The link event for `event` when the fallback handles it. */
+/** The link event for `event` when the fallback handles it: single-target links only. */
 function linkEvent(event: MouseEvent, view: EditorView): { events: AutoLinkEvents; link: AutoLinkEvent } | null {
 	const events = view.state.facet(livePreviewLinkerFacet)?.events ?? null;
-	const targetEl = autoLinkOf(event.target);
+	const found = autoLinkOf(event.target);
+	const targetEl = found !== null && targetsOf(found) === null ? found : null;
 	const file = editorFile(view.state);
 	const linktext = targetEl?.getAttribute("data-href") ?? null;
 	if (events === null || targetEl === null || file === null || linktext === null) return null;
 	return { events, link: { event, targetEl, linktext, sourcePath: file.path, hoverParent: file.hoverParent } };
+}
+
+interface AmbiguousHit {
+	controller: AmbiguousLinkEvents;
+	link: HTMLElement;
+	host: TargetHost;
+}
+
+/** The ambiguous link `event` hit, with the controller and its host; null for anything else. */
+function ambiguousHit(event: Event, view: EditorView): AmbiguousHit | null {
+	const targets = view.state.facet(livePreviewLinkerFacet)?.targets ?? null;
+	const link = autoLinkOf(event.target);
+	const info = view.state.field(editorInfoField, false);
+	const file = info?.file ?? null;
+	if (targets === null || link === null || targetsOf(link) === null || !info || file === null) return null;
+	const host: TargetHost = {
+		workspace: targets.workspace,
+		sourcePath: file.path,
+		hoverParent: info,
+		isComposing: () => view.compositionStarted,
+		restoreFocus: () => view.focus(),
+	};
+	return { controller: targets.controller, link, host };
+}
+
+/** Opens the primary target of an ambiguous link; Obsidian's delegation stays out. */
+function openAmbiguous(event: MouseEvent, view: EditorView): boolean {
+	const hit = ambiguousHit(event, view);
+	if (hit === null) return false;
+	event.stopPropagation();
+	hit.controller.open(hit.link, hit.host, event);
+	return true;
 }
 
 class LivePreviewLinker {
@@ -255,6 +316,7 @@ class LivePreviewLinker {
 	}
 
 	update(update: ViewUpdate): void {
+		if (update.docChanged || update.viewportChanged) update.state.facet(livePreviewLinkerFacet)?.targets?.controller.hideStrip();
 		if (needsRebuild(update, this.composing)) this.decorations = buildDecorations(update.view);
 		this.composing = update.view.compositionStarted;
 	}
@@ -285,6 +347,7 @@ export const livePreviewLinkerPlugin = ViewPlugin.fromClass(LivePreviewLinker, {
 			return true;
 		},
 		click(event, view) {
+			if (event.button === 0 && openAmbiguous(event, view)) return true;
 			const hit = event.button === 0 ? linkEvent(event, view) : null;
 			if (hit === null) return false;
 			event.preventDefault();
@@ -293,11 +356,39 @@ export const livePreviewLinkerPlugin = ViewPlugin.fromClass(LivePreviewLinker, {
 			hit.events.open(hit.link);
 			return true;
 		},
+		auxclick(event, view) {
+			return event.button === 1 && openAmbiguous(event, view);
+		},
 		mouseover(event, view) {
+			const ambiguous = ambiguousHit(event, view);
+			if (ambiguous !== null) {
+				ambiguous.controller.pointerEnter(ambiguous.link, ambiguous.host);
+				return true;
+			}
 			const hit = linkEvent(event, view);
 			if (hit === null) return false;
 			hit.events.hover(hit.link);
 			return true;
+		},
+		mouseout(event, view) {
+			const hit = ambiguousHit(event, view);
+			const to = elementOf(event.relatedTarget);
+			if (hit === null || (to !== null && hit.link.contains(to))) return false;
+			hit.controller.pointerLeave(hit.link);
+			return true;
+		},
+		contextmenu(event, view) {
+			const hit = ambiguousHit(event, view);
+			if (hit === null) return false;
+			// Runs before Obsidian's editor menu; the controller prevents the default.
+			hit.controller.contextMenu(hit.link, hit.host, event);
+			return true;
+		},
+		pointerdown(event, view) {
+			const hit = ambiguousHit(event, view);
+			if (hit === null) return false;
+			hit.controller.pointerDown(hit.link, hit.host, event);
+			return false;
 		},
 	},
 });
@@ -313,6 +404,8 @@ export interface LivePreviewLinkerOptions {
 	 * `hover-link` next to Obsidian's (ADR-4 trade-off).
 	 */
 	fallbackEvents?: boolean;
+	/** Handles click, hover and menu of ambiguous links (`plugin.targets`); omitted, they get none. */
+	targets?: AmbiguousLinkEvents;
 }
 
 function workspaceEvents(workspace: Workspace, source: string): AutoLinkEvents {
@@ -332,8 +425,9 @@ export function registerLivePreviewLinker(plugin: Plugin, linker: LinkerFeed, op
 	const hoverSource = plugin.manifest.id;
 	plugin.registerHoverLinkSource(hoverSource, { display: plugin.manifest.name, defaultMod: true });
 	const events = options.fallbackEvents === true ? workspaceEvents(workspace, hoverSource) : null;
+	const targets = options.targets === undefined ? null : { controller: options.targets, workspace };
 	const sourceOf = (config: Linker["config"]): Extension =>
-		livePreviewLinkerFacet.of({ config, shouldLink: (path, size) => linker.shouldLink(path, size), events });
+		livePreviewLinkerFacet.of({ config, shouldLink: (path, size) => linker.shouldLink(path, size), events, targets });
 	// Changed in place: per obsidian.d.ts `registerEditorExtension`, updateOptions()
 	// applies changes to the registered array (verified live in T7.3).
 	const extensions: Extension[] = [livePreviewLinkerPlugin, sourceOf(linker.config)];

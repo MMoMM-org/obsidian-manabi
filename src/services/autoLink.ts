@@ -22,7 +22,8 @@ export const AUTO_LINK_CLASS = "mnb-auto-link";
 /** Extra class of an automatic link with several targets (double underline). */
 export const AMBIGUOUS_CLASS = "mnb-ambiguous";
 
-const NUMBERS_CLASS = "mnb-target-numbers";
+/** Wrapper of the `[1|2…]` target numbers. */
+export const TARGET_NUMBERS_CLASS = "mnb-target-numbers";
 const GROUP_CLASS = "mnb-ambiguous-group";
 
 const ambiguousTargets = new WeakMap<Element, readonly LinkTarget[]>();
@@ -76,7 +77,7 @@ function createInternalLink(text: string, path: string, extraClasses: readonly s
 
 /** `[1|2…]`: one native internal link per target, in ranking order. */
 function createTargetNumbers(targets: readonly LinkTarget[]): HTMLSpanElement {
-	const numbers = createSpan({ cls: NUMBERS_CLASS, attr: { "aria-hidden": "true" } });
+	const numbers = createSpan({ cls: TARGET_NUMBERS_CLASS, attr: { "aria-hidden": "true" } });
 	numbers.append("[");
 	targets.forEach((target, i) => {
 		if (i > 0) numbers.append("|");
