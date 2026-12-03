@@ -148,6 +148,8 @@ export function installDomHelpers(): void {
 		return el;
 	};
 	g["createEl"] = createEl;
+	g["createDiv"] = (info?: DomElementInfo | string, callback?: Callback<HTMLElement>) => createEl("div", info, callback);
+	g["createSpan"] = (info?: DomElementInfo | string, callback?: Callback<HTMLElement>) => createEl("span", info, callback);
 	g["createFragment"] = (callback?: Callback<DocumentFragment>) => {
 		const fragment = document.createDocumentFragment();
 		callback?.(fragment);

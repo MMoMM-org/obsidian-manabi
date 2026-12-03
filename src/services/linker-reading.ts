@@ -11,7 +11,7 @@ import { MarkdownView, type MarkdownPostProcessorContext, type Plugin, type TFil
 import { linkMatches } from "../core/linker/exclude";
 import type { LinkTrie } from "../core/linker/trie";
 import { createAutoLink } from "./autoLink";
-import type { Linker } from "./Linker";
+import type { Linker, LinkerDisplay } from "./Linker";
 
 /** The read side of `Linker` the post-processor needs. */
 export type ReadingLinkerFeed = Pick<Linker, "config" | "shouldLink" | "onChange">;
@@ -51,7 +51,7 @@ function linkableTextNodes(root: HTMLElement): Text[] {
 }
 
 /** Replaces `node` by text and automatic links for its matches; untouched without one. */
-function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null): void {
+function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null, display: LinkerDisplay): void {
 	const text = node.data;
 	const matches = linkMatches(text, trie, { excluded: [], ownPath });
 	if (matches.length === 0) return;
@@ -59,7 +59,7 @@ function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null): void 
 	let pos = 0;
 	for (const match of matches) {
 		if (match.from > pos) parts.push(text.slice(pos, match.from));
-		parts.push(createAutoLink(text.slice(match.from, match.to), match.target));
+		parts.push(createAutoLink(text.slice(match.from, match.to), match.targets, display));
 		pos = match.to;
 	}
 	if (pos < text.length) parts.push(text.slice(pos));
@@ -67,8 +67,8 @@ function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null): void 
 }
 
 /** Links every linkable text node of a rendered section; `ownPath` is never linked to. */
-export function linkReadingSection(el: HTMLElement, trie: LinkTrie, ownPath: string | null): void {
-	for (const node of linkableTextNodes(el)) linkTextNode(node, trie, ownPath);
+export function linkReadingSection(el: HTMLElement, trie: LinkTrie, ownPath: string | null, display: LinkerDisplay): void {
+	for (const node of linkableTextNodes(el)) linkTextNode(node, trie, ownPath, display);
 }
 
 /** Re-renders every open Reading view; editing views have their own linker. */
@@ -90,7 +90,7 @@ export function registerReadingLinker(plugin: Plugin, linker: ReadingLinkerFeed)
 	plugin.registerMarkdownPostProcessor((el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
 		const file: TFile | null = vault.getFileByPath(ctx.sourcePath);
 		if (file === null || !linker.shouldLink(file.path, file.stat.size).link) return;
-		linkReadingSection(el, linker.config.trie, file.path);
+		linkReadingSection(el, linker.config.trie, file.path, linker.config.display);
 	});
 	let timer: number | null = null;
 	const flush = (): void => {

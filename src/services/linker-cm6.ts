@@ -23,9 +23,9 @@ import {
 	type Range,
 	type SyntaxNodeSpan,
 } from "../core/linker/exclude";
-import type { LinkTrie, Match } from "../core/linker/trie";
+import type { LinkTarget, LinkTrie, Match } from "../core/linker/trie";
 import { AUTO_LINK_CLASS, createAutoLink } from "./autoLink";
-import type { Linker } from "./Linker";
+import type { Linker, LinkerDisplay } from "./Linker";
 
 export { AUTO_LINK_CLASS } from "./autoLink";
 
@@ -96,9 +96,15 @@ export const livePreviewLinkerFacet = Facet.define<LivePreviewLinkerSource, Live
 export class AutoLinkWidget extends WidgetType {
 	constructor(
 		readonly text: string,
-		readonly target: string,
+		readonly targets: readonly LinkTarget[],
+		readonly display: LinkerDisplay,
 	) {
 		super();
+	}
+
+	/** The primary target's path. */
+	get target(): string {
+		return this.targets[0]?.path ?? "";
 	}
 
 	eq(other: AutoLinkWidget): boolean {
@@ -107,7 +113,7 @@ export class AutoLinkWidget extends WidgetType {
 
 	/** CM6 inserts the node into the editor's own window (popouts adopt it). */
 	toDOM(): HTMLElement {
-		return createAutoLink(this.text, this.target);
+		return createAutoLink(this.text, this.targets, this.display);
 	}
 
 	/** The editor handles events in the link, so the fallback handlers see them. */
@@ -178,7 +184,7 @@ function buildDecorations(view: EditorView): DecorationSet {
 		frontmatter: documentFrontmatter(state),
 	});
 	return Decoration.set(
-		matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.target) }).range(m.from, m.to)),
+		matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.targets, source.config.display) }).range(m.from, m.to)),
 	);
 }
 

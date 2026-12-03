@@ -183,7 +183,7 @@ describe("linkReadingSection", () => {
 		const linker = new FeedLinker(NOTES);
 		const el = document.body.createDiv();
 		el.createEl("p", { text: "食べ物" });
-		linkReadingSection(el, linker.config.trie, null);
+		linkReadingSection(el, linker.config.trie, null, linker.config.display);
 		expect(links(el)).toHaveLength(1);
 	});
 });

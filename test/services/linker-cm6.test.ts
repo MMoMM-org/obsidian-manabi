@@ -10,6 +10,8 @@ import { cursorLineRanges, frontmatterRange, includedRanges, linkMatches, syntax
 import { AutoLinkWidget, autoLinkRanges, documentFrontmatter, type AutoLinkInput } from "../../src/services/linker-cm6";
 import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
 
+const PLAIN = { numberedTargets: false };
+
 const NOTES = {
 	"Vocab/食べ物.md": ["食べ物"],
 	"Vocab/食べ.md": ["食べ"],
@@ -118,14 +120,14 @@ describe("documentFrontmatter", () => {
 
 describe("AutoLinkWidget", () => {
 	it("eq() holds for the same text and target only", () => {
-		const a = new AutoLinkWidget("友達", "Vocab/友達.md");
-		expect(a.eq(new AutoLinkWidget("友達", "Vocab/友達.md"))).toBe(true);
-		expect(a.eq(new AutoLinkWidget("友達", "Vocab/友人.md"))).toBe(false);
-		expect(a.eq(new AutoLinkWidget("ともだち", "Vocab/友達.md"))).toBe(false);
+		const a = new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN);
+		expect(a.eq(new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN))).toBe(true);
+		expect(a.eq(new AutoLinkWidget("友達", [{ path: "Vocab/友人.md", kind: "vocab" }], PLAIN))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("ともだち", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN))).toBe(false);
 	});
 
 	it("lets the editor see events inside the link", () => {
-		expect(new AutoLinkWidget("友達", "Vocab/友達.md").ignoreEvent()).toBe(false);
+		expect(new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN).ignoreEvent()).toBe(false);
 	});
 });
 

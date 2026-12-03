@@ -136,7 +136,7 @@ describe("linker trie at 100k keys", () => {
 				frontmatter: documentFrontmatter(state),
 			});
 			found = Decoration.set(
-				matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.target) }).range(m.from, m.to)),
+				matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.targets, { numberedTargets: false }) }).range(m.from, m.to)),
 			).size;
 		};
 		const warmUp = 5;
