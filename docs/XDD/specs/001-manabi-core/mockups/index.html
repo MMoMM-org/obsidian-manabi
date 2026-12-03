@@ -236,6 +236,23 @@ button { font: inherit; color: inherit; }
 a.il { color: var(--ob-link); text-decoration: none; }
 a.il:hover { text-decoration: underline; }
 a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted currentcolor; padding-bottom: 1px; }
+a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
+.ambw { position: relative; }
+.ambw .strip, .ambw .menu, .ambw .hover { z-index: 2; }
+.strip { position: absolute; bottom: calc(100% + 4px); left: -6px; display: flex; flex-wrap: wrap; gap: 2px; width: max-content; max-width: 260px;
+  background: var(--ob-bg); border: 1px solid var(--ob-border); border-radius: 6px; box-shadow: var(--ob-shadow); padding: 3px; font-size: 12.5px; line-height: 1.5; }
+.strip.below { bottom: auto; top: calc(100% + 4px); }
+.strip span { padding: 1px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip span.sel { background: var(--ob-accent-soft); }
+.strip b, .menu b { color: var(--ob-faint); font-weight: 600; margin-right: 4px; }
+.strip i, .menu i { font-style: normal; color: var(--ob-muted); }
+.ambw .hover.pv { left: 172px; top: -36px; width: 240px; }
+.menu { position: absolute; top: calc(100% + 2px); left: 10px; min-width: 170px; background: var(--ob-bg); border: 1px solid var(--ob-border); border-radius: 6px;
+  box-shadow: var(--ob-shadow); padding: 4px; font-size: 13px; line-height: 1.5; }
+.menu div { padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
+.menu div.sel { background: var(--ob-accent-soft); }
+.num { font-size: .7em; color: var(--ob-muted); margin-left: 1px; vertical-align: super; line-height: 0; }
+.num a { color: var(--ob-link); text-decoration: none; }
 .list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--ob-border); font-size: 14px; }
 .list li span { color: var(--ob-muted); font-size: 12.5px; }
@@ -702,7 +719,49 @@ a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted c
   }
 
   // ---------- linker ----------
+  // Spec 005: さん is owned by the vocab note さん (title) and the kanji note 山 (reading さん); かみ by four notes.
+  const SAN = [["さん", "vocab"], ["山", "kanji"]];
+  const KAMI = [["神", "vocab"], ["紙", "vocab"], ["髪", "vocab"], ["上", "kanji"]];
+  const entries = (targets, sel) => targets.map(([t, k], i) => `<span class="${i + 1 === sel ? "sel" : ""}"><b>${i + 1}</b>${t} <i>· ${k}</i></span>`).join("");
+  function ambLink(w, targets, extra = "") {
+    return `<span class="ambw"><a class="al amb" role="link" tabindex="0" aria-label="${w}, ${targets.length} targets">${w}</a>${extra}</span>`;
+  }
+  function linkerAmbiguous(s) {
+    const al = (w) => `<a class="al">${w}</a>`;
+    const numbers = (n) => `<span class="num" aria-hidden="true">[${Array.from({ length: n }, (_, i) => `<a>${i + 1}</a>`).join("|")}]</span>`;
+    if (s === "own-note") {
+      const body = `<div class="ed">
+        <p><b>さん</b> · vocab · polite suffix after a name.</p>
+        <p>Example: 田中${al("さん")}は${al("先生")}です。</p>
+        <p class="help">This note is さん.md. Here さん links to the other note that owns it, the kanji 山 (reading さん); this note itself is never a target. Only one target is left, so it is a normal dotted link without marker or strip. A term owned only by this note stays unlinked.</p></div>`;
+      return frame({ tabs: [["さん", true]], body });
+    }
+    const pv = `<div class="hover pv"><h6>山</h6><div class="kv"><span>On</span><span>サン</span><span>Kun</span><span>やま</span><span>German</span><span>Berg</span></div></div>`;
+    const menu = `<div class="menu" role="menu">${SAN.map(([t, k], i) => `<div class="${i === 0 ? "sel" : ""}"><b>${i + 1}</b>${t} <i>· ${k}</i></div>`).join("")}</div>`;
+    const sanExtra = s === "strip" ? `<span class="strip">${entries(SAN, 0)}</span>`
+      : s === "strip-preview" ? `<span class="strip">${entries(SAN, 2)}</span>${pv}`
+      : s === "menu" ? menu
+      : s === "numbered" ? numbers(SAN.length) : "";
+    const san = ambLink("さん", SAN, sanExtra);
+    const top = s === "strip-below"
+      ? `<p>${ambLink("かみ", KAMI, `<span class="strip below">${entries(KAMI, 0)}</span>`)}に書いてください。<span class="help">← word at the top edge of the view</span></p>` : "";
+    const hint = {
+      ambiguous: 'Double underline = several targets (さん: the vocab note さん and the kanji note 山, read さん). Dotted = one target. Clicking さん opens the first target, as with any link. Screen readers hear “さん, 2 targets”. Live Preview and Reading view look the same.',
+      strip: "Pointer resting on さん (on a phone: press and hold). The strip floats above the word, the text does not move, and the word itself shows no page preview. Entry 1 is the vocab note: it owns さん as its title, so it comes first.",
+      "strip-preview": "Pointer on entry 2: Obsidian's page preview of 山 opens beside the strip. Clicking an entry opens that note (with the modifier key: in a new tab). The strip hides 300 ms after the pointer has left the word, the strip and the preview.",
+      "strip-below": "No room above the word, so the strip opens below it. Entries that do not fit on one line wrap; all are listed. Same kind and same way of owning: ordered by file path.",
+      menu: "Right-click on さん: a menu with every target in ranking order; Obsidian's editor menu does not open. The command “Show all targets of the link at the cursor” opens the same menu at the word. Escape closes it and returns focus to the note.",
+      numbered: "Numbered targets on (Settings → Linking): small numbers follow every word with several targets, always visible. Each number previews and opens its target like a normal link.",
+    }[s];
+    const body = `<div class="ed">
+      ${top}<p>${s === "strip-below" ? "" : "今日は晴れでした。<br>"}田中${san}は${al("先生")}です。</p>
+      <p>${al("山")}に登りました。</p>
+      <p class="help">${hint}</p></div>`;
+    return frame({ tabs: [["Diary 2026-12-03", true]], body });
+  }
+
   function linker(s) {
+    if (["ambiguous", "strip", "strip-preview", "strip-below", "menu", "numbered", "own-note"].includes(s)) return linkerAmbiguous(s);
     const off = s === "vlinker";
     const al = (w) => (off ? w : `<a class="al">${w}</a>`);
     const hover = s === "hover" ? `<div class="hover" style="top:118px;left:120px"><h6>食べ物</h6><div class="kv"><span>Reading</span><span>たべもの</span><span>Romaji</span><span>tabemono</span><span>German</span><span>Essen, Lebensmittel</span></div></div>` : "";
@@ -727,7 +786,22 @@ a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted c
     const rvRoot = rvOwn ? "fukushuu" : "review";
     const t = (on) => `<span class="tog${on ? " on" : ""}"></span>`;
     const set = (n, d, c, dis) => `<div class="set${dis ? " dis" : ""}"><div class="t"><div>${n}</div><div>${d}</div></div>${c}</div>`;
-    const sec = s === "templates"
+    const lp = s === "linking-page" || s === "linking-page-off";
+    const lpOn = s === "linking-page";
+    // Spec 005: the Linking group becomes a page; the main page keeps one entry with a display value.
+    const linkingPage = `<p class="help" style="margin:0 0 4px">Main page, entry that opens the page:</p>
+        <div class="sgroup">${set("Linking", "Automatic links, excluded folders, target order and numbered targets.", `<div class="setc"><span class="help">${lpOn ? "On" : "Off — Virtual Linker"}</span><span class="help">›</span></div>`)}</div>
+        <p class="help" style="margin:0 0 4px">The page:</p>
+        <div class="sgroup"><h5><span class="help">‹</span> Linking</h5>
+          ${set("Automatic links", lpOn ? "On. Virtual Linker is enabled too, so words may be linked twice." : "Off by default because Virtual Linker is enabled. You can turn it on.", t(lpOn))}
+          ${lpOn ? '<div class="banner warn"><p>Both Manabi and Virtual Linker add links. Turn off linking in Virtual Linker, or turn Manabi\'s automatic links off again.</p><span class="btn">Open Virtual Linker settings</span></div>' : ""}
+          ${set("Excluded folders", "Notes in excluded folders get no automatic links and are not linked to from other notes.", '<span class="btn">Add folder</span>')}
+          <ul class="list" style="margin:0 0 8px"><li>Archive<span>✕</span></li><li>Support/Templates<span>✕</span></li></ul>
+          ${set("Target order", "Which note a word with several targets opens first. A note whose title is the word always comes first. Drag to reorder.", "", !lpOn)}
+          <ul class="list" style="margin:0 0 8px${lpOn ? "" : ";opacity:.55"}">${["Vocab", "Grammar", "Kanji"].map((n) => `<li><span>⋮⋮</span><span>${n}</span></li>`).join("")}</ul>
+          ${set("Numbered targets", "Show numbers after words with several targets, like さん[1|2], so every target is one click away.", t(false), !lpOn)}</div>`;
+    const sec = lp ? linkingPage
+      : s === "templates"
       ? `<div class="sgroup"><h5>Templates</h5>${[["Vocab", "def"], ["Kanji", "upd"], ["Grammar", "mod"], ["Book", "def"], ["Chapter", "mis"]].map(([n, st]) => set(n, `Support/Templates/${n.toLowerCase()}.md`, `<div class="setc"><span class="st ${st}">${{ def: "default", upd: "update available", mod: "modified", mis: "missing" }[st]}</span><span class="btn">${st === "mis" ? "Restore" : "Open"}</span></div>`)).join("")}
          <div class="actbar" style="margin-top:8px"><span class="btn">Validate templates</span><span class="btn">Check for updates</span></div></div>`
       : `<div class="sgroup"><h5>Languages and translation</h5>
@@ -816,11 +890,11 @@ a.al { color: var(--ob-link); text-decoration: none; border-bottom: 1px dotted c
     { g: "Inside notes", id: "home", name: "Home", file: "src/ui/views/Home.ts", render: home,
       states: [["filled", "With notes", ["AC-14.1"]], ["welcome", "First note", ["AC-14.2"]], ["uninit", "Not initialised", ["AC-14.3"]]], notes: [] },
     { g: "Inside notes", id: "linker", name: "Automatic links", file: "src/services/linker-cm6.ts · linker-reading.ts · Linker.ts", render: linker,
-      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]]], notes: ["Links are drawn only; the file never changes.", "Hover shows Obsidian's own page preview of the target note (with the modifier key, like editor links).", "Notes in excluded folders get no automatic links and are not linked to."] },
+      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["ambiguous", "Several targets", ["005:AC-2.1", "005:AC-2.5", "005:AC-2.8", "005:AC-2.10"]], ["strip", "Target strip", ["005:AC-2.2", "005:AC-2.3", "005:AC-2.7", "005:AC-1.1", "005:AC-7.3"]], ["strip-preview", "Strip entry preview", ["005:AC-2.4", "005:AC-2.6"]], ["strip-below", "Strip below, wrapped", ["005:AC-2.2", "005:AC-2.9", "005:AC-1.3"]], ["menu", "Target menu", ["005:AC-5.1", "005:AC-5.2", "005:AC-5.3"]], ["numbered", "Numbered targets", ["005:AC-6.1", "005:AC-6.2", "005:AC-6.3"]], ["own-note", "Own note", ["005:AC-3.1", "005:AC-3.3"]]], notes: ["Links are drawn only; the file never changes.", "Hover shows Obsidian's own page preview of the target note (with the modifier key, like editor links).", "Notes in excluded folders get no automatic links and are not linked to.", "Covers marked 005: are the acceptance criteria of spec 005 (ambiguous automatic links, #46).", "Several targets: double underline instead of the dotted one; ranked title owners first, then the kind order (Settings → Linking), then file path. One strip at a time; it never lists notes from excluded folders.", "The strip hides on scroll, typing, Escape, a click elsewhere or a linker change, and never shows while an input method is composing."] },
     { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
       states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel.", "Order: actions for this note first, then where it belongs and its neighbours, then Continue with; Recent is collapsed by default. Counts live only on the home note."] },
     { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
-      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["nosr", "Spaced Repetition missing", ["AC-9.2"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]], ["reviews", "Reviews", ["AC-17.1"]], ["reviews-collide", "Reviews, tag clash", ["AC-17.1"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders.", "Reviews group: spec 002 (RV-2.1–2.4); state Reviews shows Spaced Repetition followed without a “Tags to review” entry, so Manabi's review tag is used.", "The live capture of Reviews shows Spaced Repetition's default #review entry."] },
+      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["nosr", "Spaced Repetition missing", ["AC-9.2"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]], ["reviews", "Reviews", ["AC-17.1"]], ["reviews-collide", "Reviews, tag clash", ["AC-17.1"]], ["linking-page", "Linking page", ["005:AC-4.1", "005:AC-1.2", "005:AC-1.4", "005:AC-6.3", "AC-10.6"]], ["linking-page-off", "Linking page, links off", ["005:AC-4.2", "AC-10.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders.", "Reviews group: spec 002 (RV-2.1–2.4); state Reviews shows Spaced Repetition followed without a “Tags to review” entry, so Manabi's review tag is used.", "The live capture of Reviews shows Spaced Repetition's default #review entry.", "Linking page (spec 005): the main page shows On, Off or Off — Virtual Linker; while links are off, target order and numbered targets are disabled. Settings from a newer Manabi version make the page read-only like the rest of the tab."] },
     { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,
       states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template update · unchanged", ["AC-16.2", "AC-16.4"]], ["update-mod", "Template update · modified", ["AC-16.3", "AC-16.4"]], ["rollback", "Rollback report", ["AC-2.8"]]], notes: ["Keep forms (AC-11.5) and Overwrite/Reload (AC-11.6) are banners inside the form, not dialogs: see Edit vocab · Type change and Changed meanwhile."] },
     { g: "Dialogs and notices", id: "notices", name: "Notices", file: "Notice", render: notices,

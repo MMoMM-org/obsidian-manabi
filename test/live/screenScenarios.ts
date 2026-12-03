@@ -548,4 +548,17 @@ export const UNREACHABLE: Record<string, string> = {
 	"panel:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
 	"settings:reviews-collide": "Needs Spaced Repetition's Tags to review set to the tag root; compare by hand.",
 	"linker:hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers AC-10.4.",
+	// Spec 005 (#46): the states below are mockup-only until the feature exists; T5.1 replaces them with scenarios.
+	"linker:ambiguous": "Ambiguous-link marker is implemented in spec 005 phase 3 (T3.1); scenario added in T5.1.",
+	"linker:strip":
+		"Target strip is implemented in spec 005 phase 3 (T3.2); scenario added in T5.1 and needs pointer simulation (hover on desktop, long-press on mobile).",
+	"linker:strip-preview":
+		"Strip entry preview is implemented in spec 005 phase 3 (T3.2); scenario added in T5.1 and needs pointer simulation (hover on the strip entry).",
+	"linker:strip-below":
+		"Strip placement below the word is implemented in spec 005 phase 3 (T3.2); scenario added in T5.1 (needs pointer simulation and a word scrolled to the top edge).",
+	"linker:menu": "Target menu is implemented in spec 005 phase 3 (T3.3); scenario added in T5.1 and needs a simulated right-click or the command.",
+	"linker:numbered": "Numbered targets are implemented in spec 005 phase 3 (T3.1); scenario added in T5.1.",
+	"linker:own-note": "Own-note fallback is implemented in spec 005 phase 2 (T2.2); scenario added in T5.1.",
+	"settings:linking-page": "Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1.",
+	"settings:linking-page-off": "Linking settings page is implemented in spec 005 phase 4 (T4.1); scenario added in T5.1.",
 };
