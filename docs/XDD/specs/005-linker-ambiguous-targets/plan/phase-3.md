@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Ambiguous link rendering and interaction"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -34,7 +34,7 @@ phase: 3
 
 Delivers the visible feature: double-underlined ambiguous links, the floating target strip with previews, the right-click menu, the keyboard command and numbered targets, identically in Live Preview and Reading view.
 
-- [ ] **T3.1 Auto-link DOM: ambiguous anchor, numbers, styles** `[activity: frontend-ui]`
+- [x] **T3.1 Auto-link DOM: ambiguous anchor, numbers, styles** `[activity: frontend-ui]`
 
   1. Prime: `createAutoLink`, `AUTO_LINK_CLASS`; `[ref: SDD/Internal API Changes; lines: 333-384]`; mockup states `ambiguous`, `numbered`
   2. Test: one target → exactly today's anchor (`a.internal-link.mnb-auto-link`, href, data-href); ≥ 2 targets → `a.mnb-auto-link.mnb-ambiguous` without `internal-link`, `role=link`, `tabindex=0`, `aria-label="さん, 2 targets"`, `data-href` = primary, `targetsOf(el)` returns the ranked targets; `numberedTargets` on → wrapper with `span.mnb-target-numbers` holding `[1|2]`, each number `a.internal-link` with its target's `data-href` and `aria-hidden`; text-only DOM
