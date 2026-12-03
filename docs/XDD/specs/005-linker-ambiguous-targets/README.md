@@ -43,6 +43,7 @@
 | 2026-12-03 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature; 4 Must-Have features, 30 ACs; 1 new component linker-targets, others modified; no parallel markers). Accepted. |
 | 2026-12-03 | Model tier: hard | Classifier recommended hard (adr_count=6; high_risks=1; no new patterns). Accepted. |
 | 2026-12-03 | PLAN approved (5 phases, 19 tasks); spec Ready | User approval; commit only, no push/PR yet |
+| 2026-12-03 | Mockup states approved (T1.2): linker ambiguous/strip/strip-preview/strip-below/menu/numbered/own-note, settings linking-page/-off/-vlinker, notice no-link-at-cursor | User approval; artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 (version 1796304256-3da7); contract for Phases 3 and 4 |
 
 ## Context
 

@@ -146,7 +146,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
-- [ ] [Phase 1: Mockup states and approval](phase-1.md)
+- [x] [Phase 1: Mockup states and approval](phase-1.md)
 - [ ] [Phase 2: Ranked targets, own-note fallback and settings model](phase-2.md)
 - [ ] [Phase 3: Ambiguous link rendering and interaction](phase-3.md)
 - [ ] [Phase 4: Linking settings page](phase-4.md)
