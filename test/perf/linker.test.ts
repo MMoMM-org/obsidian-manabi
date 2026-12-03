@@ -10,51 +10,19 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { linkMatches } from "../../src/core/linker/exclude";
-import { buildTrie, type LinkTerm, type LinkTrie, type NoteTerms } from "../../src/core/linker/trie";
+import { buildTrie, type LinkTrie } from "../../src/core/linker/trie";
 import { MAX_LINKED_NOTE_BYTES } from "../../src/services/Linker";
 import { AutoLinkWidget, autoLinkRanges, documentFrontmatter } from "../../src/services/linker-cm6";
 import { expectBudget } from "./budget";
+import { KEY_COUNT, KEYS_PER_NOTE, makeLinkerNotes, prng, word } from "./linkerVault";
 
-const KEY_COUNT = 100_000;
-const KEYS_PER_NOTE = 5;
 const MAX_TRIE_BYTES = 20 * 1024 * 1024;
 const MAX_PATCH_MS = 5;
 const MAX_VIEWPORT_MS = 4;
 const VIEWPORT_LINES = 50;
 const LINE_UNITS = 80;
-
-/** Deterministic PRNG (mulberry32) so every run measures the same vault. */
-function prng(seed: number): () => number {
-	let a = seed;
-	return () => {
-		a = (a + 0x6d2b79f5) | 0;
-		let t = Math.imul(a ^ (a >>> 15), 1 | a);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-
-/** 2,000 common CJK ideographs plus hiragana: a realistic Japanese key alphabet. */
-const ALPHABET = [
-	...Array.from({ length: 2000 }, (_, i) => String.fromCharCode(0x4e00 + i * 3)),
-	...Array.from({ length: 83 }, (_, i) => String.fromCharCode(0x3041 + i)),
-];
-
-function word(rand: () => number, min: number, max: number): string {
-	const length = min + Math.floor(rand() * (max - min + 1));
-	let out = "";
-	for (let i = 0; i < length; i++) out += ALPHABET[Math.floor(rand() * ALPHABET.length)];
-	return out;
-}
-
-function makeNotes(rand: () => number): NoteTerms[] {
-	return Array.from({ length: KEY_COUNT / KEYS_PER_NOTE }, (_, n) => {
-		const title = word(rand, 1, 4);
-		const terms: LinkTerm[] = [{ key: title, source: "title" }];
-		for (let k = 1; k < KEYS_PER_NOTE; k++) terms.push({ key: title + word(rand, 1, 3), source: "alias" });
-		return { path: `Vocab/${n}.md`, kind: "vocab", terms };
-	});
-}
+/** Share of keys owned by 2-3 notes of mixed kinds in the shared-key scenario (spec 005). */
+const SHARED_SHARE = 0.1;
 
 /**
  * A note just under `MAX_LINKED_NOTE_BYTES` (UTF-8): frontmatter, then lines
@@ -100,7 +68,7 @@ function time(run: () => void, rounds = 21): number {
 
 describe("linker trie at 100k keys", () => {
 	const rand = prng(42);
-	const notes = makeNotes(rand);
+	const notes = makeLinkerNotes(rand);
 	const viewport = Array.from({ length: VIEWPORT_LINES }, () => word(rand, LINE_UNITS, LINE_UNITS)).join("\n");
 	const gc = exposeGc();
 
@@ -197,5 +165,57 @@ describe("linker trie at 100k keys", () => {
 		});
 		console.debug(`linker patch: median ${ms.toFixed(3)} ms`);
 		expectBudget("linker patch", ms, MAX_PATCH_MS);
+	});
+});
+
+describe("linker trie at 100k keys with shared keys", () => {
+	const rand = prng(42);
+	const notes = makeLinkerNotes(rand, { sharedShare: SHARED_SHARE });
+	const viewport = Array.from({ length: VIEWPORT_LINES }, () => word(rand, LINE_UNITS, LINE_UNITS)).join("\n");
+	const gc = exposeGc();
+
+	let trie: LinkTrie;
+
+	it("heap with shared keys at 100k keys stays under 20 MB", () => {
+		gc();
+		const before = process.memoryUsage().heapUsed;
+		const start = performance.now();
+		trie = buildTrie(notes);
+		const buildMs = performance.now() - start;
+		gc();
+		const trieBytes = process.memoryUsage().heapUsed - before;
+		console.debug(
+			`linker trie (shared ${SHARED_SHARE * 100} %): ${trie.keyCount} keys, ${trie.nodeCount} nodes, ` +
+				`${(trieBytes / 1024 / 1024).toFixed(1)} MB, build ${buildMs.toFixed(0)} ms`,
+		);
+		expect(trie.keyCount).toBe(KEY_COUNT);
+		expectBudget("linker trie heap (shared keys)", trieBytes, MAX_TRIE_BYTES, "B");
+	});
+
+	it("viewport scan with shared keys stays within 4 ms", () => {
+		let found = 0;
+		let ambiguous = 0;
+		const ms = time(() => {
+			const matches = linkMatches(viewport, trie, { excluded: [{ from: 0, to: LINE_UNITS }], ownPath: null });
+			found = matches.length;
+			ambiguous = matches.filter((m) => m.targets.length > 1).length;
+		});
+		console.debug(`linker scan (shared keys): ${viewport.length} units, ${found} links, ${ambiguous} ambiguous, median ${ms.toFixed(3)} ms`);
+		expect(ambiguous).toBeGreaterThan(0);
+		expectBudget("linker viewport scan (shared keys)", ms, MAX_VIEWPORT_MS);
+	});
+
+	it("patch with shared keys stays under 5 ms", () => {
+		// A note that co-owns keys of other notes: its patch adds and drops owners of shared keys.
+		const note = notes.find((n) => n.terms.length > KEYS_PER_NOTE);
+		if (note === undefined) throw new Error("no note co-owns a shared key");
+		let flip = false;
+		const ms = time(() => {
+			flip = !flip;
+			if (flip) trie.setNote(note.path, [...note.terms, { key: "新しい言葉", source: "alias" }], note.kind);
+			else trie.removeNote(note.path);
+		});
+		console.debug(`linker patch (shared keys): ${note.terms.length} terms, median ${ms.toFixed(3)} ms`);
+		expectBudget("linker patch (shared keys)", ms, MAX_PATCH_MS);
 	});
 });
