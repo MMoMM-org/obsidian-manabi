@@ -58,7 +58,7 @@ Delivers the visible feature: double-underlined ambiguous links, the floating ta
   4. Validate: `npm test`, lint, build
   5. Success: `[ref: SDD/AC-5.1, AC-5.2, AC-5.3, AC-5.4]` `[ref: PRD/F5]`
 
-- [ ] **T3.4 Live Preview wiring** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.4 Live Preview wiring** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `AutoLinkWidget`, `buildDecorations`, `eventHandlers`, `registerLivePreviewLinker` in `src/services/linker-cm6.ts`; `[ref: SDD/Implementation Gotchas; lines: 746-757]`
   2. Test (`linker-cm6*.test.ts` with `mountEditor`): widgets for ambiguous matches render the ambiguous DOM; `AutoLinkWidget.eq` compares text, all target paths and `numbered`; display change (numberedTargets) redraws via facet; `mousedown` still keeps the cursor off the line for ambiguous words; `click` on an ambiguous word calls controller `open` and stops Obsidian's delegation; `mouseover`/`mouseout` route to `pointerEnter`/`pointerLeave`; `contextmenu` and `pointerdown` route to the controller; doc change and viewport change call `hideStrip`; `fallbackEvents` ignores ambiguous anchors; single-target behaviour unchanged
@@ -66,7 +66,7 @@ Delivers the visible feature: double-underlined ambiguous links, the floating ta
   4. Validate: `npm test`, lint, build
   5. Success: Live Preview parity `[ref: SDD/AC-2.10]`
 
-- [ ] **T3.5 Reading view wiring** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.5 Reading view wiring** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `linkTextNode`, `linkReadingSection`, `registerReadingLinker` in `src/services/linker-reading.ts`
   2. Test (`linker-reading.test.ts`): ambiguous matches render the ambiguous DOM with numbers when on; listeners on the anchor route click, Enter keydown, mouseover/mouseout, contextmenu, pointerdown to the controller with a `TargetHost` for the section's source path; display change re-renders (coalesced 400 ms); single-target output unchanged
