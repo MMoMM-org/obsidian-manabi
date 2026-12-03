@@ -95,12 +95,12 @@ romaji a note already has stays visible in the edit form.
 |---------|-----|---------|--------------|
 | Automatic links | `linker.enabled` | Automatic | Link words, forms and readings to their notes while you read. Automatic means on, but off while the Virtual Linker plugin is enabled. |
 | Excluded folders | `linker.excludedFolders` | None | Notes in these folders get no automatic links and are not linked to from other notes. Add folders with **Add folder**; the list shows "No excluded folders." while it is empty. |
-| Kind order | `linker.kindOrder` | Vocab, grammar, kanji | When one word belongs to several notes, notes that have it as title come before notes that have it as alias; among those, this order of note kinds decides which note the link opens first. Any other value than an order of all three kinds falls back to the default. |
+| Target order | `linker.kindOrder` | Vocab, grammar, kanji | When one word belongs to several notes, notes that have it as title come before notes that have it as alias; among those, this order of note kinds decides which note the link opens first. Any other value than an order of all three kinds falls back to the default. |
 | Numbered targets | `linker.numberedTargets` | Off | Show small numbers `[1\|2]` after a word that links to several notes, one per note. |
 
 Automatic links are only shown; they never change the text of your notes.
 
-Right-click a word that links to several notes for a menu of all of them, in the order of **Kind order**; choose one to
+Right-click a word that links to several notes for a menu of all of them, in the order of **Target order**; choose one to
 open it (with Ctrl/Cmd in a new tab). The **Show all targets of the link at the cursor** command shows the same menu
 for the linked word at the cursor in the editor, or the notice "No automatic link at the cursor."
 
