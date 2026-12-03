@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Mockup states and approval"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -30,7 +30,7 @@ phase: 1
 
 Delivers clickable mockup states for every new visible behaviour, approved by the user, so Phases 3 and 4 have a visual contract.
 
-- [ ] **T1.1 Linker and settings mockup states** `[activity: frontend-ui]`
+- [x] **T1.1 Linker and settings mockup states** `[activity: frontend-ui]`
 
   1. Prime: the `linker` and `settings` screens and their render functions; how states map to screenshot scenarios or `UNREACHABLE` `[ref: SDD/User Interface & UX; lines: 598-635]`
   2. Test: `test/live-unit/mockups.test.ts` fails first for each new state until it has a scenario in `test/live/screenScenarios.ts` or an `UNREACHABLE` entry with a reason
