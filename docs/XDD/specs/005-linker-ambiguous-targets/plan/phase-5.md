@@ -44,6 +44,7 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
      - Reading view: Tab focuses the anchor; Enter opens the primary; Shift+F10 / Menu key shows the menu at the anchor (verify what Electron reports for clientX/Y)
      - IME composition shows no strip; command in Live Preview and Source mode (inside/adjacent, notice, hidden in Reading view and where linking is off, menu at the term)
      - Numbered targets visible and native in both views; toggling redraws without a rebuild; strip hides on linker change, edit, scroll, Escape
+  Follow-ups from Phase 4: live scenarios `settings:vlinker` / `settings:vlinker-on` still scroll to "Automatic links" on the main page — open the Linking page first (like `settings:templates`); make `linking-page*` states reachable.
   5. Success: `[ref: SDD/AC-2.10]` and end-to-end flows of `[ref: PRD/Primary User Journey]`, `[ref: PRD/Secondary User Journeys]`
 
 - [ ] **T5.2 Device check: iOS and Android** `[activity: validate]`
@@ -66,6 +67,7 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
 
   1. Prime: README linking section, user docs for linking (spec 004), settings docs
   2. Test: docs describe marker, strip, menu, command, numbered targets, target order, own-note behaviour and the moved settings page; screenshots regenerated if the docs pipeline covers linking (`npm run docs:screenshots --only …`)
+  Follow-up from Phase 4: `docs/images/settings-linking.png` and its caption show the old main-page group — recapture.
   3. Implement: README and user docs update; reference issue #46
   4. Validate: links and screenshots render; lint for docs if configured
   5. Success: users find the new behaviour and the moved settings `[ref: PRD/Risks: users miss the moved settings]`
