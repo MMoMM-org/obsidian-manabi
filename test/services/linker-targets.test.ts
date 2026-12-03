@@ -150,6 +150,31 @@ describe("TargetController strip", () => {
 		expect(theStrip().style.top).toBe(`${10 + 20 + 4}px`);
 	});
 
+	// SDD AC-2.2 (spec 005): "below when no room" is measured against the view, not the window.
+	it("opens below the word when it sits at the top of its view", () => {
+		const view = document.body.createDiv({ cls: "view-content" });
+		rects.set(view, { top: 80, left: 0, width: 800, height: 600 });
+		const link = mountLink(SAN, { top: 90, left: 100, width: 30, height: 20 });
+		view.appendChild(link.parentElement!);
+		controller.pointerEnter(link, host);
+		expect(theStrip().style.top).toBe(`${90 + 20 + 4}px`);
+	});
+
+	it("opens above the word when its view has room above it", () => {
+		const view = document.body.createDiv({ cls: "view-content" });
+		rects.set(view, { top: 80, left: 0, width: 800, height: 600 });
+		const link = mountLink();
+		view.appendChild(link.parentElement!);
+		controller.pointerEnter(link, host);
+		expect(theStrip().style.top).toBe(`${LINK_RECT.top - STRIP_SIZE.height - 4}px`);
+	});
+
+	it("measures the room above from the window when the word is in no view", () => {
+		const link = mountLink(SAN, { top: 40, left: 100, width: 30, height: 20 });
+		controller.pointerEnter(link, host);
+		expect(theStrip().style.top).toBe(`${40 - STRIP_SIZE.height - 4}px`);
+	});
+
 	it("keeps the strip inside the window horizontally", () => {
 		const link = mountLink(SAN, { top: 200, left: window.innerWidth - 20, width: 20, height: 20 });
 		controller.pointerEnter(link, host);

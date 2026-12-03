@@ -114,6 +114,16 @@ function isComposing(host: TargetHost): boolean {
 	return host.isComposing?.() ?? false;
 }
 
+/**
+ * The top edge of the view showing `link`, in viewport pixels. `.view-content`
+ * holds both the Live Preview scroller (`.cm-scroller`) and the Reading view
+ * (`.markdown-preview-view`) below the tab and view headers, in the main window
+ * and in popouts alike; outside a view (e.g. a hover preview) the window's top.
+ */
+function visibleTopOf(link: HTMLElement): number {
+	return link.closest(".view-content")?.getBoundingClientRect().top ?? 0;
+}
+
 interface ShownStrip {
 	link: HTMLElement;
 	el: HTMLElement;
@@ -224,12 +234,12 @@ export class TargetStrip implements HoverParent {
 		});
 	}
 
-	/** Above the word, below it when there is no room; inside the window horizontally. */
+	/** Above the word, below it when there is no room in its view (SDD AC-2.2); inside the window horizontally. */
 	private place(el: HTMLElement, link: HTMLElement, win: Window): void {
 		const word = link.getBoundingClientRect();
 		const size = el.getBoundingClientRect();
 		const above = word.top - size.height - STRIP_GAP_PX;
-		const top = above >= 0 ? above : word.bottom + STRIP_GAP_PX;
+		const top = above >= visibleTopOf(link) ? above : word.bottom + STRIP_GAP_PX;
 		const maxLeft = Math.max(0, win.innerWidth - size.width);
 		const left = Math.min(Math.max(0, word.left - STRIP_LEFT_SHIFT_PX), maxLeft);
 		el.setCssStyles({ top: `${top}px`, left: `${left}px` });

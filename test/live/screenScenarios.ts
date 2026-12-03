@@ -659,5 +659,5 @@ export const UNREACHABLE: Record<string, string> = {
 	"linker:hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers AC-10.4.",
 	"linker:strip-preview@mobile": "Phones have no hover, so Obsidian's page preview of a strip entry needs a pointer (tapping an entry opens it). Desktop capture covers spec 005 AC-2.4.",
 	"linker:strip-below":
-		"The strip goes below the word only when the window has no room above it (TargetStrip.place measures from the window's top edge). In Obsidian the tab and view headers keep note text about 80 px below the window's top edge, so a word at the top edge of the view still gets the strip above it, over the view header. Mockup-only review; see the spec 005 T5.1 report.",
+		"The strip goes below the word only when the view has no room above it (TargetStrip.place measures from the top edge of the word's .view-content). The screenshot vault's diary is eight lines long, so Reading view cannot scroll さん to the top of the view, and below the inline title the strip still fits above it. Mockup-only review; unit tests cover the flip.",
 };
