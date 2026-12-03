@@ -61,7 +61,7 @@ export default class ManabiPlugin extends Plugin {
 		this.register(services.linker.onChange(() => targets.hideStrip()));
 		registerTargetCommand(this, services.linker, targets);
 		registerLivePreviewLinker(this, services.linker, { targets });
-		registerReadingLinker(this, services.linker);
+		registerReadingLinker(this, services.linker, { targets });
 		if (__MANABI_DEV__) registerSyntaxNodeDump(this);
 
 		this.app.workspace.onLayoutReady(() => this.checkFirstRun());
