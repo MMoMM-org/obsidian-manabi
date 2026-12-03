@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-03 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-03 |
@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved v1.0, 30 ACs |
-| solution.md | pending | |
+| solution.md | completed | Approved v1.0, ADR-1..6, 33 ACs |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -38,6 +38,8 @@
 | 2026-12-03 | Mockup: extend the 001 mockup (screens `linker` and `settings`) instead of a separate 005 mockup | User choice (recommended): the 001 mockup is the visual contract and the live screenshot test already covers it |
 | 2026-12-03 | Hovering an ambiguous word shows only the strip, no preview of the word; entry 1 previews the primary target | User choice (recommended): avoids preview and strip covering each other; click on the word and single-target links stay native |
 | 2026-12-03 | PRD approved (v1.0, 30 ACs) | User approval after review; next phase SDD |
+| 2026-12-03 | ADR-1..6 confirmed: ranking in trie with sole-owner code; Manabi handles ambiguous words (no internal-link class); strip previews via hover source `manabi-targets` without Mod; one floating strip per window, long-press on touch; kindOrder + numberedTargets without schema bump; command via EditorView.findFromDOM | User confirmation; strip preview without Mod chosen (recommended) |
+| 2026-12-03 | SDD approved (v1.0, 33 ACs) | User approval; next phase Decomposition |
 
 ## Context
 
