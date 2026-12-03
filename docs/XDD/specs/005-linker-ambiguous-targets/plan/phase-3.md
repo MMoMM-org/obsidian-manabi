@@ -50,7 +50,7 @@ Delivers the visible feature: double-underlined ambiguous links, the floating ta
   4. Validate: `npm test`, lint, build
   5. Success: `[ref: SDD/AC-2.2, AC-2.3, AC-2.4, AC-2.5, AC-2.6, AC-2.7, AC-2.9, AC-7.1, AC-7.2, AC-7.3]` `[ref: PRD/F2]`
 
-- [ ] **T3.3 Target menu and command** `[activity: frontend-ui]`
+- [x] **T3.3 Target menu and command** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Runtime View, Secondary flows; lines: 544-552]`; `[ref: SDD/ADR-6]`; `Menu` mock; `src/ui/commands.ts` conventions
   2. Test: desktop `contextMenu` on an ambiguous link prevents default, stops propagation and shows a `Menu` with "n title · kind" items in ranking order; choosing an item opens it (Mod → new leaf); `onHide` returns focus (editor or link); mobile `contextMenu` shows the strip instead; single-target links get no Manabi menu; command: cursor inside/adjacent to a linked term on the cursor line shows the menu at `coordsAtPos`, no term → notice "No automatic link at the cursor.", hidden when no `EditorView` or `shouldLink` refuses
