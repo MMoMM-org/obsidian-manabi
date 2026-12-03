@@ -42,7 +42,7 @@ Delivers the visible feature: double-underlined ambiguous links, the floating ta
   4. Validate: `npm test`, `npm run lint` (stylelint), build
   5. Success: marker and accessible name `[ref: SDD/AC-2.1, AC-2.8]`; numbered targets `[ref: SDD/AC-6.1, AC-6.2]` `[ref: PRD/F2, F6]`
 
-- [ ] **T3.2 TargetController and TargetStrip** `[activity: frontend-ui]`
+- [x] **T3.2 TargetController and TargetStrip** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Example: Strip lifecycle and preview; lines: 478-498]`; `[ref: SDD/Runtime View; lines: 515-561]`; state diagram `[ref: SDD/User Interface & UX; lines: 598-635]`; `registerHoverLinkSource`, `Keymap.isModEvent`, `HoverParent`
   2. Test (`test/services/linker-targets.test.ts`, fake timers, mock workspace): `pointerEnter` shows one strip in the link's document listing "n title · kind" in ranking order, positioned above, below when no room; entry mouseover triggers `hover-link` with source `manabi-targets`, `hoverParent` = strip, `targetEl` = entry, linktext, sourcePath; entry click opens via `openLinkText` (Mod/middle → new leaf) and hides; `open` on the word opens the primary (Mod/middle → new leaf); leaving word, strip and popover hides after 300 ms, re-entry cancels; scroll, Escape, outside pointerdown, `hideStrip()` hide immediately; a second `pointerEnter` replaces the first strip; touch/pen pointerdown held 500 ms within 10 px shows the strip and swallows the next click, moving > 10 px or releasing earlier cancels; a touch `contextmenu` shows the strip; long titles get an ellipsis class and the strip wraps; no strip while composing; unload removes element, listeners and timers
