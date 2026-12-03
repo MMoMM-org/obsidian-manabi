@@ -765,7 +765,7 @@ stateDiagram-v2
 | Target | A note owning a term | `LinkTarget` |
 | Ambiguous link | Automatic link with ≥ 2 targets after the own note is removed | Marker, strip, menu, numbers |
 | Primary target | First target in ranking order; the word opens it | `Match.target` |
-| Kind order | User-defined order of vocab, grammar, kanji used after title/alias | `linker.kindOrder` |
+| Target order | User-defined order of vocab, grammar, kanji used after title/alias (UI label; stored as kind order) | `linker.kindOrder` |
 
 ### Technical Terms
 

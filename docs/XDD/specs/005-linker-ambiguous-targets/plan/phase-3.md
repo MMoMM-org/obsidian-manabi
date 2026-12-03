@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Ambiguous link rendering and interaction"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -74,6 +74,21 @@ Delivers the visible feature: double-underlined ambiguous links, the floating ta
   4. Validate: `npm test`, lint, build
   5. Success: Reading view parity `[ref: SDD/AC-2.10]`
 
-- [ ] **T3.6 Phase Validation** `[activity: validate]`
+- [x] **T3.6 Phase Validation** `[activity: validate]`
 
   - Run `npm test`, `npm run lint`, `npm run build`. Compare rendered DOM/classes against the approved mockup states. Verify SDD/AC-2.x, AC-5.x, AC-6.1–6.2, AC-7.x. Single-target links unchanged.
+
+---
+
+## Deviations (accepted 2026-12-03)
+
+Recorded per the plan's deviation protocol; reviewed by spec-compliance, code-quality and the phase drift check.
+
+- `TargetHost` gained optional `isComposing` (no global IME detection in the repo) and `restoreFocus` (AC-5.3 focus return to the editor in Live Preview).
+- The show-targets command uses the renderer's own exclusions on the cursor line (`autoLinksOnLine` in `linker-cm6.ts`) instead of `linkMatches(..., { excluded: [] })`, so it never offers a term the linker does not draw (e.g. inside inline code). Improves on SDD ADR-6 / Runtime View.
+- Live Preview has no Enter handler on ambiguous words; the command is the keyboard route there (SDD UI & UX). Reading view handles Enter and Shift+F10 / Menu key (keyboard contextmenu detected at clientX/Y 0,0 → menu at the anchor rect).
+- Live Preview `mousedown` preventDefault also covers the `[1|2]` numbers, so a number click does not move the cursor onto the line and remove the widget (AC-6.2).
+- DOM details: ambiguous anchor without `href`; numbers `tabindex=-1` inside the `aria-hidden` group; wrapper class `mnb-ambiguous-group`; strip entry part classes `mnb-target-entry-number` / `mnb-target-entry-kind`; `TARGET_NUMBERS_CLASS` exported; strip position set inline (`position: fixed`, top/left).
+- Reading view binds listeners through one `MarkdownRenderChild` per section (`registerDomEvent`); rendered sections keep their listeners after plugin unload until they re-render (accepted, no spec requirement).
+- Touch guard (drift fix, f726ceb): after a touch/pen pointerdown, compatibility hover events are ignored until a real mouse is used again (AC-2.7).
+- Spec-005 AC ids are cited in test comments, not test titles, because `test/traceability` maps `AC-N.k` in titles to spec 001's PRD. A convention for spec-005 ids is open for T5.5.

@@ -35,6 +35,15 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
   2. Test: fixtures with a shared term (vocab title + kanji alias + grammar alias); in Live Preview and Reading view: double underline present; hover on the word shows the strip and no page preview; hover on entry 2 opens the preview of that note (no Mod) and the preview stays while the pointer moves into it; click on entry opens it; click on the word opens the primary; right-click shows the menu; command shows the menu; own-note fallback link in the vocab note; numbered targets on → `[1|2]` with native preview; changing the target order re-ranks without restart; scenarios for every reachable new mockup state
   3. Implement: fixtures, live tests, screenshot scenarios (remove `UNREACHABLE` entries that became reachable)
   4. Validate: `npm run build && npm run test:live`; screenshots match the approved mockup states
+  Live-only checks from the Phase 3 drift check (cannot be verified in unit tests):
+     - Page preview settings list "Manabi link targets"; strip entries preview without Mod; the popover is not moved to the top-left when the pointer goes word → strip → popover; strip hides 300 ms after leaving; strip z-index relative to the popover
+     - Strip placement above/below with wrapped words, in a scrolled note and in a popout window
+     - Obsidian's default anchor styling does not override the double underline or colour (no `href`, no `internal-link`); hover colour; no native preview on ambiguous words, single-target links still preview
+     - Live Preview: cursor stays off the line on click; left/middle click open the primary (Mod → new tab); right-click shows the target menu, not the editor menu (Obsidian's own contextmenu listener order is unverified)
+     - Menu focus return, including the race after choosing an item (focus may jump back to the old editor while the new tab opens — fix only if it reproduces: skip `restoreFocus` after an item click)
+     - Reading view: Tab focuses the anchor; Enter opens the primary; Shift+F10 / Menu key shows the menu at the anchor (verify what Electron reports for clientX/Y)
+     - IME composition shows no strip; command in Live Preview and Source mode (inside/adjacent, notice, hidden in Reading view and where linking is off, menu at the term)
+     - Numbered targets visible and native in both views; toggling redraws without a rebuild; strip hides on linker change, edit, scroll, Escape
   5. Success: `[ref: SDD/AC-2.10]` and end-to-end flows of `[ref: PRD/Primary User Journey]`, `[ref: PRD/Secondary User Journeys]`
 
 - [ ] **T5.2 Device check: iOS and Android** `[activity: validate]`
