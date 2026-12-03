@@ -100,6 +100,10 @@ romaji a note already has stays visible in the edit form.
 
 Automatic links are only shown; they never change the text of your notes.
 
+Right-click a word that links to several notes for a menu of all of them, in the order of **Kind order**; choose one to
+open it (with Ctrl/Cmd in a new tab). The **Show all targets of the link at the cursor** command shows the same menu
+for the linked word at the cursor in the editor, or the notice "No automatic link at the cursor."
+
 The description of **Automatic links** depends on the Virtual Linker plugin:
 
 - Virtual Linker not enabled: "Link words, forms and readings to their notes while reading."

@@ -188,6 +188,25 @@ function buildDecorations(view: EditorView): DecorationSet {
 	);
 }
 
+/**
+ * The terms the linker would link on the line holding `pos`, cursor or not:
+ * the same syntax-node and frontmatter exclusions as the drawn links
+ * (show-link-targets command, spec 005 ADR-6).
+ */
+export function autoLinksOnLine(state: EditorState, pos: number, trie: LinkTrie, ownPath: string | null): Match[] {
+	const line = state.doc.lineAt(pos);
+	const range = { from: line.from, to: line.to };
+	return autoLinkRanges({
+		text: state.sliceDoc(0, line.to),
+		visibleRanges: [range],
+		selections: [],
+		nodes: syntaxNodes(state, [range]),
+		ownPath,
+		trie,
+		frontmatter: documentFrontmatter(state),
+	});
+}
+
 function needsRebuild(update: ViewUpdate, wasComposing: boolean): boolean {
 	const { startState, state } = update;
 	return (

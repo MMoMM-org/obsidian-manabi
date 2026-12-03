@@ -10,7 +10,11 @@
  * - hides the strip 300 ms after the pointer left the word, the strip and the
  *   strip's page preview (one hover area, or Obsidian moves the orphaned
  *   popover to the top-left corner), and at once on scroll, Escape, outside
- *   pointerdown, composition start or `hideStrip()`.
+ *   pointerdown, composition start or `hideStrip()`;
+ * - shows a `Menu` of the targets on a desktop right-click, and at the term
+ *   at the cursor for the "Show all targets of the link at the cursor"
+ *   command (`registerTargetCommand`, ADR-6); the menu gives focus back to
+ *   the editor or the link when it closes.
  *
  * Strip entries are links of their own: hover asks Page preview for the entry
  * (`hover-link`, source `TARGETS_HOVER_SOURCE`, the strip as hover parent),
@@ -18,14 +22,34 @@
  * created once per document (popout windows) and reused.
  */
 
-import { Component, Keymap, type HoverParent, type HoverPopover, type PaneType, type Workspace } from "obsidian";
+import { EditorView } from "@codemirror/view";
+import {
+	Component,
+	Keymap,
+	MarkdownView,
+	Menu,
+	Notice,
+	type Editor,
+	type HoverParent,
+	type HoverPopover,
+	type MarkdownFileInfo,
+	type PaneType,
+	type Plugin,
+	type TFile,
+	type Workspace,
+} from "obsidian";
 import type { LinkTarget } from "../core/linker/trie";
 import { linkTextOf, targetsOf } from "./autoLink";
+import { autoLinksOnLine, type LinkerFeed } from "./linker-cm6";
 
 /** Page-preview hover source of strip entries; previews without Mod by default. */
 export const TARGETS_HOVER_SOURCE = "manabi-targets";
 /** Its name in Settings → Page preview. */
 export const TARGETS_HOVER_DISPLAY = "Manabi link targets";
+
+export const SHOW_TARGETS_COMMAND_ID = "show-link-targets";
+export const SHOW_TARGETS_COMMAND_NAME = "Show all targets of the link at the cursor";
+export const NO_LINK_AT_CURSOR = "No automatic link at the cursor.";
 
 export const STRIP_HIDE_DELAY_MS = 300;
 export const LONG_PRESS_MS = 500;
@@ -48,6 +72,15 @@ export interface TargetHost {
 	hoverParent: HoverParent;
 	/** True while an input method composes in the view; no strip then. Default: never. */
 	isComposing?: () => boolean;
+	/** Gives focus back when the target menu closes (Live Preview: the editor). Default: the link itself. */
+	restoreFocus?: () => void;
+}
+
+/** A menu position in a given (popout) document. */
+export interface MenuPosition {
+	x: number;
+	y: number;
+	doc: Document;
 }
 
 type DocListener = [type: string, listener: (event: Event) => void];
@@ -68,6 +101,11 @@ function newLeafOf(event: MouseEvent | KeyboardEvent): PaneType | boolean {
 function titleOf(path: string): string {
 	const name = path.slice(path.lastIndexOf("/") + 1);
 	return name.replace(/\.md$/i, "");
+}
+
+/** A target as the strip and the menu show it: "n title · kind". */
+function menuTitleOf(number: number, target: LinkTarget): string {
+	return `${number} ${titleOf(target.path)} · ${target.kind}`;
 }
 
 function isComposing(host: TargetHost): boolean {
@@ -261,11 +299,11 @@ export class TargetController extends Component {
 		if (this.strip.link === link) this.strip.scheduleHide();
 	}
 
-	/** Touch (Android long-press): the strip; mouse: the desktop menu. */
+	/** Touch (Android long-press): the strip; mouse: the target menu (ambiguous links only). */
 	contextMenu(link: HTMLElement, host: TargetHost, event: MouseEvent): void {
 		const touch = this.isTouch(event) || this.press?.link === link;
 		if (!touch) {
-			this.desktopContextMenu(link, host, event);
+			this.showMenuAtMouse(link, host, event);
 			return;
 		}
 		event.preventDefault();
@@ -309,8 +347,39 @@ export class TargetController extends Component {
 		this.swallowClickOn = null;
 	}
 
-	/** Desktop right-click on an ambiguous word; the browser's and Obsidian's default for now. */
-	protected desktopContextMenu(_link: HTMLElement, _host: TargetHost, _event: MouseEvent): void {}
+	/** The target menu at `position`; closing it calls `host.restoreFocus`. */
+	showMenuAt(targets: readonly LinkTarget[], host: TargetHost, position: MenuPosition): void {
+		this.hideStrip();
+		this.targetMenu(targets, host, () => host.restoreFocus?.()).showAtPosition({ x: position.x, y: position.y }, position.doc);
+	}
+
+	/**
+	 * Desktop right-click: the target menu instead of Obsidian's editor menu.
+	 * A single-target link is no ambiguous anchor (no `targetsOf`): the
+	 * right-click stays Obsidian's.
+	 */
+	private showMenuAtMouse(link: HTMLElement, host: TargetHost, event: MouseEvent): void {
+		const targets = targetsOf(link);
+		if (targets === null) return;
+		event.preventDefault();
+		event.stopPropagation();
+		this.hideStrip();
+		const restoreFocus = host.restoreFocus ?? (() => link.focus({ preventScroll: true }));
+		this.targetMenu(targets, host, restoreFocus).showAtMouseEvent(event);
+	}
+
+	private targetMenu(targets: readonly LinkTarget[], host: TargetHost, restoreFocus: () => void): Menu {
+		const menu = new Menu();
+		targets.forEach((target, i) => {
+			menu.addItem((item) =>
+				item.setTitle(menuTitleOf(i + 1, target)).onClick((evt) => {
+					void host.workspace.openLinkText(linkTextOf(target.path), host.sourcePath, newLeafOf(evt));
+				}),
+			);
+		});
+		menu.onHide(restoreFocus);
+		return menu;
+	}
 
 	private showStrip(link: HTMLElement, host: TargetHost): boolean {
 		const targets = targetsOf(link);
@@ -335,4 +404,52 @@ export class TargetController extends Component {
 		press.win.clearTimeout(press.timer);
 		for (const [type, listener] of press.listeners) press.doc.removeEventListener(type, listener, true);
 	}
+}
+
+interface CursorEditor {
+	view: MarkdownView;
+	cm: EditorView;
+	file: TFile;
+}
+
+/** The CM6 editor of a Markdown view in Live Preview or source mode whose note gets automatic links. */
+function linkedEditor(ctx: MarkdownView | MarkdownFileInfo, linker: LinkerFeed): CursorEditor | null {
+	if (!(ctx instanceof MarkdownView) || ctx.getMode() !== "source") return null;
+	const file = ctx.file;
+	if (file === null) return null;
+	const el = ctx.contentEl.querySelector<HTMLElement>(".cm-editor");
+	const cm = el === null ? null : EditorView.findFromDOM(el);
+	if (cm === null || !linker.shouldLink(file.path, file.stat.size).link) return null;
+	return { view: ctx, cm, file };
+}
+
+/** The target menu of the term inside or next to the cursor, or the no-link notice. */
+function showTargetsAtCursor({ view, cm, file }: CursorEditor, linker: LinkerFeed, controller: TargetController): void {
+	const head = cm.state.selection.main.head;
+	const match = autoLinksOnLine(cm.state, head, linker.config.trie, file.path).find((m) => m.from <= head && head <= m.to);
+	if (match === undefined) {
+		new Notice(NO_LINK_AT_CURSOR);
+		return;
+	}
+	const coords = cm.coordsAtPos(match.from) ?? cm.contentDOM.getBoundingClientRect();
+	const host: TargetHost = { workspace: view.app.workspace, sourcePath: file.path, hoverParent: view, restoreFocus: () => cm.focus() };
+	controller.showMenuAt(match.targets, host, { x: coords.left, y: coords.bottom, doc: cm.dom.doc });
+}
+
+/**
+ * "Show all targets of the link at the cursor" (ADR-6): the target menu at
+ * the term on the cursor line, for single and ambiguous terms alike. Hidden
+ * outside an editor (Reading view) and where the note gets no automatic links.
+ */
+export function registerTargetCommand(plugin: Plugin, linker: LinkerFeed, controller: TargetController): void {
+	plugin.addCommand({
+		id: SHOW_TARGETS_COMMAND_ID,
+		name: SHOW_TARGETS_COMMAND_NAME,
+		editorCheckCallback: (checking: boolean, _editor: Editor, ctx: MarkdownView | MarkdownFileInfo) => {
+			const editor = linkedEditor(ctx, linker);
+			if (editor === null) return false;
+			if (!checking) showTargetsAtCursor(editor, linker, controller);
+			return true;
+		},
+	});
 }

@@ -6,7 +6,7 @@ import { type ManabiData, type Settings, defaultData, migrate, readStoredSetting
 import { registerLivePreviewLinker } from "./services/linker-cm6";
 import { registerSyntaxNodeDump } from "./services/linker-dev";
 import { registerReadingLinker } from "./services/linker-reading";
-import { TARGETS_HOVER_DISPLAY, TARGETS_HOVER_SOURCE, TargetController } from "./services/linker-targets";
+import { TARGETS_HOVER_DISPLAY, TARGETS_HOVER_SOURCE, TargetController, registerTargetCommand } from "./services/linker-targets";
 import { registerCommands, registerMenus, registerRibbon, type RibbonHandle } from "./ui/commands";
 import { FORM_VIEW_TYPE, FormView } from "./ui/forms/FormView";
 import { SettingsTab, type SettingsTabDeps } from "./ui/settings/SettingsTab";
@@ -59,6 +59,7 @@ export default class ManabiPlugin extends Plugin {
 		this.targets = targets;
 		this.registerHoverLinkSource(TARGETS_HOVER_SOURCE, { display: TARGETS_HOVER_DISPLAY, defaultMod: false });
 		this.register(services.linker.onChange(() => targets.hideStrip()));
+		registerTargetCommand(this, services.linker, targets);
 		registerLivePreviewLinker(this, services.linker);
 		registerReadingLinker(this, services.linker);
 		if (__MANABI_DEV__) registerSyntaxNodeDump(this);

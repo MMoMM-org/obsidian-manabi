@@ -5,11 +5,16 @@
  * traceability gate maps AC ids in titles to spec 001.
  */
 
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HoverParent, Workspace } from "obsidian";
-import type { LinkTarget } from "../../src/core/linker/trie";
+import { Menu, MarkdownView, Notice, Plugin } from "../__mocks__/obsidian";
+import { makeApp } from "../helpers/makeApp";
+import { LinkTrie, type LinkTarget } from "../../src/core/linker/trie";
 import { createAutoLink } from "../../src/services/autoLink";
-import { TARGETS_HOVER_SOURCE, TargetController, type TargetHost } from "../../src/services/linker-targets";
+import { TARGETS_HOVER_SOURCE, TargetController, registerTargetCommand, type TargetHost } from "../../src/services/linker-targets";
+import { FeedLinker, testMarkdown } from "./linker-cm6.harness";
 
 const SAN: readonly LinkTarget[] = [
 	{ path: "Vocab/さん.md", kind: "vocab" },
@@ -470,14 +475,6 @@ describe("TargetController long-press", () => {
 		expect(strips()).toHaveLength(1);
 	});
 
-	it("leaves a mouse contextmenu alone (desktop menu comes separately)", () => {
-		const link = mountLink();
-		const menu = pointer("contextmenu", { pointerType: "mouse", button: 2 });
-		controller.contextMenu(link, host, menu);
-		expect(strips()).toHaveLength(0);
-		expect(menu.defaultPrevented).toBe(false);
-	});
-
 	it("does not swallow a click after the strip was dismissed by a new press", () => {
 		const link = mountLink();
 		press(link);
@@ -486,5 +483,233 @@ describe("TargetController long-press", () => {
 		document.dispatchEvent(pointer("pointerup", { pointerType: "touch" }));
 		controller.open(link, host, mouse("click"));
 		expect(workspace.openLinkText).toHaveBeenCalledTimes(1);
+	});
+});
+
+function lastMenu(): Menu {
+	const menu = Menu._instances.at(-1);
+	expect(menu).toBeDefined();
+	return menu!;
+}
+
+function titles(menu: Menu): string[] {
+	return menu.items.map((item) => item.title);
+}
+
+describe("TargetController target menu", () => {
+	// SDD AC-5.1 (spec 005).
+	it("shows a menu of every target as 'n title · kind' in ranking order on a desktop right-click", () => {
+		const link = mountLink();
+		const event = pointer("contextmenu", { pointerType: "mouse", button: 2 });
+		const stop = vi.spyOn(event, "stopPropagation");
+		controller.contextMenu(link, host, event);
+		const menu = lastMenu();
+		expect(titles(menu)).toEqual(["1 さん · vocab", "2 山 · kanji"]);
+		expect(menu.shown).toBe(true);
+		expect(menu.mouseEvent).toBe(event);
+		expect(event.defaultPrevented).toBe(true);
+		expect(stop).toHaveBeenCalled();
+		expect(strips()).toHaveLength(0);
+	});
+
+	it("treats a plain mouse contextmenu (no pointer type) as desktop", () => {
+		controller.contextMenu(mountLink(), host, mouse("contextmenu", { button: 2 }));
+		expect(titles(lastMenu())).toEqual(["1 さん · vocab", "2 山 · kanji"]);
+	});
+
+	// SDD AC-5.1 (spec 005).
+	it("opens the chosen target, in a new tab with Mod", () => {
+		controller.contextMenu(mountLink(), host, mouse("contextmenu", { button: 2 }));
+		lastMenu()._click("2 山 · kanji");
+		expect(workspace.openLinkText).toHaveBeenLastCalledWith("Kanji/山", SOURCE, false);
+		controller.contextMenu(mountLink(), host, mouse("contextmenu", { button: 2 }));
+		lastMenu()._click("1 さん · vocab", mouse("click", { ctrlKey: true }));
+		expect(workspace.openLinkText).toHaveBeenLastCalledWith("Vocab/さん", SOURCE, "tab");
+	});
+
+	// SDD AC-5.3 (spec 005).
+	it("returns focus to the link when the menu closes", () => {
+		const link = mountLink();
+		controller.contextMenu(link, host, mouse("contextmenu", { button: 2 }));
+		expect(document.activeElement).not.toBe(link);
+		lastMenu().hide();
+		expect(document.activeElement).toBe(link);
+	});
+
+	// SDD AC-5.3 (spec 005).
+	it("returns focus through the host when it has its own focus target (the editor)", () => {
+		const restoreFocus = vi.fn();
+		const link = mountLink();
+		controller.contextMenu(link, makeHost(workspace, { restoreFocus }), mouse("contextmenu", { button: 2 }));
+		lastMenu()._click("1 さん · vocab");
+		expect(restoreFocus).toHaveBeenCalledTimes(1);
+		expect(document.activeElement).not.toBe(link);
+	});
+
+	it("shows the strip instead of a menu for a touch contextmenu", () => {
+		controller.contextMenu(mountLink(), host, pointer("contextmenu", { pointerType: "touch" }));
+		expect(strips()).toHaveLength(1);
+		expect(Menu._instances).toHaveLength(0);
+	});
+
+	// SDD AC-5.4 (spec 005).
+	it("adds no menu to a link with one target and leaves the right-click to Obsidian", () => {
+		const single = mountLink([SAN[0]!]);
+		const event = mouse("contextmenu", { button: 2 });
+		const stop = vi.spyOn(event, "stopPropagation");
+		controller.contextMenu(single, host, event);
+		expect(Menu._instances).toHaveLength(0);
+		expect(event.defaultPrevented).toBe(false);
+		expect(stop).not.toHaveBeenCalled();
+	});
+
+	it("shows the menu at a position in the given document", () => {
+		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		const menu = lastMenu();
+		expect(titles(menu)).toEqual(["1 さん · vocab", "2 山 · kanji"]);
+		expect(menu.position).toEqual({ x: 12, y: 34, doc: document });
+	});
+});
+
+const NOTE = "Diary/Today.md";
+const COMMAND = "manabi:show-link-targets";
+const NO_LINK = "No automatic link at the cursor.";
+
+function rankedTrie(): LinkTrie {
+	const trie = new LinkTrie();
+	trie.setNote("Vocab/さん.md", [{ key: "さん", source: "title" }], "vocab");
+	trie.setNote("Kanji/山.md", [{ key: "さん", source: "alias" }], "kanji");
+	trie.setNote("Vocab/先生.md", [{ key: "先生", source: "title" }], "vocab");
+	return trie;
+}
+
+interface CommandEnv {
+	app: ReturnType<typeof makeApp>;
+	linker: FeedLinker;
+	view: MarkdownView;
+	cm: EditorView | null;
+	run(): boolean;
+}
+
+let editors: EditorView[] = [];
+
+afterEach(() => {
+	for (const cm of editors) cm.destroy();
+	editors = [];
+});
+
+async function commandEnv(doc: string, cursor: number, opts: { editor?: boolean } = {}): Promise<CommandEnv> {
+	const app = makeApp({ files: { [NOTE]: doc } });
+	const plugin = new Plugin(app, { id: "manabi", name: "Manabi" });
+	const linker = new FeedLinker({});
+	linker.config = { ...linker.config, trie: rankedTrie() };
+	registerTargetCommand(plugin as never, linker, controller);
+	const leaf = app.workspace.getLeaf(false);
+	await leaf.openFile(app.vault.getFileByPath(NOTE)!);
+	const view = leaf.view as MarkdownView;
+	let cm: EditorView | null = null;
+	if (opts.editor ?? true) {
+		const state = EditorState.create({ doc, selection: EditorSelection.cursor(cursor), extensions: [testMarkdown] });
+		cm = new EditorView({ state, parent: view.contentEl });
+		editors.push(cm);
+	}
+	return { app, linker, view, cm, run: () => app.commands.executeCommandById(COMMAND) };
+}
+
+/** jsdom lays nothing out: character n starts at x = 10 n, the line spans y 40–60. */
+function stubCoords(): void {
+	vi.spyOn(EditorView.prototype, "coordsAtPos").mockImplementation((pos: number) => ({ left: pos * 10, right: pos * 10 + 10, top: 40, bottom: 60 }));
+}
+
+function notices(): string[] {
+	return Notice._instances.map((n) => n.message);
+}
+
+describe("show link targets command", () => {
+	it("registers 'Show all targets of the link at the cursor'", async () => {
+		const env = await commandEnv("田中さん", 3);
+		expect(env.app.commands.findCommand(COMMAND)?.name).toBe("Show all targets of the link at the cursor");
+	});
+
+	// SDD AC-5.2 (spec 005).
+	it("shows the menu at the term when the cursor is inside it", async () => {
+		stubCoords();
+		const env = await commandEnv("田中さんは先生です。", 3);
+		expect(env.run()).toBe(true);
+		const menu = lastMenu();
+		expect(titles(menu)).toEqual(["1 さん · vocab", "2 山 · kanji"]);
+		expect(menu.position).toEqual({ x: 20, y: 60, doc: document });
+		expect(notices()).toEqual([]);
+	});
+
+	// SDD AC-5.2 (spec 005).
+	it("finds the term when the cursor touches its start or end", async () => {
+		stubCoords();
+		for (const cursor of [2, 4]) {
+			const env = await commandEnv("田中さんは先生です。", cursor);
+			env.run();
+			expect(titles(lastMenu())).toEqual(["1 さん · vocab", "2 山 · kanji"]);
+		}
+	});
+
+	it("lists the single target of an unambiguous term", async () => {
+		stubCoords();
+		const env = await commandEnv("田中さんは先生です。", 6);
+		env.run();
+		expect(titles(lastMenu())).toEqual(["1 先生 · vocab"]);
+		expect(lastMenu().position).toEqual({ x: 50, y: 60, doc: document });
+	});
+
+	it("reads the cursor line of a longer note", async () => {
+		stubCoords();
+		const doc = "先生\n田中さん";
+		const env = await commandEnv(doc, doc.length);
+		env.run();
+		expect(titles(lastMenu())).toEqual(["1 さん · vocab", "2 山 · kanji"]);
+	});
+
+	// SDD AC-5.3 (spec 005).
+	it("returns focus to the editor when the menu closes", async () => {
+		stubCoords();
+		const env = await commandEnv("田中さん", 3);
+		const focus = vi.spyOn(env.cm!, "focus");
+		env.run();
+		expect(focus).not.toHaveBeenCalled();
+		lastMenu().hide();
+		expect(focus).toHaveBeenCalledTimes(1);
+	});
+
+	// SDD AC-5.2 (spec 005).
+	it("shows a notice when no linked term is at the cursor", async () => {
+		const env = await commandEnv("田中さんは先生です。", 0);
+		expect(env.run()).toBe(true);
+		expect(notices()).toEqual([NO_LINK]);
+		expect(Menu._instances).toHaveLength(0);
+	});
+
+	it("does not offer a term in syntax the linker leaves alone", async () => {
+		const env = await commandEnv("田中`さん`です", 4);
+		env.run();
+		expect(notices()).toEqual([NO_LINK]);
+	});
+
+	it("is hidden without an editor view", async () => {
+		const env = await commandEnv("田中さん", 3, { editor: false });
+		expect(env.run()).toBe(false);
+		expect(notices()).toEqual([]);
+	});
+
+	it("is hidden in Reading view", async () => {
+		const env = await commandEnv("田中さん", 3);
+		env.view._setMode("preview");
+		expect(env.run()).toBe(false);
+	});
+
+	it("is hidden when automatic links are off for the note", async () => {
+		const env = await commandEnv("田中さん", 3);
+		env.linker.decision = { link: false, reason: "excluded" };
+		expect(env.run()).toBe(false);
+		expect(env.linker.asked).toEqual([[NOTE, new TextEncoder().encode("田中さん").length]]);
+		expect(Menu._instances).toHaveLength(0);
 	});
 });
