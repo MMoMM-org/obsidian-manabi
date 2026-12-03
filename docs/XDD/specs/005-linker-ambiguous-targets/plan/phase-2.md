@@ -33,7 +33,7 @@ phase: 2
 
 Delivers ranked target lists per match, the own-note fallback, and the settings model — no visible change yet beyond the corrected own-note links.
 
-- [ ] **T2.1 Kind-aware ranking and target lists in the trie** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.1 Kind-aware ranking and target lists in the trie** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Example: Ranking with the sole-owner code; lines: 420-452]` `[ref: SDD/Complex Logic; lines: 562-577]`; current `outranks`, `setOwners`, `ownersOf`, `addOwner`, `scan`
   2. Test: title owner beats alias owner whatever the kind; equal status ranks by kind order (default vocab, grammar, kanji; custom order via `new LinkTrie({ kindOrder })`); equal status and kind ranks by path; a note owning a key as title and alias is listed once as title; the さん walkthrough table (insert, add, remove, custom order) produces the listed primaries; sole-owner code round-trips kind and title flag; `scan` returns `targets` ranked with kinds and `target === targets[0].path`; patch tests (remove, re-add, rename) keep ranking; existing trie tests stay green with kinds added to fixtures
@@ -41,7 +41,7 @@ Delivers ranked target lists per match, the own-note fallback, and the settings 
   4. Validate: `npm test`, `npm run build`, `npm run lint`
   5. Success: ranking rules `[ref: SDD/AC-1.1, AC-1.2, AC-1.3, AC-1.5]` `[ref: PRD/F1]`
 
-- [ ] **T2.2 Own-note fallback in linkMatches** `[activity: domain-modeling]`
+- [x] **T2.2 Own-note fallback in linkMatches** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Example: Own-note fallback; lines: 453-477]`; `test/core/linker/exclude.test.ts` (`linked()` helper); `test/services/linker-cm6.test.ts:69` (own-path case)
   2. Test: the four walkthrough rows (fallback to next owner; ambiguous after removal; longest-match own note drops and no shorter retry; foreign note unchanged); `ownPath: null` keeps all targets; Live Preview and Reading view tests show the fallback link in the own note
