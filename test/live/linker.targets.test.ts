@@ -30,6 +30,7 @@ import {
 	boxOfSnippet,
 	centerInScrollerSnippet,
 	closeLeavesOnSnippet,
+	commandAvailabilitySnippet,
 	coordsAtSnippet,
 	cursorLineOnSnippet,
 	dispatchScrollSnippet,
@@ -59,6 +60,7 @@ import {
 	type AmbiguousLinkSeen,
 	type AutoLinkSeen,
 	type Box,
+	type CommandAvailability,
 	type FocusSeen,
 	type LinkEvents,
 	type LinkStyle,
@@ -151,10 +153,14 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		return ui.until(strip, (s) => s.shown, `the target strip of ${TERM} in ${view}`);
 	};
 
-	/** Hovers strip entry `index` (0-based) straight from where the pointer is and waits for its page preview. */
+	/**
+	 * Hovers strip entry `index` (0-based) straight from where the pointer is
+	 * and waits for its page preview with its content: the popover is in the
+	 * document before the note is rendered into it (its text is "" then).
+	 */
 	const previewEntry = async (index: number): Promise<PopoverSeen> => {
 		await ui.moveTo(center(await boxOf(ENTRY, index)));
-		const [shown] = await ui.until(popovers, (p) => p.length > 0, `the page preview of strip entry ${index + 1}`, 5_000);
+		const [shown] = await ui.until(popovers, (p) => (p[0]?.text ?? "") !== "", `the page preview of strip entry ${index + 1} with its content`, 5_000);
 		if (shown === undefined) throw new Error("no popover");
 		return shown;
 	};
@@ -177,6 +183,8 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		ui = new Driver(session);
 		await ui.indexReady();
 		await ui.eval(installLinkProbeSnippet());
+		// The test vault turns native menus off (vault.ts LIVE_APP_CONFIG): an OS menu is invisible to CDP.
+		note("menus", { nativeMenus: await ui.eval<unknown>(`app.vault.getConfig("nativeMenus") ?? null`) });
 	}, 120_000);
 
 	afterAll(async () => {
@@ -295,12 +303,18 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 					await closeLeavesOn(primary);
 					await openDiary(view);
 					await ui.clickAt(anchorIn(view), modifiers, 0, button);
-					await ui.until(() => leavesOn(primary), (n) => n === 1, `${how}: ${primary} in a new tab`, 5_000);
+					await ui.until(() => leavesOn(primary), (n) => n === 1, `${how}: ${primary} in a new tab`, 5_000).catch(async (e: unknown) => {
+						// What the click reached: the opens Manabi saw, where the cursor went, whether the word is still drawn.
+						const cursorLine = view === "Live Preview" ? await ui.eval<number | null>(cursorLineOnSnippet(SHARED.diary)) : null;
+						note("new tab missed", { view, how, events: await events(), cursorLine, anchors: (await ambiguous(view)).length });
+						throw e;
+					});
 					expect(await leavesOn(SHARED.diary), `${how}: the diary stays open`).toBe(1);
 					const seen = await events();
 					expect(seen.opens.map((o) => o.linktext), `${how}: ${JSON.stringify(seen)}`).toEqual([linkText(primary)]);
 					if (view === "Live Preview") {
 						const line = await ui.eval<number | null>(cursorLineOnSnippet(SHARED.diary));
+						expect(line, `${how}: the diary's leaf is still there`).not.toBeNull();
 						expect(line, `${how}: the cursor stays off the line of ${TERM}`).not.toBe(SHARED_LINE);
 					}
 				}
@@ -368,14 +382,29 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		});
 
 		it("command is unavailable in Reading view and where automatic links are off", async () => {
+			/**
+			 * Asked as the palette asks (the editor check with checking=true),
+			 * not through executeCommandById: on 1.15 that returned true in
+			 * Reading view (its return is reported). Running the command there
+			 * must show nothing either.
+			 */
+			const unavailable = async (where: string): Promise<void> => {
+				const seen = await ui.eval<CommandAvailability>(commandAvailabilitySnippet("manabi:show-link-targets"));
+				const executed = await ui.eval<boolean>(executeCommandSnippet("manabi:show-link-targets"));
+				note("command availability", { where, ...seen, executed });
+				expect(seen.editorCheck, `${where}: ${JSON.stringify({ ...seen, executed })}`).not.toBe(true);
+				await sleep(300);
+				expect(await menu(), `${where}: no menu`).toBeNull();
+				expect(await ui.notices(), `${where}: no notice`).not.toContain("No automatic link at the cursor.");
+			};
 			await reset();
 			await ui.open(SHARED.diary, "preview");
-			expect(await ui.eval<boolean>(executeCommandSnippet("manabi:show-link-targets")), "Reading view").toBe(false);
+			await unavailable("Reading view");
 			await ui.open(SHARED.diary, "live");
 			await setCursor(SHARED_LINE, TERM_FROM + 1);
 			try {
 				await changeSettings(`p.settings.linker.enabled = false`);
-				expect(await ui.eval<boolean>(executeCommandSnippet("manabi:show-link-targets")), "links off").toBe(false);
+				await unavailable("links off");
 			} finally {
 				await changeSettings(`p.settings.linker.enabled = null`);
 			}
@@ -406,7 +435,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				expect(link?.numberHrefs, view).toEqual(SHARED.ranked.map(linkText));
 				// Each number is a native link: Obsidian previews it with the modifier and opens it.
 				await ui.hover(`${ROOT[view]} .mnb-target-numbers a.internal-link`, MOD, 1);
-				const [shown] = await ui.until(popovers, (p) => p.length > 0, `the native preview of number 2 (${view})`, 5_000);
+				const [shown] = await ui.until(popovers, (p) => (p[0]?.text ?? "") !== "", `the native preview of number 2 with its content (${view})`, 5_000);
 				expect(shown?.text, view).toContain(titleOf(SHARED.ranked[1] ?? ""));
 				const seen = await events();
 				expect(seen.hover["manabi-targets"], `${view}: native hover-link, not the strip's; ${JSON.stringify(seen)}`).toBeUndefined();
@@ -470,7 +499,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		it("strip of a wrapped shared word stays in the window next to one of its line boxes", async () => {
 			await openDiary("Reading view");
 			try {
-				const wrapped = await ui.eval<{ lines: number; width: string } | null>(wrapWordSnippet(anchorIn("Reading view")));
+				const wrapped = await ui.eval<{ lines: number; width: string; computed: { width: string; wordBreak: string } } | null>(wrapWordSnippet(anchorIn("Reading view")));
 				const layout = await ui.until(() => layoutOf("Reading view"), (l) => (l?.lines.length ?? 0) >= 2, `${TERM} wrapped onto two lines (${JSON.stringify(wrapped)})`, 2_000);
 				const [firstLine] = layout?.lines ?? [];
 				if (layout === null || firstLine === undefined) throw new Error(`${TERM} has no line boxes`);
@@ -516,10 +545,16 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		}
 	});
 
-	// SDD: no strip while an IME composes (pointer enter and long press check the editor's composition).
+	/**
+	 * SDD: no strip while an IME composes (pointer enter and long press check
+	 * the editor's composition). Live Preview draws no automatic link while
+	 * CodeMirror composes (buildDecorations), so the pointer goes to where
+	 * the word was drawn before the composition started.
+	 */
 	it("no strip appears while Japanese text is composed", async () => {
 		await openDiary("Live Preview");
 		await setCursor(NONE_LINE, SHARED_TERM_LINES.none.length);
+		const word = await boxOf(anchorIn("Live Preview"));
 		const composing = () => ui.eval<boolean>(editorComposingSnippet());
 		/**
 		 * CDP's insertText("") commits a composition in Chromium, but nothing
@@ -546,10 +581,12 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 			await ui.cdp.imeSetComposition("たべ");
 			composed = await ui.until(composing, (c) => c, "a composition in the editor", 1_000).then(() => true, () => false);
 			if (composed) {
-				await ui.hover(anchorIn("Live Preview"));
+				const { x, y } = center(word);
+				await ui.moveTo({ x: x - 30, y });
+				await ui.moveTo({ x, y });
 				await sleep(800);
 				const during = await strip();
-				note("ime", { composed, stripShownWhileComposing: during.shown });
+				note("ime", { composed, stripShownWhileComposing: during.shown, anchorsWhileComposing: (await ambiguous("Live Preview")).length });
 				expect(during.shown, "no strip while composing").toBe(false);
 			} else {
 				note("ime", { composed, reason: "CodeMirror saw no composition from Input.imeSetComposition: check by hand (docs/live-testing.md)" });

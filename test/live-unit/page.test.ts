@@ -100,6 +100,8 @@ import {
 	editorComposingSnippet,
 	editorHasFocusSnippet,
 	executeCommandSnippet,
+	commandAvailabilitySnippet,
+	type CommandAvailability,
 	focusSnippet,
 	insertAtLineSnippet,
 	leavesOnSnippet,
@@ -1430,11 +1432,15 @@ describe("word layout (wordLayoutSnippet / wrapWordSnippet / unwrapWordSnippet /
 		html(WORD_DOM);
 		const para = document.getElementById("para") as HTMLElement;
 		para.style.width = "";
-		expect(run<{ lines: number; width: string } | null>(wrapWordSnippet("a.mnb-ambiguous"))).toEqual({ lines: 0, width: "0px" });
-		expect(para.style.width).toBe("0px");
+		expect(run<{ lines: number; width: string } | null>(wrapWordSnippet("a.mnb-ambiguous"))).toMatchObject({ lines: 0, width: "0px", computed: { width: "0px", wordBreak: "break-all" } });
+		// Important, so a theme's width on the paragraph cannot win; any character may end the line.
+		expect(para.style.getPropertyValue("width")).toBe("0px");
+		expect(para.style.getPropertyPriority("width")).toBe("important");
+		expect(para.style.getPropertyValue("max-width")).toBe("0px");
+		expect(para.style.getPropertyValue("word-break")).toBe("break-all");
 		expect(para.hasAttribute("data-mnb-wrapped")).toBe(true);
 		expect(run(unwrapWordSnippet())).toBe(1);
-		expect(para.style.width).toBe("");
+		expect(para.getAttribute("style")).toBe("");
 		expect(para.hasAttribute("data-mnb-wrapped")).toBe(false);
 		expect(run(wrapWordSnippet(".none"))).toBeNull();
 	});
@@ -1596,5 +1602,17 @@ describe("editor and workspace snippets of the ambiguous-link tests", () => {
 		expect(run<boolean>(executeCommandSnippet("manabi:ok"))).toBe(true);
 		expect(run<boolean>(executeCommandSnippet("manabi:off"))).toBe(false);
 		expect(ran).toEqual(["manabi:ok", "manabi:off"]);
+	});
+
+	it("commandAvailabilitySnippet asks the editor check with checking=true, runs nothing and reports the palette list", () => {
+		const calls: unknown[][] = [];
+		const editor = { id: "editor" };
+		const view = { editor, getViewType: () => "markdown", getMode: () => "preview" };
+		const command = { id: "manabi:show", editorCheckCallback: (...args: unknown[]) => (calls.push(args), false) };
+		g.app = { workspace: { activeEditor: view }, commands: { findCommand: () => command, listCommands: () => [command] } };
+		expect(run<CommandAvailability>(commandAvailabilitySnippet("manabi:show"))).toEqual({ editorCheck: false, listed: true, active: { type: "markdown", mode: "preview", hasEditor: true } });
+		expect(calls).toEqual([[true, editor, view]]);
+		g.app = { workspace: { activeEditor: null }, commands: { findCommand: () => command, listCommands: () => [] } };
+		expect(run<CommandAvailability>(commandAvailabilitySnippet("manabi:show"))).toEqual({ editorCheck: null, listed: false, active: null });
 	});
 });

@@ -1008,8 +1008,12 @@ export function wordLayoutSnippet(selector: string): string {
  * Narrows the paragraph (or block) holding the first visible match of
  * `selector` so that its line ends in the middle of the word, which wraps
  * the word onto two lines; marked `data-mnb-wrapped` for
- * {@link unwrapWordSnippet}. Resolves to the word's line count and the width
- * set; null when none.
+ * {@link unwrapWordSnippet}. The width is set `!important` and every
+ * character boundary becomes a break opportunity (`word-break: break-all`):
+ * a theme rule on the block, or Japanese line breaking that keeps the word
+ * whole, would otherwise leave it on one line. Resolves to the word's line
+ * count, the width set and what the block computes (width, word-break);
+ * null when none.
  */
 export function wrapWordSnippet(selector: string): string {
 	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
@@ -1020,15 +1024,19 @@ export function wrapWordSnippet(selector: string): string {
 	const left = block.getBoundingClientRect().left;
 	const width = Math.max(0, Math.round(word.left - left + word.width / 2)) + "px";
 	block.setAttribute("data-mnb-wrapped", "");
-	block.style.width = width;
-	return { lines: el.getClientRects().length, width };`);
+	block.style.setProperty("width", width, "important");
+	block.style.setProperty("max-width", width, "important");
+	block.style.setProperty("word-break", "break-all", "important");
+	block.style.setProperty("overflow-wrap", "anywhere", "important");
+	const computed = __win(block).getComputedStyle(block);
+	return { lines: el.getClientRects().length, width, computed: { width: computed.width, wordBreak: computed.wordBreak } };`);
 }
 
 /** Restores every block {@link wrapWordSnippet} narrowed; resolves to how many. */
 export function unwrapWordSnippet(): string {
 	return sync(`const blocks = __all("[data-mnb-wrapped]");
 	for (const b of blocks) {
-		b.style.width = "";
+		for (const prop of ["width", "max-width", "word-break", "overflow-wrap"]) b.style.removeProperty(prop);
 		b.removeAttribute("data-mnb-wrapped");
 	}
 	return blocks.length;`);
@@ -1151,6 +1159,29 @@ export function focusSnippet(selector: string): string {
 	if (!el) return false;
 	el.focus();
 	return true;`);
+}
+
+export interface CommandAvailability {
+	/** The command's `editorCheckCallback(true, …)` for the active editor (Manabi's own decision); null without an editor or callback. */
+	editorCheck: boolean | null;
+	/** Whether `app.commands.listCommands()` (the command palette's list) has the command. */
+	listed: boolean;
+	/** The active editor: its view type and mode, and whether it has an editor. */
+	active: { type: string | null; mode: string | null; hasEditor: boolean } | null;
+}
+
+/**
+ * Whether command `id` is offered where the focus is, without running it:
+ * its editor check for the active editor (what Obsidian asks before listing
+ * or running it) and whether the palette's list has it.
+ */
+export function commandAvailabilitySnippet(id: string): string {
+	return sync(`const c = app.commands.findCommand(${lit(id)});
+	const v = app.workspace.activeEditor || null;
+	const active = v ? { type: typeof v.getViewType === "function" ? v.getViewType() : null, mode: typeof v.getMode === "function" ? v.getMode() : null, hasEditor: !!v.editor } : null;
+	const editorCheck = c && typeof c.editorCheckCallback === "function" && v && v.editor ? c.editorCheckCallback(true, v.editor, v) === true : null;
+	const listed = typeof app.commands.listCommands === "function" && app.commands.listCommands().some((x) => x.id === ${lit(id)});
+	return { editorCheck, listed, active };`);
 }
 
 /** Runs command `id`; resolves to what `executeCommandById` returns (false when unavailable). */
