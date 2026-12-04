@@ -199,6 +199,18 @@ describe("CdpClient", () => {
 			["Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 8 }],
 		]);
 	});
+
+	it("pressKey() sends a raw key as rawKeyDown, the type Chromium opens a keyboard context menu on", async () => {
+		const fake = fakeTransport(() => ({ result: {} }));
+		const cdp = new CdpClient(fake.transport);
+
+		await cdp.pressKey({ key: "ContextMenu", code: "ContextMenu", keyCode: 93, raw: true });
+
+		expect(fake.sent.map((m) => [m.method, m.params])).toEqual([
+			["Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ContextMenu", code: "ContextMenu", windowsVirtualKeyCode: 93, modifiers: 0 }],
+			["Input.dispatchKeyEvent", { type: "keyUp", key: "ContextMenu", code: "ContextMenu", windowsVirtualKeyCode: 93, modifiers: 0 }],
+		]);
+	});
 });
 
 const target = (over: Partial<CdpTarget>): CdpTarget => ({

@@ -15,6 +15,12 @@ import {
 	hoverSourceSnippet,
 	linkStyleSnippet,
 	menuSnippet,
+	keymapTopSnippet,
+	recordKeysSnippet,
+	keysSeenSnippet,
+	clearNoticesSnippet,
+	type KeymapTop,
+	type KeySeen,
 	targetStripSnippet,
 	type AmbiguousLinkSeen,
 	type FocusSeen,
@@ -1393,7 +1399,54 @@ describe("menuSnippet", () => {
 	it("reads the item titles of the visible menu, or null without one", () => {
 		expect(run(menuSnippet())).toBeNull();
 		html(`<div class="menu"><div class="menu-scroll"><div class="menu-item"><div class="menu-item-icon"></div><div class="menu-item-title">1 さん · vocab</div></div><div class="menu-separator"></div><div class="menu-item"><div class="menu-item-title">2 山 · kanji</div></div></div></div>`);
-		expect(run<MenuSeen>(menuSnippet())).toEqual({ items: ["1 さん · vocab", "2 山 · kanji"], rect: { x: 0, y: 0, width: 0, height: 0 } });
+		expect(run<MenuSeen>(menuSnippet())).toEqual({ items: ["1 さん · vocab", "2 山 · kanji"], rect: { x: 0, y: 0, width: 0, height: 0 }, count: 1 });
+	});
+
+	it("counts the visible menus, so a menu stacked on another shows", () => {
+		html(`<div class="menu"><div class="menu-item"><div class="menu-item-title">old</div></div></div><div class="menu"><div class="menu-item"><div class="menu-item-title">top</div></div></div>`);
+		expect(run<MenuSeen>(menuSnippet())).toMatchObject({ items: ["top"], count: 2 });
+	});
+});
+
+describe("keymapTopSnippet / recordKeysSnippet / keysSeenSnippet", () => {
+	afterEach(() => {
+		delete g.app;
+	});
+
+	it("lists the keys of the top keymap scope of the active window and how many scopes lie below it", () => {
+		const top = { keys: [{ key: "ArrowUp" }, { key: "Escape" }, { key: null }] };
+		g.app = { keymap: { getWindowStack: (win: Window) => (win === window ? { scope: top, prevScopes: [{}, {}] } : null) } };
+		expect(run<KeymapTop>(keymapTopSnippet())).toEqual({ keys: ["ArrowUp", "Escape", null], below: 2 });
+	});
+
+	it("reports no keymap without the internal stack", () => {
+		g.app = { keymap: {} };
+		expect(run(keymapTopSnippet())).toBeNull();
+	});
+
+	it("records the keydowns that reach the window, with their target and whether they were handled", () => {
+		html(`<p><a id="word" tabindex="0">さん</a></p>`);
+		const word = document.getElementById("word") as HTMLElement;
+		expect(run<boolean>(recordKeysSnippet())).toBe(true);
+		word.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		const handled = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+		handled.preventDefault();
+		document.body.dispatchEvent(handled);
+		expect(run<KeySeen[]>(keysSeenSnippet())).toEqual([
+			{ key: "Escape", target: "a", defaultPrevented: false },
+			{ key: "Enter", target: "body", defaultPrevented: true },
+		]);
+		// Reading stops the recording.
+		word.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+		expect(run<KeySeen[]>(keysSeenSnippet())).toEqual([]);
+	});
+});
+
+describe("clearNoticesSnippet", () => {
+	it("removes the notices on screen and resolves to how many", () => {
+		html(`<div class="notice-container"><div class="notice">No automatic link at the cursor.</div><div class="notice">Other</div></div>`);
+		expect(run<number>(clearNoticesSnippet())).toBe(2);
+		expect(run<string[]>(noticesSnippet())).toEqual([]);
 	});
 });
 
@@ -1478,6 +1531,16 @@ describe("word layout (wordLayoutSnippet / wrapWordSnippet / unwrapWordSnippet /
 		expect(para.getAttribute("style")).toBe("");
 		expect(para.hasAttribute("data-mnb-wrapped")).toBe(false);
 		expect(run(wrapWordSnippet(".none"))).toBeNull();
+	});
+
+	it("narrows the paragraph below the word's width but wider than one of its characters, so each line holds one character", () => {
+		html(WORD_DOM);
+		const word = document.querySelector("a.mnb-ambiguous") as HTMLElement;
+		// さん laid out as in Obsidian 1.15 (live run 2026-12-04): 29.56 px wide, 14.78 px per character.
+		word.getBoundingClientRect = () => ({ ...rect(829, 300), width: 29.5625 }) as DOMRect;
+		const seen = run<{ width: string } | null>(wrapWordSnippet("a.mnb-ambiguous"));
+		expect(seen?.width).toBe("18px");
+		run(unwrapWordSnippet());
 	});
 
 	it("scrolls the word to the middle of its scroller and reports the scroller's offset; null without a match", () => {

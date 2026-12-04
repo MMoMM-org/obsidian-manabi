@@ -955,6 +955,8 @@ export function hoverPopoversSnippet(): string {
 export interface MenuSeen {
 	items: string[];
 	rect: Box;
+	/** How many menus are visible: more than one when a menu stacked on another. */
+	count: number;
 }
 
 /** The topmost visible Obsidian menu (`.menu`) in any window: its item titles; null without one. */
@@ -963,7 +965,60 @@ export function menuSnippet(): string {
 	const menu = menus[menus.length - 1];
 	if (!menu) return null;
 	const r = menu.getBoundingClientRect();
-	return { items: [...menu.querySelectorAll(".menu-item")].map((i) => __text(i.querySelector(".menu-item-title") || i)), rect: { x: r.x, y: r.y, width: r.width, height: r.height } };`);
+	return { items: [...menu.querySelectorAll(".menu-item")].map((i) => __text(i.querySelector(".menu-item-title") || i)), rect: { x: r.x, y: r.y, width: r.width, height: r.height }, count: menus.length };`);
+}
+
+export interface KeymapTop {
+	/** The keys the top scope binds (null: any key). */
+	keys: Array<string | null>;
+	/** How many scopes lie below it. */
+	below: number;
+}
+
+/**
+ * The top keymap scope of the active window, where Obsidian sends a keydown
+ * first (an open menu's scope binds Escape); null without the internal stack.
+ */
+export function keymapTopSnippet(): string {
+	return sync(`const keymap = app.keymap;
+	if (!keymap || typeof keymap.getWindowStack !== "function") return null;
+	const stack = keymap.getWindowStack(typeof activeWindow !== "undefined" ? activeWindow : window);
+	if (!stack || !stack.scope) return null;
+	return { keys: (stack.scope.keys || []).map((k) => k.key), below: (stack.prevScopes || []).length };`);
+}
+
+export interface KeySeen {
+	key: string;
+	/** tag.classes of the event target. */
+	target: string;
+	/** Whether a handler (Obsidian's keymap) took it. */
+	defaultPrevented: boolean;
+}
+
+/** Records every keydown that reaches the main window (bubbling) until {@link keysSeenSnippet} reads them; true. */
+export function recordKeysSnippet(): string {
+	return sync(`const seen = [];
+	const listener = (e) => seen.push({ key: e.key, target: e.target && e.target.tagName ? __name(e.target) : String(e.target), defaultPrevented: e.defaultPrevented });
+	if (window.__mnbKeys) window.removeEventListener("keydown", window.__mnbKeys.listener);
+	window.__mnbKeys = { seen, listener };
+	window.addEventListener("keydown", listener);
+	return true;`);
+}
+
+/** The keydowns {@link recordKeysSnippet} saw; stops recording ([] when none). */
+export function keysSeenSnippet(): string {
+	return sync(`const rec = window.__mnbKeys;
+	if (!rec) return [];
+	window.removeEventListener("keydown", rec.listener);
+	delete window.__mnbKeys;
+	return rec.seen;`);
+}
+
+/** Removes the notices on screen (one left from an earlier step would pass for a new one); resolves to how many. */
+export function clearNoticesSnippet(): string {
+	return sync(`const notices = __all(".notice");
+	for (const n of notices) n.remove();
+	return notices.length;`);
 }
 
 export interface FocusSeen {
@@ -1023,8 +1078,11 @@ export function wordLayoutSnippet(selector: string): string {
 
 /**
  * Narrows the paragraph (or block) holding the first visible match of
- * `selector` so that its line ends in the middle of the word, which wraps
- * the word onto two lines; marked `data-mnb-wrapped` for
+ * `selector` below the word's width but wider than one of its characters
+ * (0.6 × the word, at least 1.2 characters), so every line holds one
+ * character and the word wraps onto two or more lines (a width ending in
+ * the middle of the word moved a two-character word whole onto the next
+ * line: live run 2026-12-04); marked `data-mnb-wrapped` for
  * {@link unwrapWordSnippet}. The width is set `!important` and every
  * character boundary becomes a break opportunity (`word-break: break-all`):
  * a theme rule on the block, or Japanese line breaking that keeps the word
@@ -1038,8 +1096,8 @@ export function wrapWordSnippet(selector: string): string {
 	const block = el.closest("p, li, .cm-line") || el.parentElement;
 	if (!block) return null;
 	const word = el.getBoundingClientRect();
-	const left = block.getBoundingClientRect().left;
-	const width = Math.max(0, Math.round(word.left - left + word.width / 2)) + "px";
+	const perChar = word.width / Math.max(1, [...(el.textContent || "")].length);
+	const width = Math.ceil(Math.max(perChar * 1.2, word.width * 0.6)) + "px";
 	block.setAttribute("data-mnb-wrapped", "");
 	block.style.setProperty("width", width, "important");
 	block.style.setProperty("max-width", width, "important");

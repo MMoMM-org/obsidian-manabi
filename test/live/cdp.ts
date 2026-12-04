@@ -60,6 +60,12 @@ export interface KeyPress {
 	text?: string;
 	/** CDP modifier bit mask: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 	modifiers?: number;
+	/**
+	 * Send `rawKeyDown` (no text), as Chromium's own events for keys without
+	 * a character are: Chromium opens a keyboard context menu (Menu key,
+	 * Shift+F10 outside macOS) only on a rawKeyDown, never on CDP's keyDown.
+	 */
+	raw?: boolean;
 }
 
 const MODIFIER_ALT = 1;
@@ -134,13 +140,14 @@ export class CdpClient {
 	/**
 	 * keyDown + keyUp. With Ctrl, Meta or Alt held it is a shortcut: sent as
 	 * `rawKeyDown` without text, as Chromium's own shortcut events are, so no
-	 * character is inserted and the page gets a plain keydown.
+	 * character is inserted and the page gets a plain keydown; so is a
+	 * `raw` key.
 	 */
 	async pressKey(key: KeyPress): Promise<void> {
 		const base = { key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode };
 		const modifiers = key.modifiers ?? 0;
 		const shortcut = (modifiers & (MODIFIER_ALT | MODIFIER_CTRL | MODIFIER_META)) !== 0;
-		const down = shortcut ? { type: "rawKeyDown" } : { type: "keyDown", ...(key.text === undefined ? {} : { text: key.text }) };
+		const down = shortcut || key.raw === true ? { type: "rawKeyDown" } : { type: "keyDown", ...(key.text === undefined ? {} : { text: key.text }) };
 		await this.send("Input.dispatchKeyEvent", { ...down, ...base, modifiers });
 		await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...base, modifiers });
 	}

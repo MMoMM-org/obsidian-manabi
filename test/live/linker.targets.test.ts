@@ -47,6 +47,12 @@ import {
 	linkStyleSnippet,
 	lit,
 	menuSnippet,
+	clearNoticesSnippet,
+	keymapTopSnippet,
+	keysSeenSnippet,
+	recordKeysSnippet,
+	type KeymapTop,
+	type KeySeen,
 	refocusEditorSnippet,
 	resetTargetsSnippet,
 	restoreLineSnippet,
@@ -163,6 +169,30 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		const [shown] = await ui.until(popovers, (p) => (p[0]?.text ?? "") !== "", `the page preview of strip entry ${index + 1} with its content`, 5_000);
 		if (shown === undefined) throw new Error("no popover");
 		return shown;
+	};
+
+	/**
+	 * Escape on the open target menu, which must close. When it stays, the
+	 * keydowns that reached the window, the keymap's top scope before and
+	 * after (an open menu's scope binds Escape) and a second Escape are
+	 * reported: a menu that closes on the second Escape was stacked on
+	 * another or not yet listening, one that stays never got the key.
+	 */
+	const escapeMenu = async (where: string): Promise<void> => {
+		const keymapBefore = await ui.eval<KeymapTop | null>(keymapTopSnippet());
+		await ui.eval(recordKeysSnippet());
+		await ui.cdp.pressKey(ESCAPE);
+		try {
+			await ui.until(menu, (m) => m === null, `the menu to close on Escape (${where})`, 3_000);
+		} catch (e) {
+			const keys = await ui.eval<KeySeen[]>(keysSeenSnippet());
+			note("escape missed", { where, keymapBefore, keymapAfter: await ui.eval<KeymapTop | null>(keymapTopSnippet()), keys, menu: await menu(), focused: await focused() });
+			await ui.cdp.pressKey(ESCAPE);
+			const second = await ui.until(menu, (m) => m === null, "the menu to close on a second Escape", 1_000).then(() => true, () => false);
+			note("escape missed: second Escape", { where, closed: second });
+			throw e;
+		}
+		await ui.eval(keysSeenSnippet());
 	};
 
 	const leavesOn = (path: string) => ui.eval<number>(leavesOnSnippet(path));
@@ -327,8 +357,10 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				const shown = await ui.until(menu, (m) => m !== null, "a menu after the right-click");
 				expect(shown?.items, "the target menu, not the editor's menu").toEqual(menuOf(SHARED.ranked));
 				note("menu position", { view, menu: shown?.rect, word: await boxOf(anchorIn(view)) });
-				await ui.cdp.pressKey(ESCAPE);
-				await ui.until(menu, (m) => m === null, "the menu to close on Escape");
+				// SDD AC-5.3 (spec 005): one menu, which Escape closes.
+				await sleep(100);
+				expect((await menu())?.count, "one menu after one right-click").toBe(1);
+				await escapeMenu(`right-click, ${view}`);
 				if (view === "Live Preview") {
 					expect(await editorHasFocus(), "focus back in the editor").toBe(true);
 				} else {
@@ -361,8 +393,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				expect(shown?.items, `${mode}, ch ${ch}`).toEqual(menuOf(SHARED.ranked));
 				const word = await ui.eval<{ left: number; bottom: number } | null>(coordsAtSnippet(SHARED_LINE, TERM_FROM));
 				note("command menu position", { mode, ch, menu: shown?.rect, term: word });
-				await ui.cdp.pressKey(ESCAPE);
-				await ui.until(menu, (m) => m === null, "the menu to close on Escape");
+				await escapeMenu(`command, ${mode}, ch ${ch}`);
 				expect(await editorHasFocus(), `${mode}: focus back in the editor`).toBe(true);
 			};
 			// Inside the term, at its start and right after it; Live Preview and source mode.
@@ -383,12 +414,14 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 
 		it("command is unavailable in Reading view and where automatic links are off", async () => {
 			/**
-			 * Asked as the palette asks (the editor check with checking=true),
-			 * not through executeCommandById: on 1.15 that returned true in
-			 * Reading view (its return is reported). Running the command there
-			 * must show nothing either.
+			 * Asked as the palette asks (the editor check with checking=true).
+			 * Running it must show nothing: executeCommandById returns true on
+			 * 1.15 whenever the command ran without throwing, so its return is
+			 * only reported. The notice of the test before stays on screen for
+			 * seconds: cleared first, or it would pass for a new one.
 			 */
 			const unavailable = async (where: string): Promise<void> => {
+				await ui.eval(clearNoticesSnippet());
 				const seen = await ui.eval<CommandAvailability>(commandAvailabilitySnippet("manabi:show-link-targets"));
 				const executed = await ui.eval<boolean>(executeCommandSnippet("manabi:show-link-targets"));
 				note("command availability", { where, ...seen, executed });
@@ -627,16 +660,23 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 		expect((await events()).opens.map((o) => o.linktext)).toEqual([linkText(primary)]);
 	});
 
+	/**
+	 * Chromium opens a keyboard context menu only on a rawKeyDown, and never
+	 * for Shift+F10 on macOS (WebFrameWidgetImpl::HandleKeyEvent): there the
+	 * Shift+F10 line shows no menu by design and stays a manual check on
+	 * Windows/Linux (test/manual/results.md).
+	 */
 	it("Reading view: Shift+F10 and the Menu key on the focused word (reported, not asserted)", async () => {
 		for (const [name, key] of [
-			["Shift+F10", { key: "F10", code: "F10", keyCode: 121, modifiers: SHIFT }],
-			["Menu key", { key: "ContextMenu", code: "ContextMenu", keyCode: 93 }],
+			["Shift+F10", { key: "F10", code: "F10", keyCode: 121, modifiers: SHIFT, raw: true }],
+			["Menu key", { key: "ContextMenu", code: "ContextMenu", keyCode: 93, raw: true }],
 		] as const) {
 			await openDiary("Reading view");
 			await ui.eval(focusSnippet(anchorIn("Reading view")));
 			await ui.cdp.pressKey(key);
 			const shown = await ui.until(menu, (m) => m !== null, `a menu on ${name}`, 1_500).catch(() => null);
-			note("keyboard menu", { key: name, items: shown?.items ?? null, menu: shown?.rect ?? null, word: await boxOf(anchorIn("Reading view")) });
+			note("keyboard menu", { key: name, platform: process.platform, items: shown?.items ?? null, menu: shown?.rect ?? null, word: await boxOf(anchorIn("Reading view")) });
+			if (shown !== null) await escapeMenu(`keyboard, ${name}`).catch(() => undefined);
 		}
 		await reset();
 	});

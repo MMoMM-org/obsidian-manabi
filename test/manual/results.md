@@ -33,7 +33,7 @@ Not part of the traceability gate (no `AC` column); fill in Result (`pass: …` 
 | IME composition | Compose Japanese with the system IME on a line, hover a word with several targets: no strip while composing, the strip after the commit | macOS, Japanese IME | | open | |
 | Popout window | Move the diary note to a popout: hover shows the strip, entry hover previews, entry and word clicks open, right-click shows the menu | macOS | | open | |
 | Strip placement in a popout | In the popout: strip above the word, below it when the word is at the top of the view, inside the popout's edges | macOS | | open | |
-| Shift+F10 / Menu key | Reading view, Tab to the word, Shift+F10 (and the Menu key where there is one): the target menu opens at the word | macOS | | open | |
+| Shift+F10 / Menu key | Reading view, Tab to the word, Shift+F10 and the Menu key: the target menu opens at the word. Chromium never opens a keyboard context menu for Shift+F10 on macOS, so test this on Windows or Linux | Windows or Linux | | open | |
 | Focus after a menu item | Right-click the word, choose entry 2: the note opens and typing goes to it, not to the old editor | macOS | | open | |
 | Hover colour | Hover the double-underlined word in the default theme, light and dark: the hover colour matches Obsidian's links | macOS | | open | |
 | Long-press (T5.2) | Long-press shows the strip and opens neither the link nor Obsidian's menu; tap opens the primary; tap on an entry opens it; tap outside or scroll closes the strip; target order reorders by touch | iOS (physical) | | open | |
