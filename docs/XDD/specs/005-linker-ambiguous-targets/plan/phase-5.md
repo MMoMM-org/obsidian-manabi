@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Live integration, devices and docs"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 5
 ---
@@ -29,7 +29,7 @@ phase: 5
 
 Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile devices), performance numbers and updated documentation.
 
-- [ ] **T5.1 Live tests and mockup screenshot scenarios** `[activity: testing]`
+- [x] **T5.1 Live tests and mockup screenshot scenarios** `[activity: testing]`
 
   1. Prime: `test/live/linker.test.ts` (native hover/click on `a.mnb-auto-link`), `linkerSampleNote`/`LINKED_LINES`, `screenScenarios.ts`
   2. Test: fixtures with a shared term (vocab title + kanji alias + grammar alias); in Live Preview and Reading view: double underline present; hover on the word shows the strip and no page preview; hover on entry 2 opens the preview of that note (no Mod) and the preview stays while the pointer moves into it; click on entry opens it; click on the word opens the primary; right-click shows the menu; command shows the menu; own-note fallback link in the vocab note; numbered targets on → `[1|2]` with native preview; changing the target order re-ranks without restart; scenarios for every reachable new mockup state
