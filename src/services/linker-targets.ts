@@ -292,6 +292,8 @@ export class TargetController extends Component {
 	private touchGuard: TouchGuard | null = null;
 	/** The link whose next click a long-press consumed. */
 	private swallowClickOn: HTMLElement | null = null;
+	/** The target menu on screen; null once it closed. */
+	private openMenu: Menu | null = null;
 
 	/** Open the primary target (click, middle click, Enter). */
 	open(link: HTMLElement, host: TargetHost, event: MouseEvent | KeyboardEvent): void {
@@ -373,6 +375,7 @@ export class TargetController extends Component {
 
 	onunload(): void {
 		this.hideStrip();
+		this.openMenu?.hide();
 		this.disarmTouchGuard();
 		this.swallowClickOn = null;
 	}
@@ -398,8 +401,16 @@ export class TargetController extends Component {
 		this.targetMenu(targets, host, restoreFocus).showAtMouseEvent(event);
 	}
 
+	/**
+	 * A new target menu; the one still open closes first. Obsidian closes a
+	 * menu on a window contextmenu (which the right-click handler stops) and
+	 * keeps hotkeys working while one is open, so menus would stack and
+	 * Escape close only the top one.
+	 */
 	private targetMenu(targets: readonly LinkTarget[], host: TargetHost, restoreFocus: () => void): Menu {
+		this.openMenu?.hide();
 		const menu = new Menu();
+		this.openMenu = menu;
 		targets.forEach((target, i) => {
 			menu.addItem((item) =>
 				item.setTitle(menuTitleOf(i + 1, target)).onClick((evt) => {
@@ -407,7 +418,10 @@ export class TargetController extends Component {
 				}),
 			);
 		});
-		menu.onHide(restoreFocus);
+		menu.onHide(() => {
+			if (this.openMenu === menu) this.openMenu = null;
+			restoreFocus();
+		});
 		return menu;
 	}
 

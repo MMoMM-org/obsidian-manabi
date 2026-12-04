@@ -754,6 +754,38 @@ describe("TargetController target menu", () => {
 		expect(titles(menu)).toEqual(["1 さん · vocab", "2 山 · kanji"]);
 		expect(menu.position).toEqual({ x: 12, y: 34, doc: document });
 	});
+
+	/**
+	 * Obsidian closes an open menu on a window contextmenu, which the
+	 * right-click handler stops, and keeps hotkeys working while a menu is
+	 * open: a second menu would stack on the first, and Escape would close
+	 * only the top one.
+	 */
+	it("closes its open menu before it shows another, whichever way each was opened", () => {
+		const link = mountLink();
+		controller.contextMenu(link, host, mouse("contextmenu", { button: 2 }));
+		const first = lastMenu();
+		controller.contextMenu(link, host, mouse("contextmenu", { button: 2 }));
+		const second = lastMenu();
+		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		expect(Menu._instances.map((m) => m.shown)).toEqual([false, false, true]);
+		expect(first).not.toBe(second);
+	});
+
+	it("closes its open menu on unload", () => {
+		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		controller.unload();
+		expect(lastMenu().shown).toBe(false);
+	});
+
+	it("forgets a menu closed by Obsidian, so a later menu does not close it again", () => {
+		const restoreFocus = vi.fn();
+		controller.showMenuAt(SAN, makeHost(workspace, { restoreFocus }), { x: 12, y: 34, doc: document });
+		lastMenu().hide();
+		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		expect(restoreFocus).toHaveBeenCalledTimes(1);
+		expect(lastMenu().shown).toBe(true);
+	});
 });
 
 const NOTE = "Diary/Today.md";
@@ -888,6 +920,16 @@ describe("show link targets command", () => {
 		const env = await commandEnv("田中さん", 3);
 		env.view._setMode("preview");
 		expect(env.run()).toBe(false);
+	});
+
+	/** Obsidian 1.15 does not call an editor command in Reading view; the callback stays inert there on its own too. */
+	it("does nothing when run without the check in Reading view", async () => {
+		const env = await commandEnv("田中さんは先生です。", 0);
+		env.view._setMode("preview");
+		const command = env.app.commands.findCommand(COMMAND);
+		expect(command?.editorCheckCallback?.(false, env.view.editor, env.view)).toBe(false);
+		expect(notices()).toEqual([]);
+		expect(Menu._instances).toHaveLength(0);
 	});
 
 	it("is hidden when automatic links are off for the note", async () => {
