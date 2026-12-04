@@ -54,6 +54,7 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
   3. Implement: fixes found; if drag reorder is not usable on touch, add move buttons (record as deviation in this file)
   4. Validate: user confirms the checklist
   5. Success: `[ref: SDD/AC-2.7]` `[ref: PRD/F2.6]` on real devices
+  Deferred (decided 2026-12-04): device checks run after the release, as for earlier specs; findings become GitHub issues. Manabi currently cannot be enabled on the user's iOS device. Before release, touch behaviour is covered by unit tests (long-press, touch guard) and the emulated-mobile live/screenshot runs; the device rows stay open in `test/manual/results.md`. Move buttons for Target order are decided then.
 
 - [ ] **T5.3 Performance measurement** `[activity: performance]`
 
