@@ -42,7 +42,8 @@ describe("createTempVault", () => {
 		const vault = await createTempVault({}, { pluginDir, tmpRoot: scratch });
 
 		expect(JSON.parse(await read(vault, ".obsidian/community-plugins.json"))).toEqual(["manabi"]);
-		expect(JSON.parse(await read(vault, ".obsidian/app.json"))).toEqual({});
+		// DOM menus, not the OS's: CDP sees and clicks only a menu drawn in the page.
+		expect(JSON.parse(await read(vault, ".obsidian/app.json"))).toEqual({ nativeMenus: false });
 		expect((await readdir(path.join(vault, ".obsidian/plugins/manabi"))).sort()).toEqual(["main.js", "manifest.json", "styles.css"]);
 		expect(await read(vault, ".obsidian/plugins/manabi/main.js")).toBe("module.exports = {};");
 	});
