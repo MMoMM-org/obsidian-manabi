@@ -48,6 +48,7 @@ import {
 	themeProbeSnippet,
 	markWindowSnippet,
 	markedWindowOpenSnippet,
+	markedSettingsWindowSnippet,
 	unmarkWindowSnippet,
 	CAPTURE_MARK,
 	type MarkResult,
@@ -769,6 +770,25 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 		expect(run<boolean>(unmarkWindowSnippet())).toBe(true);
 		expect(other.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
 		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+	});
+
+	it("tells a closed, hidden or emptied settings window from one that still shows the settings", () => {
+		const view = { closed: false };
+		const other = otherDocument("Settings", view);
+		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		const setting = { containerEl: other.querySelector(".modal-container") };
+		g.app = { workspace: {}, setting };
+		run(markWindowSnippet("t5", "settings"));
+		expect(run(markedSettingsWindowSnippet())).toBe("open");
+		// Obsidian 1.15 may keep the window and only move the settings out of it.
+		other.body.innerHTML = "";
+		expect(run(markedSettingsWindowSnippet())).toBe("empty");
+		Object.defineProperty(other, "visibilityState", { get: () => "hidden" });
+		expect(run(markedSettingsWindowSnippet())).toBe("hidden");
+		view.closed = true;
+		expect(run(markedSettingsWindowSnippet())).toBe("closed");
+		run(unmarkWindowSnippet());
+		expect(run(markedSettingsWindowSnippet())).toBe("closed");
 	});
 
 	it("marks a popout that holds the top dialog for a capture", () => {

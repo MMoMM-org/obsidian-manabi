@@ -21,7 +21,8 @@ import {
 	formStateSnippet,
 	lit,
 	markWindowSnippet,
-	markedWindowOpenSnippet,
+	markedSettingsWindowSnippet,
+	type MarkedSettingsWindow,
 	modalsSnippet,
 	unmarkWindowSnippet,
 	type MarkResult,
@@ -207,19 +208,35 @@ export class Driver {
 	}
 
 	/**
-	 * Waits for the marked window to close; else closes its CDP page target
-	 * and waits again (throws when it stays). Settings inside a workspace
-	 * popout (not seen on 1.15) would get that whole popout closed here.
+	 * Waits until the marked window no longer shows the settings: closed,
+	 * hidden, or open without them (1.15 keeps its settings window after a
+	 * close: the window stayed open while the settings had left it, and every
+	 * second screenshot scenario timed out here). Else closes its CDP page
+	 * target and waits again (throws when the settings stay). Settings inside
+	 * a workspace popout (not seen on 1.15) would get that whole popout
+	 * closed here. The first state other than "closed" is logged once.
 	 */
 	private async closeMarkedWindow(token: string): Promise<void> {
-		const closed = () => this.until(() => this.eval<boolean>(markedWindowOpenSnippet(), PROBE_TIMEOUT_MS), (open) => !open, "the settings window to close", SETTINGS_WINDOW_CLOSE_MS);
-		if (await closed().then(() => true, () => false)) return;
+		const gone = () => this.until(() => this.eval<MarkedSettingsWindow>(markedSettingsWindowSnippet(), PROBE_TIMEOUT_MS), (state) => state !== "open", "the settings to leave their window", SETTINGS_WINDOW_CLOSE_MS);
+		const state = await gone().catch(() => null);
+		if (state !== null) {
+			this.logSettingsWindowLeft(state);
+			return;
+		}
 		const found = await connectMarkedTarget(this.session.port, token);
 		if (found.client !== null) {
 			await found.client.send("Page.close", undefined, { timeoutMs: PAGE_CLOSE_MS }).catch(() => undefined);
 			found.client.close();
 		}
-		await closed();
+		this.logSettingsWindowLeft(await gone());
+	}
+
+	private settingsWindowLogged = false;
+
+	private logSettingsWindowLeft(state: MarkedSettingsWindow): void {
+		if (state === "closed" || this.settingsWindowLogged) return;
+		this.settingsWindowLogged = true;
+		console.log(`[live] settings closed; their window stays ${state === "hidden" ? "hidden" : "open without them"} (Obsidian keeps it)`);
 	}
 
 	// ── Modals, notices, forms ─────────────────────────────────────────

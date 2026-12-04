@@ -262,6 +262,23 @@ export function markedWindowOpenSnippet(): string {
 	return !!(d && d.defaultView && !d.defaultView.closed);`);
 }
 
+/**
+ * What the marked window shows of the settings: "closed" (no window),
+ * "hidden" (its document is hidden: a window Obsidian keeps to reuse),
+ * "empty" (open, but the settings are no longer in it) or "open" (the
+ * settings still in it). Only "open" means the settings are still shown.
+ */
+export type MarkedSettingsWindow = "closed" | "hidden" | "empty" | "open";
+
+/** The {@link MarkedSettingsWindow} state of the marked window. */
+export function markedSettingsWindowSnippet(): string {
+	return sync(`const d = window.__mnbMarked;
+	if (!d || !d.defaultView || d.defaultView.closed) return "closed";
+	if (d.visibilityState === "hidden") return "hidden";
+	const root = __settingsRoot();
+	return root && root.ownerDocument === d ? "open" : "empty";`);
+}
+
 /** Removes the window mark and the scroller numbers, and forgets the marked document. */
 export function unmarkWindowSnippet(): string {
 	return sync(`const d = window.__mnbMarked;
