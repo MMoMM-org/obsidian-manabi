@@ -26,6 +26,8 @@ Run **Open side panel** to see the actions, the context (book, chapter, collecti
 
 While you read, words, forms and readings that have a note are linked to it, without changing the note text. They are off by default while the Virtual Linker plugin is enabled.
 
+A word with a double underline belongs to several notes, for example a vocab and a kanji note. Click it to open the first one; hover over it for a strip with all of them and their previews, or right-click it for a menu. The order of the notes and the numbered targets are on the **Linking** page of Manabi's settings.
+
 ## Flashcards with Spaced Repetition
 
 Each vocab note has a flashcard line under **Flashcard** (`word:=:meaning`) and the `ankikaado` tag. The Spaced Repetition plugin in this vault reviews them: run **Spaced Repetition: Review flashcards in all notes** or click its ribbon icon. Manabi follows Spaced Repetition's tag and separators.
@@ -34,4 +36,4 @@ Each vocab note has a flashcard line under **Flashcard** (`word:=:meaning`) and 
 
 - [[How-To AI Prompt]]: prompts for an AI assistant whose answers fit the vocab form.
 - [[Romaji input table]]: what to type for each kana with Manabi's romaji-to-kana typing help.
-- Settings → Manabi: folders, languages (this vault uses German as the native language), romaji, flashcards and links.
+- Settings → Manabi: folders, languages (this vault uses German as the native language), romaji, flashcards and the Linking page.

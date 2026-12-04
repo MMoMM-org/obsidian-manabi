@@ -87,14 +87,14 @@ romaji a note already has stays visible in the edit form.
 
 ## Linking
 
-![The Linking section: Automatic links on, and the help line about excluded folders](images/settings-linking.png)
+![The Linking page: Automatic links on, the excluded folders, Target order with Vocab, Grammar and Kanji, and Numbered targets off](images/settings-linking.png)
 
-*Linking: automatic links and the excluded folders.*
+*The Linking page: automatic links, excluded folders, target order and numbered targets.*
 
-The linking settings live on their own **Linking** page: the main settings page shows one **Linking** entry with the
-current state, "On", "Off", or "Off — Virtual Linker" while the Virtual Linker plugin keeps automatic links off. While
-automatic links are off, **Target order** and **Numbered targets** are disabled. Drag the kinds in **Target order** to
-reorder them.
+The linking settings live on their own **Linking** page. Earlier versions showed them on the main settings page; there
+is now one **Linking** entry, which opens the page and shows the current state: "On", "Off", or "Off — Virtual Linker"
+while the Virtual Linker plugin keeps automatic links off. While automatic links are off, **Target order** and
+**Numbered targets** are disabled. Drag the kinds in **Target order** to reorder them.
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
@@ -105,9 +105,9 @@ reorder them.
 
 Automatic links are only shown; they never change the text of your notes.
 
-Right-click a word that links to several notes for a menu of all of them, in the order of **Target order**; choose one to
-open it (with Ctrl/Cmd in a new tab). The **Show all targets of the link at the cursor** command shows the same menu
-for the linked word at the cursor in the editor, or the notice "No automatic link at the cursor."
+A word that links to several notes has a double underline; hover over it for a strip of all its notes, right-click it
+for a menu, or run **Show all targets of the link at the cursor** in the editor. See
+[Words with several notes](note-kinds.md#words-with-several-notes).
 
 The description of **Automatic links** depends on the Virtual Linker plugin:
 

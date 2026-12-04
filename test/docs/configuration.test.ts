@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultData } from "../../src/core/settings";
+import { markdownImages, missingNames, sectionOf } from "./helpers";
 
 const ROOT = path.resolve(__dirname, "../..");
 const DEFINITIONS = path.join(ROOT, "src/ui/settings/definitions");
@@ -58,5 +59,24 @@ describe("docs/configuration.md", () => {
 		const missing = settingLeaves(defaultData().settings).filter((key) => !doc.includes(`\`${key}\``));
 
 		expect(missing).toEqual([]);
+	});
+
+	// Spec 005 F4: the linking settings moved from the main page onto their own Linking page.
+	describe("Linking", () => {
+		const linking = sectionOf(doc, "Linking") ?? "";
+
+		it("the screenshot's alt text and caption show the Linking page", () => {
+			const shot = markdownImages(linking).find((image) => image.src === "images/settings-linking.png");
+			const caption = /^\*(.+)\*$/m.exec(linking.slice(linking.indexOf("settings-linking.png")))?.[1] ?? "";
+
+			expect(shot?.alt).toMatch(/Linking page/);
+			expect(caption).toMatch(/Linking page/);
+		});
+
+		it("names every row of the Linking page and the entry's states on the main page", () => {
+			const names = ["Automatic links", "Double linking", "Excluded folders", "Target order", "Numbered targets", '"On"', '"Off"', '"Off — Virtual Linker"'];
+
+			expect(missingNames(names, linking)).toEqual([]);
+		});
 	});
 });

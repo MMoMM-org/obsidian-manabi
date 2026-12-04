@@ -57,6 +57,15 @@ longer word can be linked, for example the どう in しょくどう when there 
 Obsidian link yourself (`[[食堂]]`), create the note for the longer word, or exclude the folder. See
 [Limits](note-kinds.md#limits).
 
+A word with a double underline belongs to several notes, and a click opens the first of them. Hover over the word,
+right-click it or press and hold it on a phone for all of them, or change **Target order** in Settings → Linking. See
+[Words with several notes](note-kinds.md#words-with-several-notes).
+
+## The linking settings are gone from the main settings page
+
+They are on their own page now: open the **Linking** entry in Settings → Manabi. Its value shows whether automatic links
+are on. See [Linking](configuration.md#linking).
+
 ## Words are linked twice
 
 Manabi's automatic links and Virtual Linker are both on. The **Double linking** warning in Settings → Linking offers

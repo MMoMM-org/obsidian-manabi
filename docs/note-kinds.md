@@ -441,7 +441,37 @@ their aliases (readings, kanji forms, verb and adjective forms). The links are s
 view only; the note text is never changed.
 
 No links are added inside code, existing links, URLs, embeds, tags, math, comments, HTML or properties, on the line
-your cursor is on, to the note itself, or in notes larger than 500 KB.
+your cursor is on, or in notes larger than 500 KB. A link never points to the note it is in.
+
+### Words with several notes
+
+A word can belong to several notes: さん is the vocab note さん, the grammar note 〜さん and, as a reading, the kanji
+note 山. Such a word links to all of them and has a double underline instead of the dotted one.
+
+- **Click the word** to open its first target. With Ctrl/Cmd or the middle mouse button it opens in a new tab.
+- **Hover over the word** to see a strip above it that lists every target with its number, title and kind. Hover over
+  an entry for its page preview, click it to open the note (Ctrl/Cmd: new tab). The strip closes when the pointer
+  leaves the word and the strip. The previews of the entries show without Ctrl/Cmd; to change this, use
+  **Manabi link targets** in Settings → Page preview.
+- **Right-click the word** for a menu of all targets; choose one to open it, or press Escape to close the menu.
+- **In the editor**, run the command **Show all targets of the link at the cursor** with the cursor in or next to a
+  linked word: the same menu opens at the word, also on the line you are editing. Without a linked word at the cursor
+  it shows the notice "No automatic link at the cursor." The command is not available in the Reading view.
+- **On a phone or tablet**, press and hold the word to show the strip, then tap an entry, or tap elsewhere to close it.
+  A short tap opens the first target.
+- **With the keyboard** in the Reading view, Tab moves to the word and Enter opens its first target. Screen readers
+  read the word with its number of targets, for example "さん, 2 targets".
+
+The order is the same in the strip, the menu and the numbers: notes that have the word as title come before notes that
+have it as alias; among those, **Target order** in Settings → Linking decides (vocab, grammar, kanji by default); then
+the file path. So さん opens the vocab note さん first.
+
+With **Numbered targets** on (Settings → Linking), small numbers like さん[1|2] follow every word with several targets.
+Each number is a normal link: hover for its preview, click to open it.
+
+In a note that owns the word itself, the word links to the other notes that own it: in the kanji note 山, さん links to
+the vocab note さん and the grammar note 〜さん. When only one other note is left, it is a normal link. A word that only
+the note itself owns is not linked there, and no shorter word inside it is linked instead.
 
 ### Limits
 
@@ -461,7 +491,7 @@ What you can do:
   word links to it.
 - **Exclude folders** in Settings → Linking → **Excluded folders**. Notes in those folders get no automatic links and
   are not linked to from other notes.
-- **Turn automatic links off** with **Automatic links** in the same section. They are off by default while the Virtual
+- **Turn automatic links off** with **Automatic links** on the same page. They are off by default while the Virtual
   Linker plugin is enabled.
 
 See [Settings](configuration.md) for the settings.

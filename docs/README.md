@@ -11,7 +11,7 @@ to the one you need.
 ## Guides
 
 - [Note kinds](note-kinds.md): every kind of note, its form, properties, tags and views, editing vocab notes and
-  automatic links.
+  automatic links, also for words with several notes.
 - [Flashcards and review](flashcards-and-review.md): flashcard lines and note review with Spaced Repetition.
 - [Templates](templates.md): edit the templates of new notes, placeholders, validating and updating templates.
 - [Another Quick Switcher](another-quick-switcher.md): find notes by file name, alias, romaji and meaning.
