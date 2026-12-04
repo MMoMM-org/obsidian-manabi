@@ -273,6 +273,16 @@ function linkEvent(event: MouseEvent, view: EditorView): { events: AutoLinkEvent
 	return { events, link: { event, targetEl, linktext, sourcePath: file.path, hoverParent: file.hoverParent } };
 }
 
+/**
+ * A press whose click the link must still be there for: the main button on
+ * any automatic link, the middle button on an ambiguous one (its `auxclick`
+ * opens the primary target in a new tab; native links keep Obsidian's).
+ */
+function pressKeepsLink(event: MouseEvent, view: EditorView): boolean {
+	if (event.button === 0) return onAutoLink(event, view);
+	return event.button === 1 && ambiguousHit(event, view) !== null;
+}
+
 interface AmbiguousHit {
 	controller: AmbiguousLinkEvents;
 	link: HTMLElement;
@@ -341,7 +351,7 @@ export const livePreviewLinkerPlugin = ViewPlugin.fromClass(LivePreviewLinker, {
 			return false;
 		},
 		mousedown(event, view) {
-			if (event.button !== 0 || !onAutoLink(event, view)) return false;
+			if (!pressKeepsLink(event, view)) return false;
 			// Keeps the cursor off the line, so the link stays to receive the click (Obsidian's or the fallback's).
 			event.preventDefault();
 			return true;

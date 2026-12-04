@@ -93,6 +93,18 @@ describe("Live Preview ambiguous links", () => {
 		expect(e.view.state.selection.main.head).toBe(e.view.state.doc.length);
 	});
 
+	// Spec 005 AC-2.5: a middle press must not reach CodeMirror or the browser (caret, autoscroll), or the anchor is gone before its auxclick.
+	it("keeps a middle press on the word from the editor, so its auxclick reaches the word", () => {
+		const { e } = mount();
+		const middle = mouse("mousedown", { button: 1 });
+		firstLink(e).dispatchEvent(middle);
+		expect(middle.defaultPrevented).toBe(true);
+		const right = mouse("mousedown", { button: 2 });
+		firstLink(e).dispatchEvent(right);
+		expect(right.defaultPrevented).toBe(false);
+		expect(e.view.state.selection.main.head).toBe(e.view.state.doc.length);
+	});
+
 	it("opens the primary target through the controller on click and middle click, not through Obsidian", () => {
 		const { e, controller } = mount();
 		const link = firstLink(e);
