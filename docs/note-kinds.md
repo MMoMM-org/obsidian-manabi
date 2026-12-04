@@ -445,8 +445,8 @@ your cursor is on, or in notes larger than 500 KB. A link never points to the no
 
 ### Words with several notes
 
-A word can belong to several notes: さん is the vocab note さん, the grammar note 〜さん and, if you gave it the
-alias さん, the kanji note 山. Such a word links to all of them and has a double underline instead of the dotted one.
+A word can belong to several notes: さん is the title of the vocab note さん, and you may have given the grammar note
+〜さん and the kanji note 山 the alias さん. Such a word links to all of them and has a double underline instead of the dotted one.
 
 - **Click the word** to open its first target. With Ctrl/Cmd or the middle mouse button it opens in a new tab.
 - **Hover over the word** to see a strip above it that lists every target with its number, title and kind. Hover over
