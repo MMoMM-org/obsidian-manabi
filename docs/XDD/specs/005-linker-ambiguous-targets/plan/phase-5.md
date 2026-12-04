@@ -64,7 +64,7 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
   4. Validate: record numbers (heap, viewport, patch, share of shared keys) in `docs/ai/memory/tools.md`
   5. Success: spec 001 budgets hold with shared keys `[ref: SDD/Quality Requirements]`
 
-- [ ] **T5.4 Documentation and release notes** `[activity: documentation]`
+- [x] **T5.4 Documentation and release notes** `[activity: documentation]`
 
   1. Prime: README linking section, user docs for linking (spec 004), settings docs
   2. Test: docs describe marker, strip, menu, command, numbered targets, target order, own-note behaviour and the moved settings page; screenshots regenerated if the docs pipeline covers linking (`npm run docs:screenshots --only …`)
