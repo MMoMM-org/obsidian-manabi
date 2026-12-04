@@ -31,6 +31,7 @@ import {
 	centerOfSnippet,
 	clickButtonSnippet,
 	clickSettingRowSnippet,
+	type SettingRowClick,
 	focusFieldSnippet,
 	formStateSnippet,
 	FLOATING_NAV,
@@ -382,10 +383,24 @@ describe("settings snippets", () => {
 		const hits: string[] = [];
 		document.querySelector(".setting-item-control button")?.addEventListener("click", () => hits.push("vocab-button"));
 		document.querySelectorAll(".setting-item")[1]?.addEventListener("click", () => hits.push("kanji-row"));
-		expect(run<ClickResult>(clickSettingRowSnippet("Vocab"))).toEqual({ clicked: true, labels: ["Change"] });
-		expect(run<ClickResult>(clickSettingRowSnippet("Kanji"))).toEqual({ clicked: true, labels: ["(row)"] });
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Vocab"))).toEqual({ clicked: true, labels: ["Change"], matches: [""] });
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Kanji"))).toEqual({ clicked: true, labels: ["(row)"], matches: [""] });
 		expect(hits).toEqual(["vocab-button", "kanji-row"]);
-		expect(run<ClickResult>(clickSettingRowSnippet("Grammar"))).toEqual({ clicked: false, labels: ["Vocab", "Kanji"] });
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Grammar"))).toEqual({ clicked: false, labels: ["Vocab", "Kanji"], matches: [] });
+	});
+
+	it("activates the row of the named group when another group has a row of the same name, and lists every match", () => {
+		html(`<div class="setting-group"><div class="setting-item setting-item-heading"><div class="setting-item-name">Target order</div></div>
+				<div class="setting-item"><div class="setting-item-info"><div class="setting-item-name">Vocab</div></div><div class="setting-item-control"><span class="clickable-icon">drag</span></div></div></div>
+			<div class="setting-group"><div class="setting-item setting-item-heading"><div class="setting-item-name">Folders</div></div>
+				<div class="setting-item mod-clickable"><div class="setting-item-info"><div class="setting-item-name">Vocab</div></div></div></div>`);
+		const hits: string[] = [];
+		document.querySelector(".clickable-icon")?.addEventListener("click", () => hits.push("drag-handle"));
+		document.querySelectorAll(".setting-item.mod-clickable")[0]?.addEventListener("click", () => hits.push("folders-vocab"));
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Vocab", "Folders"))).toEqual({ clicked: true, labels: ["(row)"], matches: ["Target order", "Folders"] });
+		expect(hits).toEqual(["folders-vocab"]);
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Vocab", "Templates"))).toEqual({ clicked: false, labels: ["Target order", "Vocab", "Folders", "Vocab"], matches: ["Target order", "Folders"] });
+		expect(hits).toEqual(["folders-vocab"]);
 	});
 
 	it("types into the top modal's input with an input event", () => {

@@ -1368,18 +1368,33 @@ export function openSettingsSnippet(tab: "manabi" | "first"): string {
 	return true;`);
 }
 
+export interface SettingRowClick extends ClickResult {
+	/** The group heading of every visible row named so ("" outside a headed group), in document order. */
+	matches: string[];
+}
+
 /**
  * Activates the setting row named `name` in the settings content: its button
- * or clickable icon, else the row itself (rows with a dialog action).
+ * or clickable icon, else the row itself (rows with a dialog action). With
+ * `group`, only a row of the setting group headed `group`: a name such as
+ * "Vocab" also names other rows (the Linking page's target order).
  */
-export function clickSettingRowSnippet(name: string): string {
+export function clickSettingRowSnippet(name: string, group?: string): string {
 	return sync(`const scope = __settingsRoot() || document;
 	const rows = [...scope.querySelectorAll(".setting-item")].filter(__visible);
-	const row = rows.find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});
-	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean) };
+	const headingOf = (row) => {
+		const g = row.closest(".setting-group");
+		const h = g ? g.querySelector(".setting-item-heading .setting-item-name, .setting-group-heading, [class*='heading']") : null;
+		return __text(h);
+	};
+	const named = rows.filter((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)} && !r.classList.contains("setting-item-heading"));
+	const matches = named.map(headingOf);
+	const group = ${lit(group ?? null)};
+	const row = named.find((r) => group === null || headingOf(r) === group);
+	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean), matches };
 	const target = row.querySelector(".setting-item-control button, .setting-item-control .clickable-icon, button, .clickable-icon") || row;
 	target.click();
-	return { clicked: true, labels: [target === row ? "(row)" : __label(target)] };`);
+	return { clicked: true, labels: [target === row ? "(row)" : __label(target)], matches };`);
 }
 
 /** Types `text` into the first visible input matching `selector` in the top modal, or in the settings (input event, as typing does). */
