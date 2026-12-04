@@ -8,7 +8,7 @@ book_family: Genki
 book_level: Vol 1
 book_code: GenSV1
 description: Genki Vol 1 - Third Edition
-next_chapter: 1
+next_chapter: 5
 book_name: Genki Vol 1
 ---
 

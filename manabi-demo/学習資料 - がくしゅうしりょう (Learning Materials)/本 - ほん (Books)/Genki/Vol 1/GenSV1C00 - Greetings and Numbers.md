@@ -64,3 +64,38 @@ Wegen Schreibweise und Eigenarten bei Hiragana, Katakana und Romaji siehe [[Kana
 	 - The usual response is **いってらっしゃい (itterasshai)**, which means "Have a good trip" or "See you later".
 
 ### Numbers
+
+| Number | Kana | Kanji | Romaji | Note |
+| ------ | ---- | ----- | ------ | ---- |
+| 0 | ゼロ / れい | 零 | zero / rei | |
+| 1 | [[いち]] | 一 | ichi | |
+| 2 | [[に]] | 二 | ni | |
+| 3 | [[さん]] | 三 | san | |
+| 4 | よん / し / よ | 四 | yon / shi / yo | よじ (4 Uhr) |
+| 5 | ご | 五 | go | |
+| 6 | ろく | 六 | roku | |
+| 7 | なな / しち | 七 | nana / shichi | しちじ (7 Uhr) |
+| 8 | はち | 八 | hachi | |
+| 9 | きゅう / く | 九 | kyuu / ku | くじ (9 Uhr) |
+| 10 | じゅう | 十 | juu | |
+
+Ab 11 wird zusammengesetzt: Zehner × じゅう + Einer.
+
+| Number | Kana | Romaji |
+| ------ | ---- | ------ |
+| 11 | じゅういち | juuichi |
+| 12 | じゅうに | juuni |
+| 14 | じゅうよん | juuyon |
+| 17 | じゅうなな | juunana |
+| 19 | じゅうきゅう | juukyuu |
+| 20 | にじゅう | nijuu |
+| 30 | さんじゅう | sanjuu |
+| 40 | よんじゅう | yonjuu |
+| 70 | ななじゅう | nanajuu |
+| 90 | きゅうじゅう | kyuujuu |
+| 99 | きゅうじゅうきゅう | kyuujuukyuu |
+| 100 | ひゃく | hyaku |
+
+- 4, 7 und 9 haben zwei Lesungen; beim Zählen (よん, なな, きゅう) ist die erste üblich, bei Uhrzeiten nicht.
+- 100 und mehr: siehe GenSV1C02 - Shopping.
+- Alle Zahlen: Sammlung Numbers.

@@ -3,6 +3,7 @@ tags:
   - manabi/grammar
   - linker-include
   - fukushuu/grammar
+  - manabi/book/gensv1
 aliases:
   - よ
 created: 2025-04-09
