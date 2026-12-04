@@ -310,11 +310,16 @@ async function createTaberu(ui: Driver): Promise<void> {
 /** The diary's ambiguous word さん in the active leaf. */
 const AMBIGUOUS = ".workspace-leaf.mod-active a.mnb-auto-link.mnb-ambiguous";
 
-/** The diary in `mode`, its first line holding the cursor (Live Preview draws no link on the cursor line), once さん is drawn. */
+/**
+ * The diary in `mode`, its first line holding the cursor (Live Preview draws
+ * no link on the cursor line), once さん is drawn and visible. Visible, not
+ * only present: after Live Preview the hidden editor of the same leaf still
+ * holds its anchor while Reading view renders.
+ */
 async function diary(ui: Driver, mode: "live" | "preview"): Promise<void> {
 	await ui.open(SHARED.diary, mode);
 	if (mode === "live") await ui.eval(setCursorSnippet(0));
-	await ui.untilTrue(`document.querySelector(${lit(AMBIGUOUS)}) !== null`, "the double-underlined word さん");
+	await ui.until(() => ui.eval<Box | null>(boxOfSnippet(AMBIGUOUS)), (box) => box !== null, `the double-underlined word さん visible in ${mode}`);
 }
 
 /**
