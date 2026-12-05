@@ -7,7 +7,8 @@
  * Layout keeps the structure under 20 MB at 100k keys (SDD Quality
  * Requirements): edges are char codes, children are one node, a small array
  * or (when wide) a Map, and a node holds its winning owner inline; the full
- * owner list exists only for keys shared by several notes. Owners rank title
+ * owner list exists only for keys shared by several notes, as one flat array
+ * of path and owner-code pairs (no object per owner). Owners rank title
  * before alias, then by kind order, then by path (spec 005, SDD "Ranking with
  * the sole-owner code").
  */
@@ -52,11 +53,19 @@ export interface LinkTrieOptions {
 	kindOrder?: readonly LinkKind[];
 }
 
+/** An owner while ranking; stored only as its path and code (see `soleCode`). */
 interface Owner {
 	path: string;
 	isTitle: boolean;
 	kind: LinkKind;
 }
+
+/**
+ * Every owner of a shared key, ranked, as `[path, code, path, code, …]`.
+ * Allocated at its exact length: a pair costs two slots, where an owner
+ * object plus a growable array slot cost several times that.
+ */
+type PackedOwners = Array<string | number>;
 
 type Children = TrieNode | TrieNode[] | Map<number, TrieNode>;
 
@@ -68,9 +77,9 @@ interface TrieNode {
 	path: string | null;
 	/**
 	 * The sole owner's code (see `soleCode`) when one note owns the key, every
-	 * owner ranked while two or more notes share it, or null when no key ends here.
+	 * owner ranked and packed while two or more notes share it, or null when no key ends here.
 	 */
-	owners: Owner[] | number | null;
+	owners: PackedOwners | number | null;
 }
 
 /** Above this many children a node switches from a linear array to a Map. */
@@ -138,7 +147,7 @@ function removeChild(node: TrieNode, code: number): void {
 	} else node.kids = null;
 }
 
-/** A sole owner's kind and title flag as one number (≥ 1): `1 + kindIndex * 2 + (isTitle ? 1 : 0)`. */
+/** An owner's kind and title flag as one number (≥ 1): `1 + kindIndex * 2 + (isTitle ? 1 : 0)`. */
 function soleCode(owner: Owner): number {
 	return 1 + LINK_KIND_IDS.indexOf(owner.kind) * 2 + (owner.isTitle ? 1 : 0);
 }
@@ -151,23 +160,38 @@ function fromCode(path: string, code: number): Owner {
 	return { path, isTitle: (code - 1) % 2 === 1, kind: kindOfCode(code) };
 }
 
-function setOwners(node: TrieNode, owners: Owner[]): void {
+function setOwners(node: TrieNode, owners: readonly Owner[]): void {
 	const top = owners[0];
 	node.path = top?.path ?? null;
-	if (owners.length > 1) node.owners = owners;
+	if (owners.length > 1) node.owners = pack(owners);
 	else node.owners = top ? soleCode(top) : null;
 }
 
-function ownersOf(node: TrieNode): Owner[] {
-	const owners = node.owners;
-	if (Array.isArray(owners)) return owners;
-	return owners === null || node.path === null ? [] : [fromCode(node.path, owners)];
+function pack(owners: readonly Owner[]): PackedOwners {
+	const packed = new Array<string | number>(owners.length * 2);
+	owners.forEach((owner, i) => {
+		packed[i * 2] = owner.path;
+		packed[i * 2 + 1] = soleCode(owner);
+	});
+	return packed;
 }
 
+/** The owners unpacked for ranking; only patches call it. */
+function ownersOf(node: TrieNode): Owner[] {
+	const owners = node.owners;
+	if (!Array.isArray(owners)) return owners === null || node.path === null ? [] : [fromCode(node.path, owners)];
+	const unpacked: Owner[] = [];
+	for (let i = 0; i < owners.length; i += 2) unpacked.push(fromCode(owners[i] as string, owners[i + 1] as number));
+	return unpacked;
+}
+
+/** Runs per match while scanning, so it reads the packed pairs directly. */
 function targetsOf(node: TrieNode): LinkTarget[] {
 	const owners = node.owners;
-	if (Array.isArray(owners)) return owners.map((owner) => ({ path: owner.path, kind: owner.kind }));
-	return owners === null || node.path === null ? [] : [{ path: node.path, kind: kindOfCode(owners) }];
+	if (!Array.isArray(owners)) return owners === null || node.path === null ? [] : [{ path: node.path, kind: kindOfCode(owners) }];
+	const targets = new Array<LinkTarget>(owners.length / 2);
+	for (let i = 0; i < targets.length; i++) targets[i] = { path: owners[i * 2] as string, kind: kindOfCode(owners[i * 2 + 1] as number) };
+	return targets;
 }
 
 export class LinkTrie {

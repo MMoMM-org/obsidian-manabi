@@ -363,3 +363,36 @@ describe("ranked targets", () => {
 		expect(trie.keyCount).toBe(1);
 	});
 });
+
+/** Spec 005 (#46) T5.3: memory layout of a shared key (SDD Quality Requirements, 20 MB at 100k keys). */
+describe("shared key layout", () => {
+	type Node = LinkTrie["root"];
+
+	/** The node a key ends at; walks the children whatever their form (node, array or Map). */
+	function endNode(trie: LinkTrie, key: string): Node | undefined {
+		let node: Node | undefined = trie.root;
+		for (let i = 0; i < key.length && node !== undefined; i++) {
+			const code = key.charCodeAt(i);
+			const kids: Node["kids"] = node.kids;
+			if (kids === null) node = undefined;
+			else if (kids instanceof Map) node = kids.get(code);
+			else if (Array.isArray(kids)) node = kids.find((kid) => kid.code === code);
+			else node = kids.code === code ? kids : undefined;
+		}
+		return node;
+	}
+
+	it("stores the owners of a shared key as flat path and sole-owner code pairs, without an object per owner", () => {
+		const trie = buildTrie([
+			{ path: "a.md", kind: "kanji", terms: [{ key: "さん", source: "alias" }] },
+			{ path: "b.md", kind: "grammar", terms: [{ key: "さん", source: "alias" }] },
+			{ path: "c.md", kind: "vocab", terms: [{ key: "さん", source: "title" }] },
+		]);
+		// Codes: 1 + kindIndex * 2 + (title ? 1 : 0), kind index vocab 0, grammar 1, kanji 2.
+		expect(endNode(trie, "さん")?.owners).toEqual(["c.md", 2, "b.md", 3, "a.md", 5]);
+		trie.removeNote("b.md");
+		expect(endNode(trie, "さん")?.owners).toEqual(["c.md", 2, "a.md", 5]);
+		trie.removeNote("c.md");
+		expect(endNode(trie, "さん")?.owners).toBe(5);
+	});
+});
