@@ -385,11 +385,11 @@ export function registerTargetCommand(plugin: Plugin, linker: LinkerFeed, contro
 #### Application Data Models
 
 ```pseudocode
-ENTITY: Owner (core/linker/trie.ts, MODIFIED; exists only in owners arrays of shared keys)
+ENTITY: Owner (core/linker/trie.ts, MODIFIED; transient: built by ownersOf while ranking/merging, never stored)
   FIELDS: path: string; isTitle: boolean; + kind: LinkKind (NEW)
 
 ENTITY: TrieNode (MODIFIED, no new field)
-  ~ owners: Owner[] | number | null   (CHANGED: the number encodes the sole owner, see Implementation Examples)
+  ~ owners: PackedOwners | number | null   (CHANGED: the number encodes the sole owner; PackedOwners = flat ranked [path, code, path, code, …] of a shared key; see Implementation Examples)
 
 ENTITY: LinkTarget (NEW): path, kind — what a match exposes per target
 
@@ -419,10 +419,10 @@ ENTITY: Settings.linker (MODIFIED): + kindOrder, + numberedTargets
 
 #### Example: Ranking with the sole-owner code (trie.ts)
 
-**Why this example**: ranking must stay inside the 20 MB budget (2.4 MB headroom). Kind is stored without a new node field: shared keys carry it in their `Owner` objects; a sole owner's kind and title flag are packed into the existing `owners` slot as a small number.
+**Why this example**: ranking must stay inside the 20 MB budget (2.4 MB headroom). Kind is stored without a new node field: a sole owner's kind and title flag are packed into the existing `owners` slot as a small number, and a shared key holds its ranked owners as one flat `[path, code, …]` array using the same code (no `Owner` objects at rest).
 
 ```typescript
-// owners slot: null = no key ends here; number = sole owner code; Owner[] = two or more owners (ranked)
+// owners slot: null = no key ends here; number = sole owner code; PackedOwners = [path, code, path, code, …] for two or more owners (ranked)
 // code = 1 + kindIndex * 2 + (isTitle ? 1 : 0)    kindIndex from LINK_KIND_IDS (fixed, not the user order)
 const soleCode = (o: Owner) => 1 + LINK_KIND_IDS.indexOf(o.kind) * 2 + (o.isTitle ? 1 : 0);
 const fromCode = (path: string, code: number): Owner => ({
@@ -445,7 +445,7 @@ class LinkTrie {
 | Notes | Key さん owners after insert | Primary |
 |---|---|---|
 | `Vocab/さん.md` (vocab, title) | code = 1 + 0·2 + 1 = 2 → sole, title, vocab | `Vocab/さん.md` |
-| + `Kanji/山.md` (kanji, alias さん) | array: [さん.md (title, vocab), 山.md (alias, kanji)] — title wins | `Vocab/さん.md` |
+| + `Kanji/山.md` (kanji, alias さん) | packed: [さん.md (title, vocab), 山.md (alias, kanji)] — title wins | `Vocab/さん.md` |
 | + `Grammar/〜さん.md` (grammar, alias さん) | [さん.md (title), 〜さん.md (alias, rank 1), 山.md (alias, rank 2)] | `Vocab/さん.md` |
 | remove `Vocab/さん.md` | [〜さん.md, 山.md] — grammar before kanji | `Grammar/〜さん.md` |
 | kindOrder = kanji, vocab, grammar (rebuild) | [山.md (rank 0), 〜さん.md (rank 2)] | `Kanji/山.md` |
@@ -564,14 +564,14 @@ sequenceDiagram
 ```
 ALGORITHM: Ranked targets for a key (insert)
 INPUT: node, owner {path, isTitle, kind}
-1. owners = node.owners is Owner[] ? copy : node.owners is number ? [fromCode(node.path, code)] : []
+1. owners = node.owners is PackedOwners ? ownersOf(node) (unpack to Owner[]) : node.owners is number ? [fromCode(node.path, code)] : []
 2. insert owner at first index i where not outranks(owners[i], owner)      // title > alias > rank(kind) > path
 3. if owners.length == 1: node.path = owner.path; node.owners = soleCode(owner)
-   else: node.path = owners[0].path; node.owners = owners
+   else: node.path = owners[0].path; node.owners = pack(owners)   // flat [path, code, …], exact length
 REMOVE: filter by path, then the same step 3 (or null when empty)
 
 ALGORITHM: targets of a match (scan)
-- node.owners is Owner[] → targets = owners.map(o => ({path: o.path, kind: o.kind}))   // shared keys only
+- node.owners is PackedOwners → targets = targetsOf(node): one {path: pathAt(i), kind: kind of codeAt(i)} per pair   // shared keys only
 - node.owners is number → targets = [{ path: node.path, kind: fromCode(...).kind }]
 ```
 
@@ -645,7 +645,7 @@ stateDiagram-v2
 
 - [x] ADR-1 Ranking inside the trie: owners carry `kind`; `outranks` = title > alias > configured kind order > path; kind order is a `LinkTrie` option, so a change rebuilds through the existing `reconfigure()`. `Match` gains `targets` (ranked, ≥ 1); `target` stays the primary. `linkMatches` removes the own note from `targets` and drops a match only when none remain.
   - Rationale: the trie already ranks owners per key; ranking once at insert keeps `scan` cheap; the fallback becomes a filter.
-  - Trade-offs: changing the kind order costs a full time-sliced rebuild (two tries in memory briefly); sole-owner kind is packed into the `owners` slot (small encode/decode code) to stay inside the memory budget.
+  - Trade-offs: changing the kind order costs a full time-sliced rebuild (two tries in memory briefly); sole-owner kind is packed into the `owners` slot (small encode/decode code) to stay inside the memory budget. Shared keys are packed flat (`[path, code, …]`) for the same reason: T5.3 measured 20.5 MB > 20 MB with `Owner` objects, 18.4 MB after packing (2026-12-06).
   - User confirmed: 2026-12-03
 
 - [x] ADR-2 Manabi handles the ambiguous word itself: ambiguous anchors drop the `internal-link` class, so Obsidian shows no preview and opens nothing for them; Manabi opens the primary target on click (`openLinkText`, Mod/middle → new tab) and shows the strip on hover. Single-target links are unchanged (native delegation, spec 001 ADR-4).
@@ -684,51 +684,53 @@ stateDiagram-v2
 ## Acceptance Criteria
 
 **F1 Ranked targets (PRD F1.1–F1.5)**
-- [ ] AC-1.1 IF a term is owned by one note as title and another as alias, THEN THE SYSTEM SHALL rank the title owner first regardless of kind order.
-- [ ] AC-1.2 WHERE the default kind order applies, THE SYSTEM SHALL rank owners of equal title/alias status vocab, then grammar, then kanji.
-- [ ] AC-1.3 IF two owners have equal status and kind, THEN THE SYSTEM SHALL rank them by file path.
-- [ ] AC-1.4 WHEN `linker.kindOrder` changes, THE SYSTEM SHALL rebuild the trie and redraw open Live Preview and Reading views without a restart.
-- [ ] AC-1.5 IF a note owns a term as title and alias, THEN THE SYSTEM SHALL list it once as a title owner.
+- [x] AC-1.1 IF a term is owned by one note as title and another as alias, THEN THE SYSTEM SHALL rank the title owner first regardless of kind order.
+- [x] AC-1.2 WHERE the default kind order applies, THE SYSTEM SHALL rank owners of equal title/alias status vocab, then grammar, then kanji.
+- [x] AC-1.3 IF two owners have equal status and kind, THEN THE SYSTEM SHALL rank them by file path.
+- [x] AC-1.4 WHEN `linker.kindOrder` changes, THE SYSTEM SHALL rebuild the trie and redraw open Live Preview and Reading views without a restart.
+- [x] AC-1.5 IF a note owns a term as title and alias, THEN THE SYSTEM SHALL list it once as a title owner.
 
 **F2 Marker and strip (PRD F2.1–F2.10)**
-- [ ] AC-2.1 THE SYSTEM SHALL draw links with ≥ 2 targets with the `mnb-ambiguous` double underline and links with one target unchanged.
-- [ ] AC-2.2 WHEN the pointer enters an ambiguous word on desktop, THE SYSTEM SHALL show the strip above it (below when no room) listing every target as "n title · kind" in ranking order, without changing the text layout.
-- [ ] AC-2.3 WHEN the pointer enters an ambiguous word, THE SYSTEM SHALL NOT show a page preview for the word itself; single-target links keep Obsidian's preview.
-- [ ] AC-2.4 WHEN the pointer rests on a strip entry, THE SYSTEM SHALL trigger `hover-link` with source `manabi-targets` for that target; WHEN an entry is clicked, THE SYSTEM SHALL open it, in a new tab with Mod or middle button.
-- [ ] AC-2.5 WHEN an ambiguous word is clicked or activated with Enter, THE SYSTEM SHALL open the primary target (new tab with Mod or middle button).
-- [ ] AC-2.6 WHEN the pointer has left the word, the strip and the strip's preview for 300 ms, THE SYSTEM SHALL hide the strip.
-- [ ] AC-2.7 WHEN a touch or pen pointer is held on an ambiguous word for 500 ms without moving more than 10 px, THE SYSTEM SHALL show the strip and swallow the following click; WHEN it is tapped briefly, THE SYSTEM SHALL open the primary target.
-- [ ] AC-2.8 THE SYSTEM SHALL give an ambiguous link the accessible name "<text>, <n> targets".
-- [ ] AC-2.9 IF the entries do not fit on one line, THEN THE SYSTEM SHALL wrap the strip and list all entries, shortening long titles with an ellipsis.
-- [ ] AC-2.10 THE SYSTEM SHALL provide marker, strip, previews and clicks identically in Live Preview and Reading view.
+- [x] AC-2.1 THE SYSTEM SHALL draw links with ≥ 2 targets with the `mnb-ambiguous` double underline and links with one target unchanged.
+- [x] AC-2.2 WHEN the pointer enters an ambiguous word on desktop, THE SYSTEM SHALL show the strip above it (below when no room) listing every target as "n title · kind" in ranking order, without changing the text layout.
+- [x] AC-2.3 WHEN the pointer enters an ambiguous word, THE SYSTEM SHALL NOT show a page preview for the word itself; single-target links keep Obsidian's preview.
+- [x] AC-2.4 WHEN the pointer rests on a strip entry, THE SYSTEM SHALL trigger `hover-link` with source `manabi-targets` for that target; WHEN an entry is clicked, THE SYSTEM SHALL open it, in a new tab with Mod or middle button.
+- [x] AC-2.5 WHEN an ambiguous word is clicked or activated with Enter, THE SYSTEM SHALL open the primary target (new tab with Mod or middle button).
+- [x] AC-2.6 WHEN the pointer has left the word, the strip and the strip's preview for 300 ms, THE SYSTEM SHALL hide the strip.
+- [ ] AC-2.7 WHEN a touch or pen pointer is held on an ambiguous word for 500 ms without moving more than 10 px, THE SYSTEM SHALL show the strip and swallow the following click; WHEN it is tapped briefly, THE SYSTEM SHALL open the primary target. (device check deferred to after release, T5.2; unit-tested)
+- [x] AC-2.8 THE SYSTEM SHALL give an ambiguous link the accessible name "<text>, <n> targets".
+- [x] AC-2.9 IF the entries do not fit on one line, THEN THE SYSTEM SHALL wrap the strip and list all entries, shortening long titles with an ellipsis.
+- [x] AC-2.10 THE SYSTEM SHALL provide marker, strip, previews and clicks identically in Live Preview and Reading view.
 
 **F3 Own-note fallback (PRD F3.1–F3.4)**
-- [ ] AC-3.1 WHEN a term in the current note is also owned by other notes, THE SYSTEM SHALL link it to them in ranking order and exclude the current note.
-- [ ] AC-3.2 IF only the current note owns the term, THEN THE SYSTEM SHALL not link it.
-- [ ] AC-3.3 IF exactly one other owner remains, THEN THE SYSTEM SHALL draw a single-target link without marker or strip.
-- [ ] AC-3.4 IF the current note is the only owner of the longest match, THEN THE SYSTEM SHALL NOT link a shorter term inside it.
+- [x] AC-3.1 WHEN a term in the current note is also owned by other notes, THE SYSTEM SHALL link it to them in ranking order and exclude the current note.
+- [x] AC-3.2 IF only the current note owns the term, THEN THE SYSTEM SHALL not link it.
+- [x] AC-3.3 IF exactly one other owner remains, THEN THE SYSTEM SHALL draw a single-target link without marker or strip.
+- [x] AC-3.4 IF the current note is the only owner of the longest match, THEN THE SYSTEM SHALL NOT link a shorter term inside it.
 
 **F4 Linking page (PRD F4.1–F4.4)**
-- [ ] AC-4.1 THE SYSTEM SHALL show one "Linking" page entry on the main settings page holding the automatic-links toggle, the Virtual Linker warning and button, the excluded folders, the target order and numbered targets; none of these remain on the main page.
-- [ ] AC-4.2 WHILE automatic links are off, THE SYSTEM SHALL show "Off" (or "Off — Virtual Linker") as the page's display value and disable target order and numbered targets.
-- [ ] AC-4.3 WHEN settings saved by an earlier version are loaded, THE SYSTEM SHALL keep `linker.enabled` and `linker.excludedFolders` and default `kindOrder` and `numberedTargets`; IF `kindOrder` is not a permutation of vocab, grammar, kanji, THEN THE SYSTEM SHALL use the default.
-- [ ] AC-4.4 WHILE settings come from a newer schema, THE SYSTEM SHALL render the Linking page read-only.
+- [x] AC-4.1 THE SYSTEM SHALL show one "Linking" page entry on the main settings page holding the automatic-links toggle, the Virtual Linker warning and button, the excluded folders, the target order and numbered targets; none of these remain on the main page.
+- [x] AC-4.2 WHILE automatic links are off, THE SYSTEM SHALL show "Off" (or "Off — Virtual Linker") as the page's display value and disable target order and numbered targets.
+- [x] AC-4.3 WHEN settings saved by an earlier version are loaded, THE SYSTEM SHALL keep `linker.enabled` and `linker.excludedFolders` and default `kindOrder` and `numberedTargets`; IF `kindOrder` is not a permutation of vocab, grammar, kanji, THEN THE SYSTEM SHALL use the default.
+- [x] AC-4.4 WHILE settings come from a newer schema, THE SYSTEM SHALL render the Linking page read-only.
 
 **F5 Menu and command (PRD F5.1–F5.4)**
-- [ ] AC-5.1 WHEN an ambiguous link is right-clicked on desktop, THE SYSTEM SHALL show a `Menu` listing every target as "n title · kind" in ranking order, open the chosen one (new tab with Mod), and prevent Obsidian's editor menu.
-- [ ] AC-5.2 WHEN the command "Show all targets of the link at the cursor" runs with the cursor inside or adjacent to an automatically linked term in a Markdown editor, THE SYSTEM SHALL show the same menu at the term; IF there is none, THEN THE SYSTEM SHALL show the notice "No automatic link at the cursor."
-- [ ] AC-5.3 WHEN the menu closes, THE SYSTEM SHALL return focus to the editor or the link.
-- [ ] AC-5.4 IF a link has one target, THEN THE SYSTEM SHALL add no menu and leave right-click to Obsidian.
+- [x] AC-5.1 WHEN an ambiguous link is right-clicked on desktop, THE SYSTEM SHALL show a `Menu` listing every target as "n title · kind" in ranking order, open the chosen one (new tab with Mod), and prevent Obsidian's editor menu.
+- [x] AC-5.2 WHEN the command "Show all targets of the link at the cursor" runs with the cursor inside or adjacent to an automatically linked term in a Markdown editor, THE SYSTEM SHALL show the same menu at the term; IF there is none, THEN THE SYSTEM SHALL show the notice "No automatic link at the cursor."
+- [x] AC-5.3 WHEN the menu closes, THE SYSTEM SHALL return focus to the editor or the link.
+- [x] AC-5.4 IF a link has one target, THEN THE SYSTEM SHALL add no menu and leave right-click to Obsidian.
 
 **F6 Numbered targets (PRD F6.1–F6.3)**
-- [ ] AC-6.1 WHERE `linker.numberedTargets` is on, THE SYSTEM SHALL draw `[1|2…]` after every ambiguous link, one `a.internal-link` per target in ranking order.
-- [ ] AC-6.2 THE SYSTEM SHALL let each number use Obsidian's native hover preview and click for its target.
-- [ ] AC-6.3 WHEN `linker.numberedTargets` changes, THE SYSTEM SHALL redraw open views without rebuilding the trie, and the numbers SHALL be always visible.
+- [x] AC-6.1 WHERE `linker.numberedTargets` is on, THE SYSTEM SHALL draw `[1|2…]` after every ambiguous link, one `a.internal-link` per target in ranking order.
+- [x] AC-6.2 THE SYSTEM SHALL let each number use Obsidian's native hover preview and click for its target.
+- [x] AC-6.3 WHEN `linker.numberedTargets` changes, THE SYSTEM SHALL redraw open views without rebuilding the trie, and the numbers SHALL be always visible.
 
 **Edge cases (PRD Detailed Spec)**
-- [ ] AC-7.1 WHEN the linker publishes a change, the document changes, the view scrolls, Escape is pressed or a pointer goes down outside the strip, THE SYSTEM SHALL hide the strip.
-- [ ] AC-7.2 WHILE an input method composition is active, THE SYSTEM SHALL not show a strip.
-- [ ] AC-7.3 THE SYSTEM SHALL show at most one strip at a time and never list notes from excluded folders.
+- [x] AC-7.1 WHEN the linker publishes a change, the document changes, the view scrolls, Escape is pressed or a pointer goes down outside the strip, THE SYSTEM SHALL hide the strip.
+- [x] AC-7.2 WHILE an input method composition is active, THE SYSTEM SHALL not show a strip.
+- [x] AC-7.3 THE SYSTEM SHALL show at most one strip at a time and never list notes from excluded folders.
+
+Evidence: T5.5 audit (plan/phase-5.md); spec-005 AC ids are referenced in test comments.
 
 ## Risks and Technical Debt
 
@@ -772,7 +774,8 @@ stateDiagram-v2
 | Term | Definition | Context |
 |------|------------|---------|
 | Trie | Character tree of folded terms used for longest-match scanning | `core/linker/trie.ts` |
-| Sole-owner code | Small number in a node's `owners` slot encoding kind and title flag of a single owner | Memory budget |
+| Sole-owner code | Small number in a node's `owners` slot encoding kind and title flag of a single owner; shared keys reuse it per owner in the packed array | Memory budget |
+| Packed owners | Flat ranked `[path, code, path, code, …]` array holding the owners of a shared key (no `Owner` objects at rest) | Memory budget |
 | Strip | Floating box listing the targets of an ambiguous link | `TargetStrip` |
 | Hover source | Named source of `hover-link` events with its own Mod-key setting in Page preview | `manabi-targets` |
 | EARS | Easy Approach to Requirements Syntax (WHEN/WHILE/WHERE/IF … THE SYSTEM SHALL) | Acceptance Criteria |
