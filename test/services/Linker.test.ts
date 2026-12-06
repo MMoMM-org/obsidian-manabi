@@ -324,6 +324,18 @@ describe("Linker excluded folders, templates and *.new.md (AC-10.5)", () => {
 		expect(linker.shouldLink("Kanji/水.md", 10)).toEqual({ link: true });
 	});
 
+	// SDD AC-7.3 (spec 005).
+	it("lists only the owner outside the excluded folders for a key two notes share", async () => {
+		const { linker } = setup(
+			{ "Vocab/さん.md": note("vocab"), "Archive/Vocab/敬称.md": note("vocab", ["さん"]) },
+			{ excluded: ["Archive/"] },
+		);
+		await settle();
+
+		const [match] = scan("さん", linker.trie);
+		expect(match?.targets.map((t) => t.path)).toEqual(["Vocab/さん.md"]);
+	});
+
 	it("an empty excluded folder entry excludes nothing", async () => {
 		const { linker } = setup(files, { excluded: [""] });
 		await settle();

@@ -32,6 +32,7 @@ import {
 	note,
 	sharedTermFixture,
 	vocabNote,
+	wrappingTermFixture,
 } from "../live/fixtures";
 
 const settings = manabiData().settings;
@@ -195,6 +196,20 @@ describe("sharedTermFixture (spec 005, #46)", () => {
 		expect(Math.abs(long.sharedLine - long.lines.length / 2)).toBeLessThan(5);
 		expect(long.text.split("\n")).toEqual(long.lines);
 		expect(linkTargets(f.files, long.text, long.path)).toEqual([f.ranked]);
+	});
+
+	it("has a second shared word with a long-titled owner that links nowhere in the さん notes and vice versa", () => {
+		const shared = sharedTermFixture();
+		const wrap = wrappingTermFixture();
+		const long = longSharedTermNote();
+		const all = { ...shared.files, [long.path]: long.text, ...wrap.files };
+		expect(linkTargets(all, wrap.files[wrap.diary] ?? "", wrap.diary)).toEqual([wrap.ranked]);
+		expect(wrap.ranked).toContain(wrap.longTitle);
+		expect(wrap.longTitle.length).toBeGreaterThan(60);
+		for (const path of [shared.diary, shared.vocab]) {
+			expect(linkTargets(all, shared.files[path] ?? "", path)).toEqual(linkTargets(shared.files, shared.files[path] ?? "", path));
+		}
+		expect(linkTargets(all, long.text, long.path)).toEqual([shared.ranked]);
 	});
 
 	it("classifies every note as its kind and leaves the grammar note out on request", () => {

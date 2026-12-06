@@ -290,6 +290,41 @@ export function longSharedTermNote(): LongSharedTermNote {
 	return { path: `${LIVE_FOLDERS.notes}/Long diary 2026-12-03.md`, text: lines.join("\n"), lines, sharedLine: lines.indexOf(SHARED_TERM_LINES.shared) };
 }
 
+export interface WrappingTermFixture {
+	/** The notes, keyed by vault path; add them next to {@link sharedTermFixture}'s. */
+	files: Record<string, string>;
+	/** The word, owned as an alias by every note in {@link WrappingTermFixture.ranked}. */
+	term: string;
+	/** The note using the word once; no other linked word. */
+	diary: string;
+	/** The grammar note whose title is too long for one strip line. */
+	longTitle: string;
+	/** The word's targets in the diary, ranked with the default kind order. */
+	ranked: string[];
+}
+
+/**
+ * A second shared word, ねこ, whose strip does not fit on one line: the
+ * vocab and kanji notes 猫 and a grammar note with a very long title own it
+ * as an alias. Separate from さん, so the counts and rankings of
+ * {@link sharedTermFixture} stay as they are.
+ */
+export function wrappingTermFixture(): WrappingTermFixture {
+	const term = "ねこ";
+	const vocab = vocabNote({ title: "猫", reading: term, meaning: "cat" });
+	const kanji = kanjiNote("猫", { aliases: [term] });
+	const longTitle = "〜ねこ (a deliberately long grammar title that never fits on one line of the target strip)";
+	const grammar = grammarNote(longTitle, { aliases: [term] });
+	const diary = `${LIVE_FOLDERS.notes}/Wrap diary 2026-12-03.md`;
+	return {
+		files: Object.fromEntries([vocab, kanji, grammar, [diary, `# Wrap diary 2026-12-03\n\nうちの${term}は白いです。\n`]]),
+		term,
+		diary,
+		longTitle: grammar[0],
+		ranked: [vocab[0], grammar[0], kanji[0]],
+	};
+}
+
 /** The decomposed (NFD) spelling macOS used to write to disk; generated at run time. */
 export function nfd(text: string): string {
 	return text.normalize("NFD");

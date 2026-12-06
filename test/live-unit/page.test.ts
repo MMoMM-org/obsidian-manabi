@@ -22,6 +22,8 @@ import {
 	type KeymapTop,
 	type KeySeen,
 	targetStripSnippet,
+	stripEntriesLayoutSnippet,
+	type StripEntryLayout,
 	type AmbiguousLinkSeen,
 	type FocusSeen,
 	type LinkStyle,
@@ -1379,6 +1381,25 @@ describe("targetStripSnippet", () => {
 
 	it("reports no strip when none is in the document (hidden strips are detached)", () => {
 		expect(run<TargetStripSeen>(targetStripSnippet())).toEqual({ shown: false, entries: [], rect: null, zIndex: "" });
+	});
+});
+
+describe("stripEntriesLayoutSnippet", () => {
+	it("reads each entry's row, ellipsis styles and overflow", () => {
+		html(STRIP_DOM);
+		const [first, second] = [...document.querySelectorAll<HTMLElement>(".mnb-target-entry")];
+		if (first === undefined || second === undefined) throw new Error("no entries");
+		first.style.cssText = "white-space: nowrap; text-overflow: ellipsis; overflow: hidden";
+		Object.defineProperties(first, { scrollWidth: { value: 400 }, clientWidth: { value: 254 } });
+		second.getBoundingClientRect = () => ({ x: 0, y: 30.4, width: 60, height: 18, left: 0, top: 30.4, right: 60, bottom: 48.4, toJSON: () => ({}) }) as DOMRect;
+		expect(run<StripEntryLayout[]>(stripEntriesLayoutSnippet())).toEqual([
+			{ href: "Vocab/さん", top: 0, textOverflow: "ellipsis", whiteSpace: "nowrap", overflows: true },
+			{ href: "Grammar/〜さん", top: 30, textOverflow: expect.any(String) as string, whiteSpace: expect.any(String) as string, overflows: false },
+		]);
+	});
+
+	it("reads nothing without a strip", () => {
+		expect(run(stripEntriesLayoutSnippet())).toEqual([]);
 	});
 });
 

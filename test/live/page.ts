@@ -931,6 +931,28 @@ export function targetStripSnippet(): string {
 	return { shown: true, entries, rect: { x: r.x, y: r.y, width: r.width, height: r.height }, zIndex: __win(strip).getComputedStyle(strip).zIndex };`);
 }
 
+export interface StripEntryLayout {
+	/** `data-href`: the entry's link text. */
+	href: string;
+	/** Top of the entry's box: entries on one row share it. */
+	top: number;
+	/** Computed on the entry, which carries the ellipsis (styles.css `.mnb-target-entry`). */
+	textOverflow: string;
+	whiteSpace: string;
+	/** Wider than its box: the text is cut and the ellipsis shows. */
+	overflows: boolean;
+}
+
+/** How the visible target strip lays out its entries: row and ellipsis per entry; [] without a strip. */
+export function stripEntriesLayoutSnippet(): string {
+	return sync(`const strip = __all(".mnb-target-strip").filter(__visible)[0];
+	if (!strip) return [];
+	return [...strip.querySelectorAll(".mnb-target-entry")].map((e) => {
+		const css = __win(e).getComputedStyle(e);
+		return { href: e.getAttribute("data-href") || "", top: Math.round(e.getBoundingClientRect().top), textOverflow: css.textOverflow, whiteSpace: css.whiteSpace, overflows: e.scrollWidth > e.clientWidth };
+	});`);
+}
+
 export interface PopoverSeen {
 	text: string;
 	rect: Box;

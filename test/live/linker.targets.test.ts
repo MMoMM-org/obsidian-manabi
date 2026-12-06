@@ -8,7 +8,9 @@
  *
  * Fixture (`sharedTermFixture`): さん is owned by the vocab note さん
  * (title), the grammar note 〜さん and the kanji 山 (aliases); the diary
- * note uses it in 田中さんは先生です。 and 山 once on its own.
+ * note uses it in 田中さんは先生です。 and 山 once on its own. A second
+ * shared word, ねこ (`wrappingTermFixture`), has an owner with a very long
+ * title for the strip that does not fit on one line.
  *
  * Diagnostics, never asserted (timing or Electron-specific), are printed as
  * `[live] TARGETS …` lines: hover colour, strip and popover z-index, strip
@@ -21,7 +23,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LINK_KIND_IDS } from "../../src/core/linker/trie";
 import { Driver, ENTER, ESCAPE, MOD, TAB, type MouseButton } from "./driver";
-import { REORDERED_KINDS, SHARED_TERM_LINES, dataFile, longSharedTermNote, sharedTermFixture } from "./fixtures";
+import { REORDERED_KINDS, SHARED_TERM_LINES, dataFile, longSharedTermNote, sharedTermFixture, wrappingTermFixture } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
 import {
 	activeElementSnippet,
@@ -58,6 +60,7 @@ import {
 	restoreLineSnippet,
 	scrollToLineSnippet,
 	setCursorSnippet,
+	stripEntriesLayoutSnippet,
 	targetStripSnippet,
 	undoInsertAtLineSnippet,
 	unwrapWordSnippet,
@@ -72,6 +75,7 @@ import {
 	type LinkStyle,
 	type MenuSeen,
 	type PopoverSeen,
+	type StripEntryLayout,
 	type StripEntrySeen,
 	type TargetStripSeen,
 	type WordLayout,
@@ -81,6 +85,7 @@ import { sleep } from "./wait";
 
 const SHARED = sharedTermFixture();
 const LONG = longSharedTermNote();
+const WRAP = wrappingTermFixture();
 const TERM = "さん";
 const DIARY_TEXT = SHARED.files[SHARED.diary] ?? "";
 const SHARED_LINE = SHARED.diaryLines.indexOf(SHARED_TERM_LINES.shared);
@@ -209,7 +214,7 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 	};
 
 	beforeAll(async () => {
-		session = await launchObsidian(await buildVault({ ...dataFile(), ...SHARED.files, [LONG.path]: LONG.text }));
+		session = await launchObsidian(await buildVault({ ...dataFile(), ...SHARED.files, [LONG.path]: LONG.text, ...WRAP.files }));
 		ui = new Driver(session);
 		await ui.indexReady();
 		await ui.eval(installLinkProbeSnippet());
@@ -577,6 +582,25 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 			});
 		}
 	});
+
+	// SDD AC-2.9 (spec 005). The strip's own max-width (styles.css .mnb-target-strip) is the constraint: nothing is forced.
+	for (const view of ["Live Preview", "Reading view"] as const) {
+		it(`a strip that does not fit on one line wraps and shortens long titles in ${view}`, async () => {
+			await reset();
+			await ui.open(WRAP.diary, view === "Live Preview" ? "live" : "preview");
+			if (view === "Live Preview") await setCursor(0);
+			await ui.until(() => ambiguous(view), (l) => l.some((a) => a.text === WRAP.term), `the double-underlined ${WRAP.term} in ${view}`);
+			await showStrip(view);
+			const layout = await ui.eval<StripEntryLayout[]>(stripEntriesLayoutSnippet());
+			const seen = JSON.stringify(layout);
+			expect(layout.map((e) => e.href), `every target listed; ${seen}`).toEqual(WRAP.ranked.map(linkText));
+			expect(new Set(layout.map((e) => e.top)).size, `entries on two rows or more; ${seen}`).toBeGreaterThanOrEqual(2);
+			const long = layout.find((e) => e.href === linkText(WRAP.longTitle));
+			expect(long, `the long title shortened with an ellipsis; ${seen}`).toMatchObject({ textOverflow: "ellipsis", whiteSpace: "nowrap", overflows: true });
+			note("strip wrap", { view, layout, strip: (await strip()).rect });
+			await reset();
+		});
+	}
 
 	/**
 	 * SDD: no strip while an IME composes (pointer enter and long press check
