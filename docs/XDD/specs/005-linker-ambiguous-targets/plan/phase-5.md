@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Live integration, devices and docs"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -74,6 +74,7 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
   4. Validate: links and screenshots render; lint for docs if configured
   5. Success: users find the new behaviour and the moved settings `[ref: PRD/Risks: users miss the moved settings]`
 
-- [ ] **T5.5 Final validation** `[activity: validate]`
+- [x] **T5.5 Final validation** `[activity: validate]`
 
   - Run `npm test`, `npm run lint`, `npm run build`, `npm run test:live`; optional `npm run test:mutation:core`. Check every SDD acceptance criterion (AC-1.1 … AC-7.3) against a test or the device checklist; update spec README (Finalize via implement).
+  Result (2026-12-06): `npm test` 4557, lint, build green; host `test:live` 76 passed / 0 failed. AC audit: all 33 SDD ACs map to unit, live or manual evidence; gaps closed in 9ffc79c (AC-2.9 live wrap/ellipsis, AC-7.3 excluded shared owner). Device rows (AC-2.7 long-press) stay open per the T5.2 deferral. Reviewer advisories tidied in 49fc07c. Spec-005 AC ids live in test comments only (`// SDD AC-x.y (spec 005).`). `test:mutation:core` not run (optional).

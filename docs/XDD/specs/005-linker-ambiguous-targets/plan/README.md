@@ -150,7 +150,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 2: Ranked targets, own-note fallback and settings model](phase-2.md)
 - [x] [Phase 3: Ambiguous link rendering and interaction](phase-3.md)
 - [x] [Phase 4: Linking settings page](phase-4.md)
-- [ ] [Phase 5: Live integration, devices and docs](phase-5.md)
+- [x] [Phase 5: Live integration, devices and docs](phase-5.md)
 
 Dependencies: Phase 1 gates Phases 3 and 4 (UI must match the approved mockup). Phase 2 can start in parallel with Phase 1 (no UI). Phase 3 needs Phase 2. Phase 4 needs T2.3 and Phase 1; it can run in parallel with Phase 3. Phase 5 needs Phases 3 and 4.
 
