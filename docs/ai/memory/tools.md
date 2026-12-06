@@ -43,9 +43,20 @@
 - `makeVault` tags vocab `manabi/vocab/<type>` (`vocabTag`), so all generated notes classify; the 20k benches assert all 20k are indexed.
 - Runs only on the user's go on a quiet machine (`~/Kouzou/standards/performance-testing.md`). A miss is a warning; a miss repeated on a quiet machine is raised with the user, never made a gate.
 
-### Results (live smoke 2026-11-12; `test:perf` 2026-11-17, 9/9 within budget; `test:perf` 2026-12-04 with shared keys, spec 005: 1 miss)
+### Results (live smoke 2026-11-12; `test:perf` 2026-11-17, 9/9 within budget; `test:perf` 2026-12-04 with shared keys, spec 005: 1 miss; `test:perf` 2026-12-06 after packing shared owners: 12/12 within budget)
 | Date | Machine / conditions | Mode | Budget | Measured | Limit | OK/MISS |
 |------|----------------------|------|--------|----------|-------|---------|
+| 2026-12-06 | macOS host (user's go) | `test:perf` | index build longest slice / total (median) | 8.01 / 124 ms | 16 / 1500 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | incremental update median / p99 | 0.020 / 0.032 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | store update median / p99 | 0.023 / 0.065 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | note summary size | 311 B | 400 B | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | side panel open (chapter / vocab) | 5.52 / 1.96 ms | 100 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker viewport scan / live preview viewport | 0.927 / 1.775 ms | 4 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker trie heap | 17.3 MB (96 918 keys, 192 423 nodes) | 20 MB | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker patch | 0.006 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker trie heap, 10 % shared keys (owners packed flat, d925b35) | 18.4 MB (100 000 keys, 198 226 nodes) | 20 MB | OK (was 20.5 MB) |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | viewport scan, shared keys (358 ambiguous of 3703 links) | 0.585 ms | 4 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | patch, shared keys (7 terms) | 0.008 ms | 5 ms | OK |
 | 2026-12-04 | macOS host (user's go) | `test:perf` | index build longest slice / total (median) | 8.15 / 122 ms | 16 / 1500 ms | OK |
 | 2026-12-04 | macOS host (user's go) | `test:perf` | incremental update median / p99 | 0.019 / 0.048 ms | 5 ms | OK |
 | 2026-12-04 | macOS host (user's go) | `test:perf` | store update median / p99 | 0.024 / 0.139 ms | 5 ms | OK |

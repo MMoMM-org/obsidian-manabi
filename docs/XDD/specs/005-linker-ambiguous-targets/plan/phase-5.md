@@ -56,13 +56,14 @@ Delivers proof in real Obsidian (desktop live tests, mockup screenshots, mobile 
   5. Success: `[ref: SDD/AC-2.7]` `[ref: PRD/F2.6]` on real devices
   Deferred (decided 2026-12-04): device checks run after the release, as for earlier specs; findings become GitHub issues. Manabi currently cannot be enabled on the user's iOS device. Before release, touch behaviour is covered by unit tests (long-press, touch guard) and the emulated-mobile live/screenshot runs; the device rows stay open in `test/manual/results.md`. Move buttons for Target order are decided then.
 
-- [ ] **T5.3 Performance measurement** `[activity: performance]`
+- [x] **T5.3 Performance measurement** `[activity: performance]`
 
   1. Prime: T2.5 scenario; `docs/ai/memory/tools.md` rules
   2. Test: ask the user for a go; run `npm run test:perf` once on a quiet machine
   3. Implement: optimise only if a budget is missed (e.g. avoid per-match allocation for sole owners)
   4. Validate: record numbers (heap, viewport, patch, share of shared keys) in `docs/ai/memory/tools.md`
   5. Success: spec 001 budgets hold with shared keys `[ref: SDD/Quality Requirements]`
+  Result: 2026-12-04 run missed the shared-keys heap (20.5 MB > 20 MB); owners of a shared key now packed into one flat array (d925b35); 2026-12-06 rerun 12/12 within budget, shared-keys heap 18.4 MB. Numbers in `docs/ai/memory/tools.md`.
 
 - [x] **T5.4 Documentation and release notes** `[activity: documentation]`
 
