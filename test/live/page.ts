@@ -256,12 +256,6 @@ export function markWindowSnippet(token: string, scope: "capture" | "settings"):
 	return { where: doc === document ? "main" : "other", title: String(doc.title || "") };`);
 }
 
-/** True while the marked window is open. */
-export function markedWindowOpenSnippet(): string {
-	return sync(`const d = window.__mnbMarked;
-	return !!(d && d.defaultView && !d.defaultView.closed);`);
-}
-
 /**
  * What the marked window shows of the settings: "closed" (no window),
  * "hidden" (its document is hidden: a window Obsidian keeps to reuse),
@@ -1442,7 +1436,7 @@ export function clickSettingRowSnippet(name: string, group?: string): string {
 	const rows = [...scope.querySelectorAll(".setting-item")].filter(__visible);
 	const headingOf = (row) => {
 		const g = row.closest(".setting-group");
-		const h = g ? g.querySelector(".setting-item-heading .setting-item-name, .setting-group-heading, [class*='heading']") : null;
+		const h = g ? g.querySelector(".setting-item-heading .setting-item-name") : null;
 		return __text(h);
 	};
 	const named = rows.filter((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)} && !r.classList.contains("setting-item-heading"));

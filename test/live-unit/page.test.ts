@@ -54,7 +54,6 @@ import {
 	applyThemeSnippet,
 	themeProbeSnippet,
 	markWindowSnippet,
-	markedWindowOpenSnippet,
 	markedSettingsWindowSnippet,
 	unmarkWindowSnippet,
 	CAPTURE_MARK,
@@ -769,7 +768,7 @@ describe("themes (applyThemeSnippet / themeProbeSnippet)", () => {
 	});
 });
 
-describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWindowSnippet)", () => {
+describe("window marks (markWindowSnippet / unmarkWindowSnippet)", () => {
 	it("marks the main window when settings and dialogs are there", () => {
 		html(`<div class="modal-container"><div class="modal mod-settings"></div></div>`);
 		g.app = { workspace: {} };
@@ -785,12 +784,8 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 		expect(run<MarkResult>(markWindowSnippet("t2", "settings"))).toEqual({ where: "other", title: "Settings" });
 		expect(other.documentElement.getAttribute(CAPTURE_MARK)).toBe("t2");
 		expect(document.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(true);
-		view.closed = true;
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
 		expect(run<boolean>(unmarkWindowSnippet())).toBe(true);
 		expect(other.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
 	});
 
 	it("tells a closed, hidden or emptied settings window from one that still shows the settings", () => {
@@ -823,7 +818,7 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 	it("reports no settings to mark", () => {
 		g.app = { workspace: {} };
 		expect(run<MarkResult>(markWindowSnippet("t4", "settings"))).toEqual({ where: "none", title: "" });
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+		expect(run(markedSettingsWindowSnippet())).toBe("closed");
 	});
 });
 

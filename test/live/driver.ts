@@ -101,6 +101,8 @@ const show = (value: unknown): string => JSON.stringify(value, null, 1)?.slice(0
 export class Driver {
 	/** Undo steps of the running screenshot scenario; the runner drains them after each scenario. */
 	readonly cleanups = new CleanupStack();
+	/** Whether the first settings-window state other than "closed" has been logged. */
+	private settingsWindowLogged = false;
 
 	constructor(readonly session: LiveSession) {}
 
@@ -230,8 +232,6 @@ export class Driver {
 		}
 		this.logSettingsWindowLeft(await gone());
 	}
-
-	private settingsWindowLogged = false;
 
 	private logSettingsWindowLeft(state: MarkedSettingsWindow): void {
 		if (state === "closed" || this.settingsWindowLogged) return;

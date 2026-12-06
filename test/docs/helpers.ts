@@ -183,7 +183,7 @@ export function registryDrift(sets: { registry: readonly string[]; referenced: r
 export function sectionOf(markdown: string, heading: string): string | null {
 	const lines = markdown.split("\n");
 	const blanked = blankFences(markdown).split("\n");
-	const levelAt = (i: number) => (HEADING.test(blanked[i] ?? "") ? /^ {0,3}(#+)/.exec(blanked[i] ?? "")?.[1]?.length ?? null : null);
+	const levelAt = (i: number) => /^ {0,3}(#{1,6})[ \t]/.exec(blanked[i] ?? "")?.[1]?.length ?? null;
 	const start = blanked.findIndex((line) => HEADING.exec(line)?.[1] === heading);
 	const level = start === -1 ? null : levelAt(start);
 	if (level === null) return null;

@@ -445,15 +445,21 @@ describe("user docs: words with several notes", () => {
 
 	// Spec 005 F2 (marker, strip, previews, touch), F5 (menu and command), F6 (numbered targets), F1 (target order).
 	it("names the marker, the strip, its preview source, the menu, the command and its notice, and both settings", () => {
-		const names = ["double underline", "strip", TARGETS_HOVER_DISPLAY, "Right-click", SHOW_TARGETS_COMMAND_NAME, NO_LINK_AT_CURSOR, "press and hold", "**Numbered targets**", "**Target order**", "Settings → Linking"];
+		const names = ["double underline", "a strip above it", TARGETS_HOVER_DISPLAY, "**Right-click the word**", SHOW_TARGETS_COMMAND_NAME, NO_LINK_AT_CURSOR, "press and hold the word", "**Numbered targets**", "**Target order**", "Settings → Linking"];
 
 		expect(missingNames(names, section())).toEqual([]);
 	});
 
 	it("says what clicking the word opens, how the order is decided and how the Reading view works with the keyboard", () => {
-		const names = ["first target", "title", "alias", "Reading view", "Tab", "Enter"];
+		const phrases: Array<[string, RegExp]> = [
+			["opens the first target", /\*\*Click the word\*\* to open its first target/],
+			["title before alias", /have the word as title come before notes that\s+have it as alias/],
+			["Reading view", /\bReading view\b/],
+			["Tab moves to the word", /\bTab moves to the word\b/],
+			["Enter opens the first target", /\bEnter opens its first target\b/],
+		];
 
-		expect(missingNames(names, section())).toEqual([]);
+		expect(phrases.filter(([, pattern]) => !pattern.test(section())).map(([label]) => label)).toEqual([]);
 	});
 
 	// Spec 005 F3: in a note that owns the word itself.

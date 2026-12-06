@@ -75,10 +75,7 @@ interface TrieNode {
 	kids: Children | null;
 	/** Winning owner (title before alias, then kind order, then path), or null when no key ends here. */
 	path: string | null;
-	/**
-	 * The sole owner's code (see `soleCode`) when one note owns the key, every
-	 * owner ranked and packed while two or more notes share it, or null when no key ends here.
-	 */
+	/** Sole owner's code (`soleCode`), or the packed ranked owners of a shared key; null when no key ends here. */
 	owners: PackedOwners | number | null;
 }
 
@@ -176,21 +173,35 @@ function pack(owners: readonly Owner[]): PackedOwners {
 	return packed;
 }
 
+/** The path of the owner at pair `pair` of a packed array. */
+function pathAt(packed: PackedOwners, pair: number): string {
+	return packed[pair * 2] as string;
+}
+
+/** The code of the owner at pair `pair` of a packed array. */
+function codeAt(packed: PackedOwners, pair: number): number {
+	return packed[pair * 2 + 1] as number;
+}
+
 /** The owners unpacked for ranking; only patches call it. */
 function ownersOf(node: TrieNode): Owner[] {
 	const owners = node.owners;
 	if (!Array.isArray(owners)) return owners === null || node.path === null ? [] : [fromCode(node.path, owners)];
 	const unpacked: Owner[] = [];
-	for (let i = 0; i < owners.length; i += 2) unpacked.push(fromCode(owners[i] as string, owners[i + 1] as number));
+	for (let i = 0; i < owners.length / 2; i++) unpacked.push(fromCode(pathAt(owners, i), codeAt(owners, i)));
 	return unpacked;
 }
 
 /** Runs per match while scanning, so it reads the packed pairs directly. */
 function targetsOf(node: TrieNode): LinkTarget[] {
 	const owners = node.owners;
-	if (!Array.isArray(owners)) return owners === null || node.path === null ? [] : [{ path: node.path, kind: kindOfCode(owners) }];
+	if (!Array.isArray(owners)) {
+		return owners === null || node.path === null ? [] : [{ path: node.path, kind: kindOfCode(owners) }];
+	}
 	const targets = new Array<LinkTarget>(owners.length / 2);
-	for (let i = 0; i < targets.length; i++) targets[i] = { path: owners[i * 2] as string, kind: kindOfCode(owners[i * 2 + 1] as number) };
+	for (let i = 0; i < targets.length; i++) {
+		targets[i] = { path: pathAt(owners, i), kind: kindOfCode(codeAt(owners, i)) };
+	}
 	return targets;
 }
 
