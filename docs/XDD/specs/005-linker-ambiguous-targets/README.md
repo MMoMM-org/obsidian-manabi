@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-03 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-03 |
+| **Last Updated** | 2026-12-06 |
 
 ## Documents
 
@@ -44,6 +44,11 @@
 | 2026-12-03 | Model tier: hard | Classifier recommended hard (adr_count=6; high_risks=1; no new patterns). Accepted. |
 | 2026-12-03 | PLAN approved (5 phases, 19 tasks); spec Ready | User approval; commit only, no push/PR yet |
 | 2026-12-03 | Mockup states approved (T1.2): linker ambiguous/strip/strip-preview/strip-below/menu/numbered/own-note, settings linking-page/-off/-vlinker, notice no-link-at-cursor | User approval; artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 (version 1796304256-3da7); contract for Phases 3 and 4 |
+| 2026-12-04 | T5.2 device checks (iOS/Android) deferred to after the release | User: Manabi cannot be enabled on the iOS device at the moment; device tests run after release and findings become issues. Manual rows stay open; AC-2.7 unticked |
+| 2026-12-04 | Perf miss (shared-keys trie heap 20.5 MB > 20 MB): optimise memory | User choice; d925b35 packs a shared key's owners into one flat `[path, code, …]` array; rerun 2026-12-06: 18.4 MB, 12/12 within budget. SDD ADR-1 and data model updated (7c27d85) |
+| 2026-12-06 | Phase 5 complete (T5.1, T5.3, T5.4, T5.5; T5.2 deferred) | Host `test:live` 76/0; every SDD AC mapped to evidence; AC-2.9/AC-7.3 gaps closed (9ffc79c); spec-005 AC ids in test comments only |
+| 2026-12-06 | Final drift check: Good; fix SDD text and add strip-show perf case | User choice; strip show 20 targets 1.125 ms of 16 ms (89b3ffc, run 2026-12-06) |
+| 2026-12-06 | Implementation complete | Branch feat/linker-ambiguous-targets (#46): ranked targets with own-note fallback, target strip/menu/command, numbered targets, Linking settings page, packed shared owners; docs and screenshots updated; 4557 unit tests, live 76/0, perf 13/13 |
 
 ## Context
 
