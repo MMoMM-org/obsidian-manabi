@@ -203,6 +203,37 @@ export class ExtraButtonComponent implements Disableable {
 	}
 }
 
+/** Colour picker: an `<input type="color">`; `onChange` fires on its `change` event with the `#rrggbb` value. */
+export class ColorComponent implements Disableable {
+	colorPickerEl: HTMLInputElement;
+	disabled = false;
+
+	constructor(containerEl?: HTMLElement) {
+		this.colorPickerEl = document.createElement("input");
+		this.colorPickerEl.type = "color";
+		containerEl?.appendChild(this.colorPickerEl);
+	}
+
+	getValue(): string {
+		return this.colorPickerEl.value;
+	}
+	setValue(value: string): this {
+		this.colorPickerEl.value = value;
+		return this;
+	}
+	onChange(cb: (value: string) => void): this {
+		this.colorPickerEl.addEventListener("change", () => {
+			if (!this.disabled) cb(this.colorPickerEl.value);
+		});
+		return this;
+	}
+	setDisabled(disabled: boolean): this {
+		this.disabled = disabled;
+		this.colorPickerEl.disabled = disabled;
+		return this;
+	}
+}
+
 export class DropdownComponent implements Disableable {
 	selectEl: HTMLSelectElement;
 	disabled = false;
@@ -308,6 +339,7 @@ export class Setting {
 	addDropdown = vi.fn((cb: (dropdown: DropdownComponent) => void) => this.add(new DropdownComponent(this.controlEl), cb));
 	addButton = vi.fn((cb: (button: ButtonComponent) => void) => this.add(new ButtonComponent(this.controlEl), cb));
 	addExtraButton = vi.fn((cb: (button: ExtraButtonComponent) => void) => this.add(new ExtraButtonComponent(this.controlEl), cb));
+	addColorPicker = vi.fn((cb: (picker: ColorComponent) => void) => this.add(new ColorComponent(this.controlEl), cb));
 }
 
 export class SettingGroup {

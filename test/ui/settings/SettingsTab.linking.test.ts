@@ -4,7 +4,7 @@
  * One file per topic: vitest keeps every vi.fn of a file alive.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { SR_PLUGIN_URL } from "../../../src/ui/settings/links";
 import { openSettingPage, reorderSettingList } from "../../__mocks__/obsidian";
 import { button, clickToggle, descOf, groupIn, isDisabled, openTab, savedCount, type Harness, type HarnessOptions } from "./harness";
@@ -35,7 +35,7 @@ describe("SettingsTab linking page entry", () => {
 		expect(root.querySelectorAll('[data-setting-name="Linking"]')).toHaveLength(1);
 		const entry = h.row("Linking");
 		expect(entry.dataset["page"]).toBe("true");
-		expect(descOf(entry)).toBe("Automatic links, excluded folders, target order and numbered targets.");
+		expect(descOf(entry)).toBe("Automatic links, excluded folders, target order, numbered targets and word type colours.");
 		for (const name of LINKING_ROWS) expect(root.querySelector(`[data-setting-name="${name}"]`)).toBeNull();
 		expect(() => groupIn(root, "Excluded folders")).toThrow();
 		expect(() => groupIn(root, "Target order")).toThrow();
@@ -217,6 +217,218 @@ describe("SettingsTab linking targets", () => {
 		expect(groupIn(root, "Excluded folders").querySelector(".setting-list-delete")).toBeNull();
 		expect(groupIn(root, "Excluded folders").querySelector(".setting-list-add")).toBeNull();
 		expect(listRows(root, "Excluded folders")).toEqual(["Inbox"]);
+	});
+});
+
+/** The word type rows of the section, in order (spec 006 mockup state linking-page-word-types). */
+const WORD_TYPE_ROWS = [
+	["Verbs", "verb", "blue"],
+	["Nouns", "noun", "orange"],
+	["Adjectives", "adjective", "purple"],
+	["Adverbs", "adverb", "cyan"],
+] as const;
+
+const WORD_TYPE_SECTION = ["Word type colours", ...WORD_TYPE_ROWS.map(([name]) => name), "Word type colours tip"];
+
+/** Theme colours as a stylesheet would give them; jsdom has no var() or color-mix(), so plain rgb() stands in. */
+const THEME_CSS = `
+.mnb-word-type-legend span[data-mnb-word-type="verb"] { color: rgb(37, 99, 235); }
+.mnb-word-type-legend span[data-mnb-word-type="noun"] { color: rgb(234, 88, 12); }
+.mnb-word-type-legend span[data-mnb-word-type="adjective"] { color: rgb(147, 51, 234); }
+.mnb-word-type-legend span[data-mnb-word-type="adverb"] { color: rgb(8, 145, 178); }`;
+
+/** The Linking page attached to the document with the theme stylesheet, so computed colours resolve. */
+async function styledLinkingPage(options: HarnessOptions = {}): Promise<Harness> {
+	const style = document.head.appendChild(document.createElement("style"));
+	style.textContent = THEME_CSS;
+	const h = await linkingPage(options);
+	document.body.appendChild(h.tab.containerEl);
+	onTestFinished(() => {
+		style.remove();
+		h.tab.containerEl.remove();
+	});
+	h.tab.update();
+	await h.flush();
+	return h;
+}
+
+function picker(row: HTMLElement): HTMLInputElement {
+	const input = row.querySelector<HTMLInputElement>("input[type=color]");
+	if (!input) throw new Error("no colour picker");
+	return input;
+}
+
+function pick(row: HTMLElement, hex: string): void {
+	const input = picker(row);
+	input.value = hex;
+	input.dispatchEvent(new Event("change"));
+}
+
+function resetButton(row: HTMLElement): HTMLElement {
+	const reset = row.querySelector<HTMLElement>(".extra-setting-button");
+	if (!reset) throw new Error("no reset button");
+	return reset;
+}
+
+function legendSpan(h: Harness, type: string): HTMLElement {
+	const span = h.row("Word type colours").querySelector<HTMLElement>(`.mnb-word-type-legend span[data-mnb-word-type="${type}"]`);
+	if (!span) throw new Error(`no legend span ${type}`);
+	return span;
+}
+
+function isOn(row: HTMLElement): boolean {
+	return row.querySelector("[role=switch]")?.getAttribute("aria-checked") === "true";
+}
+
+function sectionRows(h: Harness): HTMLElement[] {
+	return Array.from(groupIn(h.tab.containerEl, "Word type colours").querySelectorAll<HTMLElement>(".setting-item"));
+}
+
+describe("SettingsTab word type colours", () => {
+	// Spec 006 PRD AC-3.3, SDD-10: heading, main toggle with legend, a row per type, then the manabi-plain tip.
+	it("shows the section below Numbered targets with main toggle, legend, four type rows and the tip", async () => {
+		const h = await linkingPage();
+		const group = groupIn(h.tab.containerEl, "Word type colours");
+		expect(h.row("Numbered targets").compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(sectionRows(h).map((row) => row.dataset["settingName"])).toEqual(WORD_TYPE_SECTION);
+
+		const main = h.row("Word type colours");
+		expect(descOf(main)).toContain("Colour linked words by the word type of their vocab note.");
+		expect(isOn(main)).toBe(true);
+		const legend = main.querySelectorAll<HTMLElement>(".mnb-word-type-legend span[data-mnb-word-type]");
+		expect(Array.from(legend).map((span) => [span.dataset["mnbWordType"], span.textContent])).toEqual([
+			["verb", "verb"],
+			["noun", "noun"],
+			["adjective", "adjective"],
+			["adverb", "adverb"],
+		]);
+
+		expect(h.row("Word type colours tip").textContent).toBe("Tip: add manabi-plain to a note's cssclasses to turn colours off there.");
+		expect(Array.from(h.row("Word type colours tip").querySelectorAll("code")).map((code) => code.textContent)).toEqual(["manabi-plain", "cssclasses"]);
+	});
+
+	it.each(WORD_TYPE_ROWS)("gives %s a toggle, a colour picker and a reset button", async (name, _type, theme) => {
+		const h = await linkingPage();
+		const row = h.row(name);
+		expect(descOf(row)).toBe(`Theme colour (${theme}), toned for contrast.`);
+		expect(isOn(row)).toBe(true);
+		expect(picker(row)).toBeTruthy();
+		expect(resetButton(row).getAttribute("aria-label")).toBe("Restore default");
+		expect(isDisabled(row)).toBe(false);
+	});
+
+	it("binds the main toggle to linker.wordTypes.enabled", async () => {
+		const h = await linkingPage();
+		clickToggle(h.row("Word type colours"));
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.enabled).toBe(false);
+		expect(savedCount(h.plugin)).toBeGreaterThan(0);
+		expect(isOn(h.row("Word type colours"))).toBe(false);
+	});
+
+	// Spec 006 PRD AC-3.6: one type can be turned off on its own.
+	it("binds each type toggle to linker.wordTypes.<type>.enabled", async () => {
+		const h = await linkingPage();
+		clickToggle(h.row("Nouns"));
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.noun.enabled).toBe(false);
+		expect(h.plugin.settings.linker.wordTypes.verb.enabled).toBe(true);
+		expect(isOn(h.row("Nouns"))).toBe(false);
+	});
+
+	// Spec 006 PRD AC-3.8, SDD-12: the whole section follows automatic links, like Numbered targets.
+	it.each<[string, HarnessOptions]>([
+		["links turned off", { stored: { settings: { linker: { enabled: false } } } }],
+		["Virtual Linker enabled", { plugins: { virtualLinker: true } }],
+	])("disables the whole section while links are off: %s", async (_case, options) => {
+		const h = await linkingPage(options);
+		expect(groupIn(h.tab.containerEl, "Word type colours").classList.contains("mnb-settings-disabled")).toBe(true);
+		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(true);
+
+		const before = savedCount(h.plugin);
+		clickToggle(h.row("Verbs"));
+		pick(h.row("Verbs"), "#123456");
+		resetButton(h.row("Verbs")).click();
+		await h.flush();
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.verb).toEqual({ enabled: true, color: null });
+	});
+
+	it("enables the section again when links are turned on", async () => {
+		const h = await linkingPage({ stored: { settings: { linker: { enabled: false } } } });
+		clickToggle(h.row("Automatic links"));
+		await h.flush();
+		expect(groupIn(h.tab.containerEl, "Word type colours").classList.contains("mnb-settings-disabled")).toBe(false);
+		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(false);
+	});
+
+	// Spec 006 PRD AC-3.7, SDD-12: main off disables the type rows; their values stay.
+	it("disables the type rows while the main toggle is off and keeps their values", async () => {
+		const stored = { settings: { linker: { wordTypes: { noun: { enabled: false, color: "#aa5500" } } } } };
+		const h = await linkingPage({ stored });
+		clickToggle(h.row("Word type colours"));
+		await h.flush();
+
+		expect(isDisabled(h.row("Word type colours"))).toBe(false);
+		for (const [name] of WORD_TYPE_ROWS) expect(isDisabled(h.row(name))).toBe(true);
+		expect(h.plugin.settings.linker.wordTypes.noun).toEqual({ enabled: false, color: "#aa5500" });
+		expect(isOn(h.row("Nouns"))).toBe(false);
+		expect(picker(h.row("Nouns")).value).toBe("#aa5500");
+
+		clickToggle(h.row("Word type colours"));
+		await h.flush();
+		for (const [name] of WORD_TYPE_ROWS) expect(isDisabled(h.row(name))).toBe(false);
+		expect(h.plugin.settings.linker.wordTypes.noun).toEqual({ enabled: false, color: "#aa5500" });
+	});
+
+	// SDD Implementation Gotchas "Colour control": a null colour shows the computed theme colour and stays null.
+	it("shows the computed theme colour while no colour is stored, without saving it", async () => {
+		const h = await styledLinkingPage();
+		const before = savedCount(h.plugin);
+		h.tab.update();
+		await h.flush();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(picker(h.row("Nouns")).value).toBe("#ea580c");
+		expect(picker(h.row("Adjectives")).value).toBe("#9333ea");
+		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+	});
+
+	it("shows a stored colour in the picker and in the legend", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { adverb: { enabled: true, color: "#00aa88" } } } } } });
+		expect(picker(h.row("Adverbs")).value).toBe("#00aa88");
+		expect(legendSpan(h, "adverb").style.getPropertyValue("--mnb-word-type-color")).toBe("#00aa88");
+		expect(legendSpan(h, "verb").style.getPropertyValue("--mnb-word-type-color")).toBe("");
+	});
+
+	// Spec 006 PRD AC-3.4 (setting part), SDD-10.
+	it("writes the picked colour as a hex value and shows it in the legend", async () => {
+		const h = await styledLinkingPage();
+		pick(h.row("Adjectives"), "#c040ff");
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.adjective.color).toBe("#c040ff");
+		expect(legendSpan(h, "adjective").style.getPropertyValue("--mnb-word-type-color")).toBe("#c040ff");
+	});
+
+	// Spec 006 PRD AC-3.5, SDD-10: reset writes null; the picker and the legend show the theme colour again.
+	it("resets a custom colour to the theme colour", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { verb: { enabled: true, color: "#ff0000" } } } } } });
+		resetButton(h.row("Verbs")).click();
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(savedCount(h.plugin)).toBeGreaterThan(0);
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(legendSpan(h, "verb").style.getPropertyValue("--mnb-word-type-color")).toBe("");
+	});
+
+	it("renders the section read-only for data from a newer schema", async () => {
+		const h = await linkingPage({ stored: { schemaVersion: 99 } });
+		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(true);
+		pick(h.row("Verbs"), "#123456");
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
 	});
 });
 

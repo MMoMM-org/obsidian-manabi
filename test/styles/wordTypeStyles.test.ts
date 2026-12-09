@@ -61,6 +61,7 @@ const values = (rule: Rule, prop: string): string[] =>
 	rule.declarations.filter((declaration) => declaration.prop === prop).map((declaration) => declaration.value);
 
 const WORD_TYPE = "a.mnb-auto-link[data-mnb-word-type]";
+const LEGEND = ".mnb-word-type-legend span";
 const THEME_MIX = "color-mix(in srgb,var(--mnb-word-type-theme) 60%,var(--text-normal))";
 
 describe("styles.css word type colours", () => {
@@ -125,9 +126,16 @@ describe("styles.css word type colours", () => {
 
 	it("styles the settings legend spans with the same colours", () => {
 		for (const type of ["verb", "noun", "adjective", "adverb"]) {
-			expect(ruleFor(`span[data-mnb-word-type="${type}"]`)).toBe(ruleFor(`a.mnb-auto-link[data-mnb-word-type="${type}"]`));
+			expect(ruleFor(`${LEGEND}[data-mnb-word-type="${type}"]`)).toBe(ruleFor(`a.mnb-auto-link[data-mnb-word-type="${type}"]`));
 		}
-		const colours = values(ruleFor("span[data-mnb-word-type]"), "color");
+		const colours = values(ruleFor(`${LEGEND}[data-mnb-word-type]`), "color");
 		expect(colours).toEqual(["var(--link-color)", `var(--mnb-word-type-color,${THEME_MIX})`]);
+	});
+
+	// Implementation Gotchas "Legend in settings": only spans inside the legend container take the colours.
+	it("scopes the legend rules to the .mnb-word-type-legend container", () => {
+		const spanSelectors = RULES.flatMap((rule) => rule.selectors).filter((selector) => /(^|\s)span\[data-mnb-word-type/.test(selector));
+		expect(spanSelectors.length).toBeGreaterThan(0);
+		for (const selector of spanSelectors) expect(selector.startsWith(`${LEGEND}[`)).toBe(true);
 	});
 });
