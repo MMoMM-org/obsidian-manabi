@@ -633,7 +633,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 └────────────────────────────────────────────────────────────┘
 ```
 
-- Rows per type: toggle control, colour control (`type: "color"`), reset extra button; exact row split follows the declarative settings API and is fixed in the mockup.
+- Rows per type: one render item per row (the declarative API allows one control per row; the mockup puts toggle, colour picker and reset in one row). It writes through `ctx.setControlValue` (same guards as declarative controls); the picker has the accessible name "<Name> colour".
 - Disabled states: whole section while automatic links are off (as "Numbered targets"); per-type rows while the main toggle is off (values kept, PRD AC-3.7).
 - Sentence case labels; legend rendered with the same CSS as links (`data-mnb-word-type` on legend spans inside a `mnb-word-type-legend` container) so it shows the effective colours.
 - Mockup: screens `linker` (new states: word type colours single/ambiguous agree/ambiguous disagree, hover, manabi-plain, colours off) and `settings` (`linking-page` with the section, main toggle off, linking off) in `docs/XDD/specs/001-manabi-core/mockups/index.html`; approval before implementation.
@@ -741,7 +741,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 - **Widget equality:** `AutoLinkWidget.eq` must compare each target's `wordType` and the word type display (enabled flags and colours), else CM6 reuses stale DOM.
 - **`refreshDisplay`** compares only `numberedTargets` today; it must compare the whole display by value.
 - **`patchGeneration`** is a free function without settings; the tag root must reach it (generation field) for `strictVocabType`.
-- **Colour control:** the declarative colour control stores hex strings; with a null colour the tab must show the computed theme colour without saving it, and reset must write null.
+- **Colour control:** the picker stores hex strings; with a null colour it shows the computed theme colour, read from a hidden probe span (`.mnb-word-type-legend span[data-mnb-word-type]`) via `getComputedStyle` and `cssColourToHex`, without saving it; picks are saved once after 400 ms without change (Obsidian `debounce`, the picker fires on every `input`), and reset cancels a pending save and writes null. Obsidian's typings have no `colorPickerEl`, so the native `change` event is not used.
 - **cssclasses in Live Preview:** confirm in the live test that Obsidian puts `manabi-plain` on an ancestor of the editor content in Live Preview as well as in Reading view.
 - **Legend in settings:** legend spans need a dedicated legend rule; they are not links. The rule is scoped to the legend container class `mnb-word-type-legend` (set in T4.2), so it never matches other spans that might carry `data-mnb-word-type`.
 

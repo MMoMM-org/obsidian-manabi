@@ -55,6 +55,9 @@
 | 2026-12-09 | Phase 3 complete; suite gate at cf2890b: 186 files, 4664 tests, 0 failing (no regression) | Phase validation; colours not yet seen in a real app (no browser in the container) — T5.2 |
 | 2026-12-09 | Phase 3 drift resolved by updating the spec: `linkReadingSection(el, ReadingLinkConfig, ownPath)`, `sameWordTypeDisplay`, `kindLabelOf` and the typed cursor-command menu, CSS text test; plan line references refreshed | User choice (recommended); code unchanged |
 | 2026-12-09 | Legend CSS gets scoped to a `mnb-word-type-legend` container in T4.2 | User choice (recommended); unscoped `span[data-mnb-word-type]` could match spans outside Manabi |
+| 2026-12-09 | T4.2 colour save debounced (400 ms) instead of saving on the native `change` event | Obsidian typings have no `colorPickerEl`; code review found a save and redraw per `input` event while dragging |
+| 2026-12-09 | Phase 4 drift: colour picker accessible name and the read-only guard of the toggle command fixed in code; render rows, probe and debounce written into the SDD; picker start colour checked live in T5.1 | User choice (recommended) |
+| 2026-12-09 | Phase 4 complete; suite gate at d8ff97b: 187 files, 4711 tests, 0 failing (no regression) | Phase validation |
 
 ## Context
 

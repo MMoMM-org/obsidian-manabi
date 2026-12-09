@@ -150,7 +150,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Mockup states and approval](phase-1.md)
 - [x] [Phase 2: Word type rules and settings model](phase-2.md)
 - [x] [Phase 3: Linker, link rendering, strip and styles](phase-3.md)
-- [ ] [Phase 4: Settings section, command and redraw wiring](phase-4.md)
+- [x] [Phase 4: Settings section, command and redraw wiring](phase-4.md)
 - [ ] [Phase 5: Live integration and docs](phase-5.md)
 
 Dependencies: Phase 1 gates the visible parts of Phases 3 and 4 (T3.4, T3.5, T4.2 must match the approved mockup). Phase 2 can start in parallel with Phase 1 (no UI). Phase 3 needs Phase 2. Phase 4 needs T2.2 and Phase 1; it can run in parallel with Phase 3 except T4.1, which needs T3.1. Phase 5 needs Phases 3 and 4.
