@@ -242,6 +242,17 @@ function registerVaultCommands(plugin: CommandHost, deps: CommandDeps): void {
 		name: "Toggle review tag",
 		checkCallback: (checking) => whenSome(activeReviewNote(deps), checking, (file) => void toggleReviewTag(deps, file)),
 	});
+	plugin.addCommand({ id: "toggle-word-type-colours", name: "Toggle word type colours", callback: () => void toggleWordTypeColours(deps) });
+}
+
+/**
+ * Flips the word type colours switch and saves (spec 006 SDD-16). `saveData`
+ * is `plugin.saveSettings`, which calls `settingsChanged`, so open views redraw.
+ */
+async function toggleWordTypeColours(deps: CommandDeps): Promise<void> {
+	const wordTypes = deps.forms.settings().linker.wordTypes;
+	wordTypes.enabled = !wordTypes.enabled;
+	await deps.forms.saveData().catch(logError);
 }
 
 async function toggleReviewTag(deps: CommandDeps, file: TFile): Promise<void> {

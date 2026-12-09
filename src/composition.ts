@@ -141,7 +141,10 @@ export function createServices(host: CompositionHost, base: BaseServices): Manab
 		const { linker: s, folders } = host.settings();
 		return JSON.stringify({ enabled: s.enabled, excludedFolders: s.excludedFolders, kindOrder: s.kindOrder, folders });
 	};
-	const displayKey = (): string => JSON.stringify({ numberedTargets: host.settings().linker.numberedTargets });
+	const displayKey = (): string => {
+		const { numberedTargets, wordTypes } = host.settings().linker;
+		return JSON.stringify({ numberedTargets, wordTypes });
+	};
 	let appliedLinkerKey = linkerKey();
 	let appliedDisplayKey = displayKey();
 	return {

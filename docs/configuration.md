@@ -106,6 +106,8 @@ while the Virtual Linker plugin keeps automatic links off. While automatic links
 | Verb, noun, adjective, adverb | `linker.wordTypes.verb.enabled`, `linker.wordTypes.noun.enabled`, `linker.wordTypes.adjective.enabled`, `linker.wordTypes.adverb.enabled` | On | Colour links of this word type. |
 | Colour per word type | `linker.wordTypes.verb.color`, `linker.wordTypes.noun.color`, `linker.wordTypes.adjective.color`, `linker.wordTypes.adverb.color` | Theme colour | A `#rrggbb` colour, or empty for the theme's colour. Any other stored value reads as the theme colour. |
 
+The command **Toggle word type colours** turns **Word type colours** on or off and keeps the per-type settings.
+
 Automatic links are only shown; they never change the text of your notes.
 
 A word that links to several notes has a double underline; hover over it for a strip of all its notes, right-click it

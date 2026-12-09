@@ -77,6 +77,37 @@ describe("settingsChanged and the linker", () => {
 		expect(linker.config.version).toBe(before.version + 1);
 	});
 
+	// Spec 006: word type settings only redraw (PRD AC-3.4, 3.6, 3.7; SDD-11).
+	it.each([
+		["the main switch", (env: PluginEnv) => (env.plugin.settings.linker.wordTypes.enabled = false)],
+		["a type switch", (env: PluginEnv) => (env.plugin.settings.linker.wordTypes.noun.enabled = false)],
+		["a colour", (env: PluginEnv) => (env.plugin.settings.linker.wordTypes.verb.color = "#123456")],
+	])("redraws without a rebuild when the word type colours change: %s", async (_label, change) => {
+		const { env, linker, reconfigure, refreshDisplay } = await ready();
+		const before = linker.config;
+
+		change(env);
+		env.services().settingsChanged(false);
+
+		expect(reconfigure).not.toHaveBeenCalled();
+		expect(refreshDisplay).toHaveBeenCalledTimes(1);
+		expect(linker.config.version).toBe(before.version + 1);
+	});
+
+	// Spec 006: the command saves through the plugin, which redraws (PRD AC-6.1; SDD-16).
+	it("the toggle word type colours command saves and redraws without a rebuild", async () => {
+		const { env, linker, reconfigure, refreshDisplay } = await ready();
+		const before = env.plugin.settings.linker.wordTypes.enabled;
+
+		expect(env.app.commands.executeCommandById("manabi:toggle-word-type-colours")).toBe(true);
+		await vi.waitFor(() => expect(refreshDisplay).toHaveBeenCalledTimes(1));
+
+		expect(env.plugin.settings.linker.wordTypes.enabled).toBe(before === false);
+		expect(env.plugin.saveData).toHaveBeenCalled();
+		expect(reconfigure).not.toHaveBeenCalled();
+		expect(linker.config.display.wordTypes.enabled).toBe(before === false);
+	});
+
 	it("does neither when the linker settings did not change", async () => {
 		const { env, linker, reconfigure, refreshDisplay } = await ready();
 		const before = linker.config;
