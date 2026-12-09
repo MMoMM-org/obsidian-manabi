@@ -1,0 +1,49 @@
+# Specification: 006-part-of-speech-highlighting
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-12-09 |
+| **Current Phase** | Initialization |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-12-09 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | pending | |
+| solution.md | pending | |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-09 | Spec created: part-of-speech highlighting inside Manabi instead of the third-party "Multilanguage Part-of-Speech Highlighter" plugin | That plugin tags the whole vault in one language (mixed German/romaji/Japanese notes get mis-tagged), is editor-only and guesses; Manabi already knows each vocab note's `type` and matches all its forms through the linker |
+| 2026-12-09 | Scope: phase 1 colours linker matches by the owning vocab note's `type`; phase 2 (optional, default off) adds ja-compromise as fallback tagger for Japanese-script runs without a vocab note, plus particles | User choice. Phase 2 is gated by an accuracy check on real vault text; if it fails, phase 2 is dropped |
+| 2026-12-09 | Out of scope: prefilling new vocab notes via ja-compromise `deconjugate` / `verbClass` / `conjugate` | Separate feature |
+| 2026-12-09 | Branch `feat/pos-highlighting` stacked on `feat/linker-ambiguous-targets` (PR #47 open) | Spec 006 builds on the spec 005 linker code (widgets, winning owner) |
+| 2026-12-09 | Start with PRD; Standard research mode | User choice (recommended defaults) |
+| 2026-12-09 | Phase 2 (ja-compromise fallback tagger) moved out of spec 006 into issue #48 for a later spec | Research: +230–322 KB on a 258 KB `main.js` even when off, and a load-time lookbehind regex would stop the whole plugin on iOS < 16.4. Decide once colouring from own data is in use |
+| 2026-12-09 | Ambiguous links: colour only when all vocab targets share one type; otherwise neutral link colour, strip shows each target's type | User choice (recommended) over "winning owner's type": a colour that is wrong for some targets misleads |
+| 2026-12-09 | Word type colours on by default | User choice over the recommended "off by default" |
+| 2026-12-09 | Default palette from theme variables: verb `--color-blue`, noun `--color-orange`, adjective `--color-purple`, adverb `--color-cyan`, other uncoloured; overridable per type with a colour picker | User choice (recommended); follows light/dark themes, colour-blind safe (Okabe-Ito order, no red/green pair) |
+| 2026-12-09 | Type source: the vocab tag `<root>/vocab/<type>` (there is no `type` property) | Research: `vocabTypeOf` in `src/ui/views/shared.ts` already reads it; the linker must also redraw on tag changes (today it only reacts to path/aliases/kind) |
+
+## Context
+
+Phase 2 (tagger) lives in issue #48 with the full measurements; spec 006 covers colouring from own vocab notes only.
+
+Quick check of ja-compromise 0.3.0 on textbook sentences (2026-12-09): Japanese-script text is tagged well (conjugated verbs as one term, particles with sub-types: case, topic, sentence-final, …); errors on unknown words (見 in 見に行きました tagged Noun); romaji is tagged Noun throughout and must be excluded. Bundle cost about 270 KB minified; the plugin review forbids dynamic `import()`, so the tagger ships to every user.
+
+---
+*This file is managed by the xdd-meta skill.*
