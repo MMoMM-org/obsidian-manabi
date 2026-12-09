@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-09 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implementation |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-09 |
@@ -46,6 +46,8 @@
 | 2026-12-09 | Model tier: hard | Classifier recommended hard (adr_count=6; no High risks; no new patterns). Accepted. |
 | 2026-12-09 | PLAN written: 5 phases (mockup, rules + settings model, linker/rendering/styles, settings section + command, live + docs) | Mirrors spec 005's plan shape; perf run only on the user's go |
 | 2026-12-09 | PLAN approved (5 phases, 18 tasks); spec Ready for implementation | User approval; branch pushed without PR while #47 is open (stacked) |
+| 2026-12-09 | Implementation started: Standard mode; Phase 1 and Phase 2 in parallel | User choice (recommended); Phase 2 has no UI and does not depend on the mockup |
+| 2026-12-09 | Suite baseline: `npm test` at ff198d5 — 184 files, 4557 tests, 0 failing | Suite gate reference for every phase |
 
 ## Context
 
