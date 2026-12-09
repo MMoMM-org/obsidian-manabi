@@ -251,18 +251,22 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			await ui.until(async () => tagsOf(parseNote(await ui.readDisk(path))), (tags) => tags.includes("manabi/vocab/adverb"), `${path} saved as an adverb`);
 			const saved = Date.now();
 			const took: Record<string, number> = {};
+			// Live Preview redraws on the new snapshot; Reading view re-renders after its 400 ms debounce,
+			// so 2 s catches a recolour that only comes with a later, unrelated re-render.
+			const recolourMs: Record<View, number> = { "Live Preview": 3_000, "Reading view": 2_000 };
 			for (const view of VIEWS) {
-				// Live Preview redraws on the new snapshot; Reading view re-renders after its 400 ms debounce.
-				const seen = await untilLinks(view, (s) => byMarker(s, "noun")?.wordType === "adverb", "学校 recoloured as an adverb", 3_000);
+				const seen = await untilLinks(view, (s) => byMarker(s, "noun")?.wordType === "adverb", "学校 recoloured as an adverb", recolourMs[view]);
 				took[view] = Date.now() - saved;
 				expect(byMarker(seen, "noun")?.label, view).toBe("学校, adverb");
 			}
 			note("recolour after a type change", { took });
 			expect(await sameViews(), "the sample's views were neither reopened nor reloaded").toBe(true);
 		} finally {
-			await ui.closeAll();
+			// Restore while the sample panes are open and confirm the noun colour there, so the next test never sees a stale adverb.
 			await ui.vaultPut(path, original);
-			await untilLinks("Live Preview", (s) => byMarker(s, "noun")?.wordType === "noun", "学校 a noun again").catch(() => undefined);
+			if (await ui.eval<boolean>(`document.querySelector(${lit(ROOT["Live Preview"])}) !== null`)) {
+				await untilLinks("Live Preview", (s) => byMarker(s, "noun")?.wordType === "noun", "学校 a noun again");
+			}
 			await resetLayout();
 		}
 	});
@@ -312,6 +316,7 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			await ui.until(stored, (w) => w.enabled === true, "the switch saved as on in data.json");
 			expect(await sameViews(), "the views were neither reopened nor reloaded").toBe(true);
 		} finally {
+			// withPlugin awaits p.saveSettings(), so data.json and the open views agree even after a mid-way failure.
 			await ui.withPlugin(`p.settings.linker.wordTypes.enabled = true`);
 		}
 	});
@@ -345,7 +350,7 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			try {
 				await openLinkingPage();
 				const before = await ui.until(() => picker(label, "verb"), (p) => p !== null, `the picker "${label}"`);
-				// Records the verb colour of every save of the plugin's data from now on.
+				// Records the verb colour of every save of the plugin's data from now on; the wrapper stays until afterAll closes Obsidian.
 				await ui.eval(`(() => {
 					const p = app.plugins.plugins.manabi;
 					if (!p.__mnbSaves) {
