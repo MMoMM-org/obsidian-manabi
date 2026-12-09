@@ -1,7 +1,8 @@
 /**
- * Live: word type colours in real Obsidian (spec 006 T5.1; SDD-1, SDD-5,
- * SDD-13, SDD-15, SDD-17; PRD Features 1, 2, 4, 5 and 6). Spec ids stay out
- * of the titles: the traceability gate maps `AC-N.k` titles to spec 001.
+ * Live: word type colours in real Obsidian (spec 006 T5.1; SDD-1, SDD-3,
+ * SDD-4, SDD-5, SDD-13, SDD-15, SDD-17; PRD Features 1, 2, 4, 5 and 6).
+ * Spec ids stay out of the titles: the traceability gate maps `AC-N.k`
+ * titles to spec 001.
  *
  * Fixture (`wordTypeFixture`): a sample note with one linked word per line
  * (verb in its dictionary and conjugated form, noun, adjective, adverb, a
@@ -181,6 +182,10 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 				expect(link?.hasTitle, `${line}: no title attribute (no native tooltip); ${where}`).toBe(false);
 				expect(link?.customColor, `${line}: no custom colour by default`).toBe("");
 				if (link === undefined) continue;
+				// SDD-3: the underline keeps its shape (dotted, double when ambiguous) and takes the link's own colour, coloured or not.
+				expect(link.borderBottomStyle, `${line} (${link.text}) underline shape; ${show(link)}`).toBe(link.ambiguous ? "double" : "dotted");
+				expect(hex(link.color), `${line} (${link.text}) colour parses; ${show(link)}`).not.toBeNull();
+				expect(hex(link.borderBottomColor), `${line} (${link.text}) underline in the text colour; ${show(link)}`).toBe(hex(link.color));
 				if (want.wordType === null) expect(inLinkColour(link), `${line} (${link.text}) keeps the link colour; ${show(link)}`).toBe(true);
 				else expect(inLinkColour(link), `${line} (${link.text}) is coloured, not the link colour; ${show(link)}`).toBe(false);
 			}
@@ -210,7 +215,16 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			await sleep(1_500);
 			const plainTips = await ui.eval<string[]>(tooltipsSnippet());
 			const hovered = (await links(view)).links.find((l) => l.wordType === "verb" && !l.ambiguous);
-			note("hover colour", { view, rest: rest && hex(rest.color), hover: hovered && hex(hovered.color), link: rest && hex(rest.linkColor) });
+			note("hover colour", { view, rest: rest && hex(rest.color), hover: hovered && hex(hovered.color), link: rest && hex(rest.linkColor), linkHover: rest && hex(rest.linkHoverColor) });
+			// SDD-4: on hover a shade of its own colour (mixed with the text colour), not the theme's link hover colour.
+			expect(rest && hovered, `${view}: the verb link at rest and hovered`).toBeTruthy();
+			if (rest !== undefined && hovered !== undefined) {
+				const where = `${view}; rest ${show(rest)}; hovered ${show(hovered)}`;
+				expect(hex(hovered.color), `hover colour parses; ${where}`).not.toBeNull();
+				expect(hex(hovered.color), `hover colour differs from the rest colour; ${where}`).not.toBe(hex(rest.color));
+				expect(hex(hovered.color), `hover colour is not --link-color-hover; ${where}`).not.toBe(hex(rest.linkHoverColor));
+				expect(hex(hovered.borderBottomColor), `the underline follows the hover colour; ${where}`).toBe(hex(hovered.color));
+			}
 			expect(plainTips, deviation(plainTips, "without the modifier")).toEqual([]);
 			// With the modifier: exactly one native page preview, still no tooltip.
 			await ui.mouseAway();

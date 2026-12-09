@@ -917,6 +917,12 @@ export interface WordTypeLinkSeen {
 	color: string;
 	/** `var(--link-color)` as computed in the view, to compare with `color`. */
 	linkColor: string;
+	/** `var(--link-color-hover)` as computed in the view, to compare with the hover colour. */
+	linkHoverColor: string;
+	/** Computed colour of the underline (the bottom border; takes `currentcolor`). */
+	borderBottomColor: string;
+	/** Computed style of the underline: `dotted` for a single target, `double` for `.mnb-ambiguous`. */
+	borderBottomStyle: string;
 	/** Inside an element with the `manabi-plain` class (the note's cssclasses). */
 	plain: boolean;
 	/** `var(--text-normal)` as computed in the view (the theme fallback mixes the link colour with it). */
@@ -935,8 +941,9 @@ export interface WordTypeLinksSeen {
 
 /**
  * Every automatic link under the visible matches of `rootSelector` with its
- * word type attribute, accessible name, custom colour and computed colour
- * next to the view's link colour. The link colour probe goes into the root
+ * word type attribute, accessible name, custom colour, computed colour and
+ * underline (bottom border colour and style) next to the view's link and
+ * link hover colours. The colour probe goes into the root
  * itself (never into CodeMirror's content) and is removed again.
  */
 export function wordTypeLinksSnippet(rootSelector: string): string {
@@ -949,6 +956,8 @@ export function wordTypeLinksSnippet(rootSelector: string): string {
 		probe.style.color = "var(--link-color)";
 		root.appendChild(probe);
 		const linkColor = __win(root).getComputedStyle(probe).color;
+		probe.style.color = "var(--link-color-hover)";
+		const linkHoverColor = __win(root).getComputedStyle(probe).color;
 		probe.style.color = "var(--text-normal)";
 		const textColor = __win(root).getComputedStyle(probe).color;
 		probe.remove();
@@ -956,6 +965,7 @@ export function wordTypeLinksSnippet(rootSelector: string): string {
 			const block = a.closest(".cm-line, p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote");
 			const backgrounds = [];
 			for (let el = a; el; el = el.parentElement) backgrounds.push(__win(el).getComputedStyle(el).backgroundColor);
+			const style = __win(a).getComputedStyle(a);
 			links.push({
 				text: __text(a),
 				marker: block ? (__text(block).split(" ")[0] || "") : "",
@@ -964,8 +974,11 @@ export function wordTypeLinksSnippet(rootSelector: string): string {
 				hasTitle: a.hasAttribute("title"),
 				ambiguous: a.classList.contains("mnb-ambiguous"),
 				customColor: a.style.getPropertyValue("--mnb-word-type-color").trim(),
-				color: __win(a).getComputedStyle(a).color,
+				color: style.color,
 				linkColor,
+				linkHoverColor,
+				borderBottomColor: style.borderBottomColor,
+				borderBottomStyle: style.borderBottomStyle,
 				plain: a.closest(".manabi-plain") !== null,
 				textColor,
 				backgrounds,

@@ -1742,16 +1742,17 @@ describe("editor and workspace snippets of the ambiguous-link tests", () => {
 describe("word type snippets (spec 006)", () => {
 	it("lists automatic links with word type, name, custom colour and plain class, and flags typed elements that are not links", () => {
 		html(`<div class="markdown-preview-view manabi-plain">
-			<p>VERB <a class="internal-link mnb-auto-link" data-href="Vocab/食べる" data-mnb-word-type="verb" aria-label="食べます, verb" style="--mnb-word-type-color: #aa3300">食べます</a>。</p>
-			<p>DISAGREE <a class="mnb-auto-link mnb-ambiguous" data-href="Vocab/帰る" aria-label="かえる, 2 targets" title="x">かえる</a></p>
+			<p>VERB <a class="internal-link mnb-auto-link" data-href="Vocab/食べる" data-mnb-word-type="verb" aria-label="食べます, verb" style="--mnb-word-type-color: #aa3300; border-bottom: 1px dotted rgb(170, 51, 0)">食べます</a>。</p>
+			<p>DISAGREE <a class="mnb-auto-link mnb-ambiguous" data-href="Vocab/帰る" aria-label="かえる, 2 targets" title="x" style="border-bottom: 3px double rgb(1, 2, 3)">かえる</a></p>
 			<p>LEGEND <span data-mnb-word-type="noun">noun</span></p>
 		</div>`);
 		const seen = run<WordTypeLinksSeen>(wordTypeLinksSnippet(".markdown-preview-view"));
-		expect(seen.links.map(({ color: _c, linkColor: _l, textColor: _t, backgrounds: _b, ...rest }) => rest)).toEqual([
-			{ text: "食べます", marker: "VERB", wordType: "verb", label: "食べます, verb", hasTitle: false, ambiguous: false, customColor: "#aa3300", plain: true, inCallout: false },
-			{ text: "かえる", marker: "DISAGREE", wordType: null, label: "かえる, 2 targets", hasTitle: true, ambiguous: true, customColor: "", plain: true, inCallout: false },
+		expect(seen.links.map(({ color: _c, linkColor: _l, linkHoverColor: _h, textColor: _t, backgrounds: _b, ...rest }) => rest)).toEqual([
+			{ text: "食べます", marker: "VERB", wordType: "verb", label: "食べます, verb", hasTitle: false, ambiguous: false, customColor: "#aa3300", borderBottomColor: "rgb(170, 51, 0)", borderBottomStyle: "dotted", plain: true, inCallout: false },
+			{ text: "かえる", marker: "DISAGREE", wordType: null, label: "かえる, 2 targets", hasTitle: true, ambiguous: true, customColor: "", borderBottomColor: "rgb(1, 2, 3)", borderBottomStyle: "double", plain: true, inCallout: false },
 		]);
 		expect(typeof seen.links[0]?.linkColor).toBe("string");
+		expect(typeof seen.links[0]?.linkHoverColor).toBe("string");
 		expect(typeof seen.links[0]?.textColor).toBe("string");
 		expect(seen.strays).toEqual(["span"]);
 		expect(document.querySelectorAll("[data-mnb-color-probe]")).toHaveLength(0);

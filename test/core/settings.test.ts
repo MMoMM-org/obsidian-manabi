@@ -219,7 +219,8 @@ describe("migrate", () => {
 			return migrated({ settings: { linker: { wordTypes } } }).settings.linker.wordTypes;
 		}
 
-		it("AC-3.1 is on by default with all four word types on and theme colours", () => {
+		// SDD AC-3.1 (spec 006).
+		it("is on by default with all four word types on and theme colours", () => {
 			expect(defaultData().settings.linker.wordTypes).toEqual(DEFAULT_WORD_TYPES);
 		});
 
