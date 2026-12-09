@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Settings section, command and redraw wiring"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 4
 ---
@@ -12,9 +12,9 @@ phase: 4
 **GATE**: Read all referenced files before starting this phase.
 
 **Specification References**:
-- `[ref: SDD/User Interface & UX; lines: 604-634]` (section layout, disabled states, legend)
-- `[ref: SDD/Runtime View; lines: 558-569]` (settings change / command flow; colour control with null)
-- `[ref: SDD/Internal API Changes; lines: 393-397]` (command)
+- `[ref: SDD/User Interface & UX; lines: 612-642]` (section layout, disabled states, legend)
+- `[ref: SDD/Runtime View; lines: 529-591]` (settings change / command flow; colour control with null)
+- `[ref: SDD/Internal API Changes; lines: 353-406]` (command)
 - Code: `src/ui/settings/definitions/linking.ts`, `src/ui/settings/SettingsTab.ts` (`getControlValue` / `setControlValue`), `src/composition.ts` (`displayKey`, `settingsChanged`), `src/ui/commands.ts`, `node_modules/obsidian/obsidian.d.ts` (`SettingColorControl`, `extraButtons`)
 
 **Key Decisions**:
@@ -42,7 +42,7 @@ Gives users control over word type colours and makes every change redraw open no
 
   1. Prime: Linking page items, disabled pattern of "Numbered targets", `SettingColorControl`, extra buttons; approved mockup states `linking-page-word-types*`
   2. Test: `test/ui/settings/SettingsTab.linking.test.ts` — section present below "Numbered targets" with main toggle (`linker.wordTypes.enabled`), legend, and per type toggle (`linker.wordTypes.<type>.enabled`) and colour control (`linker.wordTypes.<type>.color`) with reset; whole section disabled while linking is off; per-type rows disabled while main is off and their values kept; colour control shows the computed theme colour while the stored value is null and does not write it on render; reset writes null; picking a colour writes the hex value; labels in sentence case
-  3. Implement: section items in `linking.ts`; null-colour display and reset in the control value path (`getControlValue` / `setControlValue` or the item's own handlers); legend spans with `data-mnb-word-type`
+  3. Implement: section items in `linking.ts`; null-colour display and reset in the control value path (`getControlValue` / `setControlValue` or the item's own handlers); legend spans with `data-mnb-word-type` inside a container with class `mnb-word-type-legend`; narrow the legend selectors in `styles.css` (and `test/styles/wordTypeStyles.test.ts`) from `span[data-mnb-word-type…]` to `.mnb-word-type-legend span[data-mnb-word-type…]` (Phase 3 drift check, user decision)
   4. Validate: unit tests pass; lint; build; matches the approved mockup
   5. Success: users can switch and recolour word types `[ref: PRD/AC-3.3, 3.5, 3.6, 3.7, 3.8]` `[ref: SDD/SDD-10, SDD-11, SDD-12]`
 

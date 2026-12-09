@@ -51,6 +51,10 @@
 | 2026-12-09 | Mockup states approved (T1.2): linker word-types/-ambiguous/-strip/-hover/-plain/-off, settings linking-page-word-types/-off, linking-page-off and -vlinker with the section disabled | User approval; artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 (version 1796823907-4294); contract for T3.4, T3.5, T4.2; light/dark checked by the user (no browser in the container) |
 | 2026-12-09 | Phase 2 drift resolved by updating the spec: the same word type tagged twice counts once (ADR-5, SDD-18); `WordTypeDisplay` lives in `src/core/linker/wordType.ts`; T3.1 couples `Settings.linker.wordTypes` to it with `satisfies` | User choice (recommended); code unchanged |
 | 2026-12-09 | Phases 1 and 2 complete; suite gate at 68510b3: 185 files, 4608 tests, 0 failing (no regression) | Phase validation |
+| 2026-12-09 | T3.5 test plan: a text-level CSS test (`test/styles/wordTypeStyles.test.ts`) instead of stylelint only | tdd-guardian required a test written first; computed colours stay a live check in T5.2 |
+| 2026-12-09 | Phase 3 complete; suite gate at cf2890b: 186 files, 4664 tests, 0 failing (no regression) | Phase validation; colours not yet seen in a real app (no browser in the container) — T5.2 |
+| 2026-12-09 | Phase 3 drift resolved by updating the spec: `linkReadingSection(el, ReadingLinkConfig, ownPath)`, `sameWordTypeDisplay`, `kindLabelOf` and the typed cursor-command menu, CSS text test; plan line references refreshed | User choice (recommended); code unchanged |
+| 2026-12-09 | Legend CSS gets scoped to a `mnb-word-type-legend` container in T4.2 | User choice (recommended); unscoped `span[data-mnb-word-type]` could match spans outside Manabi |
 
 ## Context
 

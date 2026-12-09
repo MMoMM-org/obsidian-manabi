@@ -302,7 +302,7 @@ graph LR
 │   │   ├── Linker.ts                      # MODIFY: LinkerDisplay.wordTypes, LinkerConfig.wordTypeOf, refreshDisplay, patchGeneration
 │   │   ├── autoLink.ts                    # MODIFY: createAutoLink(text, TypedTarget[], display): attribute, colour, aria-label
 │   │   ├── linker-cm6.ts                  # MODIFY: typed targets in buildDecorations; AutoLinkWidget.eq
-│   │   ├── linker-reading.ts              # MODIFY: typed targets in linkTextNode
+│   │   ├── linker-reading.ts              # MODIFY: typed targets in linkTextNode; linkReadingSection(el, ReadingLinkConfig, ownPath)
 │   │   └── linker-targets.ts              # MODIFY: word type in strip entry and menu title
 │   ├── ui/
 │   │   ├── commands.ts                    # MODIFY: toggle-word-type-colours
@@ -314,6 +314,7 @@ graph LR
 │   └── XDD/specs/001-manabi-core/mockups/index.html # MODIFY: linker + settings states
 └── test/
     ├── core/linker/wordType.test.ts       # NEW
+    ├── styles/wordTypeStyles.test.ts      # NEW: styles.css read as text (rules, fallbacks, order)
     ├── core/settings.test.ts              # MODIFY
     ├── services/{autoLink,Linker,linker-cm6,linker-reading,linker-targets}.test.ts # MODIFY
     ├── ui/settings/SettingsTab.linking.test.ts # MODIFY
@@ -368,6 +369,8 @@ Module: src/core/linker/wordType.ts (NEW)
   type WordTypeDisplay = { readonly enabled: boolean }      # mirrors Settings.linker.wordTypes, readonly
     & { readonly [T in WordType]: { readonly enabled: boolean; readonly color: string | null } }
     # Settings.linker.wordTypes is checked against it with `satisfies` where the Linker builds its display
+  sameWordTypeDisplay(a: WordTypeDisplay, b: WordTypeDisplay): boolean
+    # value equality (main switch, per-type switch and colour); shared by Linker.refreshDisplay and AutoLinkWidget.eq
 
 Module: src/services/Linker.ts (MODIFY)
   interface LinkerDisplay { readonly numberedTargets: boolean; + readonly wordTypes: WordTypeDisplay }
@@ -387,8 +390,15 @@ Module: src/services/autoLink.ts (MODIFY)
     #              and, when display.wordTypes[coloured].color, anchor.setCssProps({"--mnb-word-type-color": color})
   targetsOf(el): readonly TypedTarget[] | null     # CHANGED element type
 
+Module: src/services/linker-reading.ts (MODIFY)
+  type ReadingLinkConfig = Pick<LinkerConfig, "trie" | "display" | "wordTypeOf">
+  linkReadingSection(el: HTMLElement, config: ReadingLinkConfig, ownPath: string): void   # CHANGED: was (el, trie, ownPath, display)
+    # linkTextNode maps match.targets through typedTargets(…, config.wordTypeOf) before createAutoLink
+
 Module: src/services/linker-targets.ts (MODIFY)
   menuTitleOf / strip entry: "n title · kind" → "n title · vocab · <type>" for vocab targets with any word type (verb … other, PRD AC-2.4); vocab without type, kanji and grammar unchanged
+  kindLabelOf(target: TypedTarget): string   # one source for strip kind span and menu title
+  "Show all targets of the link at the cursor": menu gets typedTargets(match.targets, config.wordTypeOf), so it names the type like the strip
 
 Module: src/ui/commands.ts (MODIFY)
   command id "toggle-word-type-colours", name "Toggle word type colours": flips settings.linker.wordTypes.enabled, saves, calls settingsChanged()
@@ -625,7 +635,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 
 - Rows per type: toggle control, colour control (`type: "color"`), reset extra button; exact row split follows the declarative settings API and is fixed in the mockup.
 - Disabled states: whole section while automatic links are off (as "Numbered targets"); per-type rows while the main toggle is off (values kept, PRD AC-3.7).
-- Sentence case labels; legend rendered with the same CSS as links (`data-mnb-word-type` on legend spans) so it shows the effective colours.
+- Sentence case labels; legend rendered with the same CSS as links (`data-mnb-word-type` on legend spans inside a `mnb-word-type-legend` container) so it shows the effective colours.
 - Mockup: screens `linker` (new states: word type colours single/ambiguous agree/ambiguous disagree, hover, manabi-plain, colours off) and `settings` (`linking-page` with the section, main toggle off, linking off) in `docs/XDD/specs/001-manabi-core/mockups/index.html`; approval before implementation.
 
 **Accessibility:** WCAG 2.2 AA: accessible name with word type (ADR-6); default colours ≥ 4.5:1 (ADR-3); underline shape unchanged (not colour-only).
@@ -733,7 +743,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 - **`patchGeneration`** is a free function without settings; the tag root must reach it (generation field) for `strictVocabType`.
 - **Colour control:** the declarative colour control stores hex strings; with a null colour the tab must show the computed theme colour without saving it, and reset must write null.
 - **cssclasses in Live Preview:** confirm in the live test that Obsidian puts `manabi-plain` on an ancestor of the editor content in Live Preview as well as in Reading view.
-- **Legend in settings:** legend spans need `a.mnb-auto-link`-compatible selectors or a dedicated legend rule; they are not links.
+- **Legend in settings:** legend spans need a dedicated legend rule; they are not links. The rule is scoped to the legend container class `mnb-word-type-legend` (set in T4.2), so it never matches other spans that might carry `data-mnb-word-type`.
 
 ## Glossary
 
