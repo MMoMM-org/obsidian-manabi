@@ -667,4 +667,21 @@ export const UNREACHABLE: Record<string, string> = {
 	"linker:strip-preview@mobile": "Phones have no hover, so Obsidian's page preview of a strip entry needs a pointer (tapping an entry opens it). Desktop capture covers spec 005 AC-2.4.",
 	"linker:strip-below":
 		"The strip goes below the word only when the view has no room above it (TargetStrip.place measures from the top edge of the word's .view-content). The screenshot vault's diary is eight lines long, so Reading view cannot scroll さん to the top of the view, and below the inline title the strip still fits above it. Mockup-only review; unit tests cover the flip.",
+	// Spec 006 (word type colours): mockup-only until the feature exists; T5.2 replaces them with scenarios.
+	"linker:word-types":
+		"Word type colours (a.mnb-auto-link[data-mnb-word-type]) are implemented in spec 006 phase 3 (T3.2, T3.3, T3.5); scenario added in T5.2 with typed vocab notes in the screenshot vault.",
+	"linker:word-types-ambiguous":
+		"Word type agreement of several targets is implemented in spec 006 phase 3 (T3.1, T3.2); scenario added in T5.2 (needs a reading shared by vocab notes of different word types).",
+	"linker:word-types-strip":
+		"The word type in strip entries is implemented in spec 006 phase 3 (T3.4); scenario added in T5.2 and needs pointer simulation (hover on さん, like linker:strip).",
+	"linker:word-types-hover":
+		"The hover variant of the word type colour is implemented in spec 006 phase 3 (T3.5); scenario added in T5.2 and needs pointer simulation (hover on a coloured word, like linker:hover).",
+	"linker:word-types-plain":
+		"The manabi-plain opt-out is implemented in spec 006 phase 3 (T3.5); scenario added in T5.2 with a note whose cssclasses contain manabi-plain.",
+	"linker:word-types-off":
+		"The main toggle and the toggle command are implemented in spec 006 phases 2 and 4 (T2.2, T4.1); scenario added in T5.2.",
+	"settings:linking-page-word-types":
+		"The Word type colours section of the Linking page is implemented in spec 006 phase 4 (T4.2); scenario added in T5.2.",
+	"settings:linking-page-word-types-off":
+		"The Word type colours section of the Linking page is implemented in spec 006 phase 4 (T4.2); scenario added in T5.2 with the main toggle off.",
 };
