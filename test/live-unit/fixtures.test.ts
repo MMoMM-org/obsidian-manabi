@@ -262,10 +262,10 @@ describe("wordTypeFixture (spec 006)", () => {
 		expect(linksOf(WORD_TYPE_LINES.german, f.sample)).toEqual([]);
 	});
 
-	it("names each link as the plugin does: the word type when one is agreed, the target count when there are several", () => {
+	it("names and describes each link as the plugin does: the target count in the label, the agreed word type in the description", () => {
 		for (const want of Object.values(WORD_TYPE_LINKS)) {
-			const parts = [want.text, ...(want.wordType === null ? [] : [want.wordType]), ...(want.ambiguous ? ["2 targets"] : [])];
-			expect(want.label, want.text).toBe(parts.length === 1 ? null : parts.join(", "));
+			expect(want.label, want.text).toBe(want.ambiguous ? `${want.text}, 2 targets` : null);
+			expect(want.description, want.text).toBe(want.wordType);
 		}
 	});
 

@@ -12,9 +12,11 @@
  * Live Preview on the left, Reading view on the right, so one change is seen
  * in both views at once.
  *
- * ADR-6 deviation protocol: when hovering a coloured link shows an Obsidian
- * tooltip (for the link's aria-label), the hover test fails and says so; the
- * fallback is decided then, the feature is not changed here.
+ * ADR-6: Obsidian shows a tooltip for an aria-label on Mod-hover in Live
+ * Preview (host live run, Obsidian 1.15.0), so the word type is the link's
+ * aria-description and a single-target link has no aria-label. When hovering
+ * a coloured link still shows an Obsidian tooltip, the hover test fails and
+ * says so; the fallback is decided then, the feature is not changed here.
  *
  * Diagnostics, never asserted, are printed as `[live] WORD-TYPES …` lines:
  * computed colours per type, hover colours, how long a recolour took.
@@ -178,7 +180,7 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			for (const line of LINKED) {
 				const want = WORD_TYPE_LINKS[line];
 				const link = byMarker(seen, line);
-				expect(link && { text: link.text, wordType: link.wordType, label: link.label, ambiguous: link.ambiguous }, `${line}: ${where}`).toEqual(want);
+				expect(link && { text: link.text, wordType: link.wordType, label: link.label, description: link.description, ambiguous: link.ambiguous }, `${line}: ${where}`).toEqual(want);
 				expect(link?.hasTitle, `${line}: no title attribute (no native tooltip); ${where}`).toBe(false);
 				expect(link?.customColor, `${line}: no custom colour by default`).toBe("");
 				if (link === undefined) continue;
@@ -206,8 +208,8 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			const selector = `${ROOT[view]} a.mnb-auto-link[data-mnb-word-type="verb"]:not(.mnb-ambiguous)`;
 			const deviation = (tips: string[], how: string) =>
 				`ADR-6 deviation (spec 006): Obsidian shows a tooltip ${show(tips)} on hovering a coloured link ${how} in ${view}. ` +
-				"Do not change the feature here: stop and decide the fallback for the accessible name (e.g. visually hidden text) with the user.";
-			// Without the modifier: no preview, and no tooltip for the aria-label either.
+				"Do not change the feature here: stop and decide the fallback for the word type's accessible description (e.g. visually hidden text) with the user.";
+			// Without the modifier: no preview, and no tooltip either.
 			await ui.mouseAway();
 			await ui.eval(resetTargetsSnippet());
 			const rest = (await links(view)).links.find((l) => l.wordType === "verb" && !l.ambiguous);
@@ -271,7 +273,7 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			for (const view of VIEWS) {
 				const seen = await untilLinks(view, (s) => byMarker(s, "noun")?.wordType === "adverb", "学校 recoloured as an adverb", recolourMs[view]);
 				took[view] = Date.now() - saved;
-				expect(byMarker(seen, "noun")?.label, view).toBe("学校, adverb");
+				expect(byMarker(seen, "noun")?.description, view).toBe("adverb");
 			}
 			note("recolour after a type change", { took });
 			expect(await sameViews(), "the sample's views were neither reopened nor reloaded").toBe(true);
@@ -321,8 +323,8 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 			await ui.command(COMMAND);
 			for (const view of VIEWS) {
 				const seen = await untilLinks(view, uncoloured, "no word type colours after the command");
-				// The accessible name keeps the word type with colours off (ADR-6).
-				expect(byMarker(seen, "verb")?.label, view).toBe(WORD_TYPE_LINKS.verb.label);
+				// The accessible description keeps the word type with colours off (ADR-6).
+				expect(byMarker(seen, "verb")?.description, view).toBe(WORD_TYPE_LINKS.verb.description);
 			}
 			await ui.until(stored, (w) => w.enabled === false, "the switch saved as off in data.json");
 			await ui.command(COMMAND);

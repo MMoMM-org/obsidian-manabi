@@ -115,17 +115,19 @@ describe("createAutoLink", () => {
 
 // Spec 006 SDD-1, SDD-2, SDD-6, SDD-14, SDD-15; PRD AC-1.1–1.3, 2.1–2.3, 5.1, 5.2.
 describe("createAutoLink word types", () => {
-	it("marks a single vocab verb and names its type", () => {
+	it("marks a single vocab verb and describes its type without an aria-label", () => {
 		const el = createAutoLink("食べます", [vocab("verb", "食べる")], PLAIN);
 		expect(el.getAttribute("data-mnb-word-type")).toBe("verb");
-		expect(el.getAttribute("aria-label")).toBe("食べます, verb");
+		expect(el.hasAttribute("aria-label")).toBe(false);
+		expect(el.getAttribute("aria-description")).toBe("verb");
 		expect(el.classList.contains("internal-link")).toBe(true);
 	});
 
 	it("colours ambiguous targets that agree, ignoring kanji, and keeps the double underline class", () => {
 		const el = createAutoLink("さん", [vocab("noun", "さん"), vocab("noun", "さん2"), KANJI], PLAIN);
 		expect(el.getAttribute("data-mnb-word-type")).toBe("noun");
-		expect(el.getAttribute("aria-label")).toBe("さん, noun, 3 targets");
+		expect(el.getAttribute("aria-label")).toBe("さん, 3 targets");
+		expect(el.getAttribute("aria-description")).toBe("noun");
 		expect(el.classList.contains(AMBIGUOUS_CLASS)).toBe(true);
 	});
 
@@ -134,18 +136,21 @@ describe("createAutoLink word types", () => {
 		expect(el.hasAttribute("data-mnb-word-type")).toBe(false);
 		expect(el.classList.contains(AMBIGUOUS_CLASS)).toBe(true);
 		expect(el.getAttribute("aria-label")).toBe("上, 2 targets");
+		expect(el.hasAttribute("aria-description")).toBe(false);
 	});
 
-	it("leaves a kanji-only link uncoloured and unnamed", () => {
+	it("leaves a kanji-only link uncoloured and undescribed", () => {
 		const el = createAutoLink("日", [{ path: "Kanji/日.md", kind: "kanji", wordType: null }], PLAIN);
 		expect(el.hasAttribute("data-mnb-word-type")).toBe(false);
 		expect(el.hasAttribute("aria-label")).toBe(false);
+		expect(el.hasAttribute("aria-description")).toBe(false);
 	});
 
-	it.each<VocabType | null>(["other", null])("leaves vocab with word type %s uncoloured and unnamed", (type) => {
+	it.each<VocabType | null>(["other", null])("leaves vocab with word type %s uncoloured and undescribed", (type) => {
 		const el = createAutoLink("ある", [vocab(type)], PLAIN);
 		expect(el.hasAttribute("data-mnb-word-type")).toBe(false);
 		expect(el.hasAttribute("aria-label")).toBe(false);
+		expect(el.hasAttribute("aria-description")).toBe(false);
 	});
 
 	it("writes a custom colour as a CSS custom property", () => {
@@ -171,11 +176,12 @@ describe("createAutoLink word types", () => {
 	it.each([
 		["the main toggle is off", wordTypes({ verb: { color: "#aa3300" } }, false)],
 		["the type is off", wordTypes({ verb: { enabled: false, color: "#aa3300" } })],
-	])("draws no colour but still names the type when %s", (_, types) => {
+	])("draws no colour but still describes the type when %s", (_, types) => {
 		const el = createAutoLink("見る", [vocab("verb", "見る")], { numberedTargets: false, wordTypes: types });
 		expect(el.hasAttribute("data-mnb-word-type")).toBe(false);
 		expect(el.style.getPropertyValue("--mnb-word-type-color")).toBe("");
-		expect(el.getAttribute("aria-label")).toBe("見る, verb");
+		expect(el.hasAttribute("aria-label")).toBe(false);
+		expect(el.getAttribute("aria-description")).toBe("verb");
 	});
 
 	it("lets a switched-off type still break agreement", () => {
@@ -183,6 +189,7 @@ describe("createAutoLink word types", () => {
 		const el = createAutoLink("見る", [vocab("verb", "見る"), vocab("noun", "見る2")], display);
 		expect(el.hasAttribute("data-mnb-word-type")).toBe(false);
 		expect(el.getAttribute("aria-label")).toBe("見る, 2 targets");
+		expect(el.hasAttribute("aria-description")).toBe(false);
 	});
 
 	it("adds no title attribute anywhere", () => {

@@ -14,11 +14,14 @@
  *
  * Word types (spec 006, ADR-2, ADR-6): the link (single or ambiguous anchor)
  * gets `data-mnb-word-type` for the coloured type and, for a custom colour,
- * `--mnb-word-type-color`; its accessible name carries the agreed type
- * whether or not colours are shown. No `title` attribute.
+ * `--mnb-word-type-color`; its `aria-description` carries the agreed type
+ * whether or not colours are shown. The type stays out of the `aria-label`:
+ * Obsidian shows a tooltip for it on Mod-hover in Live Preview. A single
+ * target has no `aria-label`; an ambiguous one keeps spec 005's
+ * "<text>, <n> targets". No `title` attribute.
  */
 
-import { agreedWordType, colouredWordType, type TypedTarget } from "../core/linker/wordType";
+import { agreedWordType, colouredWordType, type TypedTarget, type WordType } from "../core/linker/wordType";
 import type { LinkerDisplay } from "./Linker";
 
 /** Class of every automatic link, next to Obsidian's `internal-link`. */
@@ -53,22 +56,22 @@ export function createAutoLink(text: string, targets: readonly TypedTarget[], di
 	const agreed = agreedWordType(targets);
 	if (targets.length === 1) {
 		const link = createInternalLink(text, primary.path, [AUTO_LINK_CLASS]);
-		if (agreed !== null) link.setAttribute("aria-label", `${text}, ${agreed}`);
+		describeWordType(link, agreed);
 		applyWordTypeColour(link, targets, display);
 		return link;
 	}
 
-	const typeName = agreed === null ? "" : `, ${agreed}`;
 	const anchor = createEl("a", {
 		cls: [AUTO_LINK_CLASS, AMBIGUOUS_CLASS],
 		text,
 		attr: {
 			role: "link",
 			tabindex: "0",
-			"aria-label": `${text}${typeName}, ${targets.length} targets`,
+			"aria-label": `${text}, ${targets.length} targets`,
 			"data-href": linkTextOf(primary.path),
 		},
 	});
+	describeWordType(anchor, agreed);
 	applyWordTypeColour(anchor, targets, display);
 	ambiguousTargets.set(anchor, targets);
 	if (!display.numberedTargets) return anchor;
@@ -76,6 +79,11 @@ export function createAutoLink(text: string, targets: readonly TypedTarget[], di
 	const group = createSpan({ cls: GROUP_CLASS });
 	group.append(anchor, createTargetNumbers(targets));
 	return group;
+}
+
+/** `aria-description` naming the agreed type, independent of colours (ADR-6). */
+function describeWordType(link: HTMLElement, agreed: WordType | null): void {
+	if (agreed !== null) link.setAttribute("aria-description", agreed);
 }
 
 /** `data-mnb-word-type` for a coloured type, plus the user's custom colour when one is set (ADR-2). */

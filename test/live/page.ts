@@ -908,6 +908,8 @@ export interface WordTypeLinkSeen {
 	wordType: string | null;
 	/** `aria-label`, null without it. */
 	label: string | null;
+	/** `aria-description` (the word type, spec 006 ADR-6), null without it. */
+	description: string | null;
 	/** A `title` attribute would add a native tooltip (spec 006 ADR-6: never set). */
 	hasTitle: boolean;
 	ambiguous: boolean;
@@ -941,7 +943,7 @@ export interface WordTypeLinksSeen {
 
 /**
  * Every automatic link under the visible matches of `rootSelector` with its
- * word type attribute, accessible name, custom colour, computed colour and
+ * word type attribute, accessible name and description, custom colour, computed colour and
  * underline (bottom border colour and style) next to the view's link and
  * link hover colours. The colour probe goes into the root
  * itself (never into CodeMirror's content) and is removed again.
@@ -971,6 +973,7 @@ export function wordTypeLinksSnippet(rootSelector: string): string {
 				marker: block ? (__text(block).split(" ")[0] || "") : "",
 				wordType: a.getAttribute("data-mnb-word-type"),
 				label: a.getAttribute("aria-label"),
+				description: a.getAttribute("aria-description"),
 				hasTitle: a.hasAttribute("title"),
 				ambiguous: a.classList.contains("mnb-ambiguous"),
 				customColor: a.style.getPropertyValue("--mnb-word-type-color").trim(),

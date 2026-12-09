@@ -354,28 +354,30 @@ export const WORD_TYPE_LINES = {
 
 export type WordTypeLine = keyof typeof WORD_TYPE_LINES;
 
-/** What a line's automatic link must show: its text, the coloured word type, the accessible name and whether it has several targets. */
+/** What a line's automatic link must show: its text, the coloured word type, the accessible name and description and whether it has several targets. */
 export interface WordTypeLinkExpectation {
 	text: string;
 	/** `data-mnb-word-type` with default settings; null: normal link colour. */
 	wordType: WordType | null;
-	/** `aria-label`; null when the link has none (a single target without a word type). */
+	/** `aria-label`: "<text>, <n> targets" for several targets; null for a single target (spec 005, never the word type: ADR-6). */
 	label: string | null;
+	/** `aria-description`: the agreed word type, null without one (also when colours are off). */
+	description: WordType | null;
 	ambiguous: boolean;
 }
 
 /** The expected link per line; `german` has none. Checked against the plugin's trie and word type rules in test/live-unit/fixtures.test.ts. */
 export const WORD_TYPE_LINKS: Readonly<Record<Exclude<WordTypeLine, "german">, WordTypeLinkExpectation>> = {
-	verb: { text: "食べます", wordType: "verb", label: "食べます, verb", ambiguous: false },
-	verbDict: { text: "食べる", wordType: "verb", label: "食べる, verb", ambiguous: false },
-	noun: { text: "学校", wordType: "noun", label: "学校, noun", ambiguous: false },
-	adjective: { text: "高い", wordType: "adjective", label: "高い, adjective", ambiguous: false },
-	adverb: { text: "ゆっくり", wordType: "adverb", label: "ゆっくり, adverb", ambiguous: false },
-	other: { text: "もしもし", wordType: null, label: null, ambiguous: false },
-	kanji: { text: "川", wordType: null, label: null, ambiguous: false },
-	agree: { text: "かみ", wordType: "noun", label: "かみ, noun, 2 targets", ambiguous: true },
-	agreeKanji: { text: "本", wordType: "noun", label: "本, noun, 2 targets", ambiguous: true },
-	disagree: { text: "かえる", wordType: null, label: "かえる, 2 targets", ambiguous: true },
+	verb: { text: "食べます", wordType: "verb", label: null, description: "verb", ambiguous: false },
+	verbDict: { text: "食べる", wordType: "verb", label: null, description: "verb", ambiguous: false },
+	noun: { text: "学校", wordType: "noun", label: null, description: "noun", ambiguous: false },
+	adjective: { text: "高い", wordType: "adjective", label: null, description: "adjective", ambiguous: false },
+	adverb: { text: "ゆっくり", wordType: "adverb", label: null, description: "adverb", ambiguous: false },
+	other: { text: "もしもし", wordType: null, label: null, description: null, ambiguous: false },
+	kanji: { text: "川", wordType: null, label: null, description: null, ambiguous: false },
+	agree: { text: "かみ", wordType: "noun", label: "かみ, 2 targets", description: "noun", ambiguous: true },
+	agreeKanji: { text: "本", wordType: "noun", label: "本, 2 targets", description: "noun", ambiguous: true },
+	disagree: { text: "かえる", wordType: null, label: "かえる, 2 targets", description: null, ambiguous: true },
 };
 
 /** The lines of the callout note: one link of each colourable type and the agreeing nouns かみ (double underline). */
