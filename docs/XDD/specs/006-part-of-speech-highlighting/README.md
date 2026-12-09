@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-09 |
-| **Current Phase** | Initialization |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-09 |
@@ -14,8 +14,8 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | pending | |
-| solution.md | pending | |
+| requirements.md | completed | Approved v1.0, 6 features, 29 ACs |
+| solution.md | in_progress | |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -38,6 +38,8 @@
 | 2026-12-09 | Word type colours on by default | User choice over the recommended "off by default" |
 | 2026-12-09 | Default palette from theme variables: verb `--color-blue`, noun `--color-orange`, adjective `--color-purple`, adverb `--color-cyan`, other uncoloured; overridable per type with a colour picker | User choice (recommended); follows light/dark themes, colour-blind safe (Okabe-Ito order, no red/green pair) |
 | 2026-12-09 | Type source: the vocab tag `<root>/vocab/<type>` (there is no `type` property) | Research: `vocabTypeOf` in `src/ui/views/shared.ts` already reads it; the linker must also redraw on tag changes (today it only reacts to path/aliases/kind) |
+| 2026-12-09 | Opt-out per note via `cssclasses: manabi-plain`; one colour for i- and na-adjectives | User choice (recommended) |
+| 2026-12-09 | PRD approved (v1.0, 6 features, 29 ACs) | User approval after review; next phase SDD |
 
 ## Context
 

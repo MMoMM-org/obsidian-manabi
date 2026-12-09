@@ -1,6 +1,6 @@
 ---
 title: "Word type colours: colour automatically linked words by the vocab note's word type"
-status: draft
+status: approved
 version: "1.0"
 ---
 
