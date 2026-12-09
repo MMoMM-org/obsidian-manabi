@@ -589,4 +589,18 @@ describe("Linker word types", () => {
 
 		expect(seen).not.toHaveBeenCalled();
 	});
+
+	it("does not publish when the word type of a vocab note in an excluded folder changes", async () => {
+		const { app, linker } = setup({ "Vocab/食べる.md": vocab(R, ["verb"]) }, { excluded: ["Vocab"] });
+		await settle();
+		const before = linker.config;
+		const seen = vi.fn();
+		linker.onChange(seen);
+
+		await app.vault.modify(file(app, "Vocab/食べる.md"), vocab(R, ["noun"]));
+		await settle();
+
+		expect(seen).not.toHaveBeenCalled();
+		expect(linker.config.version).toBe(before.version);
+	});
 });

@@ -277,7 +277,7 @@ function patchGeneration(generation: Generation, change: IndexChange): boolean {
 	}
 	for (const { old, new: next, dirty } of change.changed) {
 		if (!dirty.has("path") && !dirty.has("aliases") && !dirty.has("kind")) {
-			touched = wordTypeChanged(generation, old, next) || touched;
+			touched = (dirty.has("tags") && wordTypeChanged(generation, old, next)) || touched;
 			continue;
 		}
 		if (old.path !== next.path) generation.trie.removeNote(old.path);
