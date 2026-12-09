@@ -1032,6 +1032,53 @@ a.mnb-auto-link.mnb-ambiguous:hover {
 	color: var(--link-color-hover);
 }
 
+/* ===== Word type colours (spec 006, SDD ADR-2, ADR-3) ===== */
+/* Same specificity (0,2,1) as the automatic link rules above, so placed after them; the underlines keep currentcolor.
+ * Legend spans in Settings → Linking carry the same attribute and show the effective colours. */
+
+/* Theme colour per type; a theme without the variable falls back to the link colour. */
+a.mnb-auto-link[data-mnb-word-type="verb"],
+span[data-mnb-word-type="verb"] {
+	--mnb-word-type-theme: var(--color-blue, var(--link-color));
+}
+
+a.mnb-auto-link[data-mnb-word-type="noun"],
+span[data-mnb-word-type="noun"] {
+	--mnb-word-type-theme: var(--color-orange, var(--link-color));
+}
+
+a.mnb-auto-link[data-mnb-word-type="adjective"],
+span[data-mnb-word-type="adjective"] {
+	--mnb-word-type-theme: var(--color-purple, var(--link-color));
+}
+
+a.mnb-auto-link[data-mnb-word-type="adverb"],
+span[data-mnb-word-type="adverb"] {
+	--mnb-word-type-theme: var(--color-cyan, var(--link-color));
+}
+
+/* A custom colour (--mnb-word-type-color) wins; else the theme colour mixed 60 % with the text colour for contrast.
+ * The first line keeps links readable where color-mix is unsupported. */
+a.mnb-auto-link[data-mnb-word-type],
+span[data-mnb-word-type] {
+	color: var(--link-color);
+	color: var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 60%, var(--text-normal)));
+}
+
+a.mnb-auto-link[data-mnb-word-type]:hover {
+	color: var(--link-color-hover);
+	color: color-mix(in srgb, var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 60%, var(--text-normal))) 75%, var(--text-normal));
+}
+
+/* Per-note opt-out via cssclasses: more specific, placed last. */
+.manabi-plain a.mnb-auto-link[data-mnb-word-type] {
+	color: var(--link-color);
+}
+
+.manabi-plain a.mnb-auto-link[data-mnb-word-type]:hover {
+	color: var(--link-color-hover);
+}
+
 /* Numbered targets: `[1|2]` after the word, one native link per target. */
 .mnb-target-numbers {
 	font-size: 0.7em;
