@@ -42,7 +42,7 @@ Proves the feature end to end in a real Obsidian and documents it.
 - [ ] **T5.2 Screenshots and contrast check** `[activity: validate]` `[parallel: true]`
 
   1. Prime: screenshot scenarios for the T1.1 states; `test/live/mockups.ts` coverage
-  2. Test: screenshot scenarios for every new mockup state (desktop light/dark); a live contrast check reads computed colours of each default word type colour and its background in a note and inside a callout, light and dark default theme, and asserts ≥ 4.5:1; a check that a theme without `--color-*` variables yields the link colour
+  2. Test: screenshot scenarios for every new mockup state (desktop light/dark); a live contrast check reads computed colours of each default word type colour and its background in a note and inside a callout, light and dark default theme, and asserts ≥ 4.5:1; a check that a theme without `--color-*` variables yields the link colour mixed 60 % with the text colour (Phase 5 drift check); scenarios are also captured on the emulated phone, hover excluded
   3. Implement: scenarios in `test/live/screenScenarios.ts`, screenshots in `test/live/screenshots/`, contrast helper
   4. Validate: `npm run test:live` green; screenshots match the approved mockup; mockup coverage test green
   5. Success: visual contract met; default colours readable `[ref: PRD/AC-1.5, 1.6, 3.2]` `[ref: SDD/SDD-3, SDD-4, SDD-9]`

@@ -124,7 +124,7 @@ The description of **Automatic links** depends on the Virtual Linker plugin:
 Automatic links to vocab notes are coloured by the word type of the note: verbs, nouns, adjectives and adverbs each
 have their own colour. You see the sentence structure at a glance, for example 食べます in the verb colour and さん in
 the noun colour. The colours show wherever automatic links show: in Live Preview and the Reading view, not on the line
-your cursor is on, and not while **Automatic links** is off.
+your cursor is on, not in notes inside an excluded folder, and not while **Automatic links** is off.
 
 **Where the word type comes from.** Manabi reads it from the vocab note's type tag `R/vocab/<type>` (`manabi/vocab/verb`
 with the default tag root); the vocab form writes this tag from its **Type** field. Forms, readings and kanji forms of

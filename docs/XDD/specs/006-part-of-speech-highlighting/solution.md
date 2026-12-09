@@ -482,7 +482,7 @@ export function colouredWordType(targets: readonly TypedTarget[], display: WordT
 **Why this example**: specificity against the existing rules, `var()` fallbacks and `color-mix` support decide whether the colour shows at all.
 
 ```css
-/* Theme colour per type; fallback to the link colour when a theme lacks the variable. */
+/* Theme colour per type; the link colour takes its place inside the mix when a theme lacks the variable. */
 a.mnb-auto-link[data-mnb-word-type="verb"]      { --mnb-word-type-theme: var(--color-blue, var(--link-color)); }
 a.mnb-auto-link[data-mnb-word-type="noun"]      { --mnb-word-type-theme: var(--color-orange, var(--link-color)); }
 a.mnb-auto-link[data-mnb-word-type="adjective"] { --mnb-word-type-theme: var(--color-purple, var(--link-color)); }
@@ -572,7 +572,7 @@ sequenceDiagram
 
 - **Stored settings invalid** (wrong types, bad colour string): read as defaults per field (Data Storage Changes); no error shown.
 - **Index lookup misses** (target path not in index, e.g. during a rename): `wordTypeOf` returns null → target untyped → no colour; next publish corrects it.
-- **Theme lacks colour variables / old WebView without `color-mix`:** CSS fallbacks give the normal link colour (CON-1).
+- **Theme lacks colour variables:** the link colour takes the theme variable's place inside the mix, so the word shows the link colour mixed 60 % with the text colour. **Old WebView without `color-mix`:** the fallback line gives the normal link colour (CON-1).
 - **Two word type tags on one vocab note:** untyped (ADR-5); no notice (the form shows one type on edit anyway).
 - **Settings tab colour picker with null colour:** the picker shows the computed theme colour; saving the unchanged value is not required to keep null (reset button writes null).
 
@@ -660,7 +660,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
   - Trade-offs: a colour change redraws visible links (as `numberedTargets` does); custom colours are repeated on every coloured link.
   - User confirmed: 2026-12-09
 
-- [x] ADR-3 Default colours: theme variable mixed 60 % with `--text-normal` (`color-mix`), falling back to the link colour.
+- [x] ADR-3 Default colours: theme variable mixed 60 % with `--text-normal` (`color-mix`); a missing theme variable falls back to the link colour inside the mix.
   - Rationale: plain theme colours miss 4.5:1 (light orange ≈ 3.0, light cyan ≈ 2.3, dark blue ≈ 4.2); the mix gives ≥ 4.8 in Obsidian's default themes and still follows the theme. Custom colours are used unchanged.
   - Trade-offs: colours look slightly muted; contrast values are computed from remembered default-theme hex values and are confirmed by the live screenshot/contrast check.
   - User confirmed: 2026-12-09
@@ -702,7 +702,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 
 **Settings (PRD Feature 3)**
 - [ ] SDD-8 (PRD AC-3.1): IF stored settings lack `linker.wordTypes`, THEN THE SYSTEM SHALL use defaults: enabled, all four types enabled, colours null.
-- [ ] SDD-9 (PRD AC-3.2): WHERE a type's colour is null, THE SYSTEM SHALL colour it with its theme variable mixed 60 % with `--text-normal`, falling back to `--link-color`.
+- [ ] SDD-9 (PRD AC-3.2): WHERE a type's colour is null, THE SYSTEM SHALL colour it with its theme variable mixed 60 % with `--text-normal`; a theme without the variable gives `--link-color` in the same mix, and a WebView without `color-mix` gives `--link-color`.
 - [ ] SDD-10 (PRD AC-3.3, 3.5): THE SYSTEM SHALL show on the Linking page a "Word type colours" section with main toggle, per-type toggle, colour control and reset (writes null), and a legend in the effective colours.
 - [ ] SDD-11 (PRD AC-3.4, 3.6, 3.7): WHEN any word type setting changes, THE SYSTEM SHALL save it and publish a new display so open views redraw without reload; a disabled type or main toggle removes the attribute while keeping stored values.
 - [ ] SDD-12 (PRD AC-3.8): WHILE automatic linking is off, THE SYSTEM SHALL render the word type section disabled; WHILE the main toggle is off, the per-type rows are disabled.
