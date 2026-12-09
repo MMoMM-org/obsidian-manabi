@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Live integration and docs"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 5
 ---
@@ -47,7 +47,7 @@ Proves the feature end to end in a real Obsidian and documents it.
   4. Validate: `npm run test:live` green; screenshots match the approved mockup; mockup coverage test green
   5. Success: visual contract met; default colours readable `[ref: PRD/AC-1.5, 1.6, 3.2]` `[ref: SDD/SDD-3, SDD-4, SDD-9]`
 
-- [ ] **T5.3 User documentation** `[activity: documentation]` `[parallel: true]`
+- [x] **T5.3 User documentation** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `docs/configuration.md` Linking section, `README.md` feature list
   2. Test: n/a (docs); links and anchors resolve
