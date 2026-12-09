@@ -68,7 +68,8 @@ interface Measured {
 }
 
 const coloured = (seen: WordTypeLinksSeen): WordTypeLinkSeen[] => seen.links.filter((l) => l.wordType !== null);
-const show = (value: unknown): string => JSON.stringify(value);
+/** JSON for logs and messages; ratios are rounded here only, the pass/fail comparison uses the exact value. */
+const show = (value: unknown): string => JSON.stringify(value, (key, v: unknown) => (key === "ratio" && typeof v === "number" ? Math.round(v * 100) / 100 : v));
 
 function parsed(css: string, what: string) {
 	const colour = parseCssColour(css);
@@ -117,7 +118,7 @@ describe.skipIf(!liveAvailable)(`live word type colour contrast (Obsidian ${live
 					for (const link of coloured(seen)) {
 						const background = effectiveBackground(link.backgrounds);
 						const ratio = contrastRatio(parsed(link.color, `colour of ${link.text}`), background);
-						measured.push({ theme, place: place.name, view, text: link.text, wordType: link.wordType, color: hexOf(parsed(link.color, "colour")), background: hexOf(background), ratio: Math.round(ratio * 100) / 100, inCallout: link.inCallout, customColor: link.customColor });
+						measured.push({ theme, place: place.name, view, text: link.text, wordType: link.wordType, color: hexOf(parsed(link.color, "colour")), background: hexOf(background), ratio, inCallout: link.inCallout, customColor: link.customColor });
 					}
 				}
 			}
