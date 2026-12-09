@@ -238,7 +238,16 @@ const THEME_CSS = `
 .mnb-word-type-legend span[data-mnb-word-type="adjective"] { color: rgb(147, 51, 234); }
 .mnb-word-type-legend span[data-mnb-word-type="adverb"] { color: rgb(8, 145, 178); }`;
 
-/** The Linking page attached to the document with the theme stylesheet, so computed colours resolve. */
+/** One animation frame of the tab's window. */
+function nextFrame(h: Harness): Promise<void> {
+	return new Promise((resolve) => h.tab.containerEl.win.requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * The Linking page with the theme stylesheet, attached to the document after
+ * rendering (as Obsidian attaches rows only after their render calls), then
+ * one animation frame later, so computed colours resolve.
+ */
 async function styledLinkingPage(options: HarnessOptions = {}): Promise<Harness> {
 	const style = document.head.appendChild(document.createElement("style"));
 	style.textContent = THEME_CSS;
@@ -248,8 +257,7 @@ async function styledLinkingPage(options: HarnessOptions = {}): Promise<Harness>
 		style.remove();
 		h.tab.containerEl.remove();
 	});
-	h.tab.update();
-	await h.flush();
+	await nextFrame(h);
 	return h;
 }
 
@@ -409,6 +417,7 @@ describe("SettingsTab word type colours", () => {
 		const before = savedCount(h.plugin);
 		h.tab.update();
 		await h.flush();
+		await nextFrame(h);
 
 		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
 		expect(picker(h.row("Nouns")).value).toBe("#ea580c");
@@ -461,11 +470,22 @@ describe("SettingsTab word type colours", () => {
 		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
 	});
 
-	it("leaves the picker unchanged and saves nothing while the row is not in the document", async () => {
+	// Obsidian renders a row before attaching it: the theme colour is read once the row is in the document.
+	it("shows the theme colour one animation frame after the rendered rows are attached, without saving it", async () => {
+		const style = document.head.appendChild(document.createElement("style"));
+		style.textContent = THEME_CSS;
+		onTestFinished(() => style.remove());
 		const h = await linkingPage();
-		expect(picker(h.row("Verbs")).value).toBe("#000000");
+		const before = savedCount(h.plugin);
+		document.body.appendChild(h.tab.containerEl);
+		onTestFinished(() => h.tab.containerEl.remove());
+		h.tab.update();
+		await nextFrame(h);
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
 		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
-		expect(savedCount(h.plugin)).toBe(0);
+		expect(savedCount(h.plugin)).toBe(before);
 	});
 
 	// Spec 006 PRD AC-3.5, SDD-10: reset writes null; the picker and the legend show the theme colour again.

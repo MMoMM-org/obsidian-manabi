@@ -144,6 +144,7 @@ export function installDomHelpers(): void {
 	}
 	installInstanceOf(window);
 	installDocAndWin();
+	installDisconnectedComputedStyle(window);
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
 	g["activeWindow"] = window;
@@ -181,6 +182,17 @@ export function installInstanceOf(win: Window): void {
 		configurable: true,
 		writable: true,
 	});
+}
+
+/**
+ * Browsers compute no style for an element outside the document (every value
+ * is ""); jsdom cascades the document's stylesheets anyway. Match the browser,
+ * so code that reads styles too early fails here as it does in Obsidian.
+ */
+function installDisconnectedComputedStyle(win: Window): void {
+	const computed = win.getComputedStyle.bind(win);
+	win.getComputedStyle = (el: Element, pseudo?: string | null): CSSStyleDeclaration =>
+		el.isConnected ? computed(el, pseudo) : win.document.createElement("div").style;
 }
 
 /** Obsidian's `Node.doc` / `Node.win`: the node's own document and window (popouts). */

@@ -146,7 +146,8 @@ function wordTypesToggle(ctx: SettingsContext): Row {
 /**
  * The theme colour of a type as `#rrggbb`: a hidden span styled like a legend
  * entry without a custom colour, read through `getComputedStyle`; null while
- * the row is not in the document or the value cannot be read.
+ * the row is not in the document (Obsidian renders rows before attaching
+ * them) or the value cannot be read.
  */
 function themeColourReader(parent: HTMLElement, type: WordType): () => string | null {
 	const probe = parent.createSpan({ cls: "mnb-word-type-legend", attr: { hidden: true } }).createSpan({ attr: { "data-mnb-word-type": type } });
@@ -185,6 +186,8 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 					show();
 				};
 				show();
+				// Obsidian attaches the row only after render: read the theme colour again once it is in the document.
+				setting.settingEl.win.requestAnimationFrame(show);
 				picker.onChange(save);
 				setting.addExtraButton((button) => button.setIcon("rotate-ccw").setTooltip("Restore default").onClick(() => void reset()));
 			});
