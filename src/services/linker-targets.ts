@@ -40,7 +40,7 @@ import {
 	type TFile,
 	type Workspace,
 } from "obsidian";
-import type { LinkTarget } from "../core/linker/trie";
+import { typedTargets, type TypedTarget } from "../core/linker/wordType";
 import { linkTextOf, targetsOf } from "./autoLink";
 import { autoLinksOnLine, type LinkerFeed } from "./linker-cm6";
 
@@ -105,9 +105,17 @@ function titleOf(path: string): string {
 	return name.replace(/\.md$/i, "");
 }
 
-/** A target as the strip and the menu show it: "n title · kind". */
-function menuTitleOf(number: number, target: LinkTarget): string {
-	return `${number} ${titleOf(target.path)} · ${target.kind}`;
+/**
+ * A target's kind as the strip and the menu show it: "vocab · <type>" for a
+ * vocab target with a word type, "other" included (spec 006 SDD-7); else the kind.
+ */
+function kindLabelOf(target: TypedTarget): string {
+	return target.wordType === null ? target.kind : `${target.kind} · ${target.wordType}`;
+}
+
+/** A target as the menu shows it: "n title · kind" (the strip's entry text with spaces). */
+function menuTitleOf(number: number, target: TypedTarget): string {
+	return `${number} ${titleOf(target.path)} · ${kindLabelOf(target)}`;
 }
 
 function isComposing(host: TargetHost): boolean {
@@ -144,7 +152,7 @@ export class TargetStrip implements HoverParent {
 		return this.shown?.link ?? null;
 	}
 
-	show(link: HTMLElement, targets: readonly LinkTarget[], host: TargetHost): void {
+	show(link: HTMLElement, targets: readonly TypedTarget[], host: TargetHost): void {
 		this.hide();
 		const doc = link.doc;
 		const win = link.win;
@@ -206,12 +214,12 @@ export class TargetStrip implements HoverParent {
 		return el;
 	}
 
-	private addEntry(el: HTMLElement, number: number, target: LinkTarget, host: TargetHost): void {
+	private addEntry(el: HTMLElement, number: number, target: TypedTarget, host: TargetHost): void {
 		const linktext = linkTextOf(target.path);
 		const entry = el.createEl("a", { cls: ENTRY_CLASS, attr: { "data-href": linktext } });
 		entry.createSpan({ cls: ENTRY_NUMBER_CLASS, text: String(number) });
 		entry.appendText(`${titleOf(target.path)} `);
-		entry.createSpan({ cls: ENTRY_KIND_CLASS, text: `· ${target.kind}` });
+		entry.createSpan({ cls: ENTRY_KIND_CLASS, text: `· ${kindLabelOf(target)}` });
 
 		entry.addEventListener("mouseover", (event) => {
 			host.workspace.trigger("hover-link", {
@@ -381,7 +389,7 @@ export class TargetController extends Component {
 	}
 
 	/** The target menu at `position`; closing it calls `host.restoreFocus`. */
-	showMenuAt(targets: readonly LinkTarget[], host: TargetHost, position: MenuPosition): void {
+	showMenuAt(targets: readonly TypedTarget[], host: TargetHost, position: MenuPosition): void {
 		this.hideStrip();
 		this.targetMenu(targets, host, () => host.restoreFocus?.()).showAtPosition({ x: position.x, y: position.y }, position.doc);
 	}
@@ -407,7 +415,7 @@ export class TargetController extends Component {
 	 * keeps hotkeys working while one is open, so menus would stack and
 	 * Escape close only the top one.
 	 */
-	private targetMenu(targets: readonly LinkTarget[], host: TargetHost, restoreFocus: () => void): Menu {
+	private targetMenu(targets: readonly TypedTarget[], host: TargetHost, restoreFocus: () => void): Menu {
 		this.openMenu?.hide();
 		const menu = new Menu();
 		this.openMenu = menu;
@@ -503,7 +511,7 @@ function showTargetsAtCursor({ view, cm, file }: CursorEditor, linker: LinkerFee
 	}
 	const coords = cm.coordsAtPos(match.from) ?? cm.contentDOM.getBoundingClientRect();
 	const host: TargetHost = { workspace: view.app.workspace, sourcePath: file.path, hoverParent: view, restoreFocus: () => cm.focus() };
-	controller.showMenuAt(match.targets, host, { x: coords.left, y: coords.bottom, doc: cm.dom.doc });
+	controller.showMenuAt(typedTargets(match.targets, linker.config.wordTypeOf), host, { x: coords.left, y: coords.bottom, doc: cm.dom.doc });
 }
 
 /**

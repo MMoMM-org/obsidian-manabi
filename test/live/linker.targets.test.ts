@@ -103,7 +103,8 @@ type View = "Live Preview" | "Reading view";
 const ROOT: Record<View, string> = { "Live Preview": LIVE_ROOT, "Reading view": READING_ROOT };
 const anchorIn = (view: View) => `${ROOT[view]} a.mnb-auto-link.mnb-ambiguous`;
 
-const KINDS: Record<string, string> = { [SHARED.vocab]: "vocab", [SHARED.kanji]: "kanji", ...(SHARED.grammar === null ? {} : { [SHARED.grammar]: "grammar" }) };
+// The vocab note is tagged noun (vocabNote default): spec 006 SDD-7 adds its word type to strip and menu.
+const KINDS: Record<string, string> = { [SHARED.vocab]: "vocab · noun", [SHARED.kanji]: "kanji", ...(SHARED.grammar === null ? {} : { [SHARED.grammar]: "grammar" }) };
 const linkText = (path: string) => path.replace(/\.md$/, "");
 const titleOf = (path: string) => linkText(path.slice(path.lastIndexOf("/") + 1));
 const stripOf = (paths: readonly string[]): StripEntrySeen[] => paths.map((p, i) => ({ number: String(i + 1), title: titleOf(p), kind: KINDS[p] ?? "?", href: linkText(p) }));
