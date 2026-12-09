@@ -270,7 +270,7 @@ export class Linker extends Component {
 function patchGeneration(generation: Generation, change: IndexChange): boolean {
 	if (!generation.enabled) return false;
 	let touched = false;
-	for (const summary of change.added) touched = setTarget(generation, summary) || touched;
+	// removed first: a note deleted and re-created at one path is reported as removed plus added
 	for (const summary of change.removed) {
 		generation.trie.removeNote(summary.path);
 		touched = true;
@@ -284,6 +284,7 @@ function patchGeneration(generation: Generation, change: IndexChange): boolean {
 		if (!setTarget(generation, next)) generation.trie.removeNote(next.path);
 		touched = true;
 	}
+	for (const summary of change.added) touched = setTarget(generation, summary) || touched;
 	return touched;
 }
 

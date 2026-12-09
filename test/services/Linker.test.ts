@@ -33,13 +33,13 @@ interface Harness {
 	slowClock(): void;
 }
 
-function setup(files: Record<string, string>, options: { virtualLinker?: boolean; enabled?: boolean | null; excluded?: string[]; tagRoot?: string } = {}): Harness {
+function setup(files: Record<string, string>, options: { virtualLinker?: boolean; enabled?: boolean | null; excluded?: string[]; tagRoot?: string; debounceMs?: number } = {}): Harness {
 	const app = makeApp({ files, plugins: { virtualLinker: options.virtualLinker ?? false } });
 	const settings = defaultData().settings;
 	settings.linker.enabled = options.enabled === undefined ? null : options.enabled;
 	settings.linker.excludedFolders = options.excluded ?? [];
 	if (options.tagRoot !== undefined) settings.tagRoot = options.tagRoot;
-	const index = new VaultIndexService(app as never, { settings, propWhitelist: [], debounceMs: 0 });
+	const index = new VaultIndexService(app as never, { settings, propWhitelist: [], debounceMs: options.debounceMs ?? 0 });
 	index.load();
 	let stepping = false;
 	let t = 0;
@@ -131,6 +131,21 @@ describe("Linker patches the trie from index changes (no rebuild)", () => {
 		expect(linker.rebuildCount).toBe(1);
 		expect(seen.length).toBeGreaterThanOrEqual(4);
 		expect(seen.every((c) => c.trie === trie)).toBe(true);
+	});
+
+	it("keeps a note deleted and re-created at the same path inside one index window", async () => {
+		const { app, linker } = setup({ "Kanji/水.md": note("kanji", ["みず"]) }, { debounceMs: 250 });
+		await settle();
+		expect(targets(linker, "水 みず")).toEqual(["Kanji/水.md", "Kanji/水.md"]);
+		const seen: LinkerConfig[] = [];
+		linker.onChange((c) => seen.push(c));
+
+		await app.vault.delete(file(app, "Kanji/水.md"));
+		await app.vault.create("Kanji/水.md", note("kanji", ["みず"]));
+		await settle();
+
+		expect(targets(linker, "水 みず")).toEqual(["Kanji/水.md", "Kanji/水.md"]);
+		expect(seen).toHaveLength(1);
 	});
 
 	it("drops a note whose kind changes away from vocab/kanji/grammar", async () => {
