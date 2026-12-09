@@ -16,7 +16,7 @@ import { Component, Notice } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
 import { isVirtualLinkerEnabled } from "../adapters/PluginShim";
 import { LINK_KIND_IDS, LinkTrie, type LinkKind, type LinkTerm } from "../core/linker/trie";
-import { WORD_TYPES, strictVocabType, type WordTypeDisplay } from "../core/linker/wordType";
+import { sameWordTypeDisplay, strictVocabType, type WordTypeDisplay } from "../core/linker/wordType";
 import type { Settings } from "../core/settings";
 import { nfc } from "../core/text";
 import type { IndexChange, KindId, NoteSummary, VaultIndex, VocabType } from "../core/types";
@@ -303,13 +303,7 @@ function copyWordTypes(wordTypes: Settings["linker"]["wordTypes"]): WordTypeDisp
 }
 
 function sameDisplay(a: LinkerDisplay, b: LinkerDisplay): boolean {
-	const x = a.wordTypes;
-	const y = b.wordTypes;
-	return (
-		a.numberedTargets === b.numberedTargets &&
-		x.enabled === y.enabled &&
-		WORD_TYPES.every((type) => x[type].enabled === y[type].enabled && x[type].color === y[type].color)
-	);
+	return a.numberedTargets === b.numberedTargets && sameWordTypeDisplay(a.wordTypes, b.wordTypes);
 }
 
 /** Sets `summary`'s terms when it is a link target of `generation`; false when it is not one. */

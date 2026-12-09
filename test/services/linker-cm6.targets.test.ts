@@ -7,7 +7,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LinkTarget } from "../../src/core/linker/trie";
+import type { TypedTarget } from "../../src/core/linker/wordType";
 import { AutoLinkWidget, type AmbiguousLinkEvents } from "../../src/services/linker-cm6";
 import { linkerDisplay } from "../helpers/linkerDisplay";
 import { mountEditor, type Editor, type EditorOptions } from "./linker-cm6.harness";
@@ -16,8 +16,8 @@ const SHARED = { "Vocab/友達.md": ["友達"], "Grammar/友達.md": ["友達"] 
 const DOC = "友達と\n\nその他\n";
 const PLAIN = linkerDisplay();
 const NUMBERED = linkerDisplay(true);
-const VOCAB: LinkTarget = { path: "Vocab/友達.md", kind: "vocab" };
-const GRAMMAR: LinkTarget = { path: "Grammar/友達.md", kind: "grammar" };
+const VOCAB: TypedTarget = { path: "Vocab/友達.md", kind: "vocab", wordType: null };
+const GRAMMAR: TypedTarget = { path: "Grammar/友達.md", kind: "grammar", wordType: null };
 
 let editor: Editor | null = null;
 afterEach(() => {
@@ -50,7 +50,7 @@ describe("AutoLinkWidget with several targets", () => {
 		const a = new AutoLinkWidget("友達", [VOCAB, GRAMMAR], PLAIN);
 		expect(a.eq(new AutoLinkWidget("友達", [VOCAB, GRAMMAR], linkerDisplay()))).toBe(true);
 		expect(a.eq(new AutoLinkWidget("友達", [VOCAB], PLAIN))).toBe(false);
-		expect(a.eq(new AutoLinkWidget("友達", [VOCAB, { path: "Kanji/友.md", kind: "kanji" }], PLAIN))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("友達", [VOCAB, { path: "Kanji/友.md", kind: "kanji", wordType: null }], PLAIN))).toBe(false);
 		expect(a.eq(new AutoLinkWidget("友達", [GRAMMAR, VOCAB], PLAIN))).toBe(false);
 		expect(a.eq(new AutoLinkWidget("友達", [VOCAB, GRAMMAR], NUMBERED))).toBe(false);
 		expect(a.eq(new AutoLinkWidget("ともだち", [VOCAB, GRAMMAR], PLAIN))).toBe(false);

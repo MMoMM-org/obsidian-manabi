@@ -201,8 +201,48 @@ describe("linkReadingSection", () => {
 		const linker = new FeedLinker(NOTES);
 		const el = document.body.createDiv();
 		el.createEl("p", { text: "食べ物" });
-		linkReadingSection(el, linker.config.trie, null, linker.config.display);
+		linkReadingSection(el, linker.config, null);
 		expect(links(el)).toHaveLength(1);
+	});
+});
+
+// Spec 006 (PRD AC-1.4, AC-1.7, AC-1.8, AC-4.1): word type colours in the Reading view.
+describe("word types in the Reading view", () => {
+	it("marks links to typed vocab notes, a conjugated form of a verb included", async () => {
+		const { render, linker } = mount();
+		linker.wordTypes.set("Vocab/食べる.md", "verb");
+		linker.wordTypes.set("Vocab/友達.md", "noun");
+		const section = await render((el) => el.createEl("p", { text: "友達と食べた" }));
+		expect(links(section).map((a) => [a.textContent, a.getAttribute("data-mnb-word-type")])).toEqual([
+			["友達", "noun"],
+			["食べ", "verb"],
+		]);
+	});
+
+	it("leaves links to untyped notes without a word type", async () => {
+		const { render } = mount();
+		const section = await render((el) => el.createEl("p", { text: "食べ物" }));
+		expect(links(section)).toHaveLength(1);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
+	});
+
+	it.each(["disabled", "excluded", "too-large"] as const)("adds no links and no word types when the linker says %s", async (reason) => {
+		const { render, linker } = mount();
+		linker.wordTypes.set("Vocab/食べる.md", "verb");
+		linker.decision = { link: false, reason };
+		const section = await render((el) => el.createEl("p", { text: "食べた" }));
+		expect(links(section)).toEqual([]);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
+	});
+
+	it("never marks text outside automatic links", async () => {
+		const { render, linker } = mount();
+		linker.wordTypes.set("Vocab/食べる.md", "verb");
+		const section = await render((el) => {
+			el.createEl("code", { text: "食べた" });
+			el.createEl("p", { text: "食べた" });
+		});
+		expect([...section.querySelectorAll("[data-mnb-word-type]")].map((n) => n.matches("a.mnb-auto-link"))).toEqual([true]);
 	});
 });
 

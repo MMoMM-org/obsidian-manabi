@@ -9,6 +9,7 @@ import {
 	agreedWordType,
 	colouredWordType,
 	isColourable,
+	sameWordTypeDisplay,
 	strictVocabType,
 	typedTargets,
 	WORD_TYPES,
@@ -89,6 +90,16 @@ describe("typedTargets", () => {
 
 	it("keeps an untyped vocab target as null", () => {
 		expect(typedTargets([{ path: "x.md", kind: "vocab" }], () => null)).toEqual([{ path: "x.md", kind: "vocab", wordType: null }]);
+	});
+});
+
+describe("sameWordTypeDisplay", () => {
+	it("holds for equal copies and fails on any switch or colour", () => {
+		expect(sameWordTypeDisplay(display(true), display(true))).toBe(true);
+		expect(sameWordTypeDisplay(display(true), display(false))).toBe(false);
+		expect(sameWordTypeDisplay(display(true), display(true, ["adverb"]))).toBe(false);
+		const coloured = display(true);
+		expect(sameWordTypeDisplay(display(true), { ...coloured, noun: { enabled: true, color: "#00ff00" } })).toBe(false);
 	});
 });
 

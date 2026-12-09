@@ -29,8 +29,8 @@ import {
 	type Range,
 	type SyntaxNodeSpan,
 } from "../core/linker/exclude";
-import type { LinkTarget, LinkTrie, Match } from "../core/linker/trie";
-import { typedTargets } from "../core/linker/wordType";
+import type { LinkTrie, Match } from "../core/linker/trie";
+import { sameWordTypeDisplay, typedTargets, type TypedTarget } from "../core/linker/wordType";
 import { AUTO_LINK_CLASS, TARGET_NUMBERS_CLASS, createAutoLink, targetsOf } from "./autoLink";
 import type { Linker, LinkerDisplay } from "./Linker";
 import type { TargetController, TargetHost } from "./linker-targets";
@@ -114,7 +114,7 @@ export const livePreviewLinkerFacet = Facet.define<LivePreviewLinkerSource, Live
 export class AutoLinkWidget extends WidgetType {
 	constructor(
 		readonly text: string,
-		readonly targets: readonly LinkTarget[],
+		readonly targets: readonly TypedTarget[],
 		readonly display: LinkerDisplay,
 	) {
 		super();
@@ -125,20 +125,26 @@ export class AutoLinkWidget extends WidgetType {
 		return this.targets[0]?.path ?? "";
 	}
 
-	/** Text, every target path and kind, and the numbers: anything else would reuse a stale DOM. */
+	/**
+	 * Text, every target path, kind and word type, the numbers and the word
+	 * type display: anything else would reuse a stale DOM (spec 006).
+	 */
 	eq(other: AutoLinkWidget): boolean {
 		return (
 			other.text === this.text &&
 			other.display.numberedTargets === this.display.numberedTargets &&
+			sameWordTypeDisplay(other.display.wordTypes, this.display.wordTypes) &&
 			other.targets.length === this.targets.length &&
-			other.targets.every((target, i) => target.path === this.targets[i]?.path && target.kind === this.targets[i]?.kind)
+			other.targets.every((target, i) => {
+				const own = this.targets[i];
+				return target.path === own?.path && target.kind === own.kind && target.wordType === own.wordType;
+			})
 		);
 	}
 
 	/** CM6 inserts the node into the editor's own window (popouts adopt it). */
 	toDOM(): HTMLElement {
-		// Untyped until the renderer resolves word types (spec 006 T3.3).
-		return createAutoLink(this.text, typedTargets(this.targets, () => null), this.display);
+		return createAutoLink(this.text, this.targets, this.display);
 	}
 
 	/** The editor handles events in the link, so the fallback handlers see them. */
@@ -208,8 +214,11 @@ function buildDecorations(view: EditorView): DecorationSet {
 		trie: source.config.trie,
 		frontmatter: documentFrontmatter(state),
 	});
+	const { display, wordTypeOf } = source.config;
 	return Decoration.set(
-		matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.targets, source.config.display) }).range(m.from, m.to)),
+		matches.map((m) =>
+			Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), typedTargets(m.targets, wordTypeOf), display) }).range(m.from, m.to),
+		),
 	);
 }
 

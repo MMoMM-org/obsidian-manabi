@@ -12,7 +12,8 @@ import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { App, Plugin, createMockTFile, editorInfoField, editorLivePreviewField, type FakeMarkdownFileInfo } from "../__mocks__/obsidian";
 import { LinkTrie } from "../../src/core/linker/trie";
-import type { LinkDecision, LinkerConfig } from "../../src/services/Linker";
+import type { VocabType } from "../../src/core/types";
+import type { LinkDecision, LinkerConfig, LinkerDisplay } from "../../src/services/Linker";
 import { linkerDisplay } from "../helpers/linkerDisplay";
 import { registerLivePreviewLinker, type LinkerFeed, type LivePreviewLinkerOptions } from "../../src/services/linker-cm6";
 
@@ -37,15 +38,21 @@ export function trieOf(notes: Record<string, string[]>): LinkTrie {
 	return trie;
 }
 
-/** Stand-in for `Linker`'s read side: a real trie, a decision and change listeners. */
+/**
+ * Stand-in for `Linker`'s read side: a real trie, a decision, change listeners
+ * and a live word type lookup (`wordTypes`, path → strict vocab type).
+ */
 export class FeedLinker implements LinkerFeed {
 	config: LinkerConfig;
 	decision: LinkDecision = { link: true };
 	readonly listeners = new Set<(config: LinkerConfig) => void>();
 	readonly asked: Array<[string, number]> = [];
+	readonly wordTypes: Map<string, VocabType>;
 
-	constructor(notes: Record<string, string[]>) {
-		this.config = { enabled: true, trie: trieOf(notes), display: linkerDisplay(), wordTypeOf: () => null, version: 0 };
+	constructor(notes: Record<string, string[]>, wordTypes: Record<string, VocabType> = {}) {
+		this.wordTypes = new Map(Object.entries(wordTypes));
+		const wordTypeOf = (path: string): VocabType | null => this.wordTypes.get(path) ?? null;
+		this.config = { enabled: true, trie: trieOf(notes), display: linkerDisplay(), wordTypeOf, version: 0 };
 	}
 
 	shouldLink(path: string, size: number): LinkDecision {
@@ -61,6 +68,24 @@ export class FeedLinker implements LinkerFeed {
 	/** Publishes a new snapshot, like a patch or swap. */
 	publish(notes: Record<string, string[]>): void {
 		this.config = { ...this.config, trie: trieOf(notes), version: this.config.version + 1 };
+		this.notify();
+	}
+
+	/** Publishes a word type change of a vocab note, like `Linker` after a tag change (trie unchanged). */
+	publishWordType(path: string, type: VocabType | null): void {
+		if (type === null) this.wordTypes.delete(path);
+		else this.wordTypes.set(path, type);
+		this.config = { ...this.config, version: this.config.version + 1 };
+		this.notify();
+	}
+
+	/** Publishes new display settings, like `Linker.refreshDisplay`. */
+	publishDisplay(display: LinkerDisplay): void {
+		this.config = { ...this.config, display, version: this.config.version + 1 };
+		this.notify();
+	}
+
+	private notify(): void {
 		for (const listener of this.listeners) listener(this.config);
 	}
 }
@@ -68,6 +93,8 @@ export class FeedLinker implements LinkerFeed {
 export interface EditorOptions {
 	doc: string;
 	notes?: Record<string, string[]>;
+	/** Word types of vocab notes (path → type) for a new `FeedLinker`. */
+	wordTypes?: Record<string, VocabType>;
 	/** Path of the note in the editor; null for no file. */
 	path?: string | null;
 	size?: number;
@@ -95,7 +122,7 @@ export interface Editor {
 export function mountEditor(opts: EditorOptions): Editor {
 	const app = new App();
 	const plugin = new Plugin(app, { id: "manabi", name: "Manabi" });
-	const linker = opts.linker ?? new FeedLinker(opts.notes ?? {});
+	const linker = opts.linker ?? new FeedLinker(opts.notes ?? {}, opts.wordTypes);
 	registerLivePreviewLinker(plugin as never, linker, opts.options);
 	const path = opts.path === undefined ? "Diary/Today.md" : opts.path;
 	const info: FakeMarkdownFileInfo = {

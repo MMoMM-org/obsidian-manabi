@@ -11,6 +11,7 @@ import { Decoration } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { linkMatches } from "../../src/core/linker/exclude";
 import { buildTrie, type LinkTrie } from "../../src/core/linker/trie";
+import { typedTargets } from "../../src/core/linker/wordType";
 import { MAX_LINKED_NOTE_BYTES } from "../../src/services/Linker";
 import { AutoLinkWidget, autoLinkRanges, documentFrontmatter } from "../../src/services/linker-cm6";
 import { linkerDisplay } from "../helpers/linkerDisplay";
@@ -137,7 +138,7 @@ describe("linker trie at 100k keys", () => {
 				frontmatter: documentFrontmatter(state),
 			});
 			found = Decoration.set(
-				matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), m.targets, linkerDisplay()) }).range(m.from, m.to)),
+				matches.map((m) => Decoration.replace({ widget: new AutoLinkWidget(text.slice(m.from, m.to), typedTargets(m.targets, () => null), linkerDisplay()) }).range(m.from, m.to)),
 			).size;
 		};
 		const warmUp = 5;

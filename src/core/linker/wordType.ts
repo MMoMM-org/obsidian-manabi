@@ -45,6 +45,11 @@ export function typedTargets(
 	return targets.map((target) => ({ ...target, wordType: target.kind === "vocab" ? wordTypeOf(target.path) : null }));
 }
 
+/** Same master switch, and the same switch and colour for every word type. */
+export function sameWordTypeDisplay(a: WordTypeDisplay, b: WordTypeDisplay): boolean {
+	return a.enabled === b.enabled && WORD_TYPES.every((type) => a[type].enabled === b[type].enabled && a[type].color === b[type].color);
+}
+
 export function isColourable(type: VocabType | null): type is WordType {
 	return type !== null && type !== "other";
 }
