@@ -356,7 +356,7 @@ Module: src/core/linker/wordType.ts (NEW)
   type WordType = "verb" | "noun" | "adjective" | "adverb"      # VocabType minus "other"
   const WORD_TYPES: readonly WordType[]
   strictVocabType(tags: readonly string[], root: string): VocabType | null
-    # exactly one `<root>/vocab/<type>` tag (key-matched like vocabTypeOf) → that type; zero or several → null (ADR-5)
+    # exactly one `<root>/vocab/<type>` tag (key-matched like vocabTypeOf) → that type; the same type tagged twice counts once; zero or several different types → null (ADR-5)
   interface TypedTarget extends LinkTarget { readonly wordType: VocabType | null }
   typedTargets(targets: readonly LinkTarget[], wordTypeOf: (path: string) => VocabType | null): TypedTarget[]
     # wordType = wordTypeOf(path) for kind "vocab" (may be "other"), null for kanji/grammar
@@ -365,13 +365,11 @@ Module: src/core/linker/wordType.ts (NEW)
     # typed = targets with isColourable(wordType); none → null; all equal → that type; else null (PRD rules 1–4)
   colouredWordType(targets: readonly TypedTarget[], display: WordTypeDisplay): WordType | null
     # !display.enabled → null; t = agreedWordType(targets); t null or !display[t].enabled → null; else t
+  type WordTypeDisplay = { readonly enabled: boolean }      # mirrors Settings.linker.wordTypes, readonly
+    & { readonly [T in WordType]: { readonly enabled: boolean; readonly color: string | null } }
+    # Settings.linker.wordTypes is checked against it with `satisfies` where the Linker builds its display
 
 Module: src/services/Linker.ts (MODIFY)
-  interface WordTypeDisplay {            # mirrors Settings.linker.wordTypes, readonly
-    readonly enabled: boolean
-    readonly verb: { readonly enabled: boolean; readonly color: string | null }
-    readonly noun: …; readonly adjective: …; readonly adverb: …
-  }
   interface LinkerDisplay { readonly numberedTargets: boolean; + readonly wordTypes: WordTypeDisplay }
   interface LinkerConfig { …; + readonly wordTypeOf: (path: string) => VocabType | null }
     # stable function bound to the live index and the current tag root
@@ -662,7 +660,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
   - Trade-offs: one extra comparison per changed vocab note.
   - User confirmed: 2026-12-09
 
-- [x] ADR-5 Strict word type: exactly one `<root>/vocab/<type>` tag counts; none or several → untyped. New pure helper `strictVocabType` in `src/core/linker/wordType.ts`; `vocabTypeOf` in views stays as is.
+- [x] ADR-5 Strict word type: exactly one word type counts (the same `<root>/vocab/<type>` tag twice counts once); none or several different types → untyped. New pure helper `strictVocabType` in `src/core/linker/wordType.ts`; `vocabTypeOf` in views stays as is.
   - Rationale: a hand-edited note with two type tags is ambiguous; showing no colour is better than a wrong one (PRD edge case).
   - Trade-offs: two helpers with slightly different rules; documented at both.
   - User confirmed: 2026-12-09
@@ -711,7 +709,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 - [ ] SDD-17 (PRD AC-6.2, 6.3): WHERE a note's view carries the class `manabi-plain`, THE SYSTEM SHALL show its automatic links in the normal link colours via CSS only.
 
 **Edge cases**
-- [ ] SDD-18: IF a vocab note has zero or several word type tags, THEN THE SYSTEM SHALL treat it as untyped.
+- [ ] SDD-18: IF a vocab note has zero word type tags or tags for several different word types, THEN THE SYSTEM SHALL treat it as untyped.
 - [ ] SDD-19: IF a stored colour is not `#rrggbb`, THEN THE SYSTEM SHALL read it as null.
 
 ## Risks and Technical Debt

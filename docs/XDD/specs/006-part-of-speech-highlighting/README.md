@@ -48,6 +48,9 @@
 | 2026-12-09 | PLAN approved (5 phases, 18 tasks); spec Ready for implementation | User approval; branch pushed without PR while #47 is open (stacked) |
 | 2026-12-09 | Implementation started: Standard mode; Phase 1 and Phase 2 in parallel | User choice (recommended); Phase 2 has no UI and does not depend on the mockup |
 | 2026-12-09 | Suite baseline: `npm test` at ff198d5 — 184 files, 4557 tests, 0 failing | Suite gate reference for every phase |
+| 2026-12-09 | Mockup states approved (T1.2): linker word-types/-ambiguous/-strip/-hover/-plain/-off, settings linking-page-word-types/-off, linking-page-off and -vlinker with the section disabled | User approval; artifact https://claude.ai/artifact/1PR32eiQgekezQ15bdM7D2 (version 1796823907-4294); contract for T3.4, T3.5, T4.2; light/dark checked by the user (no browser in the container) |
+| 2026-12-09 | Phase 2 drift resolved by updating the spec: the same word type tagged twice counts once (ADR-5, SDD-18); `WordTypeDisplay` lives in `src/core/linker/wordType.ts`; T3.1 couples `Settings.linker.wordTypes` to it with `satisfies` | User choice (recommended); code unchanged |
+| 2026-12-09 | Phases 1 and 2 complete; suite gate at 68510b3: 185 files, 4608 tests, 0 failing (no regression) | Phase validation |
 
 ## Context
 

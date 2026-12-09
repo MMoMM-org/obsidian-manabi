@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Mockup states and approval"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -39,7 +39,7 @@ Delivers clickable mockup states for every new visible behaviour, approved by th
   4. Validate: open the mockup locally, click through every state in light and dark; `npm test` (live-unit) green
   5. Success: every visible behaviour of F1–F3, F5 (strip text) and F6 has a mockup state `[ref: PRD/F1–F3, F6]`; registry test green `[ref: SDD/Implementation Gotchas; lines: 728-738]`
 
-- [ ] **T1.2 Mockup review and approval** `[activity: validate]`
+- [x] **T1.2 Mockup review and approval** `[activity: validate]`
 
   1. Prime: T1.1 output
   2. Test: n/a (review gate)
