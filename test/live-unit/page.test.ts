@@ -1788,17 +1788,20 @@ describe("word type snippets (spec 006)", () => {
 		expect(run<string[]>(tooltipsSnippet())).toEqual(["食べます, verb"]);
 	});
 
-	it("reads a colour picker by its name with the visible legend span, and sets it with one input event", () => {
+	it("reads a colour picker by its name with the visible legend span, and sets it with the given events", () => {
 		const root = html(`<div class="modal-container"><div class="modal mod-settings">
 			<div class="setting-item"><div class="setting-item-description"><div class="mnb-word-type-legend"><span data-mnb-word-type="verb" style="color: rgb(1, 2, 3)">verb</span></div></div></div>
 			<div class="setting-item"><div class="setting-item-control"><span class="mnb-word-type-legend" hidden><span data-mnb-word-type="verb" style="color: rgb(9, 9, 9)"></span></span><input type="color" aria-label="Verbs colour" value="#102030"></div></div>
 		</div></div>`);
 		g.app = { workspace: {}, setting: { containerEl: root.querySelector(".modal-container") } };
 		expect(run<ColourPickerSeen | null>(colourPickerSnippet("Verbs colour", "verb"))).toEqual({ value: "#102030", disabled: false, legendColor: "rgb(1, 2, 3)" });
-		const values: string[] = [];
-		root.querySelector("input")?.addEventListener("input", (e) => values.push((e.target as HTMLInputElement).value));
+		const events: string[] = [];
+		const input = root.querySelector("input");
+		for (const type of ["input", "change"]) input?.addEventListener(type, (e) => events.push(`${e.type} ${(e.target as HTMLInputElement).value}`));
 		expect(run<boolean>(pickColourSnippet("Verbs colour", "#405060"))).toBe(true);
-		expect(values).toEqual(["#405060"]);
+		expect(run<boolean>(pickColourSnippet("Verbs colour", "#506070", ["input", "change"]))).toBe(true);
+		expect(run<boolean>(pickColourSnippet("Verbs colour", "#607080", ["change"]))).toBe(true);
+		expect(events).toEqual(["input #405060", "input #506070", "change #506070", "change #607080"]);
 		expect(run(colourPickerSnippet("Nouns colour", "noun"))).toBeNull();
 		expect(run<boolean>(pickColourSnippet("Nouns colour", "#000000"))).toBe(false);
 	});

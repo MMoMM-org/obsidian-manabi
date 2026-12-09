@@ -120,7 +120,11 @@ const CSS_CLASSES_PROPERTY = "cssclasses";
 
 const colourKey = (type: WordType): string => `linker.wordTypes.${type}.color`;
 
-/** Quiet time after the last colour picker `input` before the colour is saved; reset cancels a pending save. */
+/**
+ * Quiet time after the last colour picker onChange before the colour is saved;
+ * reset cancels a pending save. Obsidian calls onChange once per pick (on
+ * `change`); the delay stays so a picker that reports every `input` still saves once.
+ */
 export const COLOUR_SAVE_DELAY_MS = 400;
 
 /** Legend spans use the links' CSS (scoped to `.mnb-word-type-legend`), so they show the effective colours (SDD-10). */
@@ -178,7 +182,7 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 					const hex = ctx.settings().linker.wordTypes[type].color ?? themeColour();
 					if (hex !== null) picker.setValue(hex);
 				};
-				// onChange fires on every `input` while the picker is dragged: save once the value rests.
+				// Obsidian calls onChange on `change`, once per pick; the debounce guards against a picker that reports each `input`.
 				const save = debounce((hex: string) => void ctx.setControlValue(colourKey(type), hex), COLOUR_SAVE_DELAY_MS, true);
 				const reset = async (): Promise<void> => {
 					save.cancel();

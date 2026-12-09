@@ -374,15 +374,27 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 					p.__mnbSaves = [];
 					return true;
 				})()`);
-				for (const value of drag) {
-					expect(await ui.eval<boolean>(pickColourSnippet(label, value)), `picked ${value}`).toBe(true);
+				const saves = async (): Promise<Array<string | null>> => ui.eval<Array<string | null>>(`app.plugins.plugins.manabi.__mnbSaves.slice()`);
+				// Diagnostic only, not asserted: which picker event makes Obsidian's ColorComponent call onChange.
+				const probe = "#102030";
+				expect(await ui.eval<boolean>(pickColourSnippet(label, probe, ["input"])), `picked ${probe} (input)`).toBe(true);
+				await sleep(600);
+				const afterInput = await saves();
+				expect(await ui.eval<boolean>(pickColourSnippet(label, probe, ["change"])), `picked ${probe} (change)`).toBe(true);
+				await sleep(600);
+				note("picker events", { afterInput, afterChange: await saves() });
+				await ui.eval(`(() => { app.plugins.plugins.manabi.__mnbSaves = []; return true; })()`);
+				// A drag as the native picker reports it: `input` on every step, `change` on the last.
+				for (const [i, value] of drag.entries()) {
+					const events = i === drag.length - 1 ? (["input", "change"] as const) : (["input"] as const);
+					expect(await ui.eval<boolean>(pickColourSnippet(label, value, events)), `picked ${value}`).toBe(true);
 					await sleep(60);
 				}
 				// The save waits for 400 ms without a change.
 				await sleep(1_200);
-				const saves = await ui.eval<Array<string | null>>(`app.plugins.plugins.manabi.__mnbSaves.slice()`);
-				note("drag saves", { saves });
-				expect(saves.filter((c) => c !== null), `one save, with the last colour; saves ${show(saves)}`).toEqual([final]);
+				const drags = await saves();
+				note("drag saves", { saves: drags });
+				expect(drags.filter((c) => c !== null), `one save, with the last colour; saves ${show(drags)}`).toEqual([final]);
 				expect(await ui.eval<string | null>(`app.plugins.plugins.manabi.settings.linker.wordTypes.verb.color`)).toBe(final);
 				await ui.until(stored, (w) => w.verb.color === final, "the colour in data.json");
 				// Reset (the row's extra button): null again, the picker back on the theme colour.

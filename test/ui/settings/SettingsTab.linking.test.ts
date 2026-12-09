@@ -267,13 +267,19 @@ function picker(row: HTMLElement): HTMLInputElement {
 	return input;
 }
 
-/** Drags the picker through `hexes`: Obsidian's onChange fires on every `input` event. */
-function drag(row: HTMLElement, ...hexes: string[]): void {
+/** Moves the picker through `hexes` without committing: one `input` event per step. */
+function slide(row: HTMLElement, ...hexes: string[]): void {
 	const input = picker(row);
 	for (const hex of hexes) {
 		input.value = hex;
 		input.dispatchEvent(new Event("input"));
 	}
+}
+
+/** Drags the picker through `hexes` as the native picker reports it: `input` per step, `change` on the last. */
+function drag(row: HTMLElement, ...hexes: string[]): void {
+	slide(row, ...hexes);
+	picker(row).dispatchEvent(new Event("change"));
 }
 
 /** Fake timers from here on (after the page has rendered with real ones); `settle` passes the save delay. */
@@ -442,7 +448,18 @@ describe("SettingsTab word type colours", () => {
 		expect(legendSpan(h, "adjective").style.getPropertyValue("--mnb-word-type-color")).toBe("#c040ff");
 	});
 
-	// Obsidian's onChange fires on every `input` while dragging; the colour is saved once it rests.
+	// Obsidian's ColorComponent calls onChange on the picker's `change`, not on each `input` (live run, Obsidian 1.15).
+	it("saves nothing while the picker only reports input events", async () => {
+		const h = await styledLinkingPage();
+		const clock = fakeClock();
+		const before = savedCount(h.plugin);
+		slide(h.row("Nouns"), "#110000", "#220000");
+		await clock.settle(COLOUR_SAVE_DELAY_MS * 3);
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.noun.color).toBeNull();
+	});
+
+	// The debounce still saves once per pick should a picker report every step.
 	it("saves the colour once per pick, not while dragging", async () => {
 		const h = await styledLinkingPage();
 		const clock = fakeClock();

@@ -1045,12 +1045,20 @@ export function colourPickerSnippet(label: string, wordType: string): string {
 	return { value: input.value, disabled: input.disabled, legendColor: legend ? __win(legend).getComputedStyle(legend).color : "" };`);
 }
 
-/** Sets the picker named `label` to `value` and fires one `input` event, as one step of dragging the native picker; false without the picker. */
-export function pickColourSnippet(label: string, value: string): string {
+/** The events a native colour picker fires: `input` on every step of a drag, `change` once the pick is committed. */
+export type ColourPickEvent = "input" | "change";
+
+/**
+ * Sets the picker named `label` to `value` and fires `events` in order: one
+ * drag step is `["input"]`, the last step `["input", "change"]`, as the native
+ * picker does; false without the picker.
+ */
+export function pickColourSnippet(label: string, value: string, events: readonly ColourPickEvent[] = ["input"]): string {
 	return sync(`const root = __settingsRoot();
 	const input = root ? [...root.querySelectorAll('input[type="color"]')].filter(__visible).find((i) => i.getAttribute("aria-label") === ${lit(label)}) : null;
 	if (!input) return false;
-	__typeValue(input, ${lit(value)});
+	Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value").set.call(input, ${lit(value)});
+	for (const type of ${JSON.stringify(events)}) input.dispatchEvent(new (__win(input).Event)(type, { bubbles: true }));
 	return true;`);
 }
 

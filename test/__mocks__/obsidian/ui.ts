@@ -204,9 +204,10 @@ export class ExtraButtonComponent implements Disableable {
 }
 
 /**
- * Colour picker: an `<input type="color">`. As in Obsidian, `onChange` fires on
- * every `input` event (continuously while dragging) with the `#rrggbb` value;
- * the element's own `change` event fires once when the pick is committed.
+ * Colour picker: an `<input type="color">`. As in Obsidian (live run, 1.15),
+ * `onChange` fires on the element's `change` event, once the pick is
+ * committed, with the `#rrggbb` value; `input` events while dragging do not
+ * call it.
  */
 export class ColorComponent implements Disableable {
 	colorPickerEl: HTMLInputElement;
@@ -226,7 +227,7 @@ export class ColorComponent implements Disableable {
 		return this;
 	}
 	onChange(cb: (value: string) => void): this {
-		this.colorPickerEl.addEventListener("input", () => {
+		this.colorPickerEl.addEventListener("change", () => {
 			if (!this.disabled) cb(this.colorPickerEl.value);
 		});
 		return this;
