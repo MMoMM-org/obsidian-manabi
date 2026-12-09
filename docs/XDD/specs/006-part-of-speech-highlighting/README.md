@@ -40,6 +40,7 @@
 | 2026-12-09 | Type source: the vocab tag `<root>/vocab/<type>` (there is no `type` property) | Research: `vocabTypeOf` in `src/ui/views/shared.ts` already reads it; the linker must also redraw on tag changes (today it only reacts to path/aliases/kind) |
 | 2026-12-09 | Opt-out per note via `cssclasses: manabi-plain`; one colour for i- and na-adjectives | User choice (recommended) |
 | 2026-12-09 | PRD approved (v1.0, 6 features, 29 ACs) | User approval after review; next phase SDD |
+| 2026-12-09 | SDD ADR-1..6 confirmed; default colours = theme colour mixed 60 % with `--text-normal`; PRD AC-3.2 reworded to "derived from the theme's colours" | Plain theme colours miss 4.5:1 (light orange ≈ 3.0, light cyan ≈ 2.3, dark blue ≈ 4.2); the mix gives ≥ 4.8 |
 
 ## Context
 
