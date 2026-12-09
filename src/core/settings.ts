@@ -21,6 +21,21 @@ export type FolderRole =
 
 export type SentencePart = "ja" | "reading" | "native" | "en" | "romaji";
 
+/** `color`: `#rrggbb` chosen by the user, `null` = theme default. */
+export interface WordTypeColour {
+	enabled: boolean;
+	color: string | null;
+}
+
+/** Word type colours of auto-links (spec 006); `enabled` is the master switch. */
+export interface WordTypeSettings {
+	enabled: boolean;
+	verb: WordTypeColour;
+	noun: WordTypeColour;
+	adjective: WordTypeColour;
+	adverb: WordTypeColour;
+}
+
 export interface Settings {
 	tagRoot: string;
 	/** `native: ""` = none. */
@@ -33,7 +48,13 @@ export interface Settings {
 	 * `enabled: null` = auto. `kindOrder`: rank of the kinds when one text has
 	 * several targets, always a permutation of `LINK_KIND_IDS`.
 	 */
-	linker: { enabled: boolean | null; excludedFolders: string[]; kindOrder: LinkKind[]; numberedTargets: boolean };
+	linker: {
+		enabled: boolean | null;
+		excludedFolders: string[];
+		kindOrder: LinkKind[];
+		numberedTargets: boolean;
+		wordTypes: WordTypeSettings;
+	};
 	/** NFC. */
 	folders: Record<FolderRole, string>;
 	bookFolderPattern: string;
@@ -103,7 +124,19 @@ export function defaultData(): ManabiData {
 			romaji: { enabled: true, style: "doubled", kanaAssist: false },
 			translate: { english: true, native: true },
 			flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: true },
-			linker: { enabled: null, excludedFolders: [], kindOrder: [...LINK_KIND_IDS], numberedTargets: false },
+			linker: {
+				enabled: null,
+				excludedFolders: [],
+				kindOrder: [...LINK_KIND_IDS],
+				numberedTargets: false,
+				wordTypes: {
+					enabled: true,
+					verb: { enabled: true, color: null },
+					noun: { enabled: true, color: null },
+					adjective: { enabled: true, color: null },
+					adverb: { enabled: true, color: null },
+				},
+			},
 			folders: { ...DEFAULT_FOLDERS },
 			bookFolderPattern: "{family}/{level}",
 			openAfterCreate: "tab",
@@ -179,6 +212,12 @@ function readSettings(raw: unknown, defaults: Settings): Settings {
 		linker: section({
 			enabled: (value, fallback) => (value === null || typeof value === "boolean" ? value : fallback),
 			kindOrder: permutationOf(LINK_KIND_IDS),
+			wordTypes: section({
+				verb: section({ color: hexOrNull }),
+				noun: section({ color: hexOrNull }),
+				adjective: section({ color: hexOrNull }),
+				adverb: section({ color: hexOrNull }),
+			}),
 		}),
 		folders: (value, fallback) => mapValues(readSection(value, fallback, {}), nfc),
 		openAfterCreate: oneOf(OPEN_MODES),
@@ -230,6 +269,13 @@ function oneOf<T extends string>(allowed: readonly T[]): Read<T> {
 
 function listOf<T>(isItem: (item: unknown) => item is T): Read<T[]> {
 	return (value, fallback) => (Array.isArray(value) && value.every(isItem) ? [...value] : fallback);
+}
+
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+/** A `#rrggbb` colour, anything else reads as `null` (theme default). */
+function hexOrNull(value: unknown): string | null {
+	return isString(value) && HEX_COLOUR.test(value) ? value : null;
 }
 
 /** A list holding every allowed value exactly once, in any order. */

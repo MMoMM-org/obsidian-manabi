@@ -102,6 +102,9 @@ while the Virtual Linker plugin keeps automatic links off. While automatic links
 | Excluded folders | `linker.excludedFolders` | None | Notes in these folders get no automatic links and are not linked to from other notes. Add folders with **Add folder**; the list shows "No excluded folders." while it is empty. |
 | Target order | `linker.kindOrder` | Vocab, grammar, kanji | When one word belongs to several notes, notes that have it as title come before notes that have it as alias; among those, this order of note kinds decides which note the link opens first. Any other value than an order of all three kinds falls back to the default. |
 | Numbered targets | `linker.numberedTargets` | Off | Show small numbers `[1\|2]` after a word that links to several notes, one per note. |
+| Word type colours | `linker.wordTypes.enabled` | On | Colour automatic links by the word type of their vocab note. |
+| Verb, noun, adjective, adverb | `linker.wordTypes.verb.enabled`, `linker.wordTypes.noun.enabled`, `linker.wordTypes.adjective.enabled`, `linker.wordTypes.adverb.enabled` | On | Colour links of this word type. |
+| Colour per word type | `linker.wordTypes.verb.color`, `linker.wordTypes.noun.color`, `linker.wordTypes.adjective.color`, `linker.wordTypes.adverb.color` | Theme colour | A `#rrggbb` colour, or empty for the theme's colour. Any other stored value reads as the theme colour. |
 
 Automatic links are only shown; they never change the text of your notes.
 

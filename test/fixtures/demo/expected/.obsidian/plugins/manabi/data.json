@@ -30,7 +30,26 @@
         "grammar",
         "kanji"
       ],
-      "numberedTargets": false
+      "numberedTargets": false,
+      "wordTypes": {
+        "enabled": true,
+        "verb": {
+          "enabled": true,
+          "color": null
+        },
+        "noun": {
+          "enabled": true,
+          "color": null
+        },
+        "adjective": {
+          "enabled": true,
+          "color": null
+        },
+        "adverb": {
+          "enabled": true,
+          "color": null
+        }
+      }
     },
     "folders": {
       "vocab": "日本語の柱 - にほんごのはしら (Pillars of Japanese)/語彙 - ごい (Vocabulary)",
