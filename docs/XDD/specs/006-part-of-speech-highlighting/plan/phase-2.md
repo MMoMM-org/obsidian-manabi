@@ -32,7 +32,7 @@ phase: 2
 
 Establishes the pure word type rules and the stored settings shape that every later phase uses.
 
-- [ ] **T2.1 Word type rules** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.1 Word type rules** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 352-370]`; `[ref: SDD/Implementation Examples; lines: 437-470]`; tag key matching in `vocabTypeOf`
   2. Test: `test/core/linker/wordType.test.ts` — `strictVocabType`: one type tag → type; none → null; two different type tags → null; key-matching like `vocabTypeOf` (case/normalisation); other root → null. `typedTargets`: vocab → `wordTypeOf(path)`; kanji/grammar → null without calling the resolver. `isColourable`: only verb/noun/adjective/adverb. `agreedWordType`: every row of the traced walkthrough (single verb; two nouns + kanji; noun + adverb; kanji only; other only; empty list). `colouredWordType`: main off → null; agreed type disabled → null; verb disabled with verb + noun targets → null (disabled type still counts)
@@ -40,7 +40,7 @@ Establishes the pure word type rules and the stored settings shape that every la
   4. Validate: unit tests pass with 100 % branch coverage of `wordType.ts`; lint clean; build type-checks
   5. Success: rules 1–4 and edge cases hold `[ref: PRD/AC-1.2, 1.3, 2.1–2.3]` `[ref: SDD/SDD-2, SDD-6, SDD-18]`
 
-- [ ] **T2.2 Settings model for word type colours** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.2 Settings model for word type colours** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Data Storage Changes; lines: 337-350]`; `Settings.linker`, defaults, `readSettings`
   2. Test: `test/core/settings.test.ts` — defaults contain `linker.wordTypes` (enabled, four types enabled, colours null); stored data without `wordTypes` reads as defaults; partial `wordTypes` merges per field; non-boolean `enabled` → default; colour `"#AA3300"` kept, `"red"` / `"#abc"` / number → null; unknown keys ignored; existing linker fields unchanged
