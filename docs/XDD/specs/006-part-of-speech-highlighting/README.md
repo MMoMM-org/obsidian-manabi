@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-09 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-09 |
 
 ## Documents
@@ -15,8 +15,8 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved v1.0, 6 features, 29 ACs |
-| solution.md | in_progress | |
-| plan/ | pending | |
+| solution.md | completed | Approved v1.0, ADR-1..6, 19 system ACs |
+| plan/ | in_progress | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -41,6 +41,9 @@
 | 2026-12-09 | Opt-out per note via `cssclasses: manabi-plain`; one colour for i- and na-adjectives | User choice (recommended) |
 | 2026-12-09 | PRD approved (v1.0, 6 features, 29 ACs) | User approval after review; next phase SDD |
 | 2026-12-09 | SDD ADR-1..6 confirmed; default colours = theme colour mixed 60 % with `--text-normal`; PRD AC-3.2 reworded to "derived from the theme's colours" | Plain theme colours miss 4.5:1 (light orange ≈ 3.0, light cyan ≈ 2.3, dark blue ≈ 4.2); the mix gives ≥ 4.8 |
+| 2026-12-09 | SDD approved (v1.0, ADR-1..6, 19 system ACs) | User approval after review; next phase decomposition |
+| 2026-12-09 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature, 5 Must-Have features, 29 PRD ACs; 1 new component wordType.ts; no parallel markers). Accepted. |
+| 2026-12-09 | Model tier: hard | Classifier recommended hard (adr_count=6; no High risks; no new patterns). Accepted. |
 
 ## Context
 
