@@ -86,3 +86,56 @@ describe("mixSrgb, colourDistance and hexOf", () => {
 		expect(hexOf({ r: 300, g: -4, b: 15, a: 1 })).toBe("#ff000f");
 	});
 });
+
+describe("parseCssColour oklch() and oklab()", () => {
+	const near = (css: string, [r, g, b]: [number, number, number], a: number): void => {
+		const c = parseCssColour(css);
+		expect(c, css).not.toBeNull();
+		for (const [got, want] of [[c?.r, r], [c?.g, g], [c?.b, b]] as const) expect(Math.abs((got ?? NaN) - want), css).toBeLessThanOrEqual(1);
+		expect(c?.a).toBeCloseTo(a, 10);
+	};
+
+	it("reads the 1.15 callout backgrounds", () => {
+		near("oklch(0.550587 0.189745 256.787 / 0.1)", [8, 109, 221], 0.1);
+		near("oklch(0.602893 0.217554 257.503 / 0.1)", [2, 122, 255], 0.1);
+	});
+
+	it("reads a percentage lightness, an opaque colour, a deg hue and a percentage alpha", () => {
+		near("oklch(55.0587% 0.189745 256.787deg)", [8, 109, 221], 1);
+		near("oklch(0.550587 0.189745 256.787 / 10%)", [8, 109, 221], 0.1);
+	});
+
+	it("treats a none hue as 0", () => {
+		near("oklch(1 0 none)", [255, 255, 255], 1);
+		near("oklch(0 none none)", [0, 0, 0], 1);
+	});
+
+	it("clips an out-of-gamut colour to 0–255", () => {
+		const c = parseCssColour("oklch(0.7 0.4 150)");
+		expect(c).not.toBeNull();
+		for (const v of [c?.r, c?.g, c?.b]) {
+			expect(v).toBeGreaterThanOrEqual(0);
+			expect(v).toBeLessThanOrEqual(255);
+		}
+		expect(c?.r).toBe(0);
+	});
+
+	it("reads oklab() like the equivalent oklch()", () => {
+		const h = (256.787 * Math.PI) / 180;
+		const a = 0.189745 * Math.cos(h);
+		const b = 0.189745 * Math.sin(h);
+		near(`oklab(0.550587 ${a} ${b} / 0.1)`, [8, 109, 221], 0.1);
+	});
+
+	it("rejects malformed values", () => {
+		for (const css of ["oklch(0.5 0.1)", "oklch(a b c)", "oklch(0.5 0.1 20 30)"]) expect(parseCssColour(css), css).toBeNull();
+	});
+
+	it("resolves a translucent oklch layer over an opaque one", () => {
+		const bg = effectiveBackground(["oklch(0.550587 0.189745 256.787 / 0.1)", "rgb(255, 255, 255)"]);
+		expect(bg.a).toBe(1);
+		expect(Math.abs(bg.r - (255 * 0.9 + 8 * 0.1))).toBeLessThanOrEqual(0.2);
+		expect(Math.abs(bg.g - (255 * 0.9 + 109 * 0.1))).toBeLessThanOrEqual(0.2);
+		expect(Math.abs(bg.b - (255 * 0.9 + 221 * 0.1))).toBeLessThanOrEqual(0.2);
+	});
+});

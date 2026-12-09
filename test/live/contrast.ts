@@ -15,9 +15,36 @@ export const MIN_TEXT_CONTRAST = 4.5;
 
 const NUM = String.raw`[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?`;
 const SRGB = new RegExp(String.raw`^color\(\s*srgb\s+(${NUM})\s+(${NUM})\s+(${NUM})(?:\s*/\s*(${NUM})(%)?)?\s*\)$`, "i");
+const OK_COMPONENT = String.raw`(?:${NUM}(?:%|deg)?|none)`;
+const OKLCH = new RegExp(String.raw`^oklch\(\s*(${OK_COMPONENT})\s+(${OK_COMPONENT})\s+(${OK_COMPONENT})(?:\s*/\s*(${NUM})(%)?)?\s*\)$`, "i");
+const OKLAB = new RegExp(String.raw`^oklab\(\s*(${OK_COMPONENT})\s+(${OK_COMPONENT})\s+(${OK_COMPONENT})(?:\s*/\s*(${NUM})(%)?)?\s*\)$`, "i");
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/** `rgb()`, `rgba()`, `color(srgb …)` (channels 0–1), `#rgb`, `#rrggbb` or `transparent` as 0–255 channels and alpha 0–1; null for anything else. */
+/** A component as a number; `none` is 0, a percentage is scaled to `percentOf` (1 = 100 %). */
+function okNumber(text: string, percentOf: number): number {
+	if (text.toLowerCase() === "none") return 0;
+	const value = parseFloat(text);
+	return text.endsWith("%") ? (value / 100) * percentOf : value;
+}
+
+/** Oklab (L, a, b) as 0–255 sRGB channels. Plain clipping, not CSS gamut mapping: enough for a contrast check. */
+function oklabToRgb(L: number, a: number, b: number, alpha: number): Rgba {
+	const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+	const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+	const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+	const linear = [
+		4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+		-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+		-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+	];
+	const [r, g, bl] = linear.map((x) => {
+		const encoded = x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055;
+		return Math.min(255, Math.max(0, encoded * 255));
+	}) as [number, number, number];
+	return { r, g, b: bl, a: alpha };
+}
+
+/** `rgb()`, `rgba()`, `color(srgb …)` (channels 0–1), `oklch()`, `oklab()` (Obsidian 1.15 callouts), `#rgb`, `#rrggbb` or `transparent` as 0–255 channels and alpha 0–1; null for anything else. */
 export function parseCssColour(css: string): Rgba | null {
 	const text = css.trim();
 	if (text.toLowerCase() === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
@@ -27,6 +54,16 @@ export function parseCssColour(css: string): Rgba | null {
 	if (srgb !== null) {
 		const alpha = srgb[4] === undefined ? 1 : Number(srgb[4]) / (srgb[5] === "%" ? 100 : 1);
 		return { r: Number(srgb[1]) * 255, g: Number(srgb[2]) * 255, b: Number(srgb[3]) * 255, a: alpha };
+	}
+	const ok = OKLCH.exec(text) ?? OKLAB.exec(text);
+	if (ok !== null) {
+		const alpha = ok[4] === undefined ? 1 : Number(ok[4]) / (ok[5] === "%" ? 100 : 1);
+		const L = okNumber(ok[1] as string, 1);
+		const x = okNumber(ok[2] as string, 0.4);
+		if (text.toLowerCase().startsWith("oklab")) return oklabToRgb(L, x, okNumber(ok[3] as string, 0.4), alpha);
+		const y = okNumber(ok[3] as string, 360);
+		const hue = (y * Math.PI) / 180;
+		return oklabToRgb(L, x * Math.cos(hue), x * Math.sin(hue), alpha);
 	}
 	const hex = HEX.exec(text)?.[1];
 	if (hex === undefined) return null;
