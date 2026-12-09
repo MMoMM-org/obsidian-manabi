@@ -335,6 +335,11 @@ describe("SettingsTab word type colours", () => {
 		expect(isDisabled(row)).toBe(false);
 	});
 
+	it.each(WORD_TYPE_ROWS)("names the %s colour picker for screen readers", async (name) => {
+		const h = await linkingPage();
+		expect(picker(h.row(name)).getAttribute("aria-label")).toBe(`${name} colour`);
+	});
+
 	it("binds the main toggle to linker.wordTypes.enabled", async () => {
 		const h = await linkingPage();
 		clickToggle(h.row("Word type colours"));

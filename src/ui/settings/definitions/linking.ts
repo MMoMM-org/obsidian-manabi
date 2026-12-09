@@ -188,6 +188,8 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 				picker.onChange(save);
 				setting.addExtraButton((button) => button.setIcon("rotate-ccw").setTooltip("Restore default").onClick(() => void reset()));
 			});
+			// ColorComponent's input is not in the public typings: name it through the row's DOM.
+			setting.controlEl.querySelector("input[type=color]")?.setAttr("aria-label", `${name} colour`);
 			setting.setDisabled(ctx.deps.readOnly() || !effectiveLinking(ctx) || !wordTypes.enabled);
 		},
 	};
