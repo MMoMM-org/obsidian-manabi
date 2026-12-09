@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-09 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-09 |
@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | Approved v1.0, 6 features, 29 ACs |
 | solution.md | completed | Approved v1.0, ADR-1..6, 19 system ACs |
-| plan/ | in_progress | Draft: 5 phases, 18 tasks; Phase 1 (mockup approval) gates the UI tasks |
+| plan/ | completed | Approved: 5 phases, 18 tasks; Phase 1 (mockup approval) gates the UI tasks |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -45,6 +45,7 @@
 | 2026-12-09 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature, 5 Must-Have features, 29 PRD ACs; 1 new component wordType.ts; no parallel markers). Accepted. |
 | 2026-12-09 | Model tier: hard | Classifier recommended hard (adr_count=6; no High risks; no new patterns). Accepted. |
 | 2026-12-09 | PLAN written: 5 phases (mockup, rules + settings model, linker/rendering/styles, settings section + command, live + docs) | Mirrors spec 005's plan shape; perf run only on the user's go |
+| 2026-12-09 | PLAN approved (5 phases, 18 tasks); spec Ready for implementation | User approval; branch pushed without PR while #47 is open (stacked) |
 
 ## Context
 
