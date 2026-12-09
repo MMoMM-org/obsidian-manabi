@@ -59,6 +59,7 @@
 | 2026-12-09 | Phase 4 drift: colour picker accessible name and the read-only guard of the toggle command fixed in code; render rows, probe and debounce written into the SDD; picker start colour checked live in T5.1 | User choice (recommended) |
 | 2026-12-09 | Phase 4 complete; suite gate at d8ff97b: 187 files, 4711 tests, 0 failing (no regression) | Phase validation |
 | 2026-12-09 | Phase 5 drift: theme fallback wording in PRD, SDD-9, ADR-3 and T5.2 changed to the link colour mixed 60 % with the text colour (code unchanged); live checks for underline colour/shape (SDD-3) and hover colour (SDD-4) added; docs name excluded folders; spec 006 AC id removed from a unit test title | User choice (recommended), before the host live run |
+| 2026-12-09 | ADR-6 deviation: Obsidian shows a tooltip for aria-label on Mod-hover in Live Preview (host live run); word type moves to aria-description, aria-label back to spec 005 | User choice (recommended) |
 
 ## Context
 

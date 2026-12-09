@@ -175,8 +175,9 @@ target keeps its dotted underline, several targets their double one, both in the
 word shows a shade of the same colour, not the general link hover colour. Hand-made `[[links]]` and plain text are
 never coloured.
 
-**Without colour.** Screen readers hear the word type in the link's name, for example "食べる, verb" or "さん, noun,
-3 targets". The strip and the menu name it too.
+**Without colour.** Screen readers announce the word type as the link's description: "食べる" with the description
+"verb", or "さん, 3 targets" with the description "noun". This also works with the colours switched off. Hovering shows
+no tooltip for it. The strip and the menu name the type too.
 
 **CSS snippets.** A coloured link has the attribute `data-mnb-word-type` with the value `verb`, `noun`, `adjective` or
 `adverb`. A colour you picked is set on the link as the CSS property `--mnb-word-type-color`; without it, the theme

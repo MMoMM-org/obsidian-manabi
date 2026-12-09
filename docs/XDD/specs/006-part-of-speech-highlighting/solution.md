@@ -268,7 +268,7 @@ graph LR
     LP -->|text, typed targets, display| AL[autoLink DOM builder]
     RV -->|text, typed targets, display| AL
     AL -->|typed targets WeakMap| Strip[Strip and menu linker-targets]
-    AL -->|data-mnb-word-type, --mnb-word-type-color, aria-label| CSS[styles.css]
+    AL -->|data-mnb-word-type, --mnb-word-type-color, aria-description| CSS[styles.css]
     SettingsUI[Linking page] --> Settings
     Cmd[Toggle command] --> Settings
 ```
@@ -277,7 +277,7 @@ graph LR
 |---|---|
 | **WordType core** (`src/core/linker/wordType.ts`, NEW) | Word type rules: strict word type of a note; typed targets; agreed word type of a target list; colour decision from display settings. Pure, no Obsidian imports. |
 | **Linker service** (`src/services/Linker.ts`) | Supplies `wordTypeOf(path)` from the index; carries word type display settings in `LinkerDisplay`; publishes on display change and on word type change of a vocab note. |
-| **autoLink DOM builder** (`src/services/autoLink.ts`) | Writes `data-mnb-word-type`, the custom colour property and the accessible name onto the link; stores typed targets for the strip. |
+| **autoLink DOM builder** (`src/services/autoLink.ts`) | Writes `data-mnb-word-type`, the custom colour property and the accessible description (`aria-description`, the word type) onto the link; stores typed targets for the strip. |
 | **Live Preview renderer** (`src/services/linker-cm6.ts`) | Resolves typed targets per match; widget equality includes word types and word type display. |
 | **Reading renderer** (`src/services/linker-reading.ts`) | Resolves typed targets per match. |
 | **Strip and menu** (`src/services/linker-targets.ts`) | Shows each vocab target's word type in strip entries and menu titles. |
@@ -300,7 +300,7 @@ graph LR
 │   │   └── settings.ts                    # MODIFY: Settings.linker.wordTypes, defaults, readSettings
 │   ├── services/
 │   │   ├── Linker.ts                      # MODIFY: LinkerDisplay.wordTypes, LinkerConfig.wordTypeOf, refreshDisplay, patchGeneration
-│   │   ├── autoLink.ts                    # MODIFY: createAutoLink(text, TypedTarget[], display): attribute, colour, aria-label
+│   │   ├── autoLink.ts                    # MODIFY: createAutoLink(text, TypedTarget[], display): attribute, colour, aria-description
 │   │   ├── linker-cm6.ts                  # MODIFY: typed targets in buildDecorations; AutoLinkWidget.eq
 │   │   ├── linker-reading.ts              # MODIFY: typed targets in linkTextNode; linkReadingSection(el, ReadingLinkConfig, ownPath)
 │   │   └── linker-targets.ts              # MODIFY: word type in strip entry and menu title
@@ -332,7 +332,7 @@ interfaces:
     doc: docs/XDD/specs/005-linker-ambiguous-targets/solution.md
     relevance: HIGH
     sections: [Internal API Changes, Implementation Examples]
-    why: "The link DOM this spec extends with an attribute and accessible name"
+    why: "The link DOM this spec extends with an attribute and accessible description"
 ```
 
 #### Data Storage Changes
@@ -384,7 +384,8 @@ Module: src/services/autoLink.ts (MODIFY)
   createAutoLink(text: string, targets: readonly TypedTarget[], display: LinkerDisplay): HTMLElement   # CHANGED parameter type
     # after building the anchor (single or ambiguous):
     #   type = agreedWordType(targets)
-    #   aria-label: single → "<text>, <type>" when type; ambiguous → "<text>, <type>, <n> targets" when type, else "<text>, <n> targets" (unchanged)
+    #   aria-description: type when type (single and ambiguous; independent of colours), none otherwise (ADR-6)
+    #   aria-label: unchanged from spec 005 — single: none; ambiguous: "<text>, <n> targets" (never the type: Obsidian shows it as a tooltip)
     #   coloured = colouredWordType(targets, display.wordTypes)
     #   coloured → anchor.dataset.mnbWordType = coloured (attribute data-mnb-word-type)
     #              and, when display.wordTypes[coloured].color, anchor.setCssProps({"--mnb-word-type-color": color})
@@ -474,7 +475,7 @@ export function colouredWordType(targets: readonly TypedTarget[], display: WordT
 | 上 | vocab:noun, vocab:adverb | null | null | link colour, double |
 | 日 | kanji:null | null | null | link colour, dotted |
 | 見る | vocab:verb, vocab:noun (verb off) | null | null | link colour (not noun) |
-| 見る | vocab:verb (verb off) | verb | null | link colour; aria-label still "見る, verb" |
+| 見る | vocab:verb (verb off) | verb | null | link colour; aria-description still "verb" |
 | ある | vocab:other | null | null | link colour |
 
 #### Example: CSS layering
@@ -508,16 +509,18 @@ The border keeps `currentcolor`, so the dotted/double underline takes the word c
 
 ```typescript
 describe("createAutoLink word types", () => {
-	it("marks a single vocab verb and names its type", () => {
+	it("marks a single vocab verb and describes its type without an aria-label", () => {
 		const el = createAutoLink("食べます", [{ path: "v/食べる.md", kind: "vocab", wordType: "verb" }], displayOn);
 		expect(el.getAttribute("data-mnb-word-type")).toBe("verb");
-		expect(el.getAttribute("aria-label")).toBe("食べます, verb");
+		expect(el.hasAttribute("aria-label")).toBe(false);
+		expect(el.getAttribute("aria-description")).toBe("verb");
 	});
 	it("leaves disagreeing targets uncoloured but keeps the double underline class", () => {
 		const el = createAutoLink("上", [vocab("noun"), vocab("adverb")], displayOn);
 		expect(el.hasAttribute("data-mnb-word-type")).toBe(false);
 		expect(el.classList.contains("mnb-ambiguous")).toBe(true);
 		expect(el.getAttribute("aria-label")).toBe("上, 2 targets");
+		expect(el.hasAttribute("aria-description")).toBe(false);
 	});
 	it("writes a custom colour as a CSS custom property", () => {
 		const el = createAutoLink("本", [vocab("noun")], withColour("noun", "#aa3300"));
@@ -535,7 +538,7 @@ describe("createAutoLink word types", () => {
 1. Obsidian renders a note (Live Preview viewport update or Reading view section).
 2. The renderer finds matches with the trie (unchanged).
 3. For each match it builds typed targets with `config.wordTypeOf` (index lookup per target).
-4. `createAutoLink` decides the coloured type and writes attribute, custom colour and accessible name.
+4. `createAutoLink` decides the coloured type and writes attribute, custom colour and accessible description.
 5. `styles.css` colours the word; the underline follows `currentcolor`.
 
 ```mermaid
@@ -553,7 +556,7 @@ sequenceDiagram
     WT-->>R: TypedTarget[]
     R->>AL: createAutoLink(text, typed, L.display)
     AL->>WT: agreedWordType / colouredWordType
-    AL-->>View: <a data-mnb-word-type aria-label>
+    AL-->>View: <a data-mnb-word-type aria-description>
 ```
 
 #### Secondary flow: word type of a vocab note changes
@@ -603,7 +606,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
   why: "Word type settings use the same redraw-without-rebuild path"
 - pattern: Shared link DOM builder (spec 005: createAutoLink for both views)
   relevance: CRITICAL
-  why: "One place writes attribute, colour and accessible name for both views"
+  why: "One place writes attribute, colour and accessible description for both views"
 - pattern: Pure core + thin services (src/core has no Obsidian imports)
   relevance: HIGH
   why: "wordType.ts is pure and unit-tested without Obsidian"
@@ -638,14 +641,14 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 - Sentence case labels; legend rendered with the same CSS as links (`data-mnb-word-type` on legend spans inside a `mnb-word-type-legend` container) so it shows the effective colours.
 - Mockup: screens `linker` (new states: word type colours single/ambiguous agree/ambiguous disagree, hover, manabi-plain, colours off) and `settings` (`linking-page` with the section, main toggle off, linking off) in `docs/XDD/specs/001-manabi-core/mockups/index.html`; approval before implementation.
 
-**Accessibility:** WCAG 2.2 AA: accessible name with word type (ADR-6); default colours ≥ 4.5:1 (ADR-3); underline shape unchanged (not colour-only).
+**Accessibility:** WCAG 2.2 AA: accessible description with the word type (ADR-6); default colours ≥ 4.5:1 (ADR-3); underline shape unchanged (not colour-only).
 
 ### System-Wide Patterns
 
 - Security: no network, no HTML from data; colours are validated hex strings written as CSS custom properties.
 - Error Handling: see Runtime View; no notices.
 - Performance: per visible match `targets.length` map lookups plus a scan of the note's tags; no trie change; publish only on real word type changes.
-- i18n/L10n: UI strings English (repo rule); word type names in accessible names are English, like "targets" today.
+- i18n/L10n: UI strings English (repo rule); word type names in accessible descriptions are English, like "targets" today.
 - Logging: none added.
 
 ## Architecture Decisions
@@ -675,15 +678,17 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
   - Trade-offs: two helpers with slightly different rules; documented at both.
   - User confirmed: 2026-12-09
 
-- [x] ADR-6 Accessible name via `aria-label` with the agreed word type, independent of whether colours are shown; no `title` tooltip.
+- [x] ADR-6 Accessible description via `aria-description` with the agreed word type, independent of whether colours are shown; `aria-label` as in spec 005 (none for a single target, "<text>, <n> targets" for several); no `title` tooltip.
   - Rationale: colour is not the only carrier (WCAG 1.4.1); screen reader users get the type even with colours off.
-  - Trade-offs / risk: Obsidian may show its own tooltip for elements with `aria-label` on hover, competing with the page preview (also true for spec 005 ambiguous links today). A live test checks this; if a tooltip appears, the fallback is decided then (e.g. visually hidden text).
-  - User confirmed: 2026-12-09
+  - Live finding (host live run, Obsidian 1.15.0): the first version put the type into the `aria-label` ("食べます, verb"). Mod-hover over a coloured single-target link in Live Preview showed Obsidian's tooltip with that label next to the page preview: Obsidian's tooltip reads `aria-label` only. Decision (deviation protocol): the type moves to `aria-description`, which Obsidian does not show; the `aria-label` goes back to spec 005.
+  - Support: `aria-description` (ARIA 1.3) is exposed by Chromium, so by Obsidian's Electron on desktop and the Android WebView.
+  - Trade-offs / risk: older screen readers or WebViews may not announce `aria-description`; those users then hear the link without its type (the strip and menu still name it). Accepted over a tooltip that competes with the page preview.
+  - User confirmed: 2026-12-09 (aria-description: 2026-12-09, after the live run)
 
 ## Quality Requirements
 
 - **Performance:** Live Preview update within spec 001 budgets (≤ 4 ms desktop / ≤ 8 ms mobile per 50-line viewport) with colours on; measured only on request (perf tests never gate).
-- **Usability/Accessibility:** default colours ≥ 4.5:1 against note background in Obsidian's default light and dark themes and inside a callout (live contrast check from computed styles); accessible name includes the word type; underline shapes unchanged.
+- **Usability/Accessibility:** default colours ≥ 4.5:1 against note background in Obsidian's default light and dark themes and inside a callout (live contrast check from computed styles); accessible description carries the word type; underline shapes unchanged.
 - **Reliability:** colour changes visible without reload within one publish (Live Preview immediately, Reading view ≤ 400 ms debounce + render); invalid stored settings never break loading.
 - **Maintainability:** core rules unit-tested without Obsidian (100 % branch coverage of `wordType.ts`); no new dependency; bundle growth < 5 KB.
 
@@ -711,8 +716,8 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 - [ ] SDD-13 (PRD AC-4.1, 4.2, 4.3): WHEN a vocab note's strict word type changes (including to or from none), THE SYSTEM SHALL publish a new linker snapshot so open views redraw; IF only other tags change, THEN THE SYSTEM SHALL NOT publish.
 
 **Accessibility (PRD Feature 5)**
-- [ ] SDD-14 (PRD AC-5.1, 5.2): THE SYSTEM SHALL set the accessible name "<text>, <type>" for single-target links and "<text>, <type>, <n> targets" for ambiguous links whose typed targets agree; otherwise names stay as in spec 005.
-- [ ] SDD-15 (PRD AC-5.3): THE SYSTEM SHALL NOT add a `title` attribute; a live test SHALL verify that hovering a coloured single-target link shows Obsidian's page preview and no extra tooltip.
+- [ ] SDD-14 (PRD AC-5.1, 5.2): THE SYSTEM SHALL set the accessible description (`aria-description`) "<type>" on single-target and ambiguous links whose typed targets agree, whether or not colours are shown; accessible names stay as in spec 005 (none on a single target, "<text>, <n> targets" on an ambiguous one) and never carry the type.
+- [ ] SDD-15 (PRD AC-5.3): THE SYSTEM SHALL NOT add a `title` attribute nor put the word type into an `aria-label`; a live test SHALL verify that hovering a coloured single-target link, with and without the modifier, shows Obsidian's page preview and no extra tooltip.
 
 **Command and opt-out (PRD Feature 6)**
 - [ ] SDD-16 (PRD AC-6.1): WHEN the command "Toggle word type colours" runs, THE SYSTEM SHALL flip `linker.wordTypes.enabled`, save, and redraw open views.
@@ -726,7 +731,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 
 ### Known Technical Issues
 
-- Obsidian may show a tooltip for `aria-label` on hover (ADR-6); already applies to spec 005 ambiguous links; verified by SDD-15.
+- Resolved: Obsidian shows a tooltip for `aria-label` on Mod-hover in Live Preview (host live run, Obsidian 1.15.0). The word type moved to `aria-description` (ADR-6), so a coloured single-target link has no `aria-label`; verified by SDD-15. Remaining risk: older screen readers may not announce `aria-description`.
 - Contrast figures in ADR-3 rest on remembered default-theme colour values; the live check measures computed colours.
 
 ### Technical Debt
@@ -753,7 +758,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 |------|------------|---------|
 | Word type | The part of speech recorded in a vocab note: verb, noun, adjective, adverb or other | Stored as tag `<root>/vocab/<type>` |
 | Typed target | A link target that is a vocab note with word type verb, noun, adjective or adverb | Colour decision |
-| Agreed word type | The single word type shared by all typed targets of a word | Colour and accessible name |
+| Agreed word type | The single word type shared by all typed targets of a word | Colour and accessible description |
 | Automatic link | A word Manabi links to a note without changing the file | Spec 001 Feature 10 |
 | Ambiguous link | An automatic link with several targets | Spec 005 |
 

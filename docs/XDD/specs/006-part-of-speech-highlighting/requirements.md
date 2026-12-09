@@ -173,8 +173,8 @@ Without a solution, learners either do without word type cues or install a plugi
 
 - **User Story:** As a reading learner who cannot rely on colour (colour vision deficiency, screen reader), I want the word type available as text so that colour is not the only carrier of the information.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-5.1: Given a coloured word, When a screen reader reads it, Then its accessible name includes the word type (e.g. "食べる, verb").
-  - [ ] AC-5.2: Given a word with several targets and agreeing word types, When a screen reader reads it, Then its accessible name includes both the word type and the number of targets (e.g. "さん, noun, 2 targets").
+  - [ ] AC-5.1: Given a coloured word, When a screen reader reads it, Then its accessible description is the word type (e.g. "食べる", described as "verb").
+  - [ ] AC-5.2: Given a word with several targets and agreeing word types, When a screen reader reads it, Then its accessible name gives the number of targets and its accessible description the word type (e.g. "さん, 2 targets", described as "noun").
   - [ ] AC-5.3: Given a coloured word on desktop, When the user hovers it, Then Obsidian's page preview behaves as before (no extra tooltip competes with it).
 
 ### Should Have Features
@@ -210,7 +210,7 @@ Without a solution, learners either do without word type cues or install a plugi
 
 **User Flow:**
 1. User opens a note with the word さん, which is linked to two vocab notes (both nouns) and one kanji note.
-2. System shows さん in the noun colour with a double underline; the screen reader name is "さん, noun, 3 targets".
+2. System shows さん in the noun colour with a double underline; the screen reader reads the name "さん, 3 targets" and the description "noun".
 3. User opens one vocab note and changes its word type to "other".
 4. System shows さん in the normal link colour in the open reading note; the strip lists "vocab · noun", "vocab · other" (or no type), "kanji".
 
@@ -280,7 +280,7 @@ Manabi collects no usage data (Won't Have: telemetry). Metrics come from the rep
 | On-by-default colours surprise or annoy existing users | Medium | Medium | Release note with screenshot; one command and one toggle switch them off; per-note opt-out |
 | Low contrast in some themes or inside callouts | Medium | Medium | Theme variables plus contrast check of defaults in light/dark and callouts; per-type colour picker; fallback to link colour |
 | Colours look noisy in dense notes | Low | Medium | Per-type toggles (e.g. nouns off); "other" uncoloured by default |
-| Colour mistaken for learning status by users of LingQ/Migaku | Low | Low | Legend in settings; word type in the strip and accessible name |
+| Colour mistaken for learning status by users of LingQ/Migaku | Low | Low | Legend in settings; word type in the strip and accessible description |
 | Word type changes not shown until reload | Medium | Low | Feature 4 acceptance criteria and tests |
 | Performance regression in long notes | Medium | Low | Colour is decided per linked word from data the linker already holds; performance test on request |
 
