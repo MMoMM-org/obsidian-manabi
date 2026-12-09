@@ -62,6 +62,10 @@ Pixel Banner shows the book's cover on every chapter of it.
 - **Words with several notes.** A word like さん that belongs to several notes (vocab, grammar, kanji) links to all of
   them: hover for a strip of every note with previews, right-click for a menu, or turn on numbered targets. The order
   and display are on the **Linking** settings page. See [Words with several notes](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/note-kinds.md#words-with-several-notes).
+- **Word type colours.** Linked words take the colour of their vocab note's word type: verbs, nouns, adjectives and
+  adverbs, in your theme's colours or your own. Switch it off per type, for the vault (**Toggle word type colours**) or
+  for one note (`cssclasses: manabi-plain`). Words without a vocab note stay uncoloured for now
+  ([#48](https://github.com/MMoMM-org/obsidian-manabi/issues/48)). See [Word type colours](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/configuration.md#word-type-colours).
 - **Note review.** New vocab, kanji, grammar and personal notes get review tags, so Spaced Repetition's note review
   lists them, also per chapter. See [Flashcards and review](https://github.com/MMoMM-org/obsidian-manabi/blob/main/docs/flashcards-and-review.md).
 

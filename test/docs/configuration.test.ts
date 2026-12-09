@@ -78,5 +78,12 @@ describe("docs/configuration.md", () => {
 
 			expect(missingNames(names, linking)).toEqual([]);
 		});
+
+		// Spec 006 SDD "Cross-Component Boundaries": the CSS hooks and the opt-out class are public, for CSS snippets.
+		it("names the word type colour CSS hooks and the per-note opt-out", () => {
+			const names = ["`data-mnb-word-type`", "`--mnb-word-type-color`", "`manabi-plain`", "`cssclasses`"];
+
+			expect(missingNames(names, linking)).toEqual([]);
+		});
 	});
 });
