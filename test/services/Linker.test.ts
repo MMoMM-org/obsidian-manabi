@@ -13,6 +13,7 @@ import { kindTag, vocabTag } from "../../src/core/schema";
 import { defaultData, type Settings } from "../../src/core/settings";
 import { Linker, MAX_LINKED_NOTE_BYTES, effectiveLinkerEnabled, type LinkerConfig } from "../../src/services/Linker";
 import { VaultIndexService } from "../../src/services/VaultIndexService";
+import type { VocabType } from "../../src/core/types";
 import { makeApp } from "../helpers/makeApp";
 
 const R = defaultData().settings.tagRoot;
@@ -32,11 +33,12 @@ interface Harness {
 	slowClock(): void;
 }
 
-function setup(files: Record<string, string>, options: { virtualLinker?: boolean; enabled?: boolean | null; excluded?: string[] } = {}): Harness {
+function setup(files: Record<string, string>, options: { virtualLinker?: boolean; enabled?: boolean | null; excluded?: string[]; tagRoot?: string } = {}): Harness {
 	const app = makeApp({ files, plugins: { virtualLinker: options.virtualLinker ?? false } });
 	const settings = defaultData().settings;
 	settings.linker.enabled = options.enabled === undefined ? null : options.enabled;
 	settings.linker.excludedFolders = options.excluded ?? [];
+	if (options.tagRoot !== undefined) settings.tagRoot = options.tagRoot;
 	const index = new VaultIndexService(app as never, { settings, propWhitelist: [], debounceMs: 0 });
 	index.load();
 	let stepping = false;
@@ -427,7 +429,7 @@ describe("Linker kind order and display options", () => {
 
 	it("starts with the stored display options", async () => {
 		const { linker } = setup(shared);
-		expect(linker.config.display).toEqual({ numberedTargets: false });
+		expect(linker.config.display).toMatchObject({ numberedTargets: false });
 	});
 
 	it("refreshDisplay publishes the new display options without rebuilding", async () => {
@@ -444,7 +446,7 @@ describe("Linker kind order and display options", () => {
 		expect(linker.rebuilding).toBe(false);
 		expect(seen).toHaveLength(1);
 		expect(seen[0]).toBe(linker.config);
-		expect(linker.config.display).toEqual({ numberedTargets: true });
+		expect(linker.config.display).toMatchObject({ numberedTargets: true });
 		expect(linker.config.version).toBe(before.version + 1);
 		expect(linker.config.trie).toBe(before.trie);
 		expect(linker.config.enabled).toBe(before.enabled);
@@ -470,6 +472,121 @@ describe("Linker kind order and display options", () => {
 		settings.linker.numberedTargets = true;
 		await Promise.all([linker.reconfigure(), settle()]);
 
-		expect(linker.config.display).toEqual({ numberedTargets: true });
+		expect(linker.config.display).toMatchObject({ numberedTargets: true });
+	});
+});
+
+// Spec 006: word type resolver, display and publish (SDD Internal API Changes, ADR-1, ADR-4, ADR-5).
+describe("Linker word types", () => {
+	function vocab(root: string, types: VocabType[], extraTags: string[] = []): string {
+		const tags = [...types.map((t) => vocabTag(root, t)), ...extraTags];
+		return `---\ntags: [${tags.map((t) => JSON.stringify(t)).join(", ")}]\n---\nBody\n`;
+	}
+
+	it("wordTypeOf gives the strict type of an indexed vocab note, null otherwise", async () => {
+		const { linker } = setup({
+			"Vocab/食べる.md": vocab(R, ["verb"]),
+			"Vocab/その他.md": vocab(R, ["other"]),
+			"Vocab/二つ.md": vocab(R, ["verb", "noun"]),
+			"Kanji/水.md": note("kanji"),
+			"Grammar/ながら.md": note("grammar"),
+		});
+		await settle();
+		const { wordTypeOf } = linker.config;
+
+		expect(wordTypeOf("Vocab/食べる.md")).toBe("verb");
+		expect(wordTypeOf("Vocab/その他.md")).toBe("other");
+		expect(wordTypeOf("Vocab/二つ.md")).toBeNull();
+		expect(wordTypeOf("Kanji/水.md")).toBeNull();
+		expect(wordTypeOf("Grammar/ながら.md")).toBeNull();
+		expect(wordTypeOf("Vocab/unknown.md")).toBeNull();
+	});
+
+	it("wordTypeOf reads the live index", async () => {
+		const { app, linker } = setup({ "Vocab/食べる.md": vocab(R, ["verb"]) });
+		await settle();
+		const { wordTypeOf } = linker.config;
+
+		await app.vault.modify(file(app, "Vocab/食べる.md"), vocab(R, ["noun"]));
+		await settle();
+
+		expect(wordTypeOf("Vocab/食べる.md")).toBe("noun");
+	});
+
+	it("wordTypeOf uses the tag root from settings", async () => {
+		const { linker } = setup({ "Vocab/猫.md": vocab("nihongo", ["noun"]) }, { tagRoot: "nihongo" });
+		await settle();
+
+		expect(linker.config.wordTypeOf("Vocab/猫.md")).toBe("noun");
+	});
+
+	it("the display carries the word type settings", async () => {
+		const { linker, settings } = setup({});
+		expect(linker.config.display).toEqual({ numberedTargets: false, wordTypes: settings.linker.wordTypes });
+	});
+
+	it.each<[string, (s: Settings) => void]>([
+		["the master switch", (s) => (s.linker.wordTypes.enabled = false)],
+		["a type switch", (s) => (s.linker.wordTypes.noun.enabled = false)],
+		["a colour", (s) => (s.linker.wordTypes.verb.color = "#ff0000")],
+	])("refreshDisplay publishes when %s changes", async (_, change) => {
+		const { linker, settings } = setup({});
+		await settle();
+		const before = linker.config;
+		const seen = vi.fn();
+		linker.onChange(seen);
+
+		change(settings);
+		linker.refreshDisplay();
+
+		expect(seen).toHaveBeenCalledTimes(1);
+		expect(linker.config.display.wordTypes).toEqual(settings.linker.wordTypes);
+		expect(linker.config.version).toBe(before.version + 1);
+		expect(linker.config.trie).toBe(before.trie);
+		expect(linker.rebuildCount).toBe(1);
+	});
+
+	it("refreshDisplay does nothing when equal word type settings are a new object", async () => {
+		const { linker, settings } = setup({});
+		await settle();
+		const seen = vi.fn();
+		linker.onChange(seen);
+
+		settings.linker.wordTypes = structuredClone(settings.linker.wordTypes);
+		linker.refreshDisplay();
+
+		expect(seen).not.toHaveBeenCalled();
+	});
+
+	it.each<[string, VocabType[], VocabType[]]>([
+		["one type to another", ["verb"], ["noun"]],
+		["a type to none", ["verb"], ["verb", "noun"]],
+		["none to a type", ["verb", "noun"], ["noun"]],
+	])("publishes when a vocab note's word type changes from %s", async (_, from, to) => {
+		const { app, linker } = setup({ "Vocab/食べる.md": vocab(R, from) });
+		await settle();
+		const before = linker.config;
+		const seen = vi.fn();
+		linker.onChange(seen);
+
+		await app.vault.modify(file(app, "Vocab/食べる.md"), vocab(R, to));
+		await settle();
+
+		expect(seen).toHaveBeenCalledTimes(1);
+		expect(linker.config.version).toBe(before.version + 1);
+		expect(linker.config.trie).toBe(before.trie);
+		expect(targets(linker, "食べる")).toEqual(["Vocab/食べる.md"]);
+	});
+
+	it("does not publish when only other tags of a vocab note change", async () => {
+		const { app, linker } = setup({ "Vocab/食べる.md": vocab(R, ["verb"]) });
+		await settle();
+		const seen = vi.fn();
+		linker.onChange(seen);
+
+		await app.vault.modify(file(app, "Vocab/食べる.md"), vocab(R, ["verb"], ["fukushuu"]));
+		await settle();
+
+		expect(seen).not.toHaveBeenCalled();
 	});
 });

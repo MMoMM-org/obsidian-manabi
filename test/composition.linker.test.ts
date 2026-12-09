@@ -73,7 +73,7 @@ describe("settingsChanged and the linker", () => {
 		expect(refreshDisplay).toHaveBeenCalledTimes(1);
 		expect(linker.rebuildCount).toBe(1);
 		expect(seen).toHaveBeenCalledTimes(1);
-		expect(linker.config.display).toEqual({ numberedTargets: true });
+		expect(linker.config.display).toMatchObject({ numberedTargets: true });
 		expect(linker.config.version).toBe(before.version + 1);
 	});
 
