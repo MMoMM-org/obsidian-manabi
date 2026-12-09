@@ -9,6 +9,7 @@
  * otherwise.
  */
 
+import { debounce } from "obsidian";
 import { VIRTUAL_LINKER_ID, isVirtualLinkerEnabled } from "../../../adapters/PluginShim";
 import { nfc, nfcEquals } from "../../../core/text";
 import type { LinkKind } from "../../../core/linker/trie";
@@ -119,6 +120,9 @@ const CSS_CLASSES_PROPERTY = "cssclasses";
 
 const colourKey = (type: WordType): string => `linker.wordTypes.${type}.color`;
 
+/** Quiet time after the last colour picker `input` before the colour is saved; reset cancels a pending save. */
+export const COLOUR_SAVE_DELAY_MS = 400;
+
 /** Legend spans use the links' CSS (scoped to `.mnb-word-type-legend`), so they show the effective colours (SDD-10). */
 function wordTypesToggle(ctx: SettingsContext): Row {
 	const desc = createFragment((f) => {
@@ -152,7 +156,7 @@ function themeColourReader(parent: HTMLElement, type: WordType): () => string | 
 /**
  * One row per type with toggle, colour picker and reset, as in the mockup: the
  * declarative API allows one control per row, so the row is a render item that
- * saves through the tab's control path. A null colour shows the theme colour
+ * saves through the tab's control path, once per pick (debounced). A null colour shows the theme colour
  * without saving it; reset writes null (SDD Implementation Gotchas "Colour control").
  */
 function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
@@ -173,12 +177,15 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 					const hex = ctx.settings().linker.wordTypes[type].color ?? themeColour();
 					if (hex !== null) picker.setValue(hex);
 				};
+				// onChange fires on every `input` while the picker is dragged: save once the value rests.
+				const save = debounce((hex: string) => void ctx.setControlValue(colourKey(type), hex), COLOUR_SAVE_DELAY_MS, true);
 				const reset = async (): Promise<void> => {
+					save.cancel();
 					await ctx.setControlValue(colourKey(type), null);
 					show();
 				};
 				show();
-				picker.onChange((hex) => void ctx.setControlValue(colourKey(type), hex));
+				picker.onChange(save);
 				setting.addExtraButton((button) => button.setIcon("rotate-ccw").setTooltip("Restore default").onClick(() => void reset()));
 			});
 			setting.setDisabled(ctx.deps.readOnly() || !effectiveLinking(ctx) || !wordTypes.enabled);

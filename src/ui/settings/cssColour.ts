@@ -5,8 +5,13 @@
  * `color(srgb …)` for `color-mix()` results (Chromium). Alpha is dropped.
  */
 
-const RGB = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*[\d.]+%?\s*)?\)$/;
-const SRGB = /^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*[\d.]+%?\s*)?\)$/;
+/** One unsigned CSS number: digits with at most one decimal point ("1.2.3" does not match). */
+const NUM = String.raw`(?:\d+(?:\.\d*)?|\.\d+)`;
+const CHANNEL = `(${NUM})`;
+const ALPHA = String.raw`(?:\s*[,/]\s*${NUM}%?)?`;
+// Percentage channels (`rgb(50% 20% 10%)`) are intentionally not matched: computed styles never use them, so they return null.
+const RGB = new RegExp(String.raw`^rgba?\(\s*${CHANNEL}[\s,]+${CHANNEL}[\s,]+${CHANNEL}${ALPHA}\s*\)$`);
+const SRGB = new RegExp(String.raw`^color\(\s*srgb\s+${CHANNEL}\s+${CHANNEL}\s+${CHANNEL}(?:\s*/\s*${NUM}%?)?\s*\)$`);
 
 /** `#rrggbb` for an `rgb()`, `rgba()` or `color(srgb …)` value; null for anything else. */
 export function cssColourToHex(value: string): string | null {

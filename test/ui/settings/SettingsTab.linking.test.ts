@@ -4,7 +4,8 @@
  * One file per topic: vitest keeps every vi.fn of a file alive.
  */
 
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { COLOUR_SAVE_DELAY_MS } from "../../../src/ui/settings/definitions/linking";
 import { SR_PLUGIN_URL } from "../../../src/ui/settings/links";
 import { openSettingPage, reorderSettingList } from "../../__mocks__/obsidian";
 import { button, clickToggle, descOf, groupIn, isDisabled, openTab, savedCount, type Harness, type HarnessOptions } from "./harness";
@@ -258,10 +259,27 @@ function picker(row: HTMLElement): HTMLInputElement {
 	return input;
 }
 
-function pick(row: HTMLElement, hex: string): void {
+/** Drags the picker through `hexes`: Obsidian's onChange fires on every `input` event. */
+function drag(row: HTMLElement, ...hexes: string[]): void {
 	const input = picker(row);
-	input.value = hex;
-	input.dispatchEvent(new Event("change"));
+	for (const hex of hexes) {
+		input.value = hex;
+		input.dispatchEvent(new Event("input"));
+	}
+}
+
+/** Fake timers from here on (after the page has rendered with real ones); `settle` passes the save delay. */
+function fakeClock(): { settle: (ms?: number) => Promise<void> } {
+	vi.useFakeTimers();
+	onTestFinished(() => void vi.useRealTimers());
+	return { settle: (ms = COLOUR_SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms).then(() => undefined) };
+}
+
+/** A complete pick: the value rests long enough to be saved. */
+async function pick(row: HTMLElement, hex: string): Promise<void> {
+	const clock = fakeClock();
+	drag(row, hex);
+	await clock.settle();
 }
 
 function resetButton(row: HTMLElement): HTMLElement {
@@ -347,9 +365,8 @@ describe("SettingsTab word type colours", () => {
 
 		const before = savedCount(h.plugin);
 		clickToggle(h.row("Verbs"));
-		pick(h.row("Verbs"), "#123456");
 		resetButton(h.row("Verbs")).click();
-		await h.flush();
+		await pick(h.row("Verbs"), "#123456");
 		expect(savedCount(h.plugin)).toBe(before);
 		expect(h.plugin.settings.linker.wordTypes.verb).toEqual({ enabled: true, color: null });
 	});
@@ -406,10 +423,44 @@ describe("SettingsTab word type colours", () => {
 	// Spec 006 PRD AC-3.4 (setting part), SDD-10.
 	it("writes the picked colour as a hex value and shows it in the legend", async () => {
 		const h = await styledLinkingPage();
-		pick(h.row("Adjectives"), "#c040ff");
-		await h.flush();
+		await pick(h.row("Adjectives"), "#c040ff");
 		expect(h.plugin.settings.linker.wordTypes.adjective.color).toBe("#c040ff");
 		expect(legendSpan(h, "adjective").style.getPropertyValue("--mnb-word-type-color")).toBe("#c040ff");
+	});
+
+	// Obsidian's onChange fires on every `input` while dragging; the colour is saved once it rests.
+	it("saves the colour once per pick, not while dragging", async () => {
+		const h = await styledLinkingPage();
+		const clock = fakeClock();
+		const before = savedCount(h.plugin);
+		drag(h.row("Nouns"), "#110000");
+		await clock.settle(COLOUR_SAVE_DELAY_MS / 2);
+		drag(h.row("Nouns"), "#220000", "#330000");
+		await clock.settle(COLOUR_SAVE_DELAY_MS / 2);
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.noun.color).toBeNull();
+		await clock.settle();
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(h.plugin.settings.linker.wordTypes.noun.color).toBe("#330000");
+	});
+
+	it("keeps a reset that follows a drag: the pending colour is not saved later", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { verb: { enabled: true, color: "#ff0000" } } } } } });
+		const clock = fakeClock();
+		const before = savedCount(h.plugin);
+		drag(h.row("Verbs"), "#00ff00", "#0000ff");
+		resetButton(h.row("Verbs")).click();
+		await clock.settle(COLOUR_SAVE_DELAY_MS * 3);
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+	});
+
+	it("leaves the picker unchanged and saves nothing while the row is not in the document", async () => {
+		const h = await linkingPage();
+		expect(picker(h.row("Verbs")).value).toBe("#000000");
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(savedCount(h.plugin)).toBe(0);
 	});
 
 	// Spec 006 PRD AC-3.5, SDD-10: reset writes null; the picker and the legend show the theme colour again.
@@ -426,8 +477,7 @@ describe("SettingsTab word type colours", () => {
 	it("renders the section read-only for data from a newer schema", async () => {
 		const h = await linkingPage({ stored: { schemaVersion: 99 } });
 		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(true);
-		pick(h.row("Verbs"), "#123456");
-		await h.flush();
+		await pick(h.row("Verbs"), "#123456");
 		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
 	});
 });

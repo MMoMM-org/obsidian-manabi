@@ -20,7 +20,7 @@ describe("cssColourToHex", () => {
 		expect(cssColourToHex(input)).toBe(hex);
 	});
 
-	it.each(["", "red", "var(--color-blue)", "color(display-p3 1 0 0)", "rgb(1, 2)", "hsl(0 100% 50%)"])("returns null for %j", (input) => {
+	it.each(["", "red", "var(--color-blue)", "color(display-p3 1 0 0)", "rgb(1, 2)", "hsl(0 100% 50%)", "rgb(1.2.3, 4, 5)", "color(srgb 0.5 1..2 0)", "rgb(50%, 20%, 10%)"])("returns null for %j", (input) => {
 		expect(cssColourToHex(input)).toBeNull();
 	});
 });
