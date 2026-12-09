@@ -19,7 +19,7 @@ phase: 5
 
 **Key Decisions**:
 - ADR-3 contrast figures are confirmed by measuring computed colours live.
-- ADR-6 tooltip risk is checked live; if Obsidian shows a tooltip for `aria-label`, stop and bring the finding to the user (deviation protocol) before changing the approach.
+- ADR-6: the first host run showed a tooltip for `aria-label` on Mod-hover; resolved by the user's decision to carry the word type in `aria-description` (Decisions Log). T5.1 verifies live that no tooltip appears.
 - Perf tests are warn-only and run only on the user's go (never part of this phase's gate).
 
 **Dependencies**:

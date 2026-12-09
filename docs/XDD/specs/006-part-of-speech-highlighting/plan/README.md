@@ -121,7 +121,7 @@ Reference convention in this plan: `SDD/SDD-n` are the numbered EARS criteria in
 - **ADR-3**: Default colour = theme variable mixed 60 % with `--text-normal`, fallback `--link-color`.
 - **ADR-4**: `patchGeneration` publishes only when a vocab note's strict word type changes.
 - **ADR-5**: Strict word type: exactly one `<root>/vocab/<type>` tag, else untyped.
-- **ADR-6**: Accessible name carries the agreed word type; no `title`; live check for an Obsidian tooltip.
+- **ADR-6**: `aria-description` carries the agreed word type (aria-label as in spec 005); no `title`; live check for an Obsidian tooltip.
 
 **Implementation Context**:
 
