@@ -898,6 +898,108 @@ export function linkStyleSnippet(selector: string): string {
 	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, linkColor };`);
 }
 
+// ── Word type colours (spec 006) ──────────────────────────────────────
+
+export interface WordTypeLinkSeen {
+	text: string;
+	/** First word of the line or block holding the link (the fixture's ASCII marker). */
+	marker: string;
+	/** `data-mnb-word-type`, null without it. */
+	wordType: string | null;
+	/** `aria-label`, null without it. */
+	label: string | null;
+	/** A `title` attribute would add a native tooltip (spec 006 ADR-6: never set). */
+	hasTitle: boolean;
+	ambiguous: boolean;
+	/** The inline `--mnb-word-type-color` (a custom colour), "" without one. */
+	customColor: string;
+	/** Computed text colour. */
+	color: string;
+	/** `var(--link-color)` as computed in the view, to compare with `color`. */
+	linkColor: string;
+	/** Inside an element with the `manabi-plain` class (the note's cssclasses). */
+	plain: boolean;
+}
+
+export interface WordTypeLinksSeen {
+	links: WordTypeLinkSeen[];
+	/** Elements under the roots carrying `data-mnb-word-type` that are not automatic links (must be none). */
+	strays: string[];
+}
+
+/**
+ * Every automatic link under the visible matches of `rootSelector` with its
+ * word type attribute, accessible name, custom colour and computed colour
+ * next to the view's link colour. The link colour probe goes into the root
+ * itself (never into CodeMirror's content) and is removed again.
+ */
+export function wordTypeLinksSnippet(rootSelector: string): string {
+	return sync(`const roots = [...document.querySelectorAll(${lit(rootSelector)})].filter(__visible);
+	const links = [];
+	const strays = [];
+	for (const root of roots) {
+		const probe = root.ownerDocument.createElement("span");
+		probe.setAttribute("data-mnb-color-probe", "");
+		probe.style.color = "var(--link-color)";
+		root.appendChild(probe);
+		const linkColor = __win(root).getComputedStyle(probe).color;
+		probe.remove();
+		for (const a of root.querySelectorAll("a.mnb-auto-link")) {
+			const block = a.closest(".cm-line, p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote");
+			links.push({
+				text: __text(a),
+				marker: block ? (__text(block).split(" ")[0] || "") : "",
+				wordType: a.getAttribute("data-mnb-word-type"),
+				label: a.getAttribute("aria-label"),
+				hasTitle: a.hasAttribute("title"),
+				ambiguous: a.classList.contains("mnb-ambiguous"),
+				customColor: a.style.getPropertyValue("--mnb-word-type-color").trim(),
+				color: __win(a).getComputedStyle(a).color,
+				linkColor,
+				plain: a.closest(".manabi-plain") !== null,
+			});
+		}
+		for (const el of root.querySelectorAll("[data-mnb-word-type]")) if (!el.matches("a.mnb-auto-link")) strays.push(__name(el));
+	}
+	return { links, strays };`);
+}
+
+/** Texts of every visible tooltip (Obsidian's `.tooltip`) in any window. */
+export function tooltipsSnippet(): string {
+	return sync(`return __all(".tooltip").filter(__visible).map((t) => __text(t));`);
+}
+
+export interface ColourPickerSeen {
+	/** The picker's value (`#rrggbb`). */
+	value: string;
+	disabled: boolean;
+	/** Computed colour of the type's visible legend span in the settings, "" without one. */
+	legendColor: string;
+}
+
+/**
+ * The colour picker named `label` (aria-label, e.g. "Verbs colour") in the
+ * open settings, with the computed colour of the visible legend span of
+ * `wordType`; null when the picker is not shown.
+ */
+export function colourPickerSnippet(label: string, wordType: string): string {
+	return sync(`const root = __settingsRoot();
+	if (!root) return null;
+	const input = [...root.querySelectorAll('input[type="color"]')].filter(__visible).find((i) => i.getAttribute("aria-label") === ${lit(label)});
+	if (!input) return null;
+	const legend = [...root.querySelectorAll(".mnb-word-type-legend span[data-mnb-word-type]")].filter(__visible).find((s) => s.getAttribute("data-mnb-word-type") === ${lit(wordType)});
+	return { value: input.value, disabled: input.disabled, legendColor: legend ? __win(legend).getComputedStyle(legend).color : "" };`);
+}
+
+/** Sets the picker named `label` to `value` and fires one `input` event, as one step of dragging the native picker; false without the picker. */
+export function pickColourSnippet(label: string, value: string): string {
+	return sync(`const root = __settingsRoot();
+	const input = root ? [...root.querySelectorAll('input[type="color"]')].filter(__visible).find((i) => i.getAttribute("aria-label") === ${lit(label)}) : null;
+	if (!input) return false;
+	__typeValue(input, ${lit(value)});
+	return true;`);
+}
+
 export interface StripEntrySeen {
 	number: string;
 	title: string;

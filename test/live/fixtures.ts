@@ -10,6 +10,7 @@ import { stringify } from "yaml";
 import { chapterCode } from "../../src/core/codes";
 import { DEFAULT_TAG_ROOT, LINKER_INCLUDE_TAG, chapterTag, bookTag, kindTag, vocabTag } from "../../src/core/schema";
 import type { LinkKind } from "../../src/core/linker/trie";
+import type { WordType } from "../../src/core/linker/wordType";
 import { defaultData, type FolderRole, type ManabiData, type Settings } from "../../src/core/settings";
 import type { VocabType } from "../../src/core/types";
 
@@ -328,4 +329,104 @@ export function wrappingTermFixture(): WrappingTermFixture {
 /** The decomposed (NFD) spelling macOS used to write to disk; generated at run time. */
 export function nfd(text: string): string {
 	return text.normalize("NFD");
+}
+
+// ── Word type colours (spec 006) ──────────────────────────────────────
+
+/**
+ * Lines of the word type sample note, each with an ASCII marker (as
+ * {@link LINKER_LINES}): one linked word per line, except `german`, which
+ * holds German and romaji text only.
+ */
+export const WORD_TYPE_LINES = {
+	verb: "VERB 食べます。",
+	verbDict: "VERBDICT 食べる。",
+	noun: "NOUN 学校に行きます。",
+	adjective: "ADJECTIVE 高いです。",
+	adverb: "ADVERB ゆっくり話します。",
+	other: "OTHER もしもし。",
+	kanji: "KANJI 川です。",
+	agree: "AGREE かみを切ります。",
+	agreeKanji: "AGREEKANJI 本を読みます。",
+	disagree: "DISAGREE かえるがいます。",
+	german: "GERMAN Das Buch ist hoch. Romaji: taberu, gakkou, takai, yukkuri.",
+} as const;
+
+export type WordTypeLine = keyof typeof WORD_TYPE_LINES;
+
+/** What a line's automatic link must show: its text, the coloured word type, the accessible name and whether it has several targets. */
+export interface WordTypeLinkExpectation {
+	text: string;
+	/** `data-mnb-word-type` with default settings; null: normal link colour. */
+	wordType: WordType | null;
+	/** `aria-label`; null when the link has none (a single target without a word type). */
+	label: string | null;
+	ambiguous: boolean;
+}
+
+/** The expected link per line; `german` has none. Checked against the plugin's trie and word type rules in test/live-unit/fixtures.test.ts. */
+export const WORD_TYPE_LINKS: Readonly<Record<Exclude<WordTypeLine, "german">, WordTypeLinkExpectation>> = {
+	verb: { text: "食べます", wordType: "verb", label: "食べます, verb", ambiguous: false },
+	verbDict: { text: "食べる", wordType: "verb", label: "食べる, verb", ambiguous: false },
+	noun: { text: "学校", wordType: "noun", label: "学校, noun", ambiguous: false },
+	adjective: { text: "高い", wordType: "adjective", label: "高い, adjective", ambiguous: false },
+	adverb: { text: "ゆっくり", wordType: "adverb", label: "ゆっくり, adverb", ambiguous: false },
+	other: { text: "もしもし", wordType: null, label: null, ambiguous: false },
+	kanji: { text: "川", wordType: null, label: null, ambiguous: false },
+	agree: { text: "かみ", wordType: "noun", label: "かみ, noun, 2 targets", ambiguous: true },
+	agreeKanji: { text: "本", wordType: "noun", label: "本, noun, 2 targets", ambiguous: true },
+	disagree: { text: "かえる", wordType: null, label: "かえる, 2 targets", ambiguous: true },
+};
+
+/** Plain class that turns word type colours off in one note (styles.css `.manabi-plain`). */
+export const PLAIN_CSS_CLASS = "manabi-plain";
+
+export interface WordTypeFixture {
+	/** Every note, keyed by vault path. */
+	files: Record<string, string>;
+	/** The sample note using every word of {@link WORD_TYPE_LINES}; frontmatter without `cssclasses`. */
+	sample: string;
+	sampleText: string;
+	/** The same lines in a note with `cssclasses: [manabi-plain]`. */
+	plain: string;
+	/** The body lines of both notes (after the frontmatter). */
+	lines: string[];
+	/** The single-target vocab note of each colourable type (verb: 食べる, which owns 食べます as an alias). */
+	vocab: Readonly<Record<WordType, string>>;
+	/** The vocab notes whose word types disagree on かえる: the verb 帰る and the noun 蛙. */
+	disagreeing: readonly [string, string];
+}
+
+/**
+ * Vocab notes of every word type (食べる with the conjugated form 食べます as an
+ * alias), one of type "other", a kanji-only word (川), two nouns sharing
+ * かみ, the noun and kanji 本, and the verb and noun sharing かえる; plus
+ * the sample note and its `manabi-plain` twin. Made-up study content.
+ */
+export function wordTypeFixture(): WordTypeFixture {
+	const verb = vocabNote({ title: "食べる", type: "verb", reading: "たべる", meaning: "to eat", props: { aliases: ["たべる", "食べます"] } });
+	const noun = vocabNote({ title: "学校", type: "noun", reading: "がっこう", meaning: "school" });
+	const adjective = vocabNote({ title: "高い", type: "adjective", reading: "たかい", meaning: "high, expensive" });
+	const adverb = vocabNote({ title: "ゆっくり", type: "adverb", reading: "ゆっくり", meaning: "slowly" });
+	const other = vocabNote({ title: "もしもし", type: "other", reading: "もしもし", meaning: "hello (on the phone)" });
+	const paper = vocabNote({ title: "紙", type: "noun", reading: "かみ", meaning: "paper" });
+	const hair = vocabNote({ title: "髪", type: "noun", reading: "かみ", meaning: "hair" });
+	const book = vocabNote({ title: "本", type: "noun", reading: "ほん", meaning: "book" });
+	const goHome = vocabNote({ title: "帰る", type: "verb", reading: "かえる", meaning: "to go home" });
+	const frog = vocabNote({ title: "蛙", type: "noun", reading: "かえる", meaning: "frog" });
+	const notes = [verb, noun, adjective, adverb, other, paper, hair, book, goHome, frog, kanjiNote("川"), kanjiNote("本")];
+	const lines = ["# Word types", "", ...Object.values(WORD_TYPE_LINES).flatMap((line) => [line, ""])];
+	const body = lines.join("\n");
+	const sample = `${LIVE_FOLDERS.notes}/Word types.md`;
+	const plain = `${LIVE_FOLDERS.notes}/Word types plain.md`;
+	const sampleText = note({ tags: ["study"] }, body);
+	return {
+		files: { ...Object.fromEntries(notes), [sample]: sampleText, [plain]: note({ tags: ["study"], cssclasses: [PLAIN_CSS_CLASS] }, body) },
+		sample,
+		sampleText,
+		plain,
+		lines,
+		vocab: { verb: verb[0], noun: noun[0], adjective: adjective[0], adverb: adverb[0] },
+		disagreeing: [goHome[0], frog[0]],
+	};
 }

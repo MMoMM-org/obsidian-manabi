@@ -14,6 +14,12 @@ import {
 	hoverPopoversSnippet,
 	hoverSourceSnippet,
 	linkStyleSnippet,
+	wordTypeLinksSnippet,
+	tooltipsSnippet,
+	colourPickerSnippet,
+	pickColourSnippet,
+	type WordTypeLinksSeen,
+	type ColourPickerSeen,
 	menuSnippet,
 	keymapTopSnippet,
 	recordKeysSnippet,
@@ -1728,5 +1734,44 @@ describe("editor and workspace snippets of the ambiguous-link tests", () => {
 		expect(calls).toEqual([[true, editor, view]]);
 		g.app = { workspace: { activeEditor: null }, commands: { findCommand: () => command, listCommands: () => [] } };
 		expect(run<CommandAvailability>(commandAvailabilitySnippet("manabi:show"))).toEqual({ editorCheck: null, listed: false, active: null });
+	});
+});
+
+describe("word type snippets (spec 006)", () => {
+	it("lists automatic links with word type, name, custom colour and plain class, and flags typed elements that are not links", () => {
+		html(`<div class="markdown-preview-view manabi-plain">
+			<p>VERB <a class="internal-link mnb-auto-link" data-href="Vocab/食べる" data-mnb-word-type="verb" aria-label="食べます, verb" style="--mnb-word-type-color: #aa3300">食べます</a>。</p>
+			<p>DISAGREE <a class="mnb-auto-link mnb-ambiguous" data-href="Vocab/帰る" aria-label="かえる, 2 targets" title="x">かえる</a></p>
+			<p>LEGEND <span data-mnb-word-type="noun">noun</span></p>
+		</div>`);
+		const seen = run<WordTypeLinksSeen>(wordTypeLinksSnippet(".markdown-preview-view"));
+		expect(seen.links.map(({ color: _c, linkColor: _l, ...rest }) => rest)).toEqual([
+			{ text: "食べます", marker: "VERB", wordType: "verb", label: "食べます, verb", hasTitle: false, ambiguous: false, customColor: "#aa3300", plain: true },
+			{ text: "かえる", marker: "DISAGREE", wordType: null, label: "かえる, 2 targets", hasTitle: true, ambiguous: true, customColor: "", plain: true },
+		]);
+		expect(typeof seen.links[0]?.linkColor).toBe("string");
+		expect(seen.strays).toEqual(["span"]);
+		expect(document.querySelectorAll("[data-mnb-color-probe]")).toHaveLength(0);
+		expect(run<WordTypeLinksSeen>(wordTypeLinksSnippet(".none"))).toEqual({ links: [], strays: [] });
+	});
+
+	it("reads visible tooltips only", () => {
+		html(`<div class="tooltip">食べます, verb</div><div hidden><div class="tooltip">hidden</div></div>`);
+		expect(run<string[]>(tooltipsSnippet())).toEqual(["食べます, verb"]);
+	});
+
+	it("reads a colour picker by its name with the visible legend span, and sets it with one input event", () => {
+		const root = html(`<div class="modal-container"><div class="modal mod-settings">
+			<div class="setting-item"><div class="setting-item-description"><div class="mnb-word-type-legend"><span data-mnb-word-type="verb" style="color: rgb(1, 2, 3)">verb</span></div></div></div>
+			<div class="setting-item"><div class="setting-item-control"><span class="mnb-word-type-legend" hidden><span data-mnb-word-type="verb" style="color: rgb(9, 9, 9)"></span></span><input type="color" aria-label="Verbs colour" value="#102030"></div></div>
+		</div></div>`);
+		g.app = { workspace: {}, setting: { containerEl: root.querySelector(".modal-container") } };
+		expect(run<ColourPickerSeen | null>(colourPickerSnippet("Verbs colour", "verb"))).toEqual({ value: "#102030", disabled: false, legendColor: "rgb(1, 2, 3)" });
+		const values: string[] = [];
+		root.querySelector("input")?.addEventListener("input", (e) => values.push((e.target as HTMLInputElement).value));
+		expect(run<boolean>(pickColourSnippet("Verbs colour", "#405060"))).toBe(true);
+		expect(values).toEqual(["#405060"]);
+		expect(run(colourPickerSnippet("Nouns colour", "noun"))).toBeNull();
+		expect(run<boolean>(pickColourSnippet("Nouns colour", "#000000"))).toBe(false);
 	});
 });
