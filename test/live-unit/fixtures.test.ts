@@ -21,6 +21,7 @@ import {
 	SAMPLE_WORD,
 	PLAIN_CSS_CLASS,
 	SHARED_TERM_LINES,
+	WORD_TYPE_CALLOUT_LINES,
 	WORD_TYPE_LINES,
 	WORD_TYPE_LINKS,
 	UNLINKED_LINES,
@@ -279,6 +280,21 @@ describe("wordTypeFixture (spec 006)", () => {
 		const markers = Object.values(WORD_TYPE_LINES).map((l) => l.split(" ")[0] ?? "");
 		expect(new Set(markers).size).toBe(markers.length);
 		for (const m of markers) expect(m).toMatch(/^[A-Z]+$/);
+	});
+
+	it("puts every line of the callout note inside one [!note] callout, each linked as in the sample note", () => {
+		const body = parseNote(f.files[f.callout] ?? "").body.trim().split("\n");
+		const start = body.indexOf("> [!note] Word types");
+		expect(start).toBeGreaterThan(0);
+		const inCallout = body.slice(start);
+		expect(inCallout.every((l) => l.startsWith(">")), inCallout.join("\n")).toBe(true);
+		const lines = inCallout.slice(1).map((l) => l.replace(/^> ?/, "")).filter((l) => l !== "");
+		expect(lines).toEqual(WORD_TYPE_CALLOUT_LINES.map((line) => WORD_TYPE_LINES[line]));
+		for (const line of WORD_TYPE_CALLOUT_LINES) {
+			const want = WORD_TYPE_LINKS[line];
+			expect(want.wordType, line).not.toBeNull();
+			expect(linksOf(WORD_TYPE_LINES[line], f.callout), line).toEqual([{ text: want.text, wordType: want.wordType, targets: want.ambiguous ? 2 : 1 }]);
+		}
 	});
 
 	it("keeps one vocab note per colourable type and the two disagreeing owners of かえる", () => {

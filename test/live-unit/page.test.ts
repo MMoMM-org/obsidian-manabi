@@ -15,6 +15,8 @@ import {
 	hoverSourceSnippet,
 	linkStyleSnippet,
 	wordTypeLinksSnippet,
+	themeColoursRemovedSnippet,
+	NO_THEME_COLOURS_ID,
 	tooltipsSnippet,
 	colourPickerSnippet,
 	pickColourSnippet,
@@ -1745,14 +1747,39 @@ describe("word type snippets (spec 006)", () => {
 			<p>LEGEND <span data-mnb-word-type="noun">noun</span></p>
 		</div>`);
 		const seen = run<WordTypeLinksSeen>(wordTypeLinksSnippet(".markdown-preview-view"));
-		expect(seen.links.map(({ color: _c, linkColor: _l, ...rest }) => rest)).toEqual([
-			{ text: "食べます", marker: "VERB", wordType: "verb", label: "食べます, verb", hasTitle: false, ambiguous: false, customColor: "#aa3300", plain: true },
-			{ text: "かえる", marker: "DISAGREE", wordType: null, label: "かえる, 2 targets", hasTitle: true, ambiguous: true, customColor: "", plain: true },
+		expect(seen.links.map(({ color: _c, linkColor: _l, textColor: _t, backgrounds: _b, ...rest }) => rest)).toEqual([
+			{ text: "食べます", marker: "VERB", wordType: "verb", label: "食べます, verb", hasTitle: false, ambiguous: false, customColor: "#aa3300", plain: true, inCallout: false },
+			{ text: "かえる", marker: "DISAGREE", wordType: null, label: "かえる, 2 targets", hasTitle: true, ambiguous: true, customColor: "", plain: true, inCallout: false },
 		]);
 		expect(typeof seen.links[0]?.linkColor).toBe("string");
+		expect(typeof seen.links[0]?.textColor).toBe("string");
 		expect(seen.strays).toEqual(["span"]);
 		expect(document.querySelectorAll("[data-mnb-color-probe]")).toHaveLength(0);
 		expect(run<WordTypeLinksSeen>(wordTypeLinksSnippet(".none"))).toEqual({ links: [], strays: [] });
+	});
+
+	it("reads the background of a link and each ancestor, innermost first, and marks links inside a callout", () => {
+		html(`<div class="markdown-preview-view" style="background-color: rgb(255, 255, 255)">
+			<div class="callout" data-callout="note" style="background-color: rgba(8, 109, 221, 0.1)"><div class="callout-content">
+				<p>VERB <a class="internal-link mnb-auto-link" data-mnb-word-type="verb" aria-label="食べます, verb">食べます</a></p>
+			</div></div>
+		</div>`);
+		const [link] = run<WordTypeLinksSeen>(wordTypeLinksSnippet(".markdown-preview-view")).links;
+		expect(link?.inCallout).toBe(true);
+		const chain = [...(link?.backgrounds ?? [])];
+		// a, p, .callout-content, .callout, the view, then the test root up to <html>.
+		expect(chain.slice(3, 5)).toEqual(["rgba(8, 109, 221, 0.1)", "rgb(255, 255, 255)"]);
+		expect(chain.length).toBeGreaterThan(5);
+	});
+
+	it("adds and removes the style that emulates a theme without the word type colour variables, in every window", () => {
+		expect(typeof run<string>(themeColoursRemovedSnippet(true))).toBe("string");
+		const style = document.getElementById(NO_THEME_COLOURS_ID);
+		expect(style?.textContent).toMatch(/--color-blue: initial !important;.*--color-cyan: initial !important;/);
+		run<string>(themeColoursRemovedSnippet(true));
+		expect(document.querySelectorAll(`#${NO_THEME_COLOURS_ID}`)).toHaveLength(1);
+		run<string>(themeColoursRemovedSnippet(false));
+		expect(document.getElementById(NO_THEME_COLOURS_ID)).toBeNull();
 	});
 
 	it("reads visible tooltips only", () => {

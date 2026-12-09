@@ -378,6 +378,9 @@ export const WORD_TYPE_LINKS: Readonly<Record<Exclude<WordTypeLine, "german">, W
 	disagree: { text: "かえる", wordType: null, label: "かえる, 2 targets", ambiguous: true },
 };
 
+/** The lines of the callout note: one link of each colourable type and the agreeing nouns かみ (double underline). */
+export const WORD_TYPE_CALLOUT_LINES = ["verb", "noun", "adjective", "adverb", "agree"] as const satisfies readonly WordTypeLine[];
+
 /** Plain class that turns word type colours off in one note (styles.css `.manabi-plain`). */
 export const PLAIN_CSS_CLASS = "manabi-plain";
 
@@ -389,6 +392,8 @@ export interface WordTypeFixture {
 	sampleText: string;
 	/** The same lines in a note with `cssclasses: [manabi-plain]`. */
 	plain: string;
+	/** A note whose coloured lines ({@link WORD_TYPE_CALLOUT_LINES}) all sit inside a `[!note]` callout (contrast check on its tinted background). */
+	callout: string;
 	/** The body lines of both notes (after the frontmatter). */
 	lines: string[];
 	/** The single-target vocab note of each colourable type (verb: 食べる, which owns 食べます as an alias). */
@@ -401,7 +406,8 @@ export interface WordTypeFixture {
  * Vocab notes of every word type (食べる with the conjugated form 食べます as an
  * alias), one of type "other", a kanji-only word (川), two nouns sharing
  * かみ, the noun and kanji 本, and the verb and noun sharing かえる; plus
- * the sample note and its `manabi-plain` twin. Made-up study content.
+ * the sample note, its `manabi-plain` twin and a note with the coloured
+ * lines inside a callout. Made-up study content.
  */
 export function wordTypeFixture(): WordTypeFixture {
 	const verb = vocabNote({ title: "食べる", type: "verb", reading: "たべる", meaning: "to eat", props: { aliases: ["たべる", "食べます"] } });
@@ -419,12 +425,20 @@ export function wordTypeFixture(): WordTypeFixture {
 	const body = lines.join("\n");
 	const sample = `${LIVE_FOLDERS.notes}/Word types.md`;
 	const plain = `${LIVE_FOLDERS.notes}/Word types plain.md`;
+	const callout = `${LIVE_FOLDERS.notes}/Word types callout.md`;
+	const calloutBody = ["# Word types in a callout", "", "> [!note] Word types", ...WORD_TYPE_CALLOUT_LINES.flatMap((line, i) => [...(i === 0 ? [] : [">"]), `> ${WORD_TYPE_LINES[line]}`]), ""].join("\n");
 	const sampleText = note({ tags: ["study"] }, body);
 	return {
-		files: { ...Object.fromEntries(notes), [sample]: sampleText, [plain]: note({ tags: ["study"], cssclasses: [PLAIN_CSS_CLASS] }, body) },
+		files: {
+			...Object.fromEntries(notes),
+			[sample]: sampleText,
+			[plain]: note({ tags: ["study"], cssclasses: [PLAIN_CSS_CLASS] }, body),
+			[callout]: note({ tags: ["study"] }, calloutBody),
+		},
 		sample,
 		sampleText,
 		plain,
+		callout,
 		lines,
 		vocab: { verb: verb[0], noun: noun[0], adjective: adjective[0], adverb: adverb[0] },
 		disagreeing: [goHome[0], frog[0]],

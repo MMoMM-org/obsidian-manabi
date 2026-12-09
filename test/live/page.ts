@@ -919,6 +919,12 @@ export interface WordTypeLinkSeen {
 	linkColor: string;
 	/** Inside an element with the `manabi-plain` class (the note's cssclasses). */
 	plain: boolean;
+	/** `var(--text-normal)` as computed in the view (the theme fallback mixes the link colour with it). */
+	textColor: string;
+	/** Computed background colour of the link and of each ancestor up to `<html>`, innermost first (contrast.ts resolves the opaque one). */
+	backgrounds: string[];
+	/** Inside a callout (`.callout`). */
+	inCallout: boolean;
 }
 
 export interface WordTypeLinksSeen {
@@ -943,9 +949,13 @@ export function wordTypeLinksSnippet(rootSelector: string): string {
 		probe.style.color = "var(--link-color)";
 		root.appendChild(probe);
 		const linkColor = __win(root).getComputedStyle(probe).color;
+		probe.style.color = "var(--text-normal)";
+		const textColor = __win(root).getComputedStyle(probe).color;
 		probe.remove();
 		for (const a of root.querySelectorAll("a.mnb-auto-link")) {
 			const block = a.closest(".cm-line, p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote");
+			const backgrounds = [];
+			for (let el = a; el; el = el.parentElement) backgrounds.push(__win(el).getComputedStyle(el).backgroundColor);
 			links.push({
 				text: __text(a),
 				marker: block ? (__text(block).split(" ")[0] || "") : "",
@@ -957,11 +967,42 @@ export function wordTypeLinksSnippet(rootSelector: string): string {
 				color: __win(a).getComputedStyle(a).color,
 				linkColor,
 				plain: a.closest(".manabi-plain") !== null,
+				textColor,
+				backgrounds,
+				inCallout: a.closest(".callout") !== null,
 			});
 		}
 		for (const el of root.querySelectorAll("[data-mnb-word-type]")) if (!el.matches("a.mnb-auto-link")) strays.push(__name(el));
 	}
 	return { links, strays };`);
+}
+
+/** The style element of {@link themeColoursRemovedSnippet}. */
+export const NO_THEME_COLOURS_ID = "mnb-no-theme-colours";
+
+/**
+ * Emulates a theme without `--color-blue/orange/purple/cyan` (spec 006
+ * SDD-9 fallback) in every window: a style that sets them to `initial`
+ * (the guaranteed-invalid value, so `var()` takes its fallback) on every
+ * element; `on: false` removes it. Returns the computed colour of
+ * `var(--color-blue, rgb(1, 2, 3))` in the main window: `rgb(1, 2, 3)` while
+ * the variables are removed.
+ */
+export function themeColoursRemovedSnippet(on: boolean): string {
+	return sync(`for (const d of __docs()) {
+		d.getElementById(${lit(NO_THEME_COLOURS_ID)})?.remove();
+		if (!${lit(on)}) continue;
+		const style = d.createElement("style");
+		style.id = ${lit(NO_THEME_COLOURS_ID)};
+		style.textContent = ":root, :root * { --color-blue: initial !important; --color-orange: initial !important; --color-purple: initial !important; --color-cyan: initial !important; }";
+		d.head.appendChild(style);
+	}
+	const probe = document.createElement("span");
+	probe.style.color = "var(--color-blue, rgb(1, 2, 3))";
+	document.body.appendChild(probe);
+	const blue = getComputedStyle(probe).color;
+	probe.remove();
+	return blue;`);
 }
 
 /** Texts of every visible tooltip (Obsidian's `.tooltip`) in any window. */
