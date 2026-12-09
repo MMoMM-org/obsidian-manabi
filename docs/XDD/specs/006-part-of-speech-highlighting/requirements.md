@@ -137,7 +137,7 @@ Without a solution, learners either do without word type cues or install a plugi
   - [ ] AC-1.5: Given a word is coloured, When it is shown, Then its underline keeps its shape (dotted for one target, double for several targets) and takes the word's colour.
   - [ ] AC-1.6: Given the mouse is over a coloured word, When it hovers, Then the word stays recognisably in its word type colour (a hover variant of that colour, not the generic link hover colour).
   - [ ] AC-1.7: Given text that is not automatically linked (unlinked Japanese, German, English, romaji, hand-made links, code, frontmatter), When it is shown, Then it is not coloured by this feature.
-  - [ ] AC-1.8: Given automatic linking is off, set to Virtual Linker mode, or the note is in an excluded folder, When the note is shown, Then no word type colour is shown.
+  - [ ] AC-1.8: Given automatic linking is off (including its default "off" while the Virtual Linker plugin is enabled, spec 001 AC-10.6) or the note is in an excluded folder, When the note is shown, Then no word type colour is shown.
 
 #### Feature 2: Words with several targets
 
