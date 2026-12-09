@@ -394,4 +394,14 @@ describe("toggle-word-type-colours", () => {
 		expect(env.settings.linker.wordTypes.verb).toEqual(types);
 		expect(env.saves()).toBe(2);
 	});
+
+	it("is unavailable and changes nothing while the settings are read-only", async () => {
+		const env = await commandEnv();
+		env.setReadOnly(true);
+		const before = env.settings.linker.wordTypes.enabled;
+
+		expect(await env.run("toggle-word-type-colours")).toBe(false);
+		expect(env.settings.linker.wordTypes.enabled).toBe(before);
+		expect(env.saves()).toBe(0);
+	});
 });

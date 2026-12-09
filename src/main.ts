@@ -107,6 +107,7 @@ export default class ManabiPlugin extends Plugin {
 			settings: () => this.settings,
 			data: () => this.data,
 			save: () => this.saveSettings(),
+			readOnly: () => this.isReadOnly,
 		};
 	}
 

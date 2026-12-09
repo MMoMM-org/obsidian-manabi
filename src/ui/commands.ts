@@ -38,6 +38,8 @@ export interface CommandDeps {
 	initialize(): void;
 	/** Opens the template update dialog (`TemplateStore.onCheckUpdates`). */
 	checkTemplateUpdates(): void;
+	/** True while the settings come from a newer schema and are never saved (`plugin.isReadOnly`). */
+	readOnly(): boolean;
 }
 
 export interface RibbonHandle {
@@ -242,7 +244,16 @@ function registerVaultCommands(plugin: CommandHost, deps: CommandDeps): void {
 		name: "Toggle review tag",
 		checkCallback: (checking) => whenSome(activeReviewNote(deps), checking, (file) => void toggleReviewTag(deps, file)),
 	});
-	plugin.addCommand({ id: "toggle-word-type-colours", name: "Toggle word type colours", callback: () => void toggleWordTypeColours(deps) });
+	// Unavailable while read-only: nothing would be saved or redrawn, so memory would drift from disk.
+	plugin.addCommand({
+		id: "toggle-word-type-colours",
+		name: "Toggle word type colours",
+		checkCallback: (checking) => {
+			if (deps.readOnly()) return false;
+			if (!checking) void toggleWordTypeColours(deps);
+			return true;
+		},
+	});
 }
 
 /**

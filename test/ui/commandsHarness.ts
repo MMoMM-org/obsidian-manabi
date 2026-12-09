@@ -26,6 +26,8 @@ export interface CommandEnv extends FormEnv {
 	ribbon: RibbonHandle;
 	initializeCalls: () => number;
 	updateCalls: () => number;
+	/** Makes the settings read-only, as for data from a newer schema. */
+	setReadOnly(readOnly: boolean): void;
 	/** Runs `manabi:<id>`; false when the command is unavailable. */
 	run(id: string): Promise<boolean>;
 	/** Opens a note in the active leaf and returns its view. */
@@ -44,6 +46,7 @@ export async function commandEnv(opts: FormEnvOptions = {}): Promise<CommandEnv>
 	const templates = new TemplateStore({ app: env.app as never, folders, kinds: registry, settings, manifest: () => env.data.templates, save: async () => {}, pluginVersion: "1.0.0", yaml: yamlPort });
 	let initializeCalls = 0;
 	let updateCalls = 0;
+	let readOnly = false;
 	const deps: CommandDeps = {
 		forms: env.services,
 		templates,
@@ -51,6 +54,7 @@ export async function commandEnv(opts: FormEnvOptions = {}): Promise<CommandEnv>
 		reviewTags: new ReviewTagToggle({ app: env.app as never, shim: createPluginShim(env.app as never), settings }),
 		initialize: () => void initializeCalls++,
 		checkTemplateUpdates: () => void updateCalls++,
+		readOnly: () => readOnly,
 	};
 	const addExampleSentence = createAddExampleSentence(env.services);
 	env.app.viewCreators.set(SIDE_PANEL_VIEW_TYPE, (leaf) => {
@@ -67,6 +71,9 @@ export async function commandEnv(opts: FormEnvOptions = {}): Promise<CommandEnv>
 		ribbon,
 		initializeCalls: () => initializeCalls,
 		updateCalls: () => updateCalls,
+		setReadOnly: (value) => {
+			readOnly = value;
+		},
 		run: async (id) => {
 			const ran = env.app.commands.executeCommandById(`${PLUGIN_ID}:${id}`);
 			await settle(6);

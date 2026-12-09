@@ -41,6 +41,8 @@ export interface CompositionHost {
 	data: () => ManabiData;
 	/** `plugin.saveSettings()`. */
 	save: () => Promise<void>;
+	/** `plugin.isReadOnly`: stored data from a newer schema, never saved. */
+	readOnly: () => boolean;
 }
 
 /** The services the settings tab uses too. */
@@ -126,6 +128,7 @@ export function createServices(host: CompositionHost, base: BaseServices): Manab
 		reviewTags: new ReviewTagToggle({ app, shim, settings: host.settings }),
 		initialize: () => openSetup("preview"),
 		checkTemplateUpdates: base.onCheckUpdates,
+		readOnly: host.readOnly,
 	};
 	const initState = createInitStateWatch(host);
 	const home: HomeServices = {
