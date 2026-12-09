@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Linker, link rendering, strip and styles"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -30,7 +30,7 @@ phase: 3
 
 Makes automatic links carry and show their word type in both views, keeps them current, and shows the type in the strip and menu.
 
-- [ ] **T3.1 Linker: word type display, resolver and publish** `[activity: backend-api]`
+- [x] **T3.1 Linker: word type display, resolver and publish** `[activity: backend-api]`
 
   1. Prime: `LinkerDisplay`, `LinkerConfig`, `display()`, `refreshDisplay()`, `publish()`, `patchGeneration`, `generation()` `[ref: SDD/Internal API Changes; lines: 371-382]`
   2. Test: `test/services/Linker.test.ts` — config carries `wordTypeOf` that returns the strict type of an indexed vocab note and null for unknown paths, kanji/grammar notes and notes without a type; display carries `wordTypes` from settings; `refreshDisplay` publishes when a word type setting (enabled, type enabled, colour) changes and not when nothing changed; an index change where a vocab note's type tag changes publishes; changes to its type from none / to none publish; a change of only other tags (review tag) does not publish; the tag root comes from settings `tagRoot`
@@ -62,7 +62,7 @@ Makes automatic links carry and show their word type in both views, keeps them c
   4. Validate: unit tests pass; lint; build; matches mockup
   5. Success: every vocab entry names its type `[ref: PRD/AC-2.4]` `[ref: SDD/SDD-7]`
 
-- [ ] **T3.5 Word type styles** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.5 Word type styles** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `styles.css` automatic links section; `[ref: SDD/Implementation Examples; lines: 472-497]`; gotchas on specificity, `var()` and `color-mix`
   2. Test: stylelint passes; a jsdom-free check is not possible for computed colours, so T5.2 verifies them live (contrast, hover, fallback); add CSS rules in the order base → word type → hover → `manabi-plain`
