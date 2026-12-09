@@ -102,6 +102,9 @@ const helpers = {
 	setCssStyles(this: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
 		Object.assign(this.style, styles);
 	},
+	setCssProps(this: HTMLElement, props: Record<string, string>) {
+		for (const [name, value] of Object.entries(props)) this.style.setProperty(name, value);
+	},
 	detach(this: HTMLElement) {
 		this.remove();
 	},

@@ -8,7 +8,9 @@
 import type { HoverParent, Workspace } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
 import type { LinkTarget } from "../../src/core/linker/trie";
+import { typedTargets } from "../../src/core/linker/wordType";
 import { createAutoLink } from "../../src/services/autoLink";
+import { linkerDisplay } from "../helpers/linkerDisplay";
 import { TargetController, type TargetHost } from "../../src/services/linker-targets";
 import { expectBudget } from "./budget";
 
@@ -44,7 +46,7 @@ describe("target strip", () => {
 		controller.load();
 		const host = makeHost();
 		const targets = makeTargets();
-		const link = createAutoLink("さん", targets, { numberedTargets: false });
+		const link = createAutoLink("さん", typedTargets(targets, () => null), linkerDisplay());
 		document.body.createEl("p").append("田中", link, "は先生です。");
 
 		// Hover entry point: builds the strip's entries, appends and places it.

@@ -12,8 +12,10 @@ import type { HoverParent, Workspace } from "obsidian";
 import { Menu, MarkdownView, Notice, Plugin } from "../__mocks__/obsidian";
 import { makeApp } from "../helpers/makeApp";
 import { LinkTrie, type LinkTarget } from "../../src/core/linker/trie";
+import { typedTargets } from "../../src/core/linker/wordType";
 import { createAutoLink } from "../../src/services/autoLink";
 import { TARGETS_HOVER_SOURCE, TargetController, registerTargetCommand, type TargetHost } from "../../src/services/linker-targets";
+import { linkerDisplay } from "../helpers/linkerDisplay";
 import { FeedLinker, testMarkdown } from "./linker-cm6.harness";
 
 const SAN: readonly LinkTarget[] = [
@@ -67,7 +69,7 @@ function makeHost(workspace: FakeWorkspace, extra: Partial<TargetHost> = {}): Ta
 
 function mountLink(targets: readonly LinkTarget[] = SAN, rect: Rect = LINK_RECT): HTMLElement {
 	const p = document.body.createEl("p");
-	const link = createAutoLink("さん", targets, { numberedTargets: false });
+	const link = createAutoLink("さん", typedTargets(targets, () => null), linkerDisplay());
 	p.append("田中", link, "は先生です。");
 	rects.set(link, rect);
 	return link;
@@ -658,7 +660,7 @@ describe("TargetController touch guard lifecycle", () => {
 
 	it("removes the first document's listeners when a touch arms the guard in another document", () => {
 		const popout = document.implementation.createHTMLDocument("popout");
-		const other = popout.body.createEl("p").appendChild(createAutoLink("さん", SAN, { numberedTargets: false }));
+		const other = popout.body.createEl("p").appendChild(createAutoLink("さん", typedTargets(SAN, () => null), linkerDisplay()));
 		const add = vi.spyOn(document, "addEventListener");
 		const remove = vi.spyOn(document, "removeEventListener");
 		const popoutAdd = vi.spyOn(popout, "addEventListener");

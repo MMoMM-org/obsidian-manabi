@@ -13,6 +13,7 @@ import { tags } from "@lezer/highlight";
 import { App, Plugin, createMockTFile, editorInfoField, editorLivePreviewField, type FakeMarkdownFileInfo } from "../__mocks__/obsidian";
 import { LinkTrie } from "../../src/core/linker/trie";
 import type { LinkDecision, LinkerConfig } from "../../src/services/Linker";
+import { linkerDisplay } from "../helpers/linkerDisplay";
 import { registerLivePreviewLinker, type LinkerFeed, type LivePreviewLinkerOptions } from "../../src/services/linker-cm6";
 
 /** Inline code, wiki links and bold, named like Obsidian's HyperMD tokens. */
@@ -44,7 +45,7 @@ export class FeedLinker implements LinkerFeed {
 	readonly asked: Array<[string, number]> = [];
 
 	constructor(notes: Record<string, string[]>) {
-		this.config = { enabled: true, trie: trieOf(notes), display: { numberedTargets: false }, version: 0 };
+		this.config = { enabled: true, trie: trieOf(notes), display: linkerDisplay(), wordTypeOf: () => null, version: 0 };
 	}
 
 	shouldLink(path: string, size: number): LinkDecision {

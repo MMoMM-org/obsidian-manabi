@@ -8,9 +8,10 @@ import { EditorState } from "@codemirror/state";
 import { afterEach, describe, expect, it } from "vitest";
 import { cursorLineRanges, frontmatterRange, includedRanges, linkMatches, syntaxNodeRanges } from "../../src/core/linker/exclude";
 import { AutoLinkWidget, autoLinkRanges, documentFrontmatter, type AutoLinkInput } from "../../src/services/linker-cm6";
+import { linkerDisplay } from "../helpers/linkerDisplay";
 import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
 
-const PLAIN = { numberedTargets: false };
+const PLAIN = linkerDisplay();
 
 const NOTES = {
 	"Vocab/食べ物.md": ["食べ物"],

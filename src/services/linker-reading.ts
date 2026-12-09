@@ -27,6 +27,7 @@ import {
 } from "obsidian";
 import { linkMatches } from "../core/linker/exclude";
 import type { LinkTrie } from "../core/linker/trie";
+import { typedTargets } from "../core/linker/wordType";
 import { AMBIGUOUS_CLASS, createAutoLink, targetsOf } from "./autoLink";
 import type { Linker, LinkerDisplay } from "./Linker";
 import type { TargetController, TargetHost } from "./linker-targets";
@@ -77,7 +78,8 @@ function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null, displa
 	let pos = 0;
 	for (const match of matches) {
 		if (match.from > pos) parts.push(text.slice(pos, match.from));
-		parts.push(createAutoLink(text.slice(match.from, match.to), match.targets, display));
+		// Untyped until the renderer resolves word types (spec 006 T3.3).
+		parts.push(createAutoLink(text.slice(match.from, match.to), typedTargets(match.targets, () => null), display));
 		pos = match.to;
 	}
 	if (pos < text.length) parts.push(text.slice(pos));

@@ -30,6 +30,7 @@ import {
 	type SyntaxNodeSpan,
 } from "../core/linker/exclude";
 import type { LinkTarget, LinkTrie, Match } from "../core/linker/trie";
+import { typedTargets } from "../core/linker/wordType";
 import { AUTO_LINK_CLASS, TARGET_NUMBERS_CLASS, createAutoLink, targetsOf } from "./autoLink";
 import type { Linker, LinkerDisplay } from "./Linker";
 import type { TargetController, TargetHost } from "./linker-targets";
@@ -136,7 +137,8 @@ export class AutoLinkWidget extends WidgetType {
 
 	/** CM6 inserts the node into the editor's own window (popouts adopt it). */
 	toDOM(): HTMLElement {
-		return createAutoLink(this.text, this.targets, this.display);
+		// Untyped until the renderer resolves word types (spec 006 T3.3).
+		return createAutoLink(this.text, typedTargets(this.targets, () => null), this.display);
 	}
 
 	/** The editor handles events in the link, so the fallback handlers see them. */

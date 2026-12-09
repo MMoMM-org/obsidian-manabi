@@ -13,6 +13,7 @@ import {
 	registerReadingLinker,
 	type ReadingLinkerOptions,
 } from "../../src/services/linker-reading";
+import { linkerDisplay } from "../helpers/linkerDisplay";
 import { FeedLinker } from "./linker-cm6.harness";
 
 const NOTES = {
@@ -306,7 +307,7 @@ describe("ambiguous links in the Reading view", () => {
 	async function mountAmbiguous(numberedTargets = false) {
 		const controller = spyController();
 		const m = mount(AMBIGUOUS, { [SOURCE]: "diary" }, { targets: controller });
-		m.linker.config = { ...m.linker.config, display: { numberedTargets } };
+		m.linker.config = { ...m.linker.config, display: linkerDisplay(numberedTargets) };
 		const section = await m.render((el) => el.createEl("p", { text: "橋と友達" }));
 		const link = section.querySelector<HTMLElement>("a.mnb-ambiguous")!;
 		return { ...m, controller, section, link };
@@ -427,7 +428,7 @@ describe("ambiguous links in the Reading view", () => {
 		view._setMode("preview");
 		vi.useFakeTimers();
 		for (const numberedTargets of [true, false, true]) {
-			linker.config = { ...linker.config, display: { numberedTargets } };
+			linker.config = { ...linker.config, display: linkerDisplay(numberedTargets) };
 			for (const listener of linker.listeners) listener(linker.config);
 		}
 		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS - 1);
