@@ -151,7 +151,7 @@ current colours, and one row per word type with a toggle, a colour picker and a 
 
 - By default all four types are on. Their colours come from your theme: verbs from its blue, nouns from its orange,
   adjectives from its purple and adverbs from its cyan, each mixed 60 % with the text colour so it stays readable in
-  light and dark themes. A theme without these colours shows the normal link colour.
+  light and dark themes. A theme without these colours uses the link colour in the same mix.
 - Pick a colour to replace the theme colour for one type; open notes change at once. **Restore default** goes back to
   the theme colour.
 - Turn off one type, and its words keep the link colour while the other types stay coloured.
