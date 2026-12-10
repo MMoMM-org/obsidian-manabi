@@ -11,7 +11,7 @@ import { AutoLinkWidget, autoLinkRanges, documentFrontmatter, type AutoLinkInput
 import type { TypedTarget, WordTypeDisplay } from "../../src/core/linker/wordType";
 import type { LinkerDisplay } from "../../src/services/Linker";
 import { linkerDisplay } from "../helpers/linkerDisplay";
-import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
+import { mountEditor, realLinker, trieOf, type Editor } from "./linker-cm6.harness";
 
 const PLAIN = linkerDisplay();
 
@@ -274,6 +274,35 @@ describe("Live Preview linker view plugin", () => {
 		e.linker.publishWordType("Vocab/食べる.md", null);
 		expect(e.links()).toHaveLength(1);
 		expect(e.links()[0]?.hasAttribute("data-mnb-word-type")).toBe(false);
+	});
+
+	// PRD AC-4.3, SDD-13 (spec 006): an ambiguous link is coloured while its vocab targets agree, uncoloured while they disagree.
+	it("redraws an ambiguous link between coloured and uncoloured as its vocab targets agree and disagree", () => {
+		const notes = { "Vocab/橋.md": ["橋"], "Vocab/箸.md": ["箸", "橋"] };
+		const e = mount({ doc: "橋\n\n", notes, wordTypes: { "Vocab/橋.md": "noun", "Vocab/箸.md": "noun" } });
+		const wordType = (): string | null | undefined => e.links()[0]?.getAttribute("data-mnb-word-type");
+		expect(e.links()[0]?.classList.contains("mnb-ambiguous")).toBe(true);
+		expect(wordType()).toBe("noun");
+
+		e.linker.publishWordType("Vocab/箸.md", "verb");
+		expect(e.links()).toHaveLength(1);
+		expect(wordType()).toBeNull();
+
+		e.linker.publishWordType("Vocab/箸.md", "noun");
+		expect(wordType()).toBe("noun");
+	});
+
+	// PRD AC-1.8, SDD-5 (spec 006): the real linker's settings gate links and word types alike.
+	it.each<[string, string, Parameters<typeof realLinker>[1] | undefined, string[]]>([
+		["a note outside excluded folders", "Diary/Today.md", undefined, ["verb"]],
+		["a note while automatic links are off", "Diary/Today.md", (s) => (s.linker.enabled = false), []],
+		["a note inside an excluded folder", "Archive/Old.md", (s) => (s.linker.excludedFolders = ["Archive"]), []],
+	])("draws word types behind a real linker only where it links: %s", async (_label, path, change, expected) => {
+		const real = await realLinker({ "Vocab/食べる.md": "---\ntags: [manabi/vocab/verb]\n---\nBody\n", [path]: "食べる" }, change);
+		const e = mount({ doc: "食べる\n\n", path, linker: real.feed() });
+		real.unload();
+		expect(e.links().map((a) => a.getAttribute("data-mnb-word-type"))).toEqual(expected);
+		expect(e.view.contentDOM.querySelector("[data-mnb-word-type]") !== null).toBe(expected.length > 0);
 	});
 
 	it("redraws coloured links when the word type display changes", () => {

@@ -14,7 +14,7 @@ import {
 	type ReadingLinkerOptions,
 } from "../../src/services/linker-reading";
 import { linkerDisplay } from "../helpers/linkerDisplay";
-import { FeedLinker } from "./linker-cm6.harness";
+import { FeedLinker, realLinker } from "./linker-cm6.harness";
 
 const NOTES = {
 	"Vocab/食べ物.md": ["食べ物"],
@@ -243,6 +243,42 @@ describe("word types in the Reading view", () => {
 			el.createEl("p", { text: "食べた" });
 		});
 		expect([...section.querySelectorAll("[data-mnb-word-type]")].map((n) => n.matches("a.mnb-auto-link"))).toEqual([true]);
+	});
+});
+
+// PRD AC-1.8, SDD-5 (spec 006): the real linker's settings gate links and word types alike.
+describe("word types behind a real linker in the Reading view", () => {
+	const TYPED = { "Vocab/食べる.md": "---\ntags: [manabi/vocab/verb]\n---\nBody\n", "Diary/Today.md": "食べる", "Archive/Old.md": "食べる" };
+
+	async function renderWith(sourcePath: string, change?: Parameters<typeof realLinker>[1]): Promise<HTMLElement> {
+		const real = await realLinker(TYPED, change);
+		const plugin = new Plugin(real.app, { id: "manabi", name: "Manabi" });
+		plugin.load();
+		mounted.push(plugin);
+		registerReadingLinker(plugin as never, real.linker);
+		const section = document.body.createDiv();
+		section.createEl("p", { text: "食べる" });
+		const ctx: MarkdownPostProcessorContext = { docId: "doc", sourcePath, frontmatter: undefined, addChild: () => {}, getSectionInfo: () => null };
+		for (const processor of real.app.postProcessors) await processor(section, ctx);
+		real.unload();
+		return section;
+	}
+
+	it("marks the link to a typed vocab note with its word type", async () => {
+		const section = await renderWith("Diary/Today.md");
+		expect(links(section).map((a) => a.getAttribute("data-mnb-word-type"))).toEqual(["verb"]);
+	});
+
+	it("renders no link and no word type while automatic links are off", async () => {
+		const section = await renderWith("Diary/Today.md", (s) => (s.linker.enabled = false));
+		expect(links(section)).toEqual([]);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
+	});
+
+	it("renders no link and no word type in a note inside an excluded folder", async () => {
+		const section = await renderWith("Archive/Old.md", (s) => (s.linker.excludedFolders = ["Archive"]));
+		expect(links(section)).toEqual([]);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
 	});
 });
 

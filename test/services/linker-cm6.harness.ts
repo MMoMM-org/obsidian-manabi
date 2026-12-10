@@ -4,17 +4,23 @@
  * Obsidian's state fields, and a tiny stream language whose node names match
  * Obsidian's (`inline-code`, `hmd-internal-link`). `workspace.updateOptions()`
  * reconfigures the view with the registered extensions, as Obsidian does.
+ * `realLinker` puts a real `Linker` behind the renderers where settings matter.
  */
 
 import { StreamLanguage } from "@codemirror/language";
 import { EditorSelection, EditorState, StateEffect, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import { vi } from "vitest";
 import { App, Plugin, createMockTFile, editorInfoField, editorLivePreviewField, type FakeMarkdownFileInfo } from "../__mocks__/obsidian";
+import { createPluginShim } from "../../src/adapters/PluginShim";
 import { LinkTrie } from "../../src/core/linker/trie";
+import { defaultData, type Settings } from "../../src/core/settings";
 import type { VocabType } from "../../src/core/types";
-import type { LinkDecision, LinkerConfig, LinkerDisplay } from "../../src/services/Linker";
+import { Linker, type LinkDecision, type LinkerConfig, type LinkerDisplay } from "../../src/services/Linker";
+import { VaultIndexService } from "../../src/services/VaultIndexService";
 import { linkerDisplay } from "../helpers/linkerDisplay";
+import { makeApp } from "../helpers/makeApp";
 import { registerLivePreviewLinker, type LinkerFeed, type LivePreviewLinkerOptions } from "../../src/services/linker-cm6";
 
 /** Inline code, wiki links and bold, named like Obsidian's HyperMD tokens. */
@@ -88,6 +94,35 @@ export class FeedLinker implements LinkerFeed {
 	private notify(): void {
 		for (const listener of this.listeners) listener(this.config);
 	}
+}
+
+export interface RealLinker {
+	app: App;
+	linker: Linker;
+	/** A harness feed serving the real linker's snapshot and deciding through it. */
+	feed(): FeedLinker;
+	unload(): void;
+}
+
+/** A real `Linker` over a real index of `files`, with `change` applied to the default settings; resolves once built. */
+export async function realLinker(files: Record<string, string>, change: (settings: Settings) => void = () => {}): Promise<RealLinker> {
+	const app = makeApp({ files });
+	const settings = defaultData().settings;
+	change(settings);
+	const index = new VaultIndexService(app as never, { settings, propWhitelist: [], debounceMs: 0 });
+	index.load();
+	const linker = new Linker({ index, shim: createPluginShim(app as never), settings: () => settings });
+	linker.load();
+	await vi.waitFor(() => {
+		if (linker.rebuildCount < 1) throw new Error("initial build pending");
+	});
+	const feed = (): FeedLinker => {
+		const fed = new FeedLinker({});
+		fed.config = linker.config;
+		fed.shouldLink = (path, size) => linker.shouldLink(path, size);
+		return fed;
+	};
+	return { app, linker, feed, unload: () => (linker.unload(), index.unload()) };
 }
 
 export interface EditorOptions {
