@@ -228,7 +228,7 @@ Without a solution, learners either do without word type cues or install a plugi
 - The same word type is switched off while words of mixed targets are shown → Rule 2 applies with the switched-off type counted as typed (so a word with a noun and a switched-off verb target is still not coloured).
 - Colours in headings, tables and callouts → coloured like other text; contrast inside callouts is part of the contrast check.
 - The cursor line in Live Preview → not linked while editing (spec 001), so not coloured; colour returns when the cursor leaves the line.
-- A theme without the expected colour variables → the word type falls back to the link colour mixed 60 % with the text colour, never to invisible or unreadable text.
+- A theme without the expected colour variables → the word type falls back to the link colour mixed 50 % with the text colour, never to invisible or unreadable text.
 - Notes in Source mode → no automatic links, so no colours.
 
 ## Success Metrics

@@ -118,7 +118,7 @@ Reference convention in this plan: `SDD/SDD-n` are the numbered EARS criteria in
 
 - **ADR-1**: Word type resolved at render time via `LinkerConfig.wordTypeOf(path)`; trie, `Match` and `LinkTarget` unchanged.
 - **ADR-2**: Colour per link: `data-mnb-word-type` + `--mnb-word-type-color` (custom colour, `setCssProps`); settings in `LinkerDisplay` through `refreshDisplay`; no body-level state.
-- **ADR-3**: Default colour = theme variable mixed 60 % with `--text-normal`, fallback `--link-color`.
+- **ADR-3**: Default colour = theme variable mixed 50 % with `--text-normal`, fallback `--link-color`.
 - **ADR-4**: `patchGeneration` publishes only when a vocab note's strict word type changes.
 - **ADR-5**: Strict word type: exactly one `<root>/vocab/<type>` tag, else untyped.
 - **ADR-6**: `aria-description` carries the agreed word type (aria-label as in spec 005); no `title`; live check for an Obsidian tooltip.

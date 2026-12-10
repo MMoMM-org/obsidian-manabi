@@ -150,7 +150,7 @@ The strip and the menu name the type next to the kind of each vocab note, for ex
 current colours, and one row per word type with a toggle, a colour picker and a reset button (**Restore default**).
 
 - By default all four types are on. Their colours come from your theme: verbs from its blue, nouns from its orange,
-  adjectives from its purple and adverbs from its cyan, each mixed 60 % with the text colour so it stays readable in
+  adjectives from its purple and adverbs from its cyan, each mixed 50 % with the text colour so it stays readable in
   light and dark themes. A theme without these colours uses the link colour in the same mix.
 - Pick a colour to replace the theme colour for one type; open notes change at once. **Restore default** goes back to
   the theme colour.

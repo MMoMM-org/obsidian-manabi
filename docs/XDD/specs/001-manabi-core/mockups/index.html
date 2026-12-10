@@ -267,10 +267,10 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
 /* :is(a.al, span) lifts the rule above a.al's link colour, as the real rule sits at the specificity of the link rules. */
 :is(a.al, span)[data-mnb-word-type] {
   color: var(--ob-link);
-  color: var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 60%, var(--ob-text)));
+  color: var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 50%, var(--ob-text)));
 }
 a.al[data-mnb-word-type]:hover, a.al[data-mnb-word-type].hov {
-  color: color-mix(in srgb, var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 60%, var(--ob-text))) 75%, var(--ob-text));
+  color: color-mix(in srgb, var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 50%, var(--ob-text))) 75%, var(--ob-text));
 }
 .manabi-plain a.al[data-mnb-word-type], .manabi-plain a.al[data-mnb-word-type]:hover { color: var(--ob-link); }
 .wtl span { font-weight: 500; }
@@ -817,7 +817,7 @@ a.al[data-mnb-word-type]:hover, a.al[data-mnb-word-type].hov {
     const hover = hov ? `<div class="hover" style="top:62px;left:120px"><h6>歩く</h6><div class="kv"><span>Reading</span><span>あるく</span><span>Romaji</span><span>aruku</span><span>German</span><span>gehen, laufen</span></div></div>` : "";
     const props = plain ? `<div class="props"><div><span>cssclasses</span><span><span class="tagp">manabi-plain</span></span></div></div>` : "";
     const hint = {
-      "word-types": "Each automatic link takes the colour of its vocab note's word type: verbs blue, nouns orange, adjectives purple, adverbs cyan — the theme's colours mixed 60 % with the text colour, so they stay readable (≥ 4.5:1) in light and dark. 歩きました is a form of 歩く and takes its colour. でも (vocab of type “other”) and 雨 (only a kanji note) keep the link colour. 降って has no note and stays plain; the German line is never coloured. The dotted underline takes the word's colour. Screen readers hear “歩きました, verb”.",
+      "word-types": "Each automatic link takes the colour of its vocab note's word type: verbs blue, nouns orange, adjectives purple, adverbs cyan — the theme's colours mixed 50 % with the text colour, so they stay readable (≥ 4.5:1) in light and dark. 歩きました is a form of 歩く and takes its colour. でも (vocab of type “other”) and 雨 (only a kanji note) keep the link colour. 降って has no note and stays plain; the German line is never coloured. The dotted underline takes the word's colour. Screen readers hear “歩きました, verb”.",
       "word-types-hover": "Pointer on 歩きました: the word keeps its verb colour, moved a little towards the text colour (hover variant), instead of the generic link hover colour. Obsidian's page preview of 歩く opens as before; no extra tooltip competes with it.",
       "word-types-plain": "This note has manabi-plain in its cssclasses: links, underlines, targets and accessible names stay, only the word type colours are gone. Removing manabi-plain brings the colours back without reload.",
       "word-types-off": "Word type colours turned off (Settings → Linking, or the command “Toggle word type colours”): every automatic link shows the link colour; underlines and targets are unchanged. Open notes update without reload. Screen readers still hear the word type.",

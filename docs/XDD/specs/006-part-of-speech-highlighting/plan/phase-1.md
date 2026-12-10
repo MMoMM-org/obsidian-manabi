@@ -20,7 +20,7 @@ phase: 1
 **Key Decisions**:
 - Extend the 001 mockup, no separate 006 mockup (as in spec 005).
 - Mockups are approved before UI implementation (user rule; spec 001 ADR-15).
-- Default colours in the mockup use the ADR-3 formula (theme colour mixed 60 % with the text colour), in light and dark.
+- Default colours in the mockup use the ADR-3 formula (theme colour mixed 50 % with the text colour), in light and dark.
 
 **Dependencies**:
 - None. Phase 2 may run in parallel.
