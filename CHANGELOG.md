@@ -1,3 +1,9 @@
+## [0.10.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.9.0...0.10.0) (2026-12-10)
+
+### Features
+
+* **linker:** colour automatic links by word type ([#63](https://github.com/MMoMM-org/obsidian-manabi/issues/63)) ([08e5be1](https://github.com/MMoMM-org/obsidian-manabi/commit/08e5be1c23d99c2d6a36009536b52a1f55ab1700))
+
 ## [0.9.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.8.1...0.9.0) (2026-12-10)
 
 ### Features
