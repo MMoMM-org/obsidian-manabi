@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
-import { manabiData, sharedTermFixture } from "../live/fixtures";
+import { manabiData, sharedTermFixture, wordTypeFixture } from "../live/fixtures";
 import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, tileName, unreachableReason } from "../live/mockups";
 import { CAPTURE_FIT, SCENARIOS, TYPE_PICKER_PLACEHOLDER, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
 
@@ -180,5 +180,42 @@ describe("spec 005 screenshot scenarios (#46)", () => {
 		const shared = sharedTermFixture({ grammar: false });
 		for (const [p, text] of Object.entries(shared.files)) expect(files[p], p).toBe(text);
 		expect(shared.ranked.map((p) => p.split("/").pop())).toEqual(["さん.md", "山.md"]);
+	});
+});
+
+describe("spec 006 screenshot scenarios (word type colours)", () => {
+	const REACHED = [
+		"linker:word-types",
+		"linker:word-types-ambiguous",
+		"linker:word-types-strip",
+		"linker:word-types-hover",
+		"linker:word-types-plain",
+		"linker:word-types-off",
+		"settings:linking-page-word-types",
+		"settings:linking-page-word-types-off",
+	];
+
+	it("reaches every word type state of the mockup", () => {
+		const mockup = allStateKeys(screens).filter((k) => k.includes("word-types"));
+		expect([...mockup].sort()).toEqual([...REACHED].sort());
+		for (const key of REACHED) {
+			expect(Object.keys(SCENARIOS), key).toContain(key);
+			expect(UNREACHABLE[key], key).toBeUndefined();
+		}
+	});
+
+	it("skips the hover state on the phone only (no hover there), like linker:hover", () => {
+		expect(unreachableReason(UNREACHABLE, "linker:word-types-hover", "mobile")).toMatch(/^Phones have no hover/);
+		expect(unreachableReason(UNREACHABLE, "linker:word-types-hover", "desktop")).toBeUndefined();
+		for (const key of REACHED.filter((k) => k !== "linker:word-types-hover")) expect(unreachableReason(UNREACHABLE, key, "mobile"), key).toBeUndefined();
+	});
+
+	it("captures the strip at the base viewport, like linker:strip", () => {
+		expect(CAPTURE_FIT["linker:word-types-strip"]).toBe("none");
+	});
+
+	it("keeps the word type notes out of the shared screenshot vault: the scenarios add them and remove them again", () => {
+		const files = screenshotVaultFiles();
+		for (const p of Object.keys(wordTypeFixture().files)) expect(files[p], p).toBeUndefined();
 	});
 });

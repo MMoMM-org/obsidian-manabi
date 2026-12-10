@@ -13,7 +13,8 @@ import {
 	registerReadingLinker,
 	type ReadingLinkerOptions,
 } from "../../src/services/linker-reading";
-import { FeedLinker } from "./linker-cm6.harness";
+import { linkerDisplay } from "../helpers/linkerDisplay";
+import { FeedLinker, realLinker } from "./linker-cm6.harness";
 
 const NOTES = {
 	"Vocab/食べ物.md": ["食べ物"],
@@ -200,8 +201,84 @@ describe("linkReadingSection", () => {
 		const linker = new FeedLinker(NOTES);
 		const el = document.body.createDiv();
 		el.createEl("p", { text: "食べ物" });
-		linkReadingSection(el, linker.config.trie, null, linker.config.display);
+		linkReadingSection(el, linker.config, null);
 		expect(links(el)).toHaveLength(1);
+	});
+});
+
+// Spec 006 (PRD AC-1.4, AC-1.7, AC-1.8, AC-4.1): word type colours in the Reading view.
+describe("word types in the Reading view", () => {
+	it("marks links to typed vocab notes, a conjugated form of a verb included", async () => {
+		const { render, linker } = mount();
+		linker.wordTypes.set("Vocab/食べる.md", "verb");
+		linker.wordTypes.set("Vocab/友達.md", "noun");
+		const section = await render((el) => el.createEl("p", { text: "友達と食べた" }));
+		expect(links(section).map((a) => [a.textContent, a.getAttribute("data-mnb-word-type")])).toEqual([
+			["友達", "noun"],
+			["食べ", "verb"],
+		]);
+	});
+
+	it("leaves links to untyped notes without a word type", async () => {
+		const { render } = mount();
+		const section = await render((el) => el.createEl("p", { text: "食べ物" }));
+		expect(links(section)).toHaveLength(1);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
+	});
+
+	it.each(["disabled", "excluded", "too-large"] as const)("adds no links and no word types when the linker says %s", async (reason) => {
+		const { render, linker } = mount();
+		linker.wordTypes.set("Vocab/食べる.md", "verb");
+		linker.decision = { link: false, reason };
+		const section = await render((el) => el.createEl("p", { text: "食べた" }));
+		expect(links(section)).toEqual([]);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
+	});
+
+	it("never marks text outside automatic links", async () => {
+		const { render, linker } = mount();
+		linker.wordTypes.set("Vocab/食べる.md", "verb");
+		const section = await render((el) => {
+			el.createEl("code", { text: "食べた" });
+			el.createEl("p", { text: "食べた" });
+		});
+		expect([...section.querySelectorAll("[data-mnb-word-type]")].map((n) => n.matches("a.mnb-auto-link"))).toEqual([true]);
+	});
+});
+
+// PRD AC-1.8, SDD-5 (spec 006): the real linker's settings gate links and word types alike.
+describe("word types behind a real linker in the Reading view", () => {
+	const TYPED = { "Vocab/食べる.md": "---\ntags: [manabi/vocab/verb]\n---\nBody\n", "Diary/Today.md": "食べる", "Archive/Old.md": "食べる" };
+
+	async function renderWith(sourcePath: string, change?: Parameters<typeof realLinker>[1]): Promise<HTMLElement> {
+		const real = await realLinker(TYPED, change);
+		const plugin = new Plugin(real.app, { id: "manabi", name: "Manabi" });
+		plugin.load();
+		mounted.push(plugin);
+		registerReadingLinker(plugin as never, real.linker);
+		const section = document.body.createDiv();
+		section.createEl("p", { text: "食べる" });
+		const ctx: MarkdownPostProcessorContext = { docId: "doc", sourcePath, frontmatter: undefined, addChild: () => {}, getSectionInfo: () => null };
+		for (const processor of real.app.postProcessors) await processor(section, ctx);
+		real.unload();
+		return section;
+	}
+
+	it("marks the link to a typed vocab note with its word type", async () => {
+		const section = await renderWith("Diary/Today.md");
+		expect(links(section).map((a) => a.getAttribute("data-mnb-word-type"))).toEqual(["verb"]);
+	});
+
+	it("renders no link and no word type while automatic links are off", async () => {
+		const section = await renderWith("Diary/Today.md", (s) => (s.linker.enabled = false));
+		expect(links(section)).toEqual([]);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
+	});
+
+	it("renders no link and no word type in a note inside an excluded folder", async () => {
+		const section = await renderWith("Archive/Old.md", (s) => (s.linker.excludedFolders = ["Archive"]));
+		expect(links(section)).toEqual([]);
+		expect(section.querySelector("[data-mnb-word-type]")).toBeNull();
 	});
 });
 
@@ -306,7 +383,7 @@ describe("ambiguous links in the Reading view", () => {
 	async function mountAmbiguous(numberedTargets = false) {
 		const controller = spyController();
 		const m = mount(AMBIGUOUS, { [SOURCE]: "diary" }, { targets: controller });
-		m.linker.config = { ...m.linker.config, display: { numberedTargets } };
+		m.linker.config = { ...m.linker.config, display: linkerDisplay(numberedTargets) };
 		const section = await m.render((el) => el.createEl("p", { text: "橋と友達" }));
 		const link = section.querySelector<HTMLElement>("a.mnb-ambiguous")!;
 		return { ...m, controller, section, link };
@@ -427,7 +504,7 @@ describe("ambiguous links in the Reading view", () => {
 		view._setMode("preview");
 		vi.useFakeTimers();
 		for (const numberedTargets of [true, false, true]) {
-			linker.config = { ...linker.config, display: { numberedTargets } };
+			linker.config = { ...linker.config, display: linkerDisplay(numberedTargets) };
 			for (const listener of linker.listeners) listener(linker.config);
 		}
 		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS - 1);

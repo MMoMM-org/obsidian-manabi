@@ -16,7 +16,7 @@ import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
 import type { TemplateId } from "../../src/core/types";
 import { Driver, ESCAPE, MOD } from "./driver";
-import { LIVE_FOLDERS, SHARED_TERM_LINES, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, sharedTermFixture, vocabNote } from "./fixtures";
+import { LIVE_FOLDERS, SHARED_TERM_LINES, WORD_TYPE_LINKS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, sharedTermFixture, vocabNote, wordTypeFixture } from "./fixtures";
 import {
 	MANABI_TAB_SHOWN,
 	SETTINGS_ROOT,
@@ -28,11 +28,13 @@ import {
 	targetStripSnippet,
 	templateRowsSnippet,
 	settingsLayoutSnippet,
+	wordTypeLinksSnippet,
 	type Box,
 	type MenuSeen,
 	type SettingShown,
 	type SettingsLayout,
 	type TargetStripSeen,
+	type WordTypeLinksSeen,
 } from "./page";
 import { templateMixMismatches, templateSetup, type TemplateRowShown } from "./templateMix";
 import { sleep } from "./wait";
@@ -316,8 +318,8 @@ const AMBIGUOUS = ".workspace-leaf.mod-active a.mnb-auto-link.mnb-ambiguous";
  * only present: after Live Preview the hidden editor of the same leaf still
  * holds its anchor while Reading view renders.
  */
-async function diary(ui: Driver, mode: "live" | "preview"): Promise<void> {
-	await ui.open(SHARED.diary, mode);
+async function diary(ui: Driver, mode: "live" | "preview", notePath = SHARED.diary): Promise<void> {
+	await ui.open(notePath, mode);
 	if (mode === "live") await ui.eval(setCursorSnippet(0));
 	await ui.until(() => ui.eval<Box | null>(boxOfSnippet(AMBIGUOUS)), (box) => box !== null, `the double-underlined word さん visible in ${mode}`);
 }
@@ -325,17 +327,77 @@ async function diary(ui: Driver, mode: "live" | "preview"): Promise<void> {
 /**
  * The strip of さん, from a real hover in Reading view (the strip there
  * hides only on scroll, Escape, outside clicks and linker changes, not on
- * editor viewport updates). On the emulated phone the hover is a mouse
+ * editor viewport updates). `notePath`: a note whose first word with several
+ * targets is さん (default: the shared word's diary). On the emulated phone the hover is a mouse
  * hover too; a long-press stays a device check (T5.2).
  */
-async function strip(ui: Driver): Promise<void> {
-	await diary(ui, "preview");
+async function strip(ui: Driver, notePath = SHARED.diary): Promise<void> {
+	await diary(ui, "preview", notePath);
 	ui.onCleanup(async () => {
 		await ui.mouseAway();
 		await ui.eval(`(() => { app.plugins.plugins.manabi.targets?.hideStrip(); return true; })()`);
 	});
 	await ui.hover(AMBIGUOUS);
 	await ui.until(() => ui.eval<TargetStripSeen>(targetStripSnippet()), (s) => s.shown, "the target strip above さん");
+}
+
+// ── Word type colours (spec 006) ──────────────────────────────────────
+
+/**
+ * The word type notes of the live tests (fixtures.ts `wordTypeFixture`:
+ * vocab notes of every type, the sample note and its `manabi-plain` twin).
+ * They join the vault only for the word type states: 食べる would clash
+ * with the vocab form states that create it, and the home, chapter and
+ * collection views keep their counts.
+ */
+const WORD_TYPES = wordTypeFixture();
+
+/**
+ * The mockup's diary for several targets: さん (the vocab note さん, a noun,
+ * and the kanji 山 of the shared word), かえる (帰る, a verb, and 蛙, a noun:
+ * they disagree) and かみ (紙 and 髪, both nouns).
+ */
+const WORD_TYPE_DIARY: [string, string] = [`${LIVE_FOLDERS.notes}/Diary 2026-12-09.md`, "# Diary 2026-12-09\n\n今日は晴れでした。\n田中さんはもうかえる。\n\nかみに名前を書いてください。\n"];
+
+/** Links of the sample note, all its lines drawn: ten words, seven of them coloured with default settings. */
+const SAMPLE_LINKS = Object.values(WORD_TYPE_LINKS);
+const SAMPLE_COLOURED = SAMPLE_LINKS.filter((l) => l.wordType !== null).length;
+
+const WORD_TYPE_ROOT = {
+	live: ".workspace-leaf.mod-active .markdown-source-view.is-live-preview",
+	preview: ".workspace-leaf.mod-active .markdown-preview-view",
+} as const;
+
+/** Puts the word type notes and the diary into the vault; each undo removes its note again. */
+async function wordTypeNotes(ui: Driver): Promise<void> {
+	for (const [rel, text] of Object.entries({ ...WORD_TYPES.files, [WORD_TYPE_DIARY[0]]: WORD_TYPE_DIARY[1] })) await ui.vaultSwap(rel, text);
+}
+
+/**
+ * The word type notes in the vault, `notePath` open in `mode` (Live Preview:
+ * cursor on the heading, so no linked line shows its source) once its links
+ * pass `accept`. The index takes the new notes in after they are written;
+ * the open view redraws when it has.
+ */
+async function wordTypeView(ui: Driver, notePath: string, mode: keyof typeof WORD_TYPE_ROOT, accept: (seen: WordTypeLinksSeen) => boolean, what: string): Promise<void> {
+	await wordTypeNotes(ui);
+	await ui.open(notePath, mode);
+	if (mode === "live") {
+		const text = notePath === WORD_TYPE_DIARY[0] ? WORD_TYPE_DIARY[1] : (WORD_TYPES.files[notePath] ?? "");
+		await ui.eval(setCursorSnippet(Math.max(0, text.split("\n").findIndex((l) => l.startsWith("# ")))));
+	}
+	await ui.until(() => ui.eval<WordTypeLinksSeen>(wordTypeLinksSnippet(WORD_TYPE_ROOT[mode])), accept, what);
+}
+
+const allColoured = (seen: WordTypeLinksSeen): boolean => seen.links.filter((l) => l.wordType !== null).length === SAMPLE_COLOURED;
+const allDrawnUncoloured = (seen: WordTypeLinksSeen): boolean => seen.links.length === SAMPLE_LINKS.length && seen.links.every((l) => l.wordType === null);
+const typeOf = (seen: WordTypeLinksSeen, text: string): string | null | undefined => seen.links.find((l) => l.text === text)?.wordType;
+/** さん and かみ coloured as nouns, かえる drawn without a word type. */
+const diaryTyped = (seen: WordTypeLinksSeen): boolean => typeOf(seen, "さん") === "noun" && typeOf(seen, "かみ") === "noun" && typeOf(seen, "かえる") === null;
+
+/** Word type colours turned off through the plugin (saveSettings redraws open views); the undo turns them on again. */
+function wordTypeColoursOff(ui: Driver): Promise<void> {
+	return withPluginUndone(ui, `p.settings.linker.wordTypes.enabled = false`, `p.settings.linker.wordTypes.enabled = true`);
 }
 
 // ── Scenarios ─────────────────────────────────────────────────────────
@@ -496,7 +558,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await sleep(800);
 	},
 	"linker:ambiguous": (ui) => diary(ui, "live"),
-	"linker:strip": strip,
+	"linker:strip": (ui) => strip(ui),
 	"linker:strip-preview": async (ui) => {
 		await strip(ui);
 		// Straight from the word onto entry 2 (山 · kanji): no Mod, the strip's hover source previews without it.
@@ -520,6 +582,27 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"linker:own-note": async (ui) => {
 		await viewNote(ui, SHARED.vocab);
 		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active a.internal-link.mnb-auto-link") !== null`, "the dotted link to 山 in the note さん");
+	},
+
+	// Spec 006: word type colours, on the sample note of the live tests (Live Preview) and the mockup's diary.
+	"linker:word-types": (ui) => wordTypeView(ui, WORD_TYPES.sample, "live", allColoured, `the ${SAMPLE_COLOURED} coloured words of the sample note`),
+	"linker:word-types-ambiguous": (ui) => wordTypeView(ui, WORD_TYPE_DIARY[0], "live", diaryTyped, "さん and かみ coloured as nouns, かえる uncoloured"),
+	"linker:word-types-strip": async (ui) => {
+		await wordTypeView(ui, WORD_TYPE_DIARY[0], "preview", diaryTyped, "さん and かみ coloured as nouns, かえる uncoloured (Reading view)");
+		await strip(ui, WORD_TYPE_DIARY[0]);
+		await ui.until(() => ui.eval<TargetStripSeen>(targetStripSnippet()), (s) => s.entries.some((e) => e.kind.includes("· noun")), "the strip entry さん · vocab · noun");
+	},
+	"linker:word-types-hover": async (ui) => {
+		await wordTypeView(ui, WORD_TYPES.sample, "live", allColoured, `the ${SAMPLE_COLOURED} coloured words of the sample note`);
+		ui.onCleanup(() => ui.mouseAway());
+		await ui.hover(`${WORD_TYPE_ROOT.live} .cm-content a.mnb-auto-link[data-mnb-word-type="verb"]:not(.mnb-ambiguous)`, MOD);
+		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the page preview of 食べる", 4_000);
+		await sleep(600);
+	},
+	"linker:word-types-plain": (ui) => wordTypeView(ui, WORD_TYPES.plain, "live", (s) => s.links.length === SAMPLE_LINKS.length && s.links.every((l) => l.plain), "every word of the manabi-plain note drawn under .manabi-plain"),
+	"linker:word-types-off": async (ui) => {
+		await wordTypeColoursOff(ui);
+		await wordTypeView(ui, WORD_TYPES.sample, "live", allDrawnUncoloured, "every word of the sample note drawn without a word type");
 	},
 
 	"panel:chapter": (ui) => sidePanel(ui, CHAPTER_1[0]),
@@ -558,6 +641,12 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"settings:linking-page-vlinker": async (ui) => {
 		await virtualLinkerOn(ui);
 		await linkingPage(ui);
+	},
+	// Spec 006: the Word type colours section of the Linking page (its last type row is "Adverbs"), on and with its main toggle off.
+	"settings:linking-page-word-types": (ui) => settingsPage(ui, "Linking", "Adverbs"),
+	"settings:linking-page-word-types-off": async (ui) => {
+		await wordTypeColoursOff(ui);
+		await settingsPage(ui, "Linking", "Adverbs");
 	},
 
 	"modals:picker": async (ui) => {
@@ -650,6 +739,7 @@ export const CAPTURE_FIT: Readonly<Record<string, "none">> = {
 	"linker:strip": "none",
 	"linker:strip-preview": "none",
 	"linker:menu": "none",
+	"linker:word-types-strip": "none",
 };
 
 /**
@@ -667,4 +757,5 @@ export const UNREACHABLE: Record<string, string> = {
 	"linker:strip-preview@mobile": "Phones have no hover, so Obsidian's page preview of a strip entry needs a pointer (tapping an entry opens it). Desktop capture covers spec 005 AC-2.4.",
 	"linker:strip-below":
 		"The strip goes below the word only when the view has no room above it (TargetStrip.place measures from the top edge of the word's .view-content). The screenshot vault's diary is eight lines long, so Reading view cannot scroll さん to the top of the view, and below the inline title the strip still fits above it. Mockup-only review; unit tests cover the flip.",
+	"linker:word-types-hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers the hover colour (spec 006 AC-1.6).",
 };

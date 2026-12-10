@@ -372,3 +372,36 @@ describe("other commands", () => {
 		expect(env.openNotes()).toEqual(["Manabi.md"]);
 	});
 });
+
+// Spec 006 word type colours: PRD AC-6.1, SDD-16.
+describe("toggle-word-type-colours", () => {
+	it("is named Toggle word type colours", async () => {
+		const env = await commandEnv();
+		expect(commands(env).find((c) => c.id === `${PLUGIN_ID}:toggle-word-type-colours`)?.name).toBe("Toggle word type colours");
+	});
+
+	it("flips the main switch and saves; running it twice restores the state", async () => {
+		const env = await commandEnv();
+		const before = env.settings.linker.wordTypes.enabled;
+		const types = structuredClone(env.settings.linker.wordTypes.verb);
+
+		expect(await env.run("toggle-word-type-colours")).toBe(true);
+		expect(env.settings.linker.wordTypes.enabled).toBe(!before);
+		expect(env.saves()).toBe(1);
+
+		await env.run("toggle-word-type-colours");
+		expect(env.settings.linker.wordTypes.enabled).toBe(before);
+		expect(env.settings.linker.wordTypes.verb).toEqual(types);
+		expect(env.saves()).toBe(2);
+	});
+
+	it("is unavailable and changes nothing while the settings are read-only", async () => {
+		const env = await commandEnv();
+		env.setReadOnly(true);
+		const before = env.settings.linker.wordTypes.enabled;
+
+		expect(await env.run("toggle-word-type-colours")).toBe(false);
+		expect(env.settings.linker.wordTypes.enabled).toBe(before);
+		expect(env.saves()).toBe(0);
+	});
+});

@@ -11,9 +11,17 @@
  *   with `span.mnb-target-numbers`: `[1|2…]`, one native `a.internal-link` per
  *   target, hidden from assistive technology (the strip and menu are the
  *   accessible route).
+ *
+ * Word types (spec 006, ADR-2, ADR-6): the link (single or ambiguous anchor)
+ * gets `data-mnb-word-type` for the coloured type and, for a custom colour,
+ * `--mnb-word-type-color`; its `aria-description` carries the agreed type
+ * whether or not colours are shown. The type stays out of the `aria-label`:
+ * Obsidian shows a tooltip for it on Mod-hover in Live Preview. A single
+ * target has no `aria-label`; an ambiguous one keeps spec 005's
+ * "<text>, <n> targets". No `title` attribute.
  */
 
-import type { LinkTarget } from "../core/linker/trie";
+import { agreedWordType, colouredWordType, type TypedTarget, type WordType } from "../core/linker/wordType";
 import type { LinkerDisplay } from "./Linker";
 
 /** Class of every automatic link, next to Obsidian's `internal-link`. */
@@ -26,15 +34,15 @@ export const AMBIGUOUS_CLASS = "mnb-ambiguous";
 export const TARGET_NUMBERS_CLASS = "mnb-target-numbers";
 const GROUP_CLASS = "mnb-ambiguous-group";
 
-const ambiguousTargets = new WeakMap<Element, readonly LinkTarget[]>();
+const ambiguousTargets = new WeakMap<Element, readonly TypedTarget[]>();
 
 /** Link text Obsidian resolves: the vault path without `.md`. */
 export function linkTextOf(path: string): string {
 	return path.replace(/\.md$/i, "");
 }
 
-/** The ranked targets of an ambiguous anchor; null for any other element. */
-export function targetsOf(el: Element): readonly LinkTarget[] | null {
+/** The ranked typed targets of an ambiguous anchor; null for any other element. */
+export function targetsOf(el: Element): readonly TypedTarget[] | null {
 	return ambiguousTargets.get(el) ?? null;
 }
 
@@ -42,10 +50,16 @@ export function targetsOf(el: Element): readonly LinkTarget[] | null {
  * A detached automatic link for `text` to its ranked `targets`; inserting it
  * adopts it into the parent's document.
  */
-export function createAutoLink(text: string, targets: readonly LinkTarget[], display: LinkerDisplay): HTMLElement {
+export function createAutoLink(text: string, targets: readonly TypedTarget[], display: LinkerDisplay): HTMLElement {
 	const [primary] = targets;
 	if (primary === undefined) throw new RangeError("An automatic link needs at least one target.");
-	if (targets.length === 1) return createInternalLink(text, primary.path, [AUTO_LINK_CLASS]);
+	const agreed = agreedWordType(targets);
+	if (targets.length === 1) {
+		const link = createInternalLink(text, primary.path, [AUTO_LINK_CLASS]);
+		describeWordType(link, agreed);
+		applyWordTypeColour(link, targets, display);
+		return link;
+	}
 
 	const anchor = createEl("a", {
 		cls: [AUTO_LINK_CLASS, AMBIGUOUS_CLASS],
@@ -57,12 +71,28 @@ export function createAutoLink(text: string, targets: readonly LinkTarget[], dis
 			"data-href": linkTextOf(primary.path),
 		},
 	});
+	describeWordType(anchor, agreed);
+	applyWordTypeColour(anchor, targets, display);
 	ambiguousTargets.set(anchor, targets);
 	if (!display.numberedTargets) return anchor;
 
 	const group = createSpan({ cls: GROUP_CLASS });
 	group.append(anchor, createTargetNumbers(targets));
 	return group;
+}
+
+/** `aria-description` naming the agreed type, independent of colours (ADR-6). */
+function describeWordType(link: HTMLElement, agreed: WordType | null): void {
+	if (agreed !== null) link.setAttribute("aria-description", agreed);
+}
+
+/** `data-mnb-word-type` for a coloured type, plus the user's custom colour when one is set (ADR-2). */
+function applyWordTypeColour(link: HTMLElement, targets: readonly TypedTarget[], display: LinkerDisplay): void {
+	const coloured = colouredWordType(targets, display.wordTypes);
+	if (coloured === null) return;
+	link.setAttribute("data-mnb-word-type", coloured);
+	const color = display.wordTypes[coloured].color;
+	if (color !== null) link.setCssProps({ "--mnb-word-type-color": color });
 }
 
 function createInternalLink(text: string, path: string, extraClasses: readonly string[]): HTMLAnchorElement {
@@ -76,7 +106,7 @@ function createInternalLink(text: string, path: string, extraClasses: readonly s
 }
 
 /** `[1|2…]`: one native internal link per target, in ranking order. */
-function createTargetNumbers(targets: readonly LinkTarget[]): HTMLSpanElement {
+function createTargetNumbers(targets: readonly TypedTarget[]): HTMLSpanElement {
 	const numbers = createSpan({ cls: TARGET_NUMBERS_CLASS, attr: { "aria-hidden": "true" } });
 	numbers.append("[");
 	targets.forEach((target, i) => {

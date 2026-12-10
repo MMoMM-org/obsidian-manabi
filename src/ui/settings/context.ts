@@ -38,6 +38,8 @@ export interface SettingsContext {
 	invalidateTemplates(): void;
 	/** Runs `listener` with each saved value of `key` until the definitions are rebuilt (no re-render, focus stays). */
 	onValueChange(key: string, listener: (value: unknown) => void): void;
+	/** Saves `key` the way a declarative control does (read-only guard, stored-data checks, listeners); for controls built in render items. */
+	setControlValue(key: string, value: unknown): Promise<void>;
 }
 
 /** A top-level definition item. */

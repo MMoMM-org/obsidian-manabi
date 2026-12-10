@@ -64,6 +64,7 @@ export { PluginSettingTab, openSettingPage, openSettingTab, reorderSettingList }
 export { AbstractInputSuggest, PopoverSuggest } from "./obsidian/suggest";
 export {
 	ButtonComponent,
+	ColorComponent,
 	DropdownComponent,
 	ExtraButtonComponent,
 	FuzzySuggestModal,

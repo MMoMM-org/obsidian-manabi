@@ -27,7 +27,19 @@ describe("defaultData", () => {
 				romaji: { enabled: true, style: "doubled", kanaAssist: false },
 				translate: { english: true, native: true },
 				flashcards: { enabled: true, direction: "both", tag: "ankikaado", followSr: true },
-				linker: { enabled: null, excludedFolders: [], kindOrder: ["vocab", "grammar", "kanji"], numberedTargets: false },
+				linker: {
+					enabled: null,
+					excludedFolders: [],
+					kindOrder: ["vocab", "grammar", "kanji"],
+					numberedTargets: false,
+					wordTypes: {
+						enabled: true,
+						verb: { enabled: true, color: null },
+						noun: { enabled: true, color: null },
+						adjective: { enabled: true, color: null },
+						adverb: { enabled: true, color: null },
+					},
+				},
 				folders: DEFAULT_FOLDERS,
 				bookFolderPattern: "{family}/{level}",
 				openAfterCreate: "tab",
@@ -106,7 +118,19 @@ describe("migrate", () => {
 				romaji: { enabled: false, style: "macron", kanaAssist: true },
 				translate: { english: false, native: false },
 				flashcards: { enabled: false, direction: "one", tag: "cards", followSr: false },
-				linker: { enabled: false, excludedFolders: ["Inbox"], kindOrder: ["kanji", "vocab", "grammar"], numberedTargets: true },
+				linker: {
+					enabled: false,
+					excludedFolders: ["Inbox"],
+					kindOrder: ["kanji", "vocab", "grammar"],
+					numberedTargets: true,
+					wordTypes: {
+						enabled: false,
+						verb: { enabled: false, color: "#AA3300" },
+						noun: { enabled: true, color: "#00ff7f" },
+						adjective: { enabled: false, color: null },
+						adverb: { enabled: true, color: null },
+					},
+				},
 				folders: { ...DEFAULT_FOLDERS, home: "Home" },
 				bookFolderPattern: "{family}",
 				openAfterCreate: "split",
@@ -144,7 +168,13 @@ describe("migrate", () => {
 		it("keeps enabled and excluded folders of data saved without the new keys and adds the defaults", () => {
 			const data = migrated({ schemaVersion: 1, settings: { linker: { enabled: true, excludedFolders: ["Inbox"] } } });
 			expect(data.schemaVersion).toBe(1);
-			expect(data.settings.linker).toEqual({ enabled: true, excludedFolders: ["Inbox"], kindOrder: DEFAULT_ORDER, numberedTargets: false });
+			expect(data.settings.linker).toEqual({
+				enabled: true,
+				excludedFolders: ["Inbox"],
+				kindOrder: DEFAULT_ORDER,
+				numberedTargets: false,
+				wordTypes: defaultData().settings.linker.wordTypes,
+			});
 		});
 
 		it.each([["kanji", "grammar", "vocab"], ["grammar", "vocab", "kanji"]])("keeps the valid permutation %j", (...order) => {
@@ -172,6 +202,74 @@ describe("migrate", () => {
 			const data = migrated({ settings: { linker: { kindOrder } } });
 			kindOrder.reverse();
 			expect(data.settings.linker.kindOrder).toEqual(["kanji", "grammar", "vocab"]);
+		});
+	});
+
+	// Spec 006 (word type colours) AC-3.1 / SDD Data Storage Changes.
+	describe("linker word types", () => {
+		const DEFAULT_WORD_TYPES = {
+			enabled: true,
+			verb: { enabled: true, color: null },
+			noun: { enabled: true, color: null },
+			adjective: { enabled: true, color: null },
+			adverb: { enabled: true, color: null },
+		};
+
+		function wordTypesOf(wordTypes: unknown): ManabiData["settings"]["linker"]["wordTypes"] {
+			return migrated({ settings: { linker: { wordTypes } } }).settings.linker.wordTypes;
+		}
+
+		// SDD AC-3.1 (spec 006).
+		it("is on by default with all four word types on and theme colours", () => {
+			expect(defaultData().settings.linker.wordTypes).toEqual(DEFAULT_WORD_TYPES);
+		});
+
+		it("reads data saved without word types as the defaults and keeps the other linker fields", () => {
+			const data = migrated({
+				settings: { linker: { enabled: false, excludedFolders: ["Inbox"], kindOrder: ["kanji", "vocab", "grammar"], numberedTargets: true } },
+			});
+			expect(data.settings.linker).toEqual({
+				enabled: false,
+				excludedFolders: ["Inbox"],
+				kindOrder: ["kanji", "vocab", "grammar"],
+				numberedTargets: true,
+				wordTypes: DEFAULT_WORD_TYPES,
+			});
+		});
+
+		it("merges partial word types per field", () => {
+			expect(wordTypesOf({ enabled: false, noun: { color: "#112233" }, adverb: { enabled: false } })).toEqual({
+				...DEFAULT_WORD_TYPES,
+				enabled: false,
+				noun: { enabled: true, color: "#112233" },
+				adverb: { enabled: false, color: null },
+			});
+		});
+
+		it.each(["yes", 1, null])("falls back to the default for a non-boolean enabled %j", (enabled) => {
+			const wordTypes = wordTypesOf({ enabled, verb: { enabled } });
+			expect(wordTypes.enabled).toBe(true);
+			expect(wordTypes.verb.enabled).toBe(true);
+		});
+
+		it.each(["#AA3300", "#aa3300", "#09fF9a"])("keeps the colour %j", (color) => {
+			expect(wordTypesOf({ adjective: { color } }).adjective.color).toBe(color);
+		});
+
+		it.each(["red", "#abc", "#AA33001", "AA3300", "#GG3300", "", 0xaa3300, true, {}])(
+			"reads the invalid colour %j as the theme colour",
+			(color) => {
+				expect(wordTypesOf({ verb: { enabled: false, color } }).verb).toEqual({ enabled: false, color: null });
+			},
+		);
+
+		it.each(["on", 1, [], null])("reads a non-record word types section %j as the defaults", (wordTypes) => {
+			expect(wordTypesOf(wordTypes)).toEqual(DEFAULT_WORD_TYPES);
+		});
+
+		it("ignores unknown keys", () => {
+			const wordTypes = wordTypesOf({ other: { enabled: false, color: "#000000" }, verb: { enabled: false, size: 3 }, extra: 1 });
+			expect(wordTypes).toEqual({ ...DEFAULT_WORD_TYPES, verb: { enabled: false, color: null } });
 		});
 	});
 

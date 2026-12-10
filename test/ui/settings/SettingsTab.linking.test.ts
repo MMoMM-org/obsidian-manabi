@@ -4,7 +4,8 @@
  * One file per topic: vitest keeps every vi.fn of a file alive.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { COLOUR_SAVE_DELAY_MS, THEME_COLOUR_FRAMES } from "../../../src/ui/settings/definitions/linking";
 import { SR_PLUGIN_URL } from "../../../src/ui/settings/links";
 import { openSettingPage, reorderSettingList } from "../../__mocks__/obsidian";
 import { button, clickToggle, descOf, groupIn, isDisabled, openTab, savedCount, type Harness, type HarnessOptions } from "./harness";
@@ -35,7 +36,7 @@ describe("SettingsTab linking page entry", () => {
 		expect(root.querySelectorAll('[data-setting-name="Linking"]')).toHaveLength(1);
 		const entry = h.row("Linking");
 		expect(entry.dataset["page"]).toBe("true");
-		expect(descOf(entry)).toBe("Automatic links, excluded folders, target order and numbered targets.");
+		expect(descOf(entry)).toBe("Automatic links, excluded folders, target order, numbered targets and word type colours.");
 		for (const name of LINKING_ROWS) expect(root.querySelector(`[data-setting-name="${name}"]`)).toBeNull();
 		expect(() => groupIn(root, "Excluded folders")).toThrow();
 		expect(() => groupIn(root, "Target order")).toThrow();
@@ -217,6 +218,422 @@ describe("SettingsTab linking targets", () => {
 		expect(groupIn(root, "Excluded folders").querySelector(".setting-list-delete")).toBeNull();
 		expect(groupIn(root, "Excluded folders").querySelector(".setting-list-add")).toBeNull();
 		expect(listRows(root, "Excluded folders")).toEqual(["Inbox"]);
+	});
+});
+
+/** The word type rows of the section, in order (spec 006 mockup state linking-page-word-types). */
+const WORD_TYPE_ROWS = [
+	["Verbs", "verb", "blue"],
+	["Nouns", "noun", "orange"],
+	["Adjectives", "adjective", "purple"],
+	["Adverbs", "adverb", "cyan"],
+] as const;
+
+const WORD_TYPE_SECTION = ["Word type colours", ...WORD_TYPE_ROWS.map(([name]) => name), "Word type colours tip"];
+
+/** Theme colours as a stylesheet would give them; jsdom has no var() or color-mix(), so plain rgb() stands in. */
+const THEME_CSS = `
+.mnb-word-type-legend span[data-mnb-word-type="verb"] { color: rgb(37, 99, 235); }
+.mnb-word-type-legend span[data-mnb-word-type="noun"] { color: rgb(234, 88, 12); }
+.mnb-word-type-legend span[data-mnb-word-type="adjective"] { color: rgb(147, 51, 234); }
+.mnb-word-type-legend span[data-mnb-word-type="adverb"] { color: rgb(8, 145, 178); }`;
+
+/** One animation frame of the tab's window. */
+function nextFrame(h: Harness): Promise<void> {
+	return new Promise((resolve) => h.tab.containerEl.win.requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * The Linking page with the theme stylesheet, attached to the document after
+ * rendering (as Obsidian attaches rows only after their render calls), then
+ * one animation frame later, so computed colours resolve.
+ */
+async function styledLinkingPage(options: HarnessOptions = {}): Promise<Harness> {
+	const style = document.head.appendChild(document.createElement("style"));
+	style.textContent = THEME_CSS;
+	const h = await linkingPage(options);
+	document.body.appendChild(h.tab.containerEl);
+	onTestFinished(() => {
+		style.remove();
+		h.tab.containerEl.remove();
+	});
+	await nextFrame(h);
+	return h;
+}
+
+/**
+ * Animation frames run by hand: every `requestAnimationFrame` of the window is
+ * queued until `run` plays one frame; `pending` counts the queued callbacks.
+ */
+function manualFrames(): { run: (frames?: number) => void; pending: () => number } {
+	let queue = new Map<number, FrameRequestCallback>();
+	let lastId = 0;
+	const request = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+		queue.set(++lastId, callback);
+		return lastId;
+	});
+	const cancel = vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void queue.delete(id));
+	onTestFinished(() => {
+		request.mockRestore();
+		cancel.mockRestore();
+	});
+	const runOne = (): void => {
+		const frame = queue;
+		queue = new Map();
+		for (const callback of frame.values()) callback(performance.now());
+	};
+	return { run: (frames = 1) => Array.from({ length: frames }).forEach(runOne), pending: () => queue.size };
+}
+
+/** The theme stylesheet in the document for the rest of the test. */
+function themeStyle(): void {
+	const style = document.head.appendChild(document.createElement("style"));
+	style.textContent = THEME_CSS;
+	onTestFinished(() => style.remove());
+}
+
+function picker(row: HTMLElement): HTMLInputElement {
+	const input = row.querySelector<HTMLInputElement>("input[type=color]");
+	if (!input) throw new Error("no colour picker");
+	return input;
+}
+
+/** Moves the picker through `hexes` without committing: one `input` event per step. */
+function slide(row: HTMLElement, ...hexes: string[]): void {
+	const input = picker(row);
+	for (const hex of hexes) {
+		input.value = hex;
+		input.dispatchEvent(new Event("input"));
+	}
+}
+
+/** Drags the picker through `hexes` as the native picker reports it: `input` per step, `change` on the last. */
+function drag(row: HTMLElement, ...hexes: string[]): void {
+	slide(row, ...hexes);
+	picker(row).dispatchEvent(new Event("change"));
+}
+
+/** Fake timers from here on (after the page has rendered with real ones); `settle` passes the save delay. */
+function fakeClock(): { settle: (ms?: number) => Promise<void> } {
+	vi.useFakeTimers();
+	onTestFinished(() => void vi.useRealTimers());
+	return { settle: (ms = COLOUR_SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms).then(() => undefined) };
+}
+
+/** A complete pick: the value rests long enough to be saved. */
+async function pick(row: HTMLElement, hex: string): Promise<void> {
+	const clock = fakeClock();
+	drag(row, hex);
+	await clock.settle();
+}
+
+/** Real time past the colour save delay, so a pending save would have happened. */
+function pastSaveDelay(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, COLOUR_SAVE_DELAY_MS + 100));
+}
+
+function storedColours(h: Harness): (string | null)[] {
+	return WORD_TYPE_ROWS.map(([, type]) => h.plugin.settings.linker.wordTypes[type].color);
+}
+
+function resetButton(row: HTMLElement): HTMLElement {
+	const reset = row.querySelector<HTMLElement>(".extra-setting-button");
+	if (!reset) throw new Error("no reset button");
+	return reset;
+}
+
+function legendSpan(h: Harness, type: string): HTMLElement {
+	const span = h.row("Word type colours").querySelector<HTMLElement>(`.mnb-word-type-legend span[data-mnb-word-type="${type}"]`);
+	if (!span) throw new Error(`no legend span ${type}`);
+	return span;
+}
+
+function isOn(row: HTMLElement): boolean {
+	return row.querySelector("[role=switch]")?.getAttribute("aria-checked") === "true";
+}
+
+function sectionRows(h: Harness): HTMLElement[] {
+	return Array.from(groupIn(h.tab.containerEl, "Word type colours").querySelectorAll<HTMLElement>(".setting-item"));
+}
+
+describe("SettingsTab word type colours", () => {
+	// Spec 006 PRD AC-3.3, SDD-10: heading, main toggle with legend, a row per type, then the manabi-plain tip.
+	it("shows the section below Numbered targets with main toggle, legend, four type rows and the tip", async () => {
+		const h = await linkingPage();
+		const group = groupIn(h.tab.containerEl, "Word type colours");
+		expect(h.row("Numbered targets").compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(sectionRows(h).map((row) => row.dataset["settingName"])).toEqual(WORD_TYPE_SECTION);
+
+		const main = h.row("Word type colours");
+		expect(descOf(main)).toContain("Colour linked words by the word type of their vocab note.");
+		expect(isOn(main)).toBe(true);
+		const legend = main.querySelectorAll<HTMLElement>(".mnb-word-type-legend span[data-mnb-word-type]");
+		expect(Array.from(legend).map((span) => [span.dataset["mnbWordType"], span.textContent])).toEqual([
+			["verb", "verb"],
+			["noun", "noun"],
+			["adjective", "adjective"],
+			["adverb", "adverb"],
+		]);
+
+		expect(h.row("Word type colours tip").textContent).toBe("Tip: add manabi-plain to a note's cssclasses to turn colours off there.");
+		expect(Array.from(h.row("Word type colours tip").querySelectorAll("code")).map((code) => code.textContent)).toEqual(["manabi-plain", "cssclasses"]);
+	});
+
+	it.each(WORD_TYPE_ROWS)("gives %s a toggle, a colour picker and a reset button", async (name, _type, theme) => {
+		const h = await linkingPage();
+		const row = h.row(name);
+		expect(descOf(row)).toBe(`Theme colour (${theme}), toned for contrast.`);
+		expect(isOn(row)).toBe(true);
+		expect(picker(row)).toBeTruthy();
+		expect(resetButton(row).getAttribute("aria-label")).toBe("Restore default");
+		expect(isDisabled(row)).toBe(false);
+	});
+
+	it.each(WORD_TYPE_ROWS)("names the %s colour picker for screen readers", async (name) => {
+		const h = await linkingPage();
+		expect(picker(h.row(name)).getAttribute("aria-label")).toBe(`${name} colour`);
+	});
+
+	it("binds the main toggle to linker.wordTypes.enabled", async () => {
+		const h = await linkingPage();
+		clickToggle(h.row("Word type colours"));
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.enabled).toBe(false);
+		expect(savedCount(h.plugin)).toBeGreaterThan(0);
+		expect(isOn(h.row("Word type colours"))).toBe(false);
+	});
+
+	// Spec 006 PRD AC-3.6: one type can be turned off on its own.
+	it("binds each type toggle to linker.wordTypes.<type>.enabled", async () => {
+		const h = await linkingPage();
+		clickToggle(h.row("Nouns"));
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.noun.enabled).toBe(false);
+		expect(h.plugin.settings.linker.wordTypes.verb.enabled).toBe(true);
+		expect(isOn(h.row("Nouns"))).toBe(false);
+	});
+
+	// Spec 006 PRD AC-3.8, SDD-12: the whole section follows automatic links, like Numbered targets.
+	it.each<[string, HarnessOptions]>([
+		["links turned off", { stored: { settings: { linker: { enabled: false } } } }],
+		["Virtual Linker enabled", { plugins: { virtualLinker: true } }],
+	])("disables the whole section while links are off: %s", async (_case, options) => {
+		const h = await linkingPage(options);
+		expect(groupIn(h.tab.containerEl, "Word type colours").classList.contains("mnb-settings-disabled")).toBe(true);
+		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(true);
+
+		const before = savedCount(h.plugin);
+		clickToggle(h.row("Verbs"));
+		resetButton(h.row("Verbs")).click();
+		await pick(h.row("Verbs"), "#123456");
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.verb).toEqual({ enabled: true, color: null });
+	});
+
+	it("enables the section again when links are turned on", async () => {
+		const h = await linkingPage({ stored: { settings: { linker: { enabled: false } } } });
+		clickToggle(h.row("Automatic links"));
+		await h.flush();
+		expect(groupIn(h.tab.containerEl, "Word type colours").classList.contains("mnb-settings-disabled")).toBe(false);
+		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(false);
+	});
+
+	// Spec 006 PRD AC-3.7, SDD-12: main off disables the type rows; their values stay.
+	it("disables the type rows while the main toggle is off and keeps their values", async () => {
+		const stored = { settings: { linker: { wordTypes: { noun: { enabled: false, color: "#aa5500" } } } } };
+		const h = await linkingPage({ stored });
+		clickToggle(h.row("Word type colours"));
+		await h.flush();
+
+		expect(isDisabled(h.row("Word type colours"))).toBe(false);
+		for (const [name] of WORD_TYPE_ROWS) expect(isDisabled(h.row(name))).toBe(true);
+		expect(h.plugin.settings.linker.wordTypes.noun).toEqual({ enabled: false, color: "#aa5500" });
+		expect(isOn(h.row("Nouns"))).toBe(false);
+		expect(picker(h.row("Nouns")).value).toBe("#aa5500");
+
+		clickToggle(h.row("Word type colours"));
+		await h.flush();
+		for (const [name] of WORD_TYPE_ROWS) expect(isDisabled(h.row(name))).toBe(false);
+		expect(h.plugin.settings.linker.wordTypes.noun).toEqual({ enabled: false, color: "#aa5500" });
+	});
+
+	// SDD Implementation Gotchas "Colour control": a null colour shows the computed theme colour and stays null.
+	it("shows the computed theme colour while no colour is stored, without saving it", async () => {
+		const h = await styledLinkingPage();
+		const before = savedCount(h.plugin);
+		h.tab.update();
+		await h.flush();
+		await nextFrame(h);
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(picker(h.row("Nouns")).value).toBe("#ea580c");
+		expect(picker(h.row("Adjectives")).value).toBe("#9333ea");
+		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+	});
+
+	// Obsidian's ColorComponent.setValue fires onChange (observed live, 1.15.0): showing a colour must not save it.
+	it("saves nothing when the page opens and shows the theme colours, also after the save delay", async () => {
+		themeStyle();
+		const h = await linkingPage();
+		const before = savedCount(h.plugin);
+		document.body.appendChild(h.tab.containerEl);
+		onTestFinished(() => h.tab.containerEl.remove());
+		await nextFrame(h);
+		await nextFrame(h);
+		await pastSaveDelay();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(storedColours(h)).toEqual([null, null, null, null]);
+	});
+
+	it("keeps the colour null after a reset once the save delay has passed", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { verb: { enabled: true, color: "#ff0000" } } } } } });
+		const before = savedCount(h.plugin);
+		resetButton(h.row("Verbs")).click();
+		await h.flush();
+		await pastSaveDelay();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(storedColours(h)).toEqual([null, null, null, null]);
+	});
+
+	it("saves a user pick once after the theme colours were shown", async () => {
+		const h = await styledLinkingPage();
+		const before = savedCount(h.plugin);
+		await pick(h.row("Nouns"), "#330000");
+
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(storedColours(h)).toEqual([null, "#330000", null, null]);
+	});
+
+	it("shows a stored colour in the picker and in the legend", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { adverb: { enabled: true, color: "#00aa88" } } } } } });
+		expect(picker(h.row("Adverbs")).value).toBe("#00aa88");
+		expect(legendSpan(h, "adverb").style.getPropertyValue("--mnb-word-type-color")).toBe("#00aa88");
+		expect(legendSpan(h, "verb").style.getPropertyValue("--mnb-word-type-color")).toBe("");
+	});
+
+	// Spec 006 PRD AC-3.4 (setting part), SDD-10.
+	it("writes the picked colour as a hex value and shows it in the legend", async () => {
+		const h = await styledLinkingPage();
+		await pick(h.row("Adjectives"), "#c040ff");
+		expect(h.plugin.settings.linker.wordTypes.adjective.color).toBe("#c040ff");
+		expect(legendSpan(h, "adjective").style.getPropertyValue("--mnb-word-type-color")).toBe("#c040ff");
+	});
+
+	// The debounce still saves once per pick should a picker report every step.
+	it("saves the colour once per pick, not while dragging", async () => {
+		const h = await styledLinkingPage();
+		const clock = fakeClock();
+		const before = savedCount(h.plugin);
+		drag(h.row("Nouns"), "#110000");
+		await clock.settle(COLOUR_SAVE_DELAY_MS / 2);
+		drag(h.row("Nouns"), "#220000", "#330000");
+		await clock.settle(COLOUR_SAVE_DELAY_MS / 2);
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(h.plugin.settings.linker.wordTypes.noun.color).toBeNull();
+		await clock.settle();
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(h.plugin.settings.linker.wordTypes.noun.color).toBe("#330000");
+	});
+
+	it("keeps a reset that follows a drag: the pending colour is not saved later", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { verb: { enabled: true, color: "#ff0000" } } } } } });
+		const clock = fakeClock();
+		const before = savedCount(h.plugin);
+		drag(h.row("Verbs"), "#00ff00", "#0000ff");
+		resetButton(h.row("Verbs")).click();
+		await clock.settle(COLOUR_SAVE_DELAY_MS * 3);
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+	});
+
+	// Obsidian renders a row before attaching it: the theme colour is read once the row is in the document.
+	it("shows the theme colour one animation frame after the rendered rows are attached, without saving it", async () => {
+		const style = document.head.appendChild(document.createElement("style"));
+		style.textContent = THEME_CSS;
+		onTestFinished(() => style.remove());
+		const h = await linkingPage();
+		const before = savedCount(h.plugin);
+		document.body.appendChild(h.tab.containerEl);
+		onTestFinished(() => h.tab.containerEl.remove());
+		h.tab.update();
+		await nextFrame(h);
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(savedCount(h.plugin)).toBe(before);
+	});
+
+	// Obsidian 1.15 may attach the rows several frames after rendering them (live run): the read is retried each frame.
+	it("shows the theme colour when the rows are attached several frames after rendering", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		const h = await linkingPage();
+		const before = savedCount(h.plugin);
+		frames.run(5);
+		document.body.appendChild(h.tab.containerEl);
+		onTestFinished(() => h.tab.containerEl.remove());
+		frames.run();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
+		expect(frames.pending()).toBe(0);
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(savedCount(h.plugin)).toBe(before);
+	});
+
+	it("stops retrying the theme colour after a bounded number of frames when the rows are never attached", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		await linkingPage();
+		frames.run(THEME_COLOUR_FRAMES - 1);
+		expect(frames.pending()).toBeGreaterThan(0);
+		frames.run();
+		expect(frames.pending()).toBe(0);
+	});
+
+	it("cancels the theme colour retries of rows torn down by a re-render", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		const h = await linkingPage();
+		h.tab.update();
+		expect(frames.pending()).toBe(WORD_TYPE_ROWS.length);
+	});
+
+	it("stops retrying the theme colour of a type once it has a colour", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		const h = await linkingPage();
+		const pendingBefore = frames.pending();
+		h.plugin.settings.linker.wordTypes.noun.color = "#123456";
+		frames.run();
+		expect(frames.pending()).toBe(pendingBefore - 1);
+		expect(picker(h.row("Nouns")).value).toBe("#123456");
+	});
+
+	// Spec 006 PRD AC-3.5, SDD-10: reset writes null; the picker and the legend show the theme colour again.
+	it("resets a custom colour to the theme colour", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { verb: { enabled: true, color: "#ff0000" } } } } } });
+		resetButton(h.row("Verbs")).click();
+		await h.flush();
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(savedCount(h.plugin)).toBeGreaterThan(0);
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(legendSpan(h, "verb").style.getPropertyValue("--mnb-word-type-color")).toBe("");
+	});
+
+	it("renders the section read-only for data from a newer schema", async () => {
+		const h = await linkingPage({ stored: { schemaVersion: 99 } });
+		for (const name of ["Word type colours", ...WORD_TYPE_ROWS.map(([n]) => n)]) expect(isDisabled(h.row(name))).toBe(true);
+		await pick(h.row("Verbs"), "#123456");
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
 	});
 });
 

@@ -885,6 +885,7 @@ export interface LinkStyle {
 	borderBottomWidth: string;
 	textDecorationLine: string;
 	color: string;
+	borderBottomColor: string;
 	/** `var(--link-color)` as computed in the link's place, to compare with `color`. */
 	linkColor: string;
 }
@@ -900,7 +901,174 @@ export function linkStyleSnippet(selector: string): string {
 	(el.parentElement || el.ownerDocument.body).appendChild(probe);
 	const linkColor = __win(el).getComputedStyle(probe).color;
 	probe.remove();
-	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, linkColor };`);
+	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, borderBottomColor: cs.borderBottomColor, linkColor };`);
+}
+
+// ── Word type colours (spec 006) ──────────────────────────────────────
+
+export interface WordTypeLinkSeen {
+	text: string;
+	/** First word of the line or block holding the link (the fixture's ASCII marker). */
+	marker: string;
+	/** `data-mnb-word-type`, null without it. */
+	wordType: string | null;
+	/** `aria-label`, null without it. */
+	label: string | null;
+	/** `aria-description` (the word type, spec 006 ADR-6), null without it. */
+	description: string | null;
+	/** A `title` attribute would add a native tooltip (spec 006 ADR-6: never set). */
+	hasTitle: boolean;
+	ambiguous: boolean;
+	/** The inline `--mnb-word-type-color` (a custom colour), "" without one. */
+	customColor: string;
+	/** Computed text colour. */
+	color: string;
+	/** `var(--link-color)` as computed in the view, to compare with `color`. */
+	linkColor: string;
+	/** `var(--link-color-hover)` as computed in the view, to compare with the hover colour. */
+	linkHoverColor: string;
+	/** Computed colour of the underline (the bottom border; takes `currentcolor`). */
+	borderBottomColor: string;
+	/** Computed style of the underline: `dotted` for a single target, `double` for `.mnb-ambiguous`. */
+	borderBottomStyle: string;
+	/** Inside an element with the `manabi-plain` class (the note's cssclasses). */
+	plain: boolean;
+	/** `var(--text-normal)` as computed in the view (the theme fallback mixes the link colour with it). */
+	textColor: string;
+	/** Computed background colour of the link and of each ancestor up to `<html>`, innermost first (contrast.ts resolves the opaque one). */
+	backgrounds: string[];
+	/** Inside a callout (`.callout`). */
+	inCallout: boolean;
+}
+
+export interface WordTypeLinksSeen {
+	links: WordTypeLinkSeen[];
+	/** Elements under the roots carrying `data-mnb-word-type` that are not automatic links (must be none). */
+	strays: string[];
+}
+
+/**
+ * Every automatic link under the visible matches of `rootSelector` with its
+ * word type attribute, accessible name and description, custom colour, computed colour and
+ * underline (bottom border colour and style) next to the view's link and
+ * link hover colours. The colour probe goes into the root
+ * itself (never into CodeMirror's content) and is removed again.
+ */
+export function wordTypeLinksSnippet(rootSelector: string): string {
+	return sync(`const roots = [...document.querySelectorAll(${lit(rootSelector)})].filter(__visible);
+	const links = [];
+	const strays = [];
+	for (const root of roots) {
+		const probe = root.ownerDocument.createElement("span");
+		probe.setAttribute("data-mnb-color-probe", "");
+		probe.style.color = "var(--link-color)";
+		root.appendChild(probe);
+		const linkColor = __win(root).getComputedStyle(probe).color;
+		probe.style.color = "var(--link-color-hover)";
+		const linkHoverColor = __win(root).getComputedStyle(probe).color;
+		probe.style.color = "var(--text-normal)";
+		const textColor = __win(root).getComputedStyle(probe).color;
+		probe.remove();
+		for (const a of root.querySelectorAll("a.mnb-auto-link")) {
+			const block = a.closest(".cm-line, p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote");
+			const backgrounds = [];
+			for (let el = a; el; el = el.parentElement) backgrounds.push(__win(el).getComputedStyle(el).backgroundColor);
+			const style = __win(a).getComputedStyle(a);
+			links.push({
+				text: __text(a),
+				marker: block ? (__text(block).split(" ")[0] || "") : "",
+				wordType: a.getAttribute("data-mnb-word-type"),
+				label: a.getAttribute("aria-label"),
+				description: a.getAttribute("aria-description"),
+				hasTitle: a.hasAttribute("title"),
+				ambiguous: a.classList.contains("mnb-ambiguous"),
+				customColor: a.style.getPropertyValue("--mnb-word-type-color").trim(),
+				color: style.color,
+				linkColor,
+				linkHoverColor,
+				borderBottomColor: style.borderBottomColor,
+				borderBottomStyle: style.borderBottomStyle,
+				plain: a.closest(".manabi-plain") !== null,
+				textColor,
+				backgrounds,
+				inCallout: a.closest(".callout") !== null,
+			});
+		}
+		for (const el of root.querySelectorAll("[data-mnb-word-type]")) if (!el.matches("a.mnb-auto-link")) strays.push(__name(el));
+	}
+	return { links, strays };`);
+}
+
+/** The style element of {@link themeColoursRemovedSnippet}. */
+export const NO_THEME_COLOURS_ID = "mnb-no-theme-colours";
+
+/**
+ * Emulates a theme without `--color-blue/orange/purple/cyan` (spec 006
+ * SDD-9 fallback) in every window: a style that sets them to `initial`
+ * (the guaranteed-invalid value, so `var()` takes its fallback) on every
+ * element; `on: false` removes it. Returns the computed colour of
+ * `var(--color-blue, rgb(1, 2, 3))` in the main window: `rgb(1, 2, 3)` while
+ * the variables are removed.
+ */
+export function themeColoursRemovedSnippet(on: boolean): string {
+	return sync(`for (const d of __docs()) {
+		d.getElementById(${lit(NO_THEME_COLOURS_ID)})?.remove();
+		if (!${lit(on)}) continue;
+		const style = d.createElement("style");
+		style.id = ${lit(NO_THEME_COLOURS_ID)};
+		style.textContent = ":root, :root * { --color-blue: initial !important; --color-orange: initial !important; --color-purple: initial !important; --color-cyan: initial !important; }";
+		d.head.appendChild(style);
+	}
+	const probe = document.createElement("span");
+	probe.style.color = "var(--color-blue, rgb(1, 2, 3))";
+	document.body.appendChild(probe);
+	const blue = getComputedStyle(probe).color;
+	probe.remove();
+	return blue;`);
+}
+
+/** Texts of every visible tooltip (Obsidian's `.tooltip`) in any window. */
+export function tooltipsSnippet(): string {
+	return sync(`return __all(".tooltip").filter(__visible).map((t) => __text(t));`);
+}
+
+export interface ColourPickerSeen {
+	/** The picker's value (`#rrggbb`). */
+	value: string;
+	disabled: boolean;
+	/** Computed colour of the type's visible legend span in the settings, "" without one. */
+	legendColor: string;
+}
+
+/**
+ * The colour picker named `label` (aria-label, e.g. "Verbs colour") in the
+ * open settings, with the computed colour of the visible legend span of
+ * `wordType`; null when the picker is not shown.
+ */
+export function colourPickerSnippet(label: string, wordType: string): string {
+	return sync(`const root = __settingsRoot();
+	if (!root) return null;
+	const input = [...root.querySelectorAll('input[type="color"]')].filter(__visible).find((i) => i.getAttribute("aria-label") === ${lit(label)});
+	if (!input) return null;
+	const legend = [...root.querySelectorAll(".mnb-word-type-legend span[data-mnb-word-type]")].filter(__visible).find((s) => s.getAttribute("data-mnb-word-type") === ${lit(wordType)});
+	return { value: input.value, disabled: input.disabled, legendColor: legend ? __win(legend).getComputedStyle(legend).color : "" };`);
+}
+
+/** The events a native colour picker fires: `input` on every step of a drag, `change` once the pick is committed. */
+export type ColourPickEvent = "input" | "change";
+
+/**
+ * Sets the picker named `label` to `value` and fires `events` in order: one
+ * drag step is `["input"]`, the last step `["input", "change"]`, as the native
+ * picker does; false without the picker.
+ */
+export function pickColourSnippet(label: string, value: string, events: readonly ColourPickEvent[] = ["input"]): string {
+	return sync(`const root = __settingsRoot();
+	const input = root ? [...root.querySelectorAll('input[type="color"]')].filter(__visible).find((i) => i.getAttribute("aria-label") === ${lit(label)}) : null;
+	if (!input) return false;
+	Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value").set.call(input, ${lit(value)});
+	for (const type of ${lit(events)}) input.dispatchEvent(new (__win(input).Event)(type, { bubbles: true }));
+	return true;`);
 }
 
 export interface StripEntrySeen {

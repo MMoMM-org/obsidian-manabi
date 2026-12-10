@@ -203,6 +203,45 @@ export class ExtraButtonComponent implements Disableable {
 	}
 }
 
+/**
+ * Colour picker: an `<input type="color">`. As in Obsidian (observed live,
+ * Obsidian 1.15.0, test/live/linker.wordTypes.test.ts), `onChange` fires with
+ * the `#rrggbb` value on the element's `change` event, once the pick is
+ * committed, and on `setValue`; `input` events while dragging never call it.
+ */
+export class ColorComponent implements Disableable {
+	colorPickerEl: HTMLInputElement;
+	disabled = false;
+	private _onChange?: (value: string) => void;
+
+	constructor(containerEl?: HTMLElement) {
+		this.colorPickerEl = document.createElement("input");
+		this.colorPickerEl.type = "color";
+		this.colorPickerEl.addEventListener("change", () => {
+			if (!this.disabled) this._onChange?.(this.colorPickerEl.value);
+		});
+		containerEl?.appendChild(this.colorPickerEl);
+	}
+
+	getValue(): string {
+		return this.colorPickerEl.value;
+	}
+	setValue(value: string): this {
+		this.colorPickerEl.value = value;
+		this._onChange?.(value);
+		return this;
+	}
+	onChange(cb: (value: string) => void): this {
+		this._onChange = cb;
+		return this;
+	}
+	setDisabled(disabled: boolean): this {
+		this.disabled = disabled;
+		this.colorPickerEl.disabled = disabled;
+		return this;
+	}
+}
+
 export class DropdownComponent implements Disableable {
 	selectEl: HTMLSelectElement;
 	disabled = false;
@@ -308,6 +347,7 @@ export class Setting {
 	addDropdown = vi.fn((cb: (dropdown: DropdownComponent) => void) => this.add(new DropdownComponent(this.controlEl), cb));
 	addButton = vi.fn((cb: (button: ButtonComponent) => void) => this.add(new ButtonComponent(this.controlEl), cb));
 	addExtraButton = vi.fn((cb: (button: ExtraButtonComponent) => void) => this.add(new ExtraButtonComponent(this.controlEl), cb));
+	addColorPicker = vi.fn((cb: (picker: ColorComponent) => void) => this.add(new ColorComponent(this.controlEl), cb));
 }
 
 export class SettingGroup {

@@ -12,12 +12,26 @@ import type { HoverParent, Workspace } from "obsidian";
 import { Menu, MarkdownView, Notice, Plugin } from "../__mocks__/obsidian";
 import { makeApp } from "../helpers/makeApp";
 import { LinkTrie, type LinkTarget } from "../../src/core/linker/trie";
+import { typedTargets } from "../../src/core/linker/wordType";
+import type { VocabType } from "../../src/core/types";
 import { createAutoLink } from "../../src/services/autoLink";
 import { TARGETS_HOVER_SOURCE, TargetController, registerTargetCommand, type TargetHost } from "../../src/services/linker-targets";
+import { linkerDisplay } from "../helpers/linkerDisplay";
 import { FeedLinker, testMarkdown } from "./linker-cm6.harness";
 
 const SAN: readonly LinkTarget[] = [
 	{ path: "Vocab/さん.md", kind: "vocab" },
+	{ path: "Kanji/山.md", kind: "kanji" },
+];
+
+/** SAN without word types, for the menu shown at a position. */
+const UNTYPED_SAN = typedTargets(SAN, () => null);
+
+/** A typed vocab target, an untyped one, grammar and kanji (spec 006 strip and menu text). */
+const TYPED_MIX: readonly LinkTarget[] = [
+	{ path: "Vocab/帰る.md", kind: "vocab" },
+	{ path: "Vocab/さん.md", kind: "vocab" },
+	{ path: "Grammar/〜さん.md", kind: "grammar" },
 	{ path: "Kanji/山.md", kind: "kanji" },
 ];
 
@@ -65,9 +79,12 @@ function makeHost(workspace: FakeWorkspace, extra: Partial<TargetHost> = {}): Ta
 	return { workspace: workspace as unknown as Workspace, sourcePath: SOURCE, hoverParent, ...extra };
 }
 
-function mountLink(targets: readonly LinkTarget[] = SAN, rect: Rect = LINK_RECT): HTMLElement {
+/** Word types by target path; a path not listed has none. */
+type WordTypes = Readonly<Record<string, VocabType>>;
+
+function mountLink(targets: readonly LinkTarget[] = SAN, rect: Rect = LINK_RECT, wordTypes: WordTypes = {}): HTMLElement {
 	const p = document.body.createEl("p");
-	const link = createAutoLink("さん", targets, { numberedTargets: false });
+	const link = createAutoLink("さん", typedTargets(targets, (path) => wordTypes[path] ?? null), linkerDisplay());
 	p.append("田中", link, "は先生です。");
 	rects.set(link, rect);
 	return link;
@@ -130,6 +147,23 @@ describe("TargetController strip", () => {
 		expect(first!.querySelector(".mnb-target-entry-number")?.textContent).toBe("1");
 		expect(first!.querySelector(".mnb-target-entry-kind")?.textContent).toBe("· vocab");
 		expect(theStrip().parentElement).toBe(document.body);
+	});
+
+	// Spec 006 PRD AC-2.4, SDD-7: a vocab entry names its word type, "other" included.
+	it("names the word type of a typed vocab entry as 'n title · vocab · type'", () => {
+		controller.pointerEnter(mountLink(SAN, LINK_RECT, { "Vocab/さん.md": "noun" }), host);
+		expect(entries().map((e) => e.textContent)).toEqual(["1さん · vocab · noun", "2山 · kanji"]);
+		expect(entries()[0]!.querySelector(".mnb-target-entry-kind")?.textContent).toBe("· vocab · noun");
+	});
+
+	it("names the word type 'other' like any other type", () => {
+		controller.pointerEnter(mountLink(SAN, LINK_RECT, { "Vocab/さん.md": "other" }), host);
+		expect(entries().map((e) => e.textContent)).toEqual(["1さん · vocab · other", "2山 · kanji"]);
+	});
+
+	it("leaves untyped vocab, kanji and grammar entries as 'n title · kind'", () => {
+		controller.pointerEnter(mountLink(TYPED_MIX, LINK_RECT, { "Vocab/帰る.md": "verb" }), host);
+		expect(entries().map((e) => e.textContent)).toEqual(["1帰る · vocab · verb", "2さん · vocab", "3〜さん · grammar", "4山 · kanji"]);
 	});
 
 	it("floats above the word, outside the text, without changing its layout", () => {
@@ -658,7 +692,7 @@ describe("TargetController touch guard lifecycle", () => {
 
 	it("removes the first document's listeners when a touch arms the guard in another document", () => {
 		const popout = document.implementation.createHTMLDocument("popout");
-		const other = popout.body.createEl("p").appendChild(createAutoLink("さん", SAN, { numberedTargets: false }));
+		const other = popout.body.createEl("p").appendChild(createAutoLink("さん", typedTargets(SAN, () => null), linkerDisplay()));
 		const add = vi.spyOn(document, "addEventListener");
 		const remove = vi.spyOn(document, "removeEventListener");
 		const popoutAdd = vi.spyOn(popout, "addEventListener");
@@ -695,6 +729,14 @@ describe("TargetController target menu", () => {
 		expect(event.defaultPrevented).toBe(true);
 		expect(stop).toHaveBeenCalled();
 		expect(strips()).toHaveLength(0);
+	});
+
+	// Spec 006 PRD AC-2.4, SDD-7: the menu titles follow the strip text.
+	it("names the word type of typed vocab targets in menu titles, 'other' included", () => {
+		controller.contextMenu(mountLink(TYPED_MIX, LINK_RECT, { "Vocab/帰る.md": "verb" }), host, mouse("contextmenu", { button: 2 }));
+		expect(titles(lastMenu())).toEqual(["1 帰る · vocab · verb", "2 さん · vocab", "3 〜さん · grammar", "4 山 · kanji"]);
+		controller.contextMenu(mountLink(SAN, LINK_RECT, { "Vocab/さん.md": "other" }), host, mouse("contextmenu", { button: 2 }));
+		expect(titles(lastMenu())).toEqual(["1 さん · vocab · other", "2 山 · kanji"]);
 	});
 
 	it("treats a plain mouse contextmenu (no pointer type) as desktop", () => {
@@ -749,7 +791,7 @@ describe("TargetController target menu", () => {
 	});
 
 	it("shows the menu at a position in the given document", () => {
-		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		controller.showMenuAt(UNTYPED_SAN, host, { x: 12, y: 34, doc: document });
 		const menu = lastMenu();
 		expect(titles(menu)).toEqual(["1 さん · vocab", "2 山 · kanji"]);
 		expect(menu.position).toEqual({ x: 12, y: 34, doc: document });
@@ -767,22 +809,22 @@ describe("TargetController target menu", () => {
 		const first = lastMenu();
 		controller.contextMenu(link, host, mouse("contextmenu", { button: 2 }));
 		const second = lastMenu();
-		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		controller.showMenuAt(UNTYPED_SAN, host, { x: 12, y: 34, doc: document });
 		expect(Menu._instances.map((m) => m.shown)).toEqual([false, false, true]);
 		expect(first).not.toBe(second);
 	});
 
 	it("closes its open menu on unload", () => {
-		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		controller.showMenuAt(UNTYPED_SAN, host, { x: 12, y: 34, doc: document });
 		controller.unload();
 		expect(lastMenu().shown).toBe(false);
 	});
 
 	it("forgets a menu closed by Obsidian, so a later menu does not close it again", () => {
 		const restoreFocus = vi.fn();
-		controller.showMenuAt(SAN, makeHost(workspace, { restoreFocus }), { x: 12, y: 34, doc: document });
+		controller.showMenuAt(UNTYPED_SAN, makeHost(workspace, { restoreFocus }), { x: 12, y: 34, doc: document });
 		lastMenu().hide();
-		controller.showMenuAt(SAN, host, { x: 12, y: 34, doc: document });
+		controller.showMenuAt(UNTYPED_SAN, host, { x: 12, y: 34, doc: document });
 		expect(restoreFocus).toHaveBeenCalledTimes(1);
 		expect(lastMenu().shown).toBe(true);
 	});
@@ -857,6 +899,15 @@ describe("show link targets command", () => {
 		expect(titles(menu)).toEqual(["1 さん · vocab", "2 山 · kanji"]);
 		expect(menu.position).toEqual({ x: 20, y: 60, doc: document });
 		expect(notices()).toEqual([]);
+	});
+
+	// Spec 006 PRD AC-2.4, SDD-7: the command's menu names word types like the right-click menu.
+	it("names the word types of the term's vocab targets", async () => {
+		stubCoords();
+		const env = await commandEnv("田中さんは先生です。", 3);
+		env.linker.config = { ...env.linker.config, wordTypeOf: (path) => (path === "Vocab/さん.md" ? "noun" : null) };
+		env.run();
+		expect(titles(lastMenu())).toEqual(["1 さん · vocab · noun", "2 山 · kanji"]);
 	});
 
 	// SDD AC-5.2 (spec 005).

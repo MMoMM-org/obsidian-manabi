@@ -103,7 +103,8 @@ type View = "Live Preview" | "Reading view";
 const ROOT: Record<View, string> = { "Live Preview": LIVE_ROOT, "Reading view": READING_ROOT };
 const anchorIn = (view: View) => `${ROOT[view]} a.mnb-auto-link.mnb-ambiguous`;
 
-const KINDS: Record<string, string> = { [SHARED.vocab]: "vocab", [SHARED.kanji]: "kanji", ...(SHARED.grammar === null ? {} : { [SHARED.grammar]: "grammar" }) };
+// The vocab note is tagged noun (vocabNote default): spec 006 SDD-7 adds its word type to strip and menu.
+const KINDS: Record<string, string> = { [SHARED.vocab]: "vocab · noun", [SHARED.kanji]: "kanji", ...(SHARED.grammar === null ? {} : { [SHARED.grammar]: "grammar" }) };
 const linkText = (path: string) => path.replace(/\.md$/, "");
 const titleOf = (path: string) => linkText(path.slice(path.lastIndexOf("/") + 1));
 const stripOf = (paths: readonly string[]): StripEntrySeen[] => paths.map((p, i) => ({ number: String(i + 1), title: titleOf(p), kind: KINDS[p] ?? "?", href: linkText(p) }));
@@ -241,7 +242,9 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				]);
 				const style = await ui.eval<LinkStyle | null>(linkStyleSnippet(anchorIn(view)));
 				expect(style, JSON.stringify(style)).toMatchObject({ borderBottomStyle: "double", borderBottomWidth: "3px", textDecorationLine: "none" });
-				expect(style?.color, `colour is the link colour; ${JSON.stringify(style)}`).toBe(style?.linkColor);
+				// Spec 005: the border is currentcolor, so the underline takes the text colour with or without a word type colour
+				// (the colour itself is covered by linker.wordTypes.test.ts).
+				expect(style?.borderBottomColor, `underline in the text colour; ${JSON.stringify(style)}`).toBe(style?.color);
 				// A word with one target keeps the dotted native link.
 				const single = (await ui.eval<AutoLinkSeen[]>(autoLinksSnippet(ROOT[view]))).filter((l) => l.text === "山");
 				expect(single.map((l) => l.href)).toEqual([linkText(SHARED.kanji)]);

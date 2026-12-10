@@ -102,6 +102,9 @@ while the Virtual Linker plugin keeps automatic links off. While automatic links
 | Excluded folders | `linker.excludedFolders` | None | Notes in these folders get no automatic links and are not linked to from other notes. Add folders with **Add folder**; the list shows "No excluded folders." while it is empty. |
 | Target order | `linker.kindOrder` | Vocab, grammar, kanji | When one word belongs to several notes, notes that have it as title come before notes that have it as alias; among those, this order of note kinds decides which note the link opens first. Any other value than an order of all three kinds falls back to the default. |
 | Numbered targets | `linker.numberedTargets` | Off | Show small numbers `[1\|2]` after a word that links to several notes, one per note. |
+| Word type colours | `linker.wordTypes.enabled` | On | Colour automatic links by the word type of their vocab note. |
+| Verbs, Nouns, Adjectives, Adverbs | `linker.wordTypes.verb.enabled`, `linker.wordTypes.noun.enabled`, `linker.wordTypes.adjective.enabled`, `linker.wordTypes.adverb.enabled` | On | Colour links of this word type. |
+| Colour per word type | `linker.wordTypes.verb.color`, `linker.wordTypes.noun.color`, `linker.wordTypes.adjective.color`, `linker.wordTypes.adverb.color` | Theme colour | A `#rrggbb` colour, or unset (`null`) for the theme's colour; showing the theme colour in the picker does not store it. Any other stored value reads as the theme colour. See [Word type colours](#word-type-colours). |
 
 Automatic links are only shown; they never change the text of your notes.
 
@@ -115,6 +118,82 @@ The description of **Automatic links** depends on the Virtual Linker plugin:
 - Virtual Linker enabled, Manabi's links off: "Off by default because Virtual Linker is enabled. You can turn it on."
 - Both on: "On. Virtual Linker is enabled too, so words may be linked twice." A **Double linking** warning then asks
   you to turn off linking in Virtual Linker, or Manabi's links again, and offers **Open virtual linker settings**.
+
+### Word type colours
+
+Automatic links to vocab notes are coloured by the word type of the note: verbs, nouns, adjectives and adverbs each
+have their own colour. You see the sentence structure at a glance, for example 食べます in the verb colour and さん in
+the noun colour. The colours show wherever automatic links show: in Live Preview and the Reading view, not on the line
+your cursor is on, not in notes inside an excluded folder, and not while **Automatic links** is off.
+
+**Where the word type comes from.** Manabi reads it from the vocab note's type tag `R/vocab/<type>` (`manabi/vocab/verb`
+with the default tag root); the vocab form writes this tag from its **Type** field. Forms, readings and kanji forms of
+the note get the same colour: 食べます is coloured like 食べる. Exactly one type counts:
+
+- A note tagged with the same type twice counts once.
+- A note tagged with several different types has no word type and keeps the link colour until you fix its tags.
+- Vocab notes of type "other" or without a type tag, kanji notes and grammar notes keep the normal link colour.
+
+When you change a note's type, in the form or in its tags, open notes show the new colour without a reload.
+
+**Words with several notes.** A word that links to several notes is coloured only when all its vocab notes with a word
+type agree. Kanji and grammar notes, and vocab notes without a type, do not count.
+
+- さん links to two noun vocab notes and a kanji note: it is shown in the noun colour.
+- 上 links to a noun and an adverb vocab note: it keeps the link colour.
+- A word type you switched off still counts here. A word with a noun and a verb note stays in the link colour while
+  **Verbs** is off; it does not turn noun-coloured.
+
+The strip and the menu name the type next to the kind of each vocab note, for example `1 食べる · vocab · verb`.
+
+**Settings.** The **Word type colours** section on the Linking page has a main toggle with a one-line legend in the
+current colours, and one row per word type with a toggle, a colour picker and a reset button (**Restore default**).
+
+- By default all four types are on. Their colours come from your theme: verbs from its blue, nouns from its orange,
+  adjectives from its purple and adverbs from its cyan, each mixed 50 % with the text colour so it stays readable in
+  light and dark themes. A theme without these colours uses the link colour in the same mix.
+- Pick a colour to replace the theme colour for one type; open notes change at once. **Restore default** goes back to
+  the theme colour.
+- Turn off one type, and its words keep the link colour while the other types stay coloured.
+- Turn off **Word type colours**, and no word is coloured. The per-type rows are disabled but keep their values.
+- While **Automatic links** is off, the whole section is disabled.
+
+The command **Toggle word type colours** turns **Word type colours** on or off and keeps the per-type settings.
+
+**Turning colours off in one note.** Add `manabi-plain` to the note's `cssclasses` property, for example for an exam
+sheet:
+
+```yaml
+cssclasses:
+  - manabi-plain
+```
+
+The links, underlines and targets stay; only the colours go. Remove `manabi-plain` and the colours return.
+
+**What stays the same.** Colour never changes which note a click opens, the order of the targets or the underline: one
+target keeps its dotted underline, several targets their double one, both in the word's colour. Hovering a coloured
+word shows a shade of the same colour, not the general link hover colour. Hand-made `[[links]]` and plain text are
+never coloured.
+
+**Without colour.** Screen readers announce the word type as the link's description: "食べる" with the description
+"verb", or "さん, 3 targets" with the description "noun". This also works with the colours switched off. Hovering shows
+no tooltip for it. The strip and the menu name the type too.
+
+**CSS snippets.** A coloured link has the attribute `data-mnb-word-type` with the value `verb`, `noun`, `adjective` or
+`adverb`. A colour you picked is set on the link as the CSS property `--mnb-word-type-color`; without it, the theme
+colour applies. A snippet can target one type, for example to make verbs bold:
+
+```css
+a.mnb-auto-link[data-mnb-word-type="verb"] {
+	font-weight: 600;
+}
+```
+
+A note with `manabi-plain` in its `cssclasses` carries that class, so a snippet can leave such notes out with
+`.manabi-plain`.
+
+Words without a vocab note have no word type and are not coloured. An optional tagger that guesses word types for them
+is planned in [issue #48](https://github.com/MMoMM-org/obsidian-manabi/issues/48).
 
 ## Flashcards
 

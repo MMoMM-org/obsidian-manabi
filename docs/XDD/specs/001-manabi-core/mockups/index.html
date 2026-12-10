@@ -1,4 +1,5 @@
 <title>Manabi UI prototype</title>
+<meta name="claude:search" content="Clickable prototype of an Obsidian plugin for Japanese study notes. Pick a screen and a state to see forms, side panel, automatic links, word type colours and settings pages in light or dark theme. Looks like the Obsidian app with notes, popovers and settings rows. Also known as a UI mockup or design contract.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -40,6 +41,8 @@
   --ob-ok-soft: #e6f6ec;
   --ob-auto: #2f6fb5;
   --ob-auto-soft: #e7f0fb;
+  /* Obsidian's default theme colours, used by the spec 006 word type colours */
+  --color-blue: #086ddd; --color-orange: #ec7500; --color-purple: #7852ee; --color-cyan: #00bfbc;
   --ob-shadow: 0 6px 24px rgba(20, 20, 40, .16);
   --ob-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, "Noto Sans JP", "Hiragino Sans", sans-serif;
 }
@@ -52,6 +55,7 @@
     --ob-border: #3a3a3a; --ob-accent: #8a7cf5; --ob-accent-soft: #2e2945; --ob-link: #a99bff;
     --ob-err: #f07171; --ob-err-soft: #3a2224; --ob-warn: #e2a33a; --ob-warn-soft: #3a2f1c; --ob-ok: #5fcf8c; --ob-ok-soft: #1d3326;
     --ob-auto: #7fb2ef; --ob-auto-soft: #1f2d3e; --ob-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+    --color-blue: #027aff; --color-orange: #e9973f; --color-purple: #a882ff; --color-cyan: #53dfdd;
   }
 }
 :root[data-theme="dark"] {
@@ -62,6 +66,7 @@
   --ob-border: #3a3a3a; --ob-accent: #8a7cf5; --ob-accent-soft: #2e2945; --ob-link: #a99bff;
   --ob-err: #f07171; --ob-err-soft: #3a2224; --ob-warn: #e2a33a; --ob-warn-soft: #3a2f1c; --ob-ok: #5fcf8c; --ob-ok-soft: #1d3326;
   --ob-auto: #7fb2ef; --ob-auto-soft: #1f2d3e; --ob-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+  --color-blue: #027aff; --color-orange: #e9973f; --color-purple: #a882ff; --color-cyan: #53dfdd;
 }
 
 * { box-sizing: border-box; }
@@ -253,6 +258,24 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
 .menu div.sel { background: var(--ob-accent-soft); }
 .num { font-size: .7em; color: var(--ob-muted); margin-left: 1px; vertical-align: super; line-height: 0; }
 .num a { color: var(--ob-link); text-decoration: none; }
+/* Spec 006 word type colours: same layering as styles.css (SDD CSS layering, ADR-3). --ob-link / --ob-text stand for --link-color / --text-normal.
+   .hov stands for :hover in the hover state; the legend and swatches in settings use the same rules, so they show the effective colours. */
+[data-mnb-word-type="verb"] { --mnb-word-type-theme: var(--color-blue, var(--ob-link)); }
+[data-mnb-word-type="noun"] { --mnb-word-type-theme: var(--color-orange, var(--ob-link)); }
+[data-mnb-word-type="adjective"] { --mnb-word-type-theme: var(--color-purple, var(--ob-link)); }
+[data-mnb-word-type="adverb"] { --mnb-word-type-theme: var(--color-cyan, var(--ob-link)); }
+/* :is(a.al, span) lifts the rule above a.al's link colour, as the real rule sits at the specificity of the link rules. */
+:is(a.al, span)[data-mnb-word-type] {
+  color: var(--ob-link);
+  color: var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 50%, var(--ob-text)));
+}
+a.al[data-mnb-word-type]:hover, a.al[data-mnb-word-type].hov {
+  color: color-mix(in srgb, var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 50%, var(--ob-text))) 75%, var(--ob-text));
+}
+.manabi-plain a.al[data-mnb-word-type], .manabi-plain a.al[data-mnb-word-type]:hover { color: var(--ob-link); }
+.wtl span { font-weight: 500; }
+.swatch { display: inline-block; width: 26px; height: 20px; border-radius: 4px; border: 1px solid var(--ob-border); background: currentcolor; flex: none; }
+.ibtn { display: inline-grid; place-items: center; width: 26px; height: 24px; border-radius: 4px; color: var(--ob-muted); font-size: 15px; }
 .list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--ob-border); font-size: 14px; }
 .list li span { color: var(--ob-muted); font-size: 12.5px; }
@@ -336,6 +359,8 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
 .set .t div:first-child { font-size: 14px; }
 .set .t div:last-child { font-size: 12.5px; color: var(--ob-muted); }
 .set.dis { opacity: .55; }
+.set.head { padding-top: 18px; }
+.set.head .t div:only-child { font-size: 14px; font-weight: 600; color: var(--ob-text); }
 .tog { width: 36px; height: 20px; border-radius: 999px; background: var(--ob-bg-3); position: relative; flex: none; }
 .tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tog.on { background: var(--ob-accent); }
@@ -760,7 +785,54 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
     return frame({ tabs: [["Diary 2026-12-03", true]], body });
   }
 
+  // Spec 006: word type colours. A word is coloured when all its vocab targets with a word type (verb, noun, adjective, adverb) agree;
+  // kanji, grammar and vocab of type "other" do not count. Targets: [title, kind, word type].
+  const SAN_T = [["さん", "vocab", "noun"], ["山", "kanji"]];
+  const KAMI_T = [["神", "vocab", "noun"], ["紙", "vocab", "noun"], ["髪", "vocab", "noun"], ["上", "kanji"]];
+  const KAERU_T = [["帰る", "vocab", "verb"], ["蛙", "vocab", "noun"]];
+  const typedEntries = (targets, sel) => targets.map(([t, k, type], i) => `<span class="${i + 1 === sel ? "sel" : ""}"><b>${i + 1}</b>${t} <i>· ${k}${type ? ` · ${type}` : ""}</i></span>`).join("");
+  const agreedType = (targets) => { const types = [...new Set(targets.map((x) => x[2]).filter(Boolean))]; return types.length === 1 ? types[0] : null; };
+  function linkerWordTypes(s) {
+    const on = s !== "word-types-off";
+    const name = (w, type, n) => [w, type, n > 1 ? `${n} targets` : ""].filter(Boolean).join(", ");
+    const typed = (type) => (on && type ? ` data-mnb-word-type="${type}"` : "");
+    const wt = (w, type, cls = "") => `<a class="al${cls}"${typed(type)} role="link" tabindex="0" aria-label="${name(w, type, 1)}">${w}</a>`;
+    const amb = (w, targets, extra = "") => {
+      const type = agreedType(targets);
+      return `<span class="ambw"><a class="al amb"${typed(type)} role="link" tabindex="0" aria-label="${name(w, type, targets.length)}">${w}</a>${extra}</span>`;
+    };
+    if (s === "word-types-ambiguous" || s === "word-types-strip") {
+      const strip = s === "word-types-strip" ? `<span class="strip">${typedEntries(SAN_T, 0)}</span>` : "";
+      const hint = s === "word-types-strip"
+        ? "Pointer resting on さん: every vocab entry names its word type after the kind (“vocab · noun”); kanji and grammar entries show only the kind. The strip of かえる reads “1 帰る · vocab · verb”, “2 蛙 · vocab · noun”. The target menu (right-click) uses the same text."
+        : "Several targets keep the double underline. さん: one vocab note (noun) and the kanji 山, which has no word type → noun colour; screen readers hear “さん, noun, 2 targets”. かみ: three vocab notes that are all nouns (神, 紙, 髪) and the kanji 上 → noun colour. かえる: 帰る (verb) and 蛙 (noun) disagree → link colour, “かえる, 2 targets”. Colours never change which note a click opens or the order of targets.";
+      const body = `<div class="ed">
+        <p>今日は晴れでした。<br>田中${amb("さん", SAN_T, strip)}はもう${amb("かえる", KAERU_T)}。</p>
+        <p>${amb("かみ", KAMI_T)}に名前を書いてください。</p>
+        <p class="help">${hint}</p></div>`;
+      return frame({ tabs: [["Diary 2026-12-09", true]], body });
+    }
+    const hov = s === "word-types-hover";
+    const plain = s === "word-types-plain";
+    const hover = hov ? `<div class="hover" style="top:62px;left:120px"><h6>歩く</h6><div class="kv"><span>Reading</span><span>あるく</span><span>Romaji</span><span>aruku</span><span>German</span><span>gehen, laufen</span></div></div>` : "";
+    const props = plain ? `<div class="props"><div><span>cssclasses</span><span><span class="tagp">manabi-plain</span></span></div></div>` : "";
+    const hint = {
+      "word-types": "Each automatic link takes the colour of its vocab note's word type: verbs blue, nouns orange, adjectives purple, adverbs cyan — the theme's colours mixed 50 % with the text colour, so they stay readable (≥ 4.5:1) in light and dark. 歩きました is a form of 歩く and takes its colour. でも (vocab of type “other”) and 雨 (only a kanji note) keep the link colour. 降って has no note and stays plain; the German line is never coloured. The dotted underline takes the word's colour. Screen readers hear “歩きました, verb”.",
+      "word-types-hover": "Pointer on 歩きました: the word keeps its verb colour, moved a little towards the text colour (hover variant), instead of the generic link hover colour. Obsidian's page preview of 歩く opens as before; no extra tooltip competes with it.",
+      "word-types-plain": "This note has manabi-plain in its cssclasses: links, underlines, targets and accessible names stay, only the word type colours are gone. Removing manabi-plain brings the colours back without reload.",
+      "word-types-off": "Word type colours turned off (Settings → Linking, or the command “Toggle word type colours”): every automatic link shows the link colour; underlines and targets are unchanged. Open notes update without reload. Screen readers still hear the word type.",
+    }[s];
+    const body = `<div class="ed">${props}
+      <div class="${plain ? "manabi-plain" : ""}">
+      <p>昨日は${wt("友達", "noun")}と${wt("静か", "adjective")}な${wt("公園", "noun")}を${wt("ゆっくり", "adverb")}${wt("歩きました", "verb", hov ? " hov" : "")}。<br>${wt("でも", null)}、${wt("雨", null)}が降ってきました。</p>
+      <p>Gestern bin ich mit einem Freund langsam durch den ruhigen Park gegangen. Aber dann fing es an zu regnen.</p></div>
+      <p class="help">${hint}</p>
+      ${hover}</div>`;
+    return frame({ tabs: [["Diary 2026-12-08", true]], body });
+  }
+
   function linker(s) {
+    if (s.startsWith("word-types")) return linkerWordTypes(s);
     if (["ambiguous", "strip", "strip-preview", "strip-below", "menu", "numbered", "own-note"].includes(s)) return linkerAmbiguous(s);
     const off = s === "vlinker";
     const al = (w) => (off ? w : `<a class="al">${w}</a>`);
@@ -786,21 +858,31 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
     const rvRoot = rvOwn ? "fukushuu" : "review";
     const t = (on) => `<span class="tog${on ? " on" : ""}"></span>`;
     const set = (n, d, c, dis) => `<div class="set${dis ? " dis" : ""}"><div class="t"><div>${n}</div><div>${d}</div></div>${c}</div>`;
-    const lp = s === "linking-page" || s === "linking-page-off" || s === "linking-page-vlinker";
-    const lpOn = s === "linking-page";
+    const lp = s.startsWith("linking-page");
+    const lpOn = s === "linking-page" || s.startsWith("linking-page-word-types");
     const lpVl = s === "linking-page" || s === "linking-page-vlinker";
+    // Spec 006: the Word type colours section below Numbered targets; disabled while links are off, per-type rows while its main toggle is off.
+    const wtOn = s !== "linking-page-word-types-off";
+    const fade = (dis) => (dis ? ";opacity:.55" : "");
+    const WORD_TYPES = [["Verbs", "verb", "blue"], ["Nouns", "noun", "orange"], ["Adjectives", "adjective", "purple"], ["Adverbs", "adverb", "cyan"]];
+    const legend = WORD_TYPES.map(([, type]) => `<span data-mnb-word-type="${type}">${type}</span>`).join(" · ");
+    const wordTypes = `<div class="set head${lpOn ? "" : " dis"}"><div class="t"><div>Word type colours</div></div></div>
+          ${set("Word type colours", `Colour linked words by the word type of their vocab note.<br><span class="wtl">${legend}</span>`, t(wtOn), !lpOn)}
+          ${WORD_TYPES.map(([n, type, theme]) => set(n, `Theme colour (${theme}), toned for contrast.`, `<div class="setc">${t(true)}<span class="swatch" data-mnb-word-type="${type}" role="button" aria-label="${n} colour"></span><span class="ibtn" role="button" aria-label="Restore default">↺</span></div>`, !lpOn || !wtOn)).join("")}
+          <p class="help" style="margin:4px 0 8px${fade(!lpOn)}">Tip: add <code>manabi-plain</code> to a note's <code>cssclasses</code> to turn colours off there.</p>`;
     // Spec 005: the Linking group becomes a page; the main page keeps one entry with a display value.
     const linkingPage = `<p class="help" style="margin:0 0 4px">Main page, entry that opens the page:</p>
-        <div class="sgroup">${set("Linking", "Automatic links, excluded folders, target order and numbered targets.", `<div class="setc"><span class="help">${lpOn ? "On" : lpVl ? "Off — Virtual Linker" : "Off"}</span><span class="help">›</span></div>`)}</div>
+        <div class="sgroup">${set("Linking", "Automatic links, excluded folders, target order, numbered targets and word type colours.", `<div class="setc"><span class="help">${lpOn ? "On" : lpVl ? "Off — Virtual Linker" : "Off"}</span><span class="help">›</span></div>`)}</div>
         <p class="help" style="margin:0 0 4px">The page:</p>
         <div class="sgroup"><h5><span class="help">‹</span> Linking</h5>
-          ${set("Automatic links", lpOn ? "On. Virtual Linker is enabled too, so words may be linked twice." : lpVl ? "Off by default because Virtual Linker is enabled. You can turn it on." : "Link words, forms and readings to their notes while reading.", t(lpOn))}
-          ${lpOn ? '<div class="banner warn"><p>Both Manabi and Virtual Linker add links. Turn off linking in Virtual Linker, or turn Manabi\'s automatic links off again.</p><span class="btn">Open Virtual Linker settings</span></div>' : ""}
+          ${set("Automatic links", lpOn && lpVl ? "On. Virtual Linker is enabled too, so words may be linked twice." : lpVl ? "Off by default because Virtual Linker is enabled. You can turn it on." : "Link words, forms and readings to their notes while reading.", t(lpOn))}
+          ${lpOn && lpVl ? '<div class="banner warn"><p>Both Manabi and Virtual Linker add links. Turn off linking in Virtual Linker, or turn Manabi\'s automatic links off again.</p><span class="btn">Open Virtual Linker settings</span></div>' : ""}
           ${set("Excluded folders", "Notes in excluded folders get no automatic links and are not linked to from other notes.", '<span class="btn">Add folder</span>')}
           <ul class="list" style="margin:0 0 8px"><li>Archive<span>✕</span></li><li>Support/Templates<span>✕</span></li></ul>
           ${set("Target order", "Which note a word with several targets opens first. A note whose title is the word always comes first. Drag to reorder.", "", !lpOn)}
           <ul class="list" style="margin:0 0 8px${lpOn ? "" : ";opacity:.55"}">${["Vocab", "Grammar", "Kanji"].map((n) => `<li><span>⋮⋮</span><span>${n}</span></li>`).join("")}</ul>
-          ${set("Numbered targets", "Show numbers after words with several targets, like さん[1|2], so every target is one click away.", t(false), !lpOn)}</div>`;
+          ${set("Numbered targets", "Show numbers after words with several targets, like さん[1|2], so every target is one click away.", t(false), !lpOn)}
+          ${wordTypes}</div>`;
     const sec = lp ? linkingPage
       : s === "templates"
       ? `<div class="sgroup"><h5>Templates</h5>${[["Vocab", "def"], ["Kanji", "upd"], ["Grammar", "mod"], ["Book", "def"], ["Chapter", "mis"]].map(([n, st]) => set(n, `Support/Templates/${n.toLowerCase()}.md`, `<div class="setc"><span class="st ${st}">${{ def: "default", upd: "update available", mod: "modified", mis: "missing" }[st]}</span><span class="btn">${st === "mis" ? "Restore" : "Open"}</span></div>`)).join("")}
@@ -892,11 +974,11 @@ a.al.amb { border-bottom: 3px double currentcolor; padding-bottom: 0; }
     { g: "Inside notes", id: "home", name: "Home", file: "src/ui/views/Home.ts", render: home,
       states: [["filled", "With notes", ["AC-14.1"]], ["welcome", "First note", ["AC-14.2"]], ["uninit", "Not initialised", ["AC-14.3"]]], notes: [] },
     { g: "Inside notes", id: "linker", name: "Automatic links", file: "src/services/linker-cm6.ts · linker-reading.ts · Linker.ts", render: linker,
-      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["ambiguous", "Several targets", ["005:AC-2.1", "005:AC-2.5", "005:AC-2.8", "005:AC-2.10"]], ["strip", "Target strip", ["005:AC-2.2", "005:AC-2.3", "005:AC-2.7", "005:AC-1.1", "005:AC-7.3"]], ["strip-preview", "Strip entry preview", ["005:AC-2.4", "005:AC-2.6"]], ["strip-below", "Strip below, wrapped", ["005:AC-2.2", "005:AC-2.9", "005:AC-1.3"]], ["menu", "Target menu", ["005:AC-5.1", "005:AC-5.2", "005:AC-5.3"]], ["numbered", "Numbered targets", ["005:AC-6.1", "005:AC-6.2", "005:AC-6.3"]], ["own-note", "Own note", ["005:AC-3.1", "005:AC-3.3"]]], notes: ["Links are drawn only; the file never changes.", "Hover shows Obsidian's own page preview of the target note (with the modifier key, like editor links).", "Notes in excluded folders get no automatic links and are not linked to.", "Covers marked 005: are the acceptance criteria of spec 005 (ambiguous automatic links, #46).", "Several targets: double underline instead of the dotted one; ranked title owners first, then the kind order (Settings → Linking), then file path. One strip at a time; it never lists notes from excluded folders.", "The strip hides on scroll, typing, Escape, a click elsewhere or a linker change, and never shows while an input method is composing."] },
+      states: [["normal", "Live Preview", ["AC-10.1", "AC-10.2", "AC-10.3"]], ["hover", "Hover preview", ["AC-10.4"]], ["vlinker", "Virtual Linker on", ["AC-10.6", "006:AC-1.8"]], ["ambiguous", "Several targets", ["005:AC-2.1", "005:AC-2.5", "005:AC-2.8", "005:AC-2.10"]], ["strip", "Target strip", ["005:AC-2.2", "005:AC-2.3", "005:AC-2.7", "005:AC-1.1", "005:AC-7.3"]], ["strip-preview", "Strip entry preview", ["005:AC-2.4", "005:AC-2.6"]], ["strip-below", "Strip below, wrapped", ["005:AC-2.2", "005:AC-2.9", "005:AC-1.3"]], ["menu", "Target menu", ["005:AC-5.1", "005:AC-5.2", "005:AC-5.3"]], ["numbered", "Numbered targets", ["005:AC-6.1", "005:AC-6.2", "005:AC-6.3"]], ["own-note", "Own note", ["005:AC-3.1", "005:AC-3.3"]], ["word-types", "Word type colours", ["006:AC-1.1", "006:AC-1.2", "006:AC-1.3", "006:AC-1.4", "006:AC-1.5", "006:AC-1.7", "006:AC-3.1", "006:AC-3.2", "006:AC-5.1"]], ["word-types-ambiguous", "Word types, several targets", ["006:AC-2.1", "006:AC-2.2", "006:AC-2.3", "006:AC-1.5", "006:AC-5.2"]], ["word-types-strip", "Word types in the strip", ["006:AC-2.4"]], ["word-types-hover", "Word types, hover", ["006:AC-1.6", "006:AC-5.3"]], ["word-types-plain", "Word types, manabi-plain", ["006:AC-6.2", "006:AC-6.3"]], ["word-types-off", "Word type colours off", ["006:AC-3.7", "006:AC-6.1"]]], notes: ["Links are drawn only; the file never changes.", "Hover shows Obsidian's own page preview of the target note (with the modifier key, like editor links).", "Notes in excluded folders get no automatic links and are not linked to.", "Covers marked 005: are the acceptance criteria of spec 005 (ambiguous automatic links, #46); 006: those of spec 006 (word type colours).", "Several targets: double underline instead of the dotted one; ranked title owners first, then the kind order (Settings → Linking), then file path. One strip at a time; it never lists notes from excluded folders.", "The strip hides on scroll, typing, Escape, a click elsewhere or a linker change, and never shows while an input method is composing.", "Word type colours (spec 006): a word is coloured only when all its vocab targets with a word type agree; kanji, grammar and “other” do not count. The colour is the theme colour mixed 50 % with the text colour, or the colour picked in Settings → Linking. Changes to word types, settings or cssclasses show without reload."] },
     { g: "Panels and settings", id: "panel", name: "Side panel", file: "src/ui/SidePanelView.ts", render: panelScreen,
       states: [["chapter", "Active chapter", ["AC-14.4"]], ["vocab", "Active vocab", ["AC-14.4"]], ["other", "Other note", ["AC-14.4"]], ["loading", "Index loading", ["ADR-3"]]], notes: ["Opened by command; on mobile it is a full-screen panel.", "Order: actions for this note first, then where it belongs and its neighbours, then Continue with; Recent is collapsed by default. Counts live only on the home note."] },
     { g: "Panels and settings", id: "settings", name: "Settings", file: "src/ui/settings/SettingsTab.ts", render: settings,
-      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["nosr", "Spaced Repetition missing", ["AC-9.2"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]], ["reviews", "Reviews", ["AC-17.1"]], ["reviews-collide", "Reviews, tag clash", ["AC-17.1"]], ["linking-page", "Linking page", ["005:AC-4.1", "005:AC-1.2", "005:AC-1.4", "AC-10.6"]], ["linking-page-off", "Linking page, links off", ["005:AC-4.2"]], ["linking-page-vlinker", "Linking page, Virtual Linker on", ["005:AC-4.2", "AC-10.6"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders.", "Reviews group: spec 002 (RV-2.1–2.4); state Reviews shows Spaced Repetition followed without a “Tags to review” entry, so Manabi's review tag is used.", "The live capture of Reviews shows Spaced Repetition's default #review entry.", "Linking page (spec 005): the main page shows On, Off or Off — Virtual Linker; while links are off, target order and numbered targets are disabled. Settings from a newer Manabi version make the page read-only like the rest of the tab."] },
+      states: [["general", "General", ["AC-17.1", "AC-17.2", "AC-17.4", "AC-17.5", "AC-20.1"]], ["notranslate", "Translate missing", ["AC-17.3"]], ["vlinker", "Virtual Linker on", ["AC-10.6"]], ["vlinker-on", "Both linkers on", ["AC-10.6"]], ["nosr", "Spaced Repetition missing", ["AC-9.2"]], ["templates", "Templates", ["AC-15.7", "AC-15.6"]], ["reviews", "Reviews", ["AC-17.1"]], ["reviews-collide", "Reviews, tag clash", ["AC-17.1"]], ["linking-page", "Linking page", ["005:AC-4.1", "005:AC-1.2", "005:AC-1.4", "AC-10.6"]], ["linking-page-off", "Linking page, links off", ["005:AC-4.2", "006:AC-3.8"]], ["linking-page-vlinker", "Linking page, Virtual Linker on", ["005:AC-4.2", "AC-10.6"]], ["linking-page-word-types", "Word type colours", ["006:AC-3.1", "006:AC-3.2", "006:AC-3.3", "006:AC-3.4", "006:AC-3.5", "006:AC-3.6", "006:AC-6.2"]], ["linking-page-word-types-off", "Word type colours off", ["006:AC-3.7"]]], notes: ["Searchable through Obsidian's settings search; sentence case labels.", "Every folder role is changeable; folder fields suggest existing folders.", "Reviews group: spec 002 (RV-2.1–2.4); state Reviews shows Spaced Repetition followed without a “Tags to review” entry, so Manabi's review tag is used.", "The live capture of Reviews shows Spaced Repetition's default #review entry.", "Linking page (spec 005): the main page shows On, Off or Off — Virtual Linker; while links are off, target order and numbered targets are disabled. Settings from a newer Manabi version make the page read-only like the rest of the tab.", "Word type colours (spec 006): the legend and swatches use the same CSS as the links, so they show the effective colours. Each type has a toggle, a colour picker and a reset button that returns to the theme colour. Turning the main toggle off disables the rows but keeps their values; the whole section is disabled while automatic links are off."] },
     { g: "Dialogs and notices", id: "modals", name: "Dialogs", file: "src/ui/modals/*", render: modals,
       states: [["picker", "Type picker", ["AC-2.10", "AC-2.11", "AC-22.1"]], ["setup", "Set up", ["AC-1.1"]], ["folders", "Folder names", ["AC-1.1"]], ["preview", "Init preview", ["AC-1.4"]], ["report", "Init report", ["AC-1.5"]], ["update", "Template update · unchanged", ["AC-16.2", "AC-16.4"]], ["update-mod", "Template update · modified", ["AC-16.3", "AC-16.4"]], ["rollback", "Rollback report", ["AC-2.8"]]], notes: ["Keep forms (AC-11.5) and Overwrite/Reload (AC-11.6) are banners inside the form, not dialogs: see Edit vocab · Type change and Changed meanwhile."] },
     { g: "Dialogs and notices", id: "notices", name: "Notices", file: "Notice", render: notices,

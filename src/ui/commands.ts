@@ -38,6 +38,8 @@ export interface CommandDeps {
 	initialize(): void;
 	/** Opens the template update dialog (`TemplateStore.onCheckUpdates`). */
 	checkTemplateUpdates(): void;
+	/** True while the settings come from a newer schema and are never saved (`plugin.isReadOnly`). */
+	readOnly(): boolean;
 }
 
 export interface RibbonHandle {
@@ -242,6 +244,26 @@ function registerVaultCommands(plugin: CommandHost, deps: CommandDeps): void {
 		name: "Toggle review tag",
 		checkCallback: (checking) => whenSome(activeReviewNote(deps), checking, (file) => void toggleReviewTag(deps, file)),
 	});
+	// Unavailable while read-only: nothing would be saved or redrawn, so memory would drift from disk.
+	plugin.addCommand({
+		id: "toggle-word-type-colours",
+		name: "Toggle word type colours",
+		checkCallback: (checking) => {
+			if (deps.readOnly()) return false;
+			if (!checking) void toggleWordTypeColours(deps);
+			return true;
+		},
+	});
+}
+
+/**
+ * Flips the word type colours switch and saves (spec 006 SDD-16). `saveData`
+ * is `plugin.saveSettings`, which calls `settingsChanged`, so open views redraw.
+ */
+async function toggleWordTypeColours(deps: CommandDeps): Promise<void> {
+	const wordTypes = deps.forms.settings().linker.wordTypes;
+	wordTypes.enabled = !wordTypes.enabled;
+	await deps.forms.saveData().catch(logError);
 }
 
 async function toggleReviewTag(deps: CommandDeps, file: TFile): Promise<void> {

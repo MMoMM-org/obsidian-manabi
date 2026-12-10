@@ -11,7 +11,9 @@
  * entry or `openSettingPage(tab, name)` renders the page's items, and the tab
  * counts as open (the modal shows a page only inside its tab). `update()`
  * re-renders an open tab (or open page), as the settings modal does; render
- * callbacks run only then, never in `update()` alone (search indexing).
+ * callbacks run only then, never in `update()` alone (search indexing). Rows
+ * are rendered into a detached element and attached after all render calls,
+ * so a render callback never sees its row in the document.
  *
  * Defaults: `getSettingDefinitions()` is empty; `getControlValue` /
  * `setControlValue` use `plugin.settings` and persist via `plugin.saveData`.
@@ -151,7 +153,10 @@ export class PluginSettingTab {
 		this._page = page;
 		const root = this.settingItems as ItemDef[];
 		const items = page === null ? root : (findItem(root, (i) => i.type === "page" && i.name === page)?.items ?? []);
-		items.forEach((item, index) => this._renderItem(item, this.containerEl, null, index));
+		// As in Obsidian, rows are rendered detached and attached once every render call has run.
+		const detached = makeObsidianEl("div");
+		items.forEach((item, index) => this._renderItem(item, detached, null, index));
+		this.containerEl.append(...Array.from(detached.childNodes));
 		this.refreshDomState();
 	}
 

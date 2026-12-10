@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { CHAPTER_CODE_PATTERN } from "../../src/core/codes";
 import { linkMatches } from "../../src/core/linker/exclude";
 import { buildTrie, type LinkKind } from "../../src/core/linker/trie";
+import { agreedWordType, strictVocabType, typedTargets } from "../../src/core/linker/wordType";
+import { DEFAULT_TAG_ROOT } from "../../src/core/schema";
 import { DEFAULT_FOLDERS, migrate } from "../../src/core/settings";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
@@ -17,7 +19,11 @@ import {
 	LIVE_FOLDERS,
 	REORDERED_KINDS,
 	SAMPLE_WORD,
+	PLAIN_CSS_CLASS,
 	SHARED_TERM_LINES,
+	WORD_TYPE_CALLOUT_LINES,
+	WORD_TYPE_LINES,
+	WORD_TYPE_LINKS,
 	UNLINKED_LINES,
 	bookNote,
 	chapterNote,
@@ -32,6 +38,7 @@ import {
 	note,
 	sharedTermFixture,
 	vocabNote,
+	wordTypeFixture,
 	wrappingTermFixture,
 } from "../live/fixtures";
 
@@ -220,5 +227,79 @@ describe("sharedTermFixture (spec 005, #46)", () => {
 		const two = sharedTermFixture({ grammar: false });
 		expect(two.grammar).toBeNull();
 		expect(Object.keys(two.files).some((p) => p.startsWith(`${LIVE_FOLDERS.grammar}/`))).toBe(false);
+	});
+});
+
+describe("wordTypeFixture (spec 006)", () => {
+	const f = wordTypeFixture();
+
+	/** Each automatic link of `text` as the plugin builds it: text, agreed word type and target count (strict word type per vocab note). */
+	function linksOf(text: string, ownPath: string): Array<{ text: string; wordType: string | null; targets: number }> {
+		const tagsByPath = new Map<string, string[]>();
+		const notes = Object.entries(f.files).flatMap(([path, body]) => {
+			const parsed = parseNote(body);
+			const tags = tagsOf(parsed);
+			tagsByPath.set(path, tags);
+			const kind = classify({ path, tags }, settings);
+			if (kind !== "vocab" && kind !== "grammar" && kind !== "kanji") return [];
+			const title = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+			const aliases = Array.isArray(parsed.frontmatter["aliases"]) ? (parsed.frontmatter["aliases"] as string[]) : [];
+			return [{ path, kind, terms: [{ key: title, source: "title" as const }, ...aliases.map((key) => ({ key, source: "alias" as const }))] }];
+		});
+		const trie = buildTrie(notes);
+		return linkMatches(text, trie, { excluded: [], ownPath }).map((m) => ({
+			text: text.slice(m.from, m.to),
+			wordType: agreedWordType(typedTargets(m.targets, (path) => strictVocabType(tagsByPath.get(path) ?? [], DEFAULT_TAG_ROOT))),
+			targets: m.targets.length,
+		}));
+	}
+
+	it("links one word per line with the expected word type, and nothing in the German and romaji line", () => {
+		for (const [line, want] of Object.entries(WORD_TYPE_LINKS)) {
+			const text = WORD_TYPE_LINES[line as keyof typeof WORD_TYPE_LINKS];
+			expect(linksOf(text, f.sample), line).toEqual([{ text: want.text, wordType: want.wordType, targets: want.ambiguous ? 2 : 1 }]);
+		}
+		expect(linksOf(WORD_TYPE_LINES.german, f.sample)).toEqual([]);
+	});
+
+	it("names and describes each link as the plugin does: the target count in the label, the agreed word type in the description", () => {
+		for (const want of Object.values(WORD_TYPE_LINKS)) {
+			expect(want.label, want.text).toBe(want.ambiguous ? `${want.text}, 2 targets` : null);
+			expect(want.description, want.text).toBe(want.wordType);
+		}
+	});
+
+	it("has a sample note and a manabi-plain twin with the same body and distinct ASCII markers", () => {
+		const sample = parseNote(f.files[f.sample] ?? "");
+		const plain = parseNote(f.files[f.plain] ?? "");
+		expect(sample.frontmatter["cssclasses"]).toBeUndefined();
+		expect(plain.frontmatter["cssclasses"]).toEqual([PLAIN_CSS_CLASS]);
+		expect(plain.body).toBe(sample.body);
+		expect(f.files[f.sample]).toBe(f.sampleText);
+		expect(sample.body.trim()).toBe(f.lines.join("\n").trim());
+		const markers = Object.values(WORD_TYPE_LINES).map((l) => l.split(" ")[0] ?? "");
+		expect(new Set(markers).size).toBe(markers.length);
+		for (const m of markers) expect(m).toMatch(/^[A-Z]+$/);
+	});
+
+	it("puts every line of the callout note inside one [!note] callout, each linked as in the sample note", () => {
+		const body = parseNote(f.files[f.callout] ?? "").body.trim().split("\n");
+		const start = body.indexOf("> [!note] Word types");
+		expect(start).toBeGreaterThan(0);
+		const inCallout = body.slice(start);
+		expect(inCallout.every((l) => l.startsWith(">")), inCallout.join("\n")).toBe(true);
+		const lines = inCallout.slice(1).map((l) => l.replace(/^> ?/, "")).filter((l) => l !== "");
+		expect(lines).toEqual(WORD_TYPE_CALLOUT_LINES.map((line) => WORD_TYPE_LINES[line]));
+		for (const line of WORD_TYPE_CALLOUT_LINES) {
+			const want = WORD_TYPE_LINKS[line];
+			expect(want.wordType, line).not.toBeNull();
+			expect(linksOf(WORD_TYPE_LINES[line], f.callout), line).toEqual([{ text: want.text, wordType: want.wordType, targets: want.ambiguous ? 2 : 1 }]);
+		}
+	});
+
+	it("keeps one vocab note per colourable type and the two disagreeing owners of かえる", () => {
+		const typeOf = (p: string) => strictVocabType(tagsOf(parseNote(f.files[p] ?? "")), DEFAULT_TAG_ROOT);
+		for (const [type, path] of Object.entries(f.vocab)) expect(typeOf(path), path).toBe(type);
+		expect(f.disagreeing.map(typeOf)).toEqual(["verb", "noun"]);
 	});
 });

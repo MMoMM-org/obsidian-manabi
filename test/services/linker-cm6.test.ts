@@ -8,9 +8,12 @@ import { EditorState } from "@codemirror/state";
 import { afterEach, describe, expect, it } from "vitest";
 import { cursorLineRanges, frontmatterRange, includedRanges, linkMatches, syntaxNodeRanges } from "../../src/core/linker/exclude";
 import { AutoLinkWidget, autoLinkRanges, documentFrontmatter, type AutoLinkInput } from "../../src/services/linker-cm6";
-import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
+import type { TypedTarget, WordTypeDisplay } from "../../src/core/linker/wordType";
+import type { LinkerDisplay } from "../../src/services/Linker";
+import { linkerDisplay } from "../helpers/linkerDisplay";
+import { mountEditor, realLinker, trieOf, type Editor } from "./linker-cm6.harness";
 
-const PLAIN = { numberedTargets: false };
+const PLAIN = linkerDisplay();
 
 const NOTES = {
 	"Vocab/食べ物.md": ["食べ物"],
@@ -118,16 +121,42 @@ describe("documentFrontmatter", () => {
 	});
 });
 
+const FRIEND: TypedTarget = { path: "Vocab/友達.md", kind: "vocab", wordType: null };
+
+/** A fresh default display whose word type display is `change`d. */
+function displayWith(change: (wordTypes: WordTypeDisplay) => WordTypeDisplay): LinkerDisplay {
+	const display = linkerDisplay();
+	return { ...display, wordTypes: change(display.wordTypes) };
+}
+
 describe("AutoLinkWidget", () => {
 	it("eq() holds for the same text and target only", () => {
-		const a = new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN);
-		expect(a.eq(new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN))).toBe(true);
-		expect(a.eq(new AutoLinkWidget("友達", [{ path: "Vocab/友人.md", kind: "vocab" }], PLAIN))).toBe(false);
-		expect(a.eq(new AutoLinkWidget("ともだち", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN))).toBe(false);
+		const a = new AutoLinkWidget("友達", [FRIEND], PLAIN);
+		expect(a.eq(new AutoLinkWidget("友達", [FRIEND], PLAIN))).toBe(true);
+		expect(a.eq(new AutoLinkWidget("友達", [{ ...FRIEND, path: "Vocab/友人.md" }], PLAIN))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("ともだち", [FRIEND], PLAIN))).toBe(false);
+	});
+
+	// Spec 006 (SDD Implementation Gotchas): word type and word type display take part in equality.
+	it("eq() is false when a target's word type differs", () => {
+		const verb = new AutoLinkWidget("食べ", [{ path: "Vocab/食べる.md", kind: "vocab", wordType: "verb" }], PLAIN);
+		expect(verb.eq(new AutoLinkWidget("食べ", [{ path: "Vocab/食べる.md", kind: "vocab", wordType: "verb" }], PLAIN))).toBe(true);
+		expect(verb.eq(new AutoLinkWidget("食べ", [{ path: "Vocab/食べる.md", kind: "vocab", wordType: "noun" }], PLAIN))).toBe(false);
+		expect(verb.eq(new AutoLinkWidget("食べ", [{ path: "Vocab/食べる.md", kind: "vocab", wordType: null }], PLAIN))).toBe(false);
+	});
+
+	it("eq() is false when the word type display differs, true for an equal copy", () => {
+		const targets: TypedTarget[] = [{ path: "Vocab/食べる.md", kind: "vocab", wordType: "verb" }];
+		const a = new AutoLinkWidget("食べ", targets, PLAIN);
+		expect(a.eq(new AutoLinkWidget("食べ", targets, displayWith((w) => ({ ...w }))))).toBe(true);
+		expect(a.eq(new AutoLinkWidget("食べ", targets, displayWith((w) => ({ ...w, enabled: false }))))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("食べ", targets, displayWith((w) => ({ ...w, verb: { ...w.verb, enabled: false } }))))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("食べ", targets, displayWith((w) => ({ ...w, verb: { ...w.verb, color: "#ff0000" } }))))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("食べ", targets, linkerDisplay(true)))).toBe(false);
 	});
 
 	it("lets the editor see events inside the link", () => {
-		expect(new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN).ignoreEvent()).toBe(false);
+		expect(new AutoLinkWidget("友達", [FRIEND], PLAIN).ignoreEvent()).toBe(false);
 	});
 });
 
@@ -227,6 +256,61 @@ describe("Live Preview linker view plugin", () => {
 		it("draws nothing in an editor without a file", () => {
 		const e = mount({ doc: "友達\n", notes: NOTES, path: null });
 		expect(e.links()).toEqual([]);
+	});
+
+	// Spec 006 (PRD AC-1.4, AC-1.7, AC-4.1): colours in Live Preview, conjugated forms included.
+	it("marks a conjugated form of a vocab verb with the verb word type", () => {
+		const e = mount({ doc: "パンを食べた\n", notes: { "Vocab/食べる.md": ["食べる", "食べ"] }, wordTypes: { "Vocab/食べる.md": "verb" } });
+		const [link] = e.links();
+		expect(link?.textContent).toBe("食べ");
+		expect(link?.getAttribute("data-mnb-word-type")).toBe("verb");
+	});
+
+	it("redraws a link when the word type of its vocab note changes", () => {
+		const e = mount({ doc: "食べる\n\n", notes: { "Vocab/食べる.md": ["食べる"] }, wordTypes: { "Vocab/食べる.md": "verb" } });
+		expect(e.links()[0]?.getAttribute("data-mnb-word-type")).toBe("verb");
+		e.linker.publishWordType("Vocab/食べる.md", "noun");
+		expect(e.links()[0]?.getAttribute("data-mnb-word-type")).toBe("noun");
+		e.linker.publishWordType("Vocab/食べる.md", null);
+		expect(e.links()).toHaveLength(1);
+		expect(e.links()[0]?.hasAttribute("data-mnb-word-type")).toBe(false);
+	});
+
+	// PRD AC-4.3, SDD-13 (spec 006): an ambiguous link is coloured while its vocab targets agree, uncoloured while they disagree.
+	it("redraws an ambiguous link between coloured and uncoloured as its vocab targets agree and disagree", () => {
+		const notes = { "Vocab/橋.md": ["橋"], "Vocab/箸.md": ["箸", "橋"] };
+		const e = mount({ doc: "橋\n\n", notes, wordTypes: { "Vocab/橋.md": "noun", "Vocab/箸.md": "noun" } });
+		const wordType = (): string | null | undefined => e.links()[0]?.getAttribute("data-mnb-word-type");
+		expect(e.links()[0]?.classList.contains("mnb-ambiguous")).toBe(true);
+		expect(wordType()).toBe("noun");
+
+		e.linker.publishWordType("Vocab/箸.md", "verb");
+		expect(e.links()).toHaveLength(1);
+		expect(wordType()).toBeNull();
+
+		e.linker.publishWordType("Vocab/箸.md", "noun");
+		expect(wordType()).toBe("noun");
+	});
+
+	// PRD AC-1.8, SDD-5 (spec 006): the real linker's settings gate links and word types alike.
+	it.each<[string, string, Parameters<typeof realLinker>[1] | undefined, string[]]>([
+		["a note outside excluded folders", "Diary/Today.md", undefined, ["verb"]],
+		["a note while automatic links are off", "Diary/Today.md", (s) => (s.linker.enabled = false), []],
+		["a note inside an excluded folder", "Archive/Old.md", (s) => (s.linker.excludedFolders = ["Archive"]), []],
+	])("draws word types behind a real linker only where it links: %s", async (_label, path, change, expected) => {
+		const real = await realLinker({ "Vocab/食べる.md": "---\ntags: [manabi/vocab/verb]\n---\nBody\n", [path]: "食べる" }, change);
+		const e = mount({ doc: "食べる\n\n", path, linker: real.feed() });
+		real.unload();
+		expect(e.links().map((a) => a.getAttribute("data-mnb-word-type"))).toEqual(expected);
+		expect(e.view.contentDOM.querySelector("[data-mnb-word-type]") !== null).toBe(expected.length > 0);
+	});
+
+	it("redraws coloured links when the word type display changes", () => {
+		const e = mount({ doc: "食べる\n\n", notes: { "Vocab/食べる.md": ["食べる"] }, wordTypes: { "Vocab/食べる.md": "verb" } });
+		e.linker.publishDisplay(displayWith((w) => ({ ...w, verb: { ...w.verb, color: "#ff0000" } })));
+		expect(e.links()[0]?.style.getPropertyValue("--mnb-word-type-color")).toBe("#ff0000");
+		e.linker.publishDisplay(displayWith((w) => ({ ...w, enabled: false })));
+		expect(e.links()[0]?.hasAttribute("data-mnb-word-type")).toBe(false);
 	});
 
 	it("renders a hostile title as text", () => {

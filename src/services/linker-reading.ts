@@ -26,9 +26,9 @@ import {
 	type Workspace,
 } from "obsidian";
 import { linkMatches } from "../core/linker/exclude";
-import type { LinkTrie } from "../core/linker/trie";
+import { typedTargets } from "../core/linker/wordType";
 import { AMBIGUOUS_CLASS, createAutoLink, targetsOf } from "./autoLink";
-import type { Linker, LinkerDisplay } from "./Linker";
+import type { Linker, LinkerConfig } from "./Linker";
 import type { TargetController, TargetHost } from "./linker-targets";
 
 /** The read side of `Linker` the post-processor needs. */
@@ -68,8 +68,12 @@ function linkableTextNodes(root: HTMLElement): Text[] {
 	return out;
 }
 
+/** What a section is linked with: the trie, the display and the word type lookup of a `LinkerConfig`. */
+export type ReadingLinkConfig = Pick<LinkerConfig, "trie" | "display" | "wordTypeOf">;
+
 /** Replaces `node` by text and automatic links for its matches; untouched without one. */
-function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null, display: LinkerDisplay): void {
+function linkTextNode(node: Text, config: ReadingLinkConfig, ownPath: string | null): void {
+	const { trie, display, wordTypeOf } = config;
 	const text = node.data;
 	const matches = linkMatches(text, trie, { excluded: [], ownPath });
 	if (matches.length === 0) return;
@@ -77,16 +81,16 @@ function linkTextNode(node: Text, trie: LinkTrie, ownPath: string | null, displa
 	let pos = 0;
 	for (const match of matches) {
 		if (match.from > pos) parts.push(text.slice(pos, match.from));
-		parts.push(createAutoLink(text.slice(match.from, match.to), match.targets, display));
+		parts.push(createAutoLink(text.slice(match.from, match.to), typedTargets(match.targets, wordTypeOf), display));
 		pos = match.to;
 	}
 	if (pos < text.length) parts.push(text.slice(pos));
 	node.replaceWith(...parts);
 }
 
-/** Links every linkable text node of a rendered section; `ownPath` is never linked to. */
-export function linkReadingSection(el: HTMLElement, trie: LinkTrie, ownPath: string | null, display: LinkerDisplay): void {
-	for (const node of linkableTextNodes(el)) linkTextNode(node, trie, ownPath, display);
+/** Links every linkable text node of a rendered section, coloured by word type; `ownPath` is never linked to. */
+export function linkReadingSection(el: HTMLElement, config: ReadingLinkConfig, ownPath: string | null): void {
+	for (const node of linkableTextNodes(el)) linkTextNode(node, config, ownPath);
 }
 
 /** The controller side the Reading view routes ambiguous links to (`TargetController`). */
@@ -182,7 +186,7 @@ export function registerReadingLinker(plugin: Plugin, linker: ReadingLinkerFeed,
 	plugin.registerMarkdownPostProcessor((el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
 		const file: TFile | null = vault.getFileByPath(ctx.sourcePath);
 		if (file === null || !linker.shouldLink(file.path, file.stat.size).link) return;
-		linkReadingSection(el, linker.config.trie, file.path, linker.config.display);
+		linkReadingSection(el, linker.config, file.path);
 		if (targets !== undefined) bindAmbiguousLinks(el, ctx, targets, workspace);
 	});
 	let timer: number | null = null;

@@ -4,8 +4,10 @@
  * patches it from index changes and rebuilds it, time-sliced into a fresh trie
  * with an atomic swap, only when `reconfigure()` is called after a settings
  * change (kind order included); display options only republish the snapshot
- * through `refreshDisplay()`. The Live Preview facet and the Reading-view
- * post-processor read `config` and `shouldLink`, and redraw on `onChange`. A note refused for its
+ * through `refreshDisplay()`. Word types are resolved from the live index by
+ * `config.wordTypeOf` (spec 006 ADR-1); a strict word type change of a vocab
+ * note republishes without touching the trie (ADR-4). The Live Preview facet
+ * and the Reading-view post-processor read `config` and `shouldLink`, and redraw on `onChange`. A note refused for its
  * size gets one notice per session (decision 2026-11-11 D2).
  * Add it with `plugin.addChild(...)` so unload stops a rebuild and the subscription.
  */
@@ -14,9 +16,10 @@ import { Component, Notice } from "obsidian";
 import type { PluginShim } from "../adapters/PluginShim";
 import { isVirtualLinkerEnabled } from "../adapters/PluginShim";
 import { LINK_KIND_IDS, LinkTrie, type LinkKind, type LinkTerm } from "../core/linker/trie";
+import { sameWordTypeDisplay, strictVocabType, type WordTypeDisplay } from "../core/linker/wordType";
 import type { Settings } from "../core/settings";
 import { nfc } from "../core/text";
-import type { IndexChange, KindId, NoteSummary, VaultIndex } from "../core/types";
+import type { IndexChange, KindId, NoteSummary, VaultIndex, VocabType } from "../core/types";
 import { isIndexExcluded } from "../kinds/registry";
 
 /** Kinds whose notes are link targets. */
@@ -35,11 +38,12 @@ export const TOO_LARGE_NOTICE = "Automatic links are off for this note because i
 const DEFAULT_SLICE_BUDGET_MS = 8;
 const TRAILING_SLASHES = /\/+$/;
 
-export type LinkerSettings = Pick<Settings, "linker" | "folders">;
+export type LinkerSettings = Pick<Settings, "linker" | "folders" | "tagRoot">;
 
 /** How links are drawn; changing it redraws without a rebuild. */
 export interface LinkerDisplay {
 	readonly numberedTargets: boolean;
+	readonly wordTypes: WordTypeDisplay;
 }
 
 /** Immutable snapshot for the editor facet; a new object on every change. */
@@ -47,6 +51,8 @@ export interface LinkerConfig {
 	readonly enabled: boolean;
 	readonly trie: LinkTrie;
 	readonly display: LinkerDisplay;
+	/** Strict word type of an indexed vocab note (live index, current tag root); null for anything else. */
+	readonly wordTypeOf: (path: string) => VocabType | null;
 	/** Increases on every patch, swap and display refresh. */
 	readonly version: number;
 }
@@ -75,6 +81,7 @@ interface Generation {
 	readonly trie: LinkTrie;
 	readonly excludedFolders: readonly string[];
 	readonly templates: Pick<Settings, "folders">;
+	readonly tagRoot: string;
 }
 
 interface Rebuild {
@@ -100,7 +107,7 @@ export class Linker extends Component {
 		this.now = options.now ?? (() => performance.now());
 		this.sliceBudgetMs = options.sliceBudgetMs ?? DEFAULT_SLICE_BUDGET_MS;
 		this.current = this.generation();
-		this.snapshot = { enabled: this.current.enabled, trie: this.current.trie, display: this.display(), version: 0 };
+		this.snapshot = { ...this.served(), version: 0 };
 	}
 
 	// ── Read side ───────────────────────────────────────────────────────
@@ -192,7 +199,7 @@ export class Linker extends Component {
 
 	/** Publishes a new snapshot when the display options changed; never rebuilds. */
 	refreshDisplay(): void {
-		if (this.unloaded || this.display().numberedTargets === this.snapshot.display.numberedTargets) return;
+		if (this.unloaded || sameDisplay(this.display(), this.snapshot.display)) return;
 		this.publish();
 	}
 
@@ -212,11 +219,23 @@ export class Linker extends Component {
 			trie: new LinkTrie({ kindOrder: settings.linker.kindOrder }),
 			excludedFolders: settings.linker.excludedFolders.map(folderPrefix).filter((prefix) => prefix !== "/"),
 			templates: { folders: { ...settings.folders } },
+			tagRoot: settings.tagRoot,
 		};
 	}
 
 	private display(): LinkerDisplay {
-		return { numberedTargets: this.options.settings().linker.numberedTargets };
+		const { numberedTargets, wordTypes } = this.options.settings().linker;
+		return { numberedTargets, wordTypes: copyWordTypes(wordTypes) };
+	}
+
+	/** Bound once, so every snapshot carries the same function; reads the served generation's tag root. */
+	private readonly wordTypeOf = (path: string): VocabType | null => {
+		const summary = this.options.index.get(path);
+		return summary?.kind === "vocab" ? strictVocabType(summary.tags, this.current.tagRoot) : null;
+	};
+
+	private served(): Omit<LinkerConfig, "version"> {
+		return { enabled: this.current.enabled, trie: this.current.trie, display: this.display(), wordTypeOf: this.wordTypeOf };
 	}
 
 	private swap(rebuild: Rebuild): void {
@@ -242,7 +261,7 @@ export class Linker extends Component {
 	}
 
 	private publish(): void {
-		this.snapshot = { enabled: this.current.enabled, trie: this.current.trie, display: this.display(), version: this.snapshot.version + 1 };
+		this.snapshot = { ...this.served(), version: this.snapshot.version + 1 };
 		for (const listener of this.listeners) listener(this.snapshot);
 	}
 }
@@ -251,18 +270,41 @@ export class Linker extends Component {
 function patchGeneration(generation: Generation, change: IndexChange): boolean {
 	if (!generation.enabled) return false;
 	let touched = false;
-	for (const summary of change.added) touched = setTarget(generation, summary) || touched;
+	// removed first: a note deleted and re-created at one path is reported as removed plus added
 	for (const summary of change.removed) {
 		generation.trie.removeNote(summary.path);
 		touched = true;
 	}
 	for (const { old, new: next, dirty } of change.changed) {
-		if (!dirty.has("path") && !dirty.has("aliases") && !dirty.has("kind")) continue;
+		if (!dirty.has("path") && !dirty.has("aliases") && !dirty.has("kind")) {
+			touched = (dirty.has("tags") && wordTypeChanged(generation, old, next)) || touched;
+			continue;
+		}
 		if (old.path !== next.path) generation.trie.removeNote(old.path);
 		if (!setTarget(generation, next)) generation.trie.removeNote(next.path);
 		touched = true;
 	}
+	for (const summary of change.added) touched = setTarget(generation, summary) || touched;
 	return touched;
+}
+
+/** A vocab note whose strict word type changed (ADR-4): links redraw, the trie stays. */
+function wordTypeChanged(generation: Generation, old: NoteSummary, next: NoteSummary): boolean {
+	return (
+		next.kind === "vocab" &&
+		!isExcludedDocument(next.path, generation) &&
+		strictVocabType(old.tags, generation.tagRoot) !== strictVocabType(next.tags, generation.tagRoot)
+	);
+}
+
+/** A copy, so later in-place settings edits are seen as a change; `satisfies` keeps settings and display in step. */
+function copyWordTypes(wordTypes: Settings["linker"]["wordTypes"]): WordTypeDisplay {
+	const { enabled, verb, noun, adjective, adverb } = wordTypes;
+	return { enabled, verb: { ...verb }, noun: { ...noun }, adjective: { ...adjective }, adverb: { ...adverb } } satisfies WordTypeDisplay;
+}
+
+function sameDisplay(a: LinkerDisplay, b: LinkerDisplay): boolean {
+	return a.numberedTargets === b.numberedTargets && sameWordTypeDisplay(a.wordTypes, b.wordTypes);
 }
 
 /** Sets `summary`'s terms when it is a link target of `generation`; false when it is not one. */
