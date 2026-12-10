@@ -44,7 +44,7 @@ or that looks private (run `npm run vendor` once first);
 
 ## Release gates
 
-CI (`.github/workflows/lint.yml`, on pull requests and `main`) runs type check, build, tests with coverage thresholds,
+CI (`.github/workflows/ci.yml`, job `CI`, on pull requests and `main`) runs type check, build, tests with coverage thresholds,
 the static guard and bundle scan (`test/guards.test.ts`), the strict traceability gate and lint. Every PRD acceptance
 criterion must be named in a test title; the device-only criteria are recorded in
 [test/manual/results.md](../test/manual/results.md). `npm test` enforces full coverage (`TRACEABILITY_STRICT=0` prints the report only). The
