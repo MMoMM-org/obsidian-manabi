@@ -31,7 +31,7 @@ phase: 5
 
 Proves the feature end to end in a real Obsidian and documents it.
 
-- [ ] **T5.1 Live behaviour tests** `[activity: validate]`
+- [x] **T5.1 Live behaviour tests** `[activity: validate]`
 
   1. Prime: existing live linker tests and helpers; test vault notes
   2. Test: `test/live/linker.test.ts` / `linker.targets.test.ts` — in Live Preview and Reading view: verb/noun/adjective/adverb links carry their attribute, conjugated form coloured, kanji-only and "other" uncoloured, German/romaji text untouched; ambiguous agreeing/disagreeing cases; changing a vocab note's type in the form recolours an open note without reload (Reading view within the debounce); `manabi-plain` in `cssclasses` removes colours in both views and adding/removing it updates; hovering a coloured single-target link shows the page preview and no Obsidian tooltip (ADR-6); command toggles colours in open views; the colour picker of a type with a null colour opens on the theme colour, not black (Phase 4 drift check: the probe needs the row in the document); dragging the picker saves once
@@ -39,7 +39,7 @@ Proves the feature end to end in a real Obsidian and documents it.
   4. Validate: `npm run build && npm run test:live` green
   5. Success: PRD Features 1, 2, 4, 5 and 6 verified in a real Obsidian `[ref: SDD/SDD-1, SDD-5, SDD-13, SDD-15, SDD-17]`
 
-- [ ] **T5.2 Screenshots and contrast check** `[activity: validate]` `[parallel: true]`
+- [x] **T5.2 Screenshots and contrast check** `[activity: validate]` `[parallel: true]`
 
   1. Prime: screenshot scenarios for the T1.1 states; `test/live/mockups.ts` coverage
   2. Test: screenshot scenarios for every new mockup state (desktop light/dark); a live contrast check reads computed colours of each default word type colour and its background in a note and inside a callout, light and dark default theme, and asserts ≥ 4.5:1; a check that a theme without `--color-*` variables yields the link colour mixed 50 % with the text colour (Phase 5 drift check); scenarios are also captured on the emulated phone, hover excluded
