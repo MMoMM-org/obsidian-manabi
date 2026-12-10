@@ -122,10 +122,18 @@ const colourKey = (type: WordType): string => `linker.wordTypes.${type}.color`;
 
 /**
  * Quiet time after the last colour picker onChange before the colour is saved;
- * reset cancels a pending save. Obsidian calls onChange once per pick (on
- * `change`); the delay stays so a picker that reports every `input` still saves once.
+ * reset cancels a pending save. Obsidian's ColorComponent calls onChange on
+ * `change` only, once per pick (confirmed live, Obsidian 1.15.0); the delay
+ * stays so a picker that reported every `input` would still save once.
  */
 export const COLOUR_SAVE_DELAY_MS = 400;
+
+/**
+ * Animation frames (about a second) to wait for Obsidian to attach a rendered
+ * row before the theme colour is given up; Obsidian 1.15 may attach a row
+ * several frames after rendering it (live run).
+ */
+export const THEME_COLOUR_FRAMES = 60;
 
 /** Legend spans use the links' CSS (scoped to `.mnb-word-type-legend`), so they show the effective colours (SDD-10). */
 function wordTypesToggle(ctx: SettingsContext): Row {
@@ -159,6 +167,21 @@ function themeColourReader(parent: HTMLElement, type: WordType): () => string | 
 }
 
 /**
+ * Calls `show` now and on each following animation frame of `win` until it
+ * reports a shown value, at most `THEME_COLOUR_FRAMES` times more, so a row
+ * that is never attached stops by itself. Returns a cancel for a row torn down earlier.
+ */
+function retryEachFrame(win: Window, show: () => boolean): () => void {
+	let frame = 0;
+	const attempt = (framesLeft: number): void => {
+		if (show() || framesLeft <= 0) return;
+		frame = win.requestAnimationFrame(() => attempt(framesLeft - 1));
+	};
+	attempt(THEME_COLOUR_FRAMES);
+	return () => win.cancelAnimationFrame(frame);
+}
+
+/**
  * One row per type with toggle, colour picker and reset, as in the mockup: the
  * declarative API allows one control per row, so the row is a render item that
  * saves through the tab's control path, once per pick (debounced). A null colour shows the theme colour
@@ -174,30 +197,33 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 			const wordTypes = ctx.settings().linker.wordTypes;
 			setting.setName(name).setDesc(desc);
 			const themeColour = themeColourReader(setting.controlEl, type);
+			let stopThemeColour = (): void => {};
 			setting.addToggle((toggle) =>
 				toggle.setValue(wordTypes[type].enabled).onChange((on) => void ctx.setControlValue(`linker.wordTypes.${type}.enabled`, on)),
 			);
 			setting.addColorPicker((picker) => {
-				const show = (): void => {
+				/** True once a value is shown: the stored colour, else the theme colour once it can be read. */
+				const show = (): boolean => {
 					const hex = ctx.settings().linker.wordTypes[type].color ?? themeColour();
 					if (hex !== null) picker.setValue(hex);
+					return hex !== null;
 				};
-				// Obsidian calls onChange on `change`, once per pick; the debounce guards against a picker that reports each `input`.
+				// Obsidian calls onChange on `change` only, once per pick (confirmed live, 1.15.0); the debounce is a guard.
 				const save = debounce((hex: string) => void ctx.setControlValue(colourKey(type), hex), COLOUR_SAVE_DELAY_MS, true);
 				const reset = async (): Promise<void> => {
 					save.cancel();
 					await ctx.setControlValue(colourKey(type), null);
 					show();
 				};
-				show();
-				// Obsidian attaches the row only after render: read the theme colour again once it is in the document.
-				setting.settingEl.win.requestAnimationFrame(show);
+				// Obsidian attaches the row only after render: read the theme colour again each frame until it is in the document.
+				stopThemeColour = retryEachFrame(setting.settingEl.win, show);
 				picker.onChange(save);
 				setting.addExtraButton((button) => button.setIcon("rotate-ccw").setTooltip("Restore default").onClick(() => void reset()));
 			});
 			// ColorComponent's input is not in the public typings: name it through the row's DOM.
 			setting.controlEl.querySelector("input[type=color]")?.setAttr("aria-label", `${name} colour`);
 			setting.setDisabled(ctx.deps.readOnly() || !effectiveLinking(ctx) || !wordTypes.enabled);
+			return () => stopThemeColour();
 		},
 	};
 }

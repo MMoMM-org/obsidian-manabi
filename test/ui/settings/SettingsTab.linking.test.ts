@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { COLOUR_SAVE_DELAY_MS } from "../../../src/ui/settings/definitions/linking";
+import { COLOUR_SAVE_DELAY_MS, THEME_COLOUR_FRAMES } from "../../../src/ui/settings/definitions/linking";
 import { SR_PLUGIN_URL } from "../../../src/ui/settings/links";
 import { openSettingPage, reorderSettingList } from "../../__mocks__/obsidian";
 import { button, clickToggle, descOf, groupIn, isDisabled, openTab, savedCount, type Harness, type HarnessOptions } from "./harness";
@@ -261,6 +261,37 @@ async function styledLinkingPage(options: HarnessOptions = {}): Promise<Harness>
 	return h;
 }
 
+/**
+ * Animation frames run by hand: every `requestAnimationFrame` of the window is
+ * queued until `run` plays one frame; `pending` counts the queued callbacks.
+ */
+function manualFrames(): { run: (frames?: number) => void; pending: () => number } {
+	let queue = new Map<number, FrameRequestCallback>();
+	let lastId = 0;
+	const request = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+		queue.set(++lastId, callback);
+		return lastId;
+	});
+	const cancel = vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void queue.delete(id));
+	onTestFinished(() => {
+		request.mockRestore();
+		cancel.mockRestore();
+	});
+	const runOne = (): void => {
+		const frame = queue;
+		queue = new Map();
+		for (const callback of frame.values()) callback(performance.now());
+	};
+	return { run: (frames = 1) => Array.from({ length: frames }).forEach(runOne), pending: () => queue.size };
+}
+
+/** The theme stylesheet in the document for the rest of the test. */
+function themeStyle(): void {
+	const style = document.head.appendChild(document.createElement("style"));
+	style.textContent = THEME_CSS;
+	onTestFinished(() => style.remove());
+}
+
 function picker(row: HTMLElement): HTMLInputElement {
 	const input = row.querySelector<HTMLInputElement>("input[type=color]");
 	if (!input) throw new Error("no colour picker");
@@ -448,17 +479,6 @@ describe("SettingsTab word type colours", () => {
 		expect(legendSpan(h, "adjective").style.getPropertyValue("--mnb-word-type-color")).toBe("#c040ff");
 	});
 
-	// Obsidian's ColorComponent calls onChange on the picker's `change`, not on each `input` (live run, Obsidian 1.15).
-	it("saves nothing while the picker only reports input events", async () => {
-		const h = await styledLinkingPage();
-		const clock = fakeClock();
-		const before = savedCount(h.plugin);
-		slide(h.row("Nouns"), "#110000", "#220000");
-		await clock.settle(COLOUR_SAVE_DELAY_MS * 3);
-		expect(savedCount(h.plugin)).toBe(before);
-		expect(h.plugin.settings.linker.wordTypes.noun.color).toBeNull();
-	});
-
 	// The debounce still saves once per pick should a picker report every step.
 	it("saves the colour once per pick, not while dragging", async () => {
 		const h = await styledLinkingPage();
@@ -503,6 +523,53 @@ describe("SettingsTab word type colours", () => {
 		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
 		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
 		expect(savedCount(h.plugin)).toBe(before);
+	});
+
+	// Obsidian 1.15 may attach the rows several frames after rendering them (live run): the read is retried each frame.
+	it("shows the theme colour when the rows are attached several frames after rendering", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		const h = await linkingPage();
+		const before = savedCount(h.plugin);
+		frames.run(5);
+		document.body.appendChild(h.tab.containerEl);
+		onTestFinished(() => h.tab.containerEl.remove());
+		frames.run();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
+		expect(frames.pending()).toBe(0);
+		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+		expect(savedCount(h.plugin)).toBe(before);
+	});
+
+	it("stops retrying the theme colour after a bounded number of frames when the rows are never attached", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		await linkingPage();
+		frames.run(THEME_COLOUR_FRAMES - 1);
+		expect(frames.pending()).toBeGreaterThan(0);
+		frames.run();
+		expect(frames.pending()).toBe(0);
+	});
+
+	it("cancels the theme colour retries of rows torn down by a re-render", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		const h = await linkingPage();
+		h.tab.update();
+		expect(frames.pending()).toBe(WORD_TYPE_ROWS.length);
+	});
+
+	it("stops retrying the theme colour of a type once it has a colour", async () => {
+		themeStyle();
+		const frames = manualFrames();
+		const h = await linkingPage();
+		const pendingBefore = frames.pending();
+		h.plugin.settings.linker.wordTypes.noun.color = "#123456";
+		frames.run();
+		expect(frames.pending()).toBe(pendingBefore - 1);
+		expect(picker(h.row("Nouns")).value).toBe("#123456");
 	});
 
 	// Spec 006 PRD AC-3.5, SDD-10: reset writes null; the picker and the legend show the theme colour again.
