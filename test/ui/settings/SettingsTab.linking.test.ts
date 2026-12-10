@@ -327,6 +327,15 @@ async function pick(row: HTMLElement, hex: string): Promise<void> {
 	await clock.settle();
 }
 
+/** Real time past the colour save delay, so a pending save would have happened. */
+function pastSaveDelay(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, COLOUR_SAVE_DELAY_MS + 100));
+}
+
+function storedColours(h: Harness): (string | null)[] {
+	return WORD_TYPE_ROWS.map(([, type]) => h.plugin.settings.linker.wordTypes[type].color);
+}
+
 function resetButton(row: HTMLElement): HTMLElement {
 	const reset = row.querySelector<HTMLElement>(".extra-setting-button");
 	if (!reset) throw new Error("no reset button");
@@ -462,6 +471,43 @@ describe("SettingsTab word type colours", () => {
 		expect(picker(h.row("Adverbs")).value).toBe("#0891b2");
 		expect(savedCount(h.plugin)).toBe(before);
 		expect(h.plugin.settings.linker.wordTypes.verb.color).toBeNull();
+	});
+
+	// Obsidian's ColorComponent.setValue fires onChange (observed live, 1.15.0): showing a colour must not save it.
+	it("saves nothing when the page opens and shows the theme colours, also after the save delay", async () => {
+		themeStyle();
+		const h = await linkingPage();
+		const before = savedCount(h.plugin);
+		document.body.appendChild(h.tab.containerEl);
+		onTestFinished(() => h.tab.containerEl.remove());
+		await nextFrame(h);
+		await nextFrame(h);
+		await pastSaveDelay();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(savedCount(h.plugin)).toBe(before);
+		expect(storedColours(h)).toEqual([null, null, null, null]);
+	});
+
+	it("keeps the colour null after a reset once the save delay has passed", async () => {
+		const h = await styledLinkingPage({ stored: { settings: { linker: { wordTypes: { verb: { enabled: true, color: "#ff0000" } } } } } });
+		const before = savedCount(h.plugin);
+		resetButton(h.row("Verbs")).click();
+		await h.flush();
+		await pastSaveDelay();
+
+		expect(picker(h.row("Verbs")).value).toBe("#2563eb");
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(storedColours(h)).toEqual([null, null, null, null]);
+	});
+
+	it("saves a user pick once after the theme colours were shown", async () => {
+		const h = await styledLinkingPage();
+		const before = savedCount(h.plugin);
+		await pick(h.row("Nouns"), "#330000");
+
+		expect(savedCount(h.plugin)).toBe(before + 1);
+		expect(storedColours(h)).toEqual([null, "#330000", null, null]);
 	});
 
 	it("shows a stored colour in the picker and in the legend", async () => {

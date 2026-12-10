@@ -123,8 +123,8 @@ const colourKey = (type: WordType): string => `linker.wordTypes.${type}.color`;
 /**
  * Quiet time after the last colour picker onChange before the colour is saved;
  * reset cancels a pending save. Obsidian's ColorComponent calls onChange on
- * `change` only, once per pick (confirmed live, Obsidian 1.15.0); the delay
- * stays so a picker that reported every `input` would still save once.
+ * `change`, once per pick, and on `setValue` (both observed live, Obsidian
+ * 1.15.0); the delay stays so a picker that reported every `input` would still save once.
  */
 export const COLOUR_SAVE_DELAY_MS = 400;
 
@@ -202,13 +202,21 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 				toggle.setValue(wordTypes[type].enabled).onChange((on) => void ctx.setControlValue(`linker.wordTypes.${type}.enabled`, on)),
 			);
 			setting.addColorPicker((picker) => {
+				// Obsidian's setValue fires onChange too (observed live, 1.15.0): a shown colour is not a pick.
+				let showing = false;
 				/** True once a value is shown: the stored colour, else the theme colour once it can be read. */
 				const show = (): boolean => {
 					const hex = ctx.settings().linker.wordTypes[type].color ?? themeColour();
-					if (hex !== null) picker.setValue(hex);
-					return hex !== null;
+					if (hex === null) return false;
+					showing = true;
+					try {
+						picker.setValue(hex);
+					} finally {
+						showing = false;
+					}
+					return true;
 				};
-				// Obsidian calls onChange on `change` only, once per pick (confirmed live, 1.15.0); the debounce is a guard.
+				// Obsidian calls onChange once per pick on `change` (observed live, 1.15.0); the debounce is a guard.
 				const save = debounce((hex: string) => void ctx.setControlValue(colourKey(type), hex), COLOUR_SAVE_DELAY_MS, true);
 				const reset = async (): Promise<void> => {
 					save.cancel();
@@ -217,7 +225,9 @@ function wordTypeRow(ctx: SettingsContext, type: WordType): Row {
 				};
 				// Obsidian attaches the row only after render: read the theme colour again each frame until it is in the document.
 				stopThemeColour = retryEachFrame(setting.settingEl.win, show);
-				picker.onChange(save);
+				picker.onChange((hex) => {
+					if (!showing) save(hex);
+				});
 				setting.addExtraButton((button) => button.setIcon("rotate-ccw").setTooltip("Restore default").onClick(() => void reset()));
 			});
 			// ColorComponent's input is not in the public typings: name it through the row's DOM.

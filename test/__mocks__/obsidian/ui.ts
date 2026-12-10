@@ -209,13 +209,22 @@ export class ExtraButtonComponent implements Disableable {
  * element's `change` event only, once the pick is committed, with the
  * `#rrggbb` value; `input` events while dragging do not call it.
  */
+/**
+ * Like Obsidian's: onChange fires on the picker's `change` event and also on
+ * `setValue`, so a programmatic value reaches the callback (observed live,
+ * Obsidian 1.15.0).
+ */
 export class ColorComponent implements Disableable {
 	colorPickerEl: HTMLInputElement;
 	disabled = false;
+	_onChange?: (value: string) => void;
 
 	constructor(containerEl?: HTMLElement) {
 		this.colorPickerEl = document.createElement("input");
 		this.colorPickerEl.type = "color";
+		this.colorPickerEl.addEventListener("change", () => {
+			if (!this.disabled) this._onChange?.(this.colorPickerEl.value);
+		});
 		containerEl?.appendChild(this.colorPickerEl);
 	}
 
@@ -224,12 +233,11 @@ export class ColorComponent implements Disableable {
 	}
 	setValue(value: string): this {
 		this.colorPickerEl.value = value;
+		this._onChange?.(value);
 		return this;
 	}
 	onChange(cb: (value: string) => void): this {
-		this.colorPickerEl.addEventListener("change", () => {
-			if (!this.disabled) cb(this.colorPickerEl.value);
-		});
+		this._onChange = cb;
 		return this;
 	}
 	setDisabled(disabled: boolean): this {

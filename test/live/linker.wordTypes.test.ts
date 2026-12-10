@@ -23,7 +23,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { WORD_TYPES } from "../../src/core/linker/wordType";
+import { WORD_TYPES, type WordType } from "../../src/core/linker/wordType";
 import { cssColourToHex } from "../../src/ui/settings/cssColour";
 import { parseNote, tagsOf } from "./disk";
 import { Driver, MOD } from "./driver";
@@ -77,10 +77,7 @@ const show = (value: unknown): string => JSON.stringify(value);
 /** The editor line of the heading in a note's text (the cursor goes there, so no linked line holds it). */
 const headingLine = (text: string): number => text.split("\n").indexOf("# Word types");
 
-interface StoredWordTypes {
-	enabled: boolean;
-	verb: { enabled: boolean; color: string | null };
-}
+type StoredWordTypes = { enabled: boolean } & Record<WordType, { enabled: boolean; color: string | null }>;
 
 describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.label})`, () => {
 	let session: LiveSession;
@@ -357,7 +354,10 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 					expect(seen?.value, `${type}: not black`).not.toBe("#000000");
 					expect(seen?.disabled, `${type}: enabled`).toBe(false);
 				}
-				expect((await stored()).verb.color, "rendering the pickers saved no colour").toBeNull();
+				// Obsidian's ColorComponent.setValue fires onChange (observed live, 1.15.0): wait past the 400 ms save delay.
+				await sleep(600);
+				const wordTypes = await stored();
+				for (const type of WORD_TYPES) expect(wordTypes[type].color, `${type}: showing the theme colour saved no colour`).toBeNull();
 			} finally {
 				await ui.closeSettings();
 			}
@@ -382,7 +382,8 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 					return true;
 				})()`);
 				const saves = async (): Promise<Array<string | null>> => ui.eval<Array<string | null>>(`app.plugins.plugins.manabi.__mnbSaves.slice()`);
-				// Obsidian's ColorComponent calls onChange on `change` only (the unit test mock relies on it): `input` alone saves nothing.
+				// Obsidian's ColorComponent calls onChange on `change` and on setValue, never on `input`: `input` alone saves nothing,
+				// and the theme colour shown before (setValue) is not saved either.
 				const probe = "#102030";
 				expect(await ui.eval<boolean>(pickColourSnippet(label, probe, ["input"])), `picked ${probe} (input)`).toBe(true);
 				await sleep(600);
@@ -411,6 +412,9 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 				const reset = await ui.eval<SettingRowClick>(clickSettingRowSnippet("Verbs"));
 				expect(reset.clicked, `the reset button of the Verbs row; ${show(reset)}`).toBe(true);
 				await ui.until(stored, (w) => w.verb.color === null, "the colour reset to null in data.json");
+				// Showing the theme colour again after reset must not save it once the 400 ms save delay has passed.
+				await sleep(600);
+				expect((await stored()).verb.color, "the colour stays null after reset").toBeNull();
 				const after = await ui.until(() => picker(label, "verb"), (p) => p?.value === before?.value, "the picker back on the theme colour", 3_000);
 				expect(after?.value).toBe(hex(after?.legendColor ?? ""));
 			} finally {
