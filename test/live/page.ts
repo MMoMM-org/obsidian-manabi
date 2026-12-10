@@ -9,9 +9,14 @@
  * Results are plain JSON so a failing test can print what it found.
  */
 
-/** Embeds a value as a JS literal. */
+/**
+ * Embeds a value as a JS literal. `<`, `>`, `/`, U+2028 and U+2029 are
+ * escaped as `\uXXXX`: in JSON they only occur inside string literals, where
+ * the escape is the same character, and CodeQL accepts this as sanitizing
+ * code construction (js/bad-code-sanitization).
+ */
 export function lit(value: unknown): string {
-	return JSON.stringify(value) ?? "undefined";
+	return (JSON.stringify(value) ?? "undefined").replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /**

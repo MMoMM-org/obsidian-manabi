@@ -199,6 +199,15 @@ describe("lit", () => {
 		expect(lit({ a: [1, "b"] })).toBe('{"a":[1,"b"]}');
 		expect(lit(undefined)).toBe("undefined");
 	});
+
+	it("escapes <, >, / and the line separators, so the literal is the same value and never closes a script", () => {
+		const tricky = "</script><b>a/b</b>\u2028\u2029";
+		const literal = lit(tricky);
+		expect(literal).not.toMatch(/[<>/\u2028\u2029]/);
+		expect(literal).toBe('"\\u003c\\u002fscript\\u003e\\u003cb\\u003ea\\u002fb\\u003c\\u002fb\\u003e\\u2028\\u2029"');
+		expect(run<string>(literal)).toBe(tricky);
+		expect(run<unknown>(`(${lit({ path: "Vocab/<x>.md", n: [1, 2] })})`)).toEqual({ path: "Vocab/<x>.md", n: [1, 2] });
+	});
 });
 
 describe("formStateSnippet", () => {
