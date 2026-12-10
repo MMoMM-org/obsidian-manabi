@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Live integration and docs"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -55,6 +55,6 @@ Proves the feature end to end in a real Obsidian and documents it.
   4. Validate: markdown lint (if configured) clean; read-through against the PRD
   5. Success: users can find, configure and switch off the feature `[ref: PRD/Feature 3, Feature 6]`
 
-- [ ] **T5.4 Phase Validation** `[activity: validate]`
+- [x] **T5.4 Phase Validation** `[activity: validate]`
 
   - Run `npm test`, `npm run lint`, `npm run build`, `npm run test:live`. Walk the AC → task map in plan/README.md and tick every SDD criterion with evidence. Bundle growth < 5 KB (compare `build/main.js` size with the 258 KB baseline). Offer — do not start — a perf run (`npm run test:perf`) to the user.

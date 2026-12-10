@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-09 |
-| **Current Phase** | Implementation |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-10 |
@@ -66,6 +66,7 @@
 | 2026-12-10 | Linker `patchGeneration` applies removed → changed → added, so a note deleted and re-created at the same path stays linked (6cf0d8f) | Pre-existing spec 005 bug found by the screenshot run |
 | 2026-12-10 | Bundle growth 5,249 B (263,388 vs 258,139 B) accepted over the < 5 KB target | User choice; the overrun comes from the live-run fixes |
 | 2026-12-10 | Perf run skipped at T5.4 | User choice: word types add one attribute and a map lookup per link; recolour measured live at 153 ms in Live Preview and 623 ms in Reading view (incl. the 400 ms debounce) |
+| 2026-12-10 | Implementation complete | Branch feat/pos-highlighting (stacked on #47, merged): word type colours in Live Preview and Reading view, Linking settings, toggle command, manabi-plain, aria-description; host live run 88/88, screenshots 173/173, 4760 unit tests; bundle 263,388 B; PR pending |
 
 ## Context
 
