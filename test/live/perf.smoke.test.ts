@@ -26,6 +26,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expectBudget } from "../perf/budget";
 import { generateVaultFiles } from "../helpers/makeVault";
+import { lit } from "./page";
 
 interface LiveSession {
 	cdp: { evaluate<T>(expression: string): Promise<T> };
@@ -102,7 +103,7 @@ const SMOKE_SCRIPT = `(async () => {
 			await app.plugins.enablePlugin("manabi");
 			await app.plugins.plugins.manabi.services.index.whenReady();
 		});
-		const long = app.vault.getFileByPath(${JSON.stringify(LONG_NOTE)});
+		const long = app.vault.getFileByPath(${lit(LONG_NOTE)});
 		const leaf = app.workspace.getLeaf(true);
 		await run("open long note", async () => {
 			await leaf.openFile(long, { state: { mode: "source", source: false } });
@@ -127,7 +128,7 @@ const SMOKE_SCRIPT = `(async () => {
 			await sleep(200);
 		});
 		await run("burst", async () => {
-			const notes = app.vault.getMarkdownFiles().filter((f) => f.path !== ${JSON.stringify(LONG_NOTE)}).slice(0, ${BURST});
+			const notes = app.vault.getMarkdownFiles().filter((f) => f.path !== ${lit(LONG_NOTE)}).slice(0, ${BURST});
 			for (const [i, f] of notes.entries()) await app.vault.process(f, (text) => text + "\\nedit " + i + "\\n");
 		});
 	} finally {
