@@ -130,52 +130,52 @@ Without a solution, learners either do without word type cues or install a plugi
 
 - **User Story:** As a reading learner, I want automatically linked words coloured by the word type of their vocab note so that I can see sentence structure at a glance.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-1.1: Given word type colours are on and a word is automatically linked to exactly one vocab note of type verb, When the note is shown in Live Preview or Reading view, Then the word is shown in the verb colour; the same holds for noun, adjective and adverb with their colours.
-  - [ ] AC-1.2: Given a word is linked to a vocab note of type "other" or without a word type, When it is shown, Then it keeps the normal link colour.
-  - [ ] AC-1.3: Given a word is linked to a kanji or grammar note only, When it is shown, Then it keeps the normal link colour.
-  - [ ] AC-1.4: Given a conjugated form, reading or kanji form of a vocab note is automatically linked (e.g. 食べます for 食べる), When it is shown, Then it gets the colour of that vocab note's word type.
-  - [ ] AC-1.5: Given a word is coloured, When it is shown, Then its underline keeps its shape (dotted for one target, double for several targets) and takes the word's colour.
-  - [ ] AC-1.6: Given the mouse is over a coloured word, When it hovers, Then the word stays recognisably in its word type colour (a hover variant of that colour, not the generic link hover colour).
-  - [ ] AC-1.7: Given text that is not automatically linked (unlinked Japanese, German, English, romaji, hand-made links, code, frontmatter), When it is shown, Then it is not coloured by this feature.
-  - [ ] AC-1.8: Given automatic linking is off (including its default "off" while the Virtual Linker plugin is enabled, spec 001 AC-10.6) or the note is in an excluded folder, When the note is shown, Then no word type colour is shown.
+  - [x] AC-1.1: Given word type colours are on and a word is automatically linked to exactly one vocab note of type verb, When the note is shown in Live Preview or Reading view, Then the word is shown in the verb colour; the same holds for noun, adjective and adverb with their colours.
+  - [x] AC-1.2: Given a word is linked to a vocab note of type "other" or without a word type, When it is shown, Then it keeps the normal link colour.
+  - [x] AC-1.3: Given a word is linked to a kanji or grammar note only, When it is shown, Then it keeps the normal link colour.
+  - [x] AC-1.4: Given a conjugated form, reading or kanji form of a vocab note is automatically linked (e.g. 食べます for 食べる), When it is shown, Then it gets the colour of that vocab note's word type.
+  - [x] AC-1.5: Given a word is coloured, When it is shown, Then its underline keeps its shape (dotted for one target, double for several targets) and takes the word's colour.
+  - [x] AC-1.6: Given the mouse is over a coloured word, When it hovers, Then the word stays recognisably in its word type colour (a hover variant of that colour, not the generic link hover colour).
+  - [x] AC-1.7: Given text that is not automatically linked (unlinked Japanese, German, English, romaji, hand-made links, code, frontmatter), When it is shown, Then it is not coloured by this feature.
+  - [x] AC-1.8: Given automatic linking is off (including its default "off" while the Virtual Linker plugin is enabled, spec 001 AC-10.6) or the note is in an excluded folder, When the note is shown, Then no word type colour is shown.
 
 #### Feature 2: Words with several targets
 
 - **User Story:** As a reading learner, I want a word with several targets coloured only when the colour is true for all of them so that the colour never misleads me.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-2.1: Given a word is linked to several vocab notes that all have the same word type, When it is shown, Then it is shown in that word type's colour.
-  - [ ] AC-2.2: Given a word is linked to several vocab notes with different word types, When it is shown, Then it keeps the normal link colour.
-  - [ ] AC-2.3: Given a word is linked to vocab notes of one word type and to kanji or grammar notes, When it is shown, Then it is shown in the vocab notes' word type colour (kanji and grammar notes have no word type and do not count).
-  - [ ] AC-2.4: Given the target strip of a word with several targets is open, When it is shown, Then every vocab entry names its word type next to the kind (e.g. "vocab · verb").
+  - [x] AC-2.1: Given a word is linked to several vocab notes that all have the same word type, When it is shown, Then it is shown in that word type's colour.
+  - [x] AC-2.2: Given a word is linked to several vocab notes with different word types, When it is shown, Then it keeps the normal link colour.
+  - [x] AC-2.3: Given a word is linked to vocab notes of one word type and to kanji or grammar notes, When it is shown, Then it is shown in the vocab notes' word type colour (kanji and grammar notes have no word type and do not count).
+  - [x] AC-2.4: Given the target strip of a word with several targets is open, When it is shown, Then every vocab entry names its word type next to the kind (e.g. "vocab · verb").
 
 #### Feature 3: Word type colour settings
 
 - **User Story:** As a vault curator, I want to switch word type colours on and off, per word type and as a whole, and choose the colours so that they suit my theme and reading habits.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-3.1: Given a fresh install or an update from a version without this feature, When the user opens a note, Then word type colours are on for verb, noun, adjective and adverb.
-  - [ ] AC-3.2: Given default settings, When the theme is light or dark, Then verbs use a colour derived from the theme's blue, nouns from its orange, adjectives from its purple and adverbs from its cyan (toned towards the text colour where needed for contrast), and each default colour meets WCAG contrast 4.5:1 against the note background in Obsidian's default light and dark themes.
-  - [ ] AC-3.3: Given the Linking settings page, When the user opens it, Then a "Word type colours" section shows a main toggle and, per word type (verb, noun, adjective, adverb), a toggle, a colour picker and a reset button, plus a one-line legend written in the current colours.
-  - [ ] AC-3.4: Given the user picks a colour for a word type, When the colour is chosen, Then open notes in Live Preview and Reading view show the new colour without reload, and the colour is kept across restarts.
-  - [ ] AC-3.5: Given a word type has a custom colour, When the user clicks its reset button, Then the word type uses the theme colour again.
-  - [ ] AC-3.6: Given the user turns off one word type, When notes are shown, Then words of that type keep the normal link colour while other types stay coloured.
-  - [ ] AC-3.7: Given the user turns off the main toggle, When notes are shown, Then no word type colour is shown anywhere, and the per-type settings are disabled but keep their values.
-  - [ ] AC-3.8: Given automatic linking is off, When the Linking page is shown, Then the word type colour settings are disabled, like the other options that depend on linking.
+  - [x] AC-3.1: Given a fresh install or an update from a version without this feature, When the user opens a note, Then word type colours are on for verb, noun, adjective and adverb.
+  - [x] AC-3.2: Given default settings, When the theme is light or dark, Then verbs use a colour derived from the theme's blue, nouns from its orange, adjectives from its purple and adverbs from its cyan (toned towards the text colour where needed for contrast), and each default colour meets WCAG contrast 4.5:1 against the note background in Obsidian's default light and dark themes.
+  - [x] AC-3.3: Given the Linking settings page, When the user opens it, Then a "Word type colours" section shows a main toggle and, per word type (verb, noun, adjective, adverb), a toggle, a colour picker and a reset button, plus a one-line legend written in the current colours.
+  - [x] AC-3.4: Given the user picks a colour for a word type, When the colour is chosen, Then open notes in Live Preview and Reading view show the new colour without reload, and the colour is kept across restarts.
+  - [x] AC-3.5: Given a word type has a custom colour, When the user clicks its reset button, Then the word type uses the theme colour again.
+  - [x] AC-3.6: Given the user turns off one word type, When notes are shown, Then words of that type keep the normal link colour while other types stay coloured.
+  - [x] AC-3.7: Given the user turns off the main toggle, When notes are shown, Then no word type colour is shown anywhere, and the per-type settings are disabled but keep their values.
+  - [x] AC-3.8: Given automatic linking is off, When the Linking page is shown, Then the word type colour settings are disabled, like the other options that depend on linking.
 
 #### Feature 4: Stay current when vocab data changes
 
 - **User Story:** As a vault curator, I want colours to follow changes to my vocab notes so that a corrected word type shows immediately.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-4.1: Given a note with a coloured word is open, When the word type of its vocab note is changed (through Manabi's form or by editing the note's tags), Then the word shows the new colour in open notes without reload.
-  - [ ] AC-4.2: Given a vocab note gets its first word type or loses it, When the change is saved, Then linked words gain or lose the colour accordingly without reload.
-  - [ ] AC-4.3: Given a word with several targets, When one target's word type changes so that the targets agree or disagree, Then the word gains or loses the colour according to Feature 2.
+  - [x] AC-4.1: Given a note with a coloured word is open, When the word type of its vocab note is changed (through Manabi's form or by editing the note's tags), Then the word shows the new colour in open notes without reload.
+  - [x] AC-4.2: Given a vocab note gets its first word type or loses it, When the change is saved, Then linked words gain or lose the colour accordingly without reload.
+  - [x] AC-4.3: Given a word with several targets, When one target's word type changes so that the targets agree or disagree, Then the word gains or loses the colour according to Feature 2.
 
 #### Feature 5: Accessible word type
 
 - **User Story:** As a reading learner who cannot rely on colour (colour vision deficiency, screen reader), I want the word type available as text so that colour is not the only carrier of the information.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-5.1: Given a coloured word, When a screen reader reads it, Then its accessible description is the word type (e.g. "食べる", described as "verb").
-  - [ ] AC-5.2: Given a word with several targets and agreeing word types, When a screen reader reads it, Then its accessible name gives the number of targets and its accessible description the word type (e.g. "さん, 2 targets", described as "noun").
-  - [ ] AC-5.3: Given a coloured word on desktop, When the user hovers it, Then Obsidian's page preview behaves as before (no extra tooltip competes with it).
+  - [x] AC-5.1: Given a coloured word, When a screen reader reads it, Then its accessible description is the word type (e.g. "食べる", described as "verb").
+  - [x] AC-5.2: Given a word with several targets and agreeing word types, When a screen reader reads it, Then its accessible name gives the number of targets and its accessible description the word type (e.g. "さん, 2 targets", described as "noun").
+  - [x] AC-5.3: Given a coloured word on desktop, When the user hovers it, Then Obsidian's page preview behaves as before (no extra tooltip competes with it).
 
 ### Should Have Features
 
@@ -183,9 +183,9 @@ Without a solution, learners either do without word type cues or install a plugi
 
 - **User Story:** As a reading learner, I want to switch colours off quickly, for the whole vault or for single notes, so that they do not distract when I do not need them.
 - **Acceptance Criteria (Gherkin Format):**
-  - [ ] AC-6.1: Given the command palette, When the user runs "Toggle word type colours", Then the main toggle flips, open notes update without reload, and the new state is kept across restarts.
-  - [ ] AC-6.2: Given a note has `manabi-plain` in its `cssclasses` property, When it is shown, Then its automatic links have no word type colours while links, underlines and targets stay unchanged.
-  - [ ] AC-6.3: Given `manabi-plain` is removed from a note's `cssclasses`, When the note is shown again, Then the colours return.
+  - [x] AC-6.1: Given the command palette, When the user runs "Toggle word type colours", Then the main toggle flips, open notes update without reload, and the new state is kept across restarts.
+  - [x] AC-6.2: Given a note has `manabi-plain` in its `cssclasses` property, When it is shown, Then its automatic links have no word type colours while links, underlines and targets stay unchanged.
+  - [x] AC-6.3: Given `manabi-plain` is removed from a note's `cssclasses`, When the note is shown again, Then the colours return.
 
 ### Could Have Features
 

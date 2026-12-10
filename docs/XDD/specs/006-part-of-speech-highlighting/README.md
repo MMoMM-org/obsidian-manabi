@@ -8,7 +8,7 @@
 | **Current Phase** | Implementation |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-09 |
+| **Last Updated** | 2026-12-10 |
 
 ## Documents
 
@@ -61,6 +61,11 @@
 | 2026-12-09 | Phase 5 drift: theme fallback wording in PRD, SDD-9, ADR-3 and T5.2 changed to the link colour mixed 60 % with the text colour (code unchanged); live checks for underline colour/shape (SDD-3) and hover colour (SDD-4) added; docs name excluded folders; spec 006 AC id removed from a unit test title | User choice (recommended), before the host live run |
 | 2026-12-09 | ADR-6 deviation: Obsidian shows a tooltip for aria-label on Mod-hover in Live Preview (host live run); word type moves to aria-description, aria-label back to spec 005 | User choice (recommended) |
 | 2026-12-10 | Default word type colours mix the theme colour 50 % (was 60 %) with the text colour | Host live run: adverb 4.14:1 on a light callout; user choice (recommended), one rule for all types |
+| 2026-12-10 | Settings colour picker reads the theme colour again each animation frame until the row is attached, at most 60 frames; the render item cancels a pending retry (b383c30) | Host live run: Obsidian 1.15.0 attaches a rendered row some frames later, so the first read found no computed colour |
+| 2026-12-10 | Obsidian's `ColorComponent.setValue` fires `onChange`: a `showing` guard skips the save, so showing a colour never saves it (9feaa44) | Host live run found theme colours saved into the settings on opening the settings tab |
+| 2026-12-10 | Linker `patchGeneration` applies removed → changed → added, so a note deleted and re-created at the same path stays linked (6cf0d8f) | Pre-existing spec 005 bug found by the screenshot run |
+| 2026-12-10 | Bundle growth 5,249 B (263,388 vs 258,139 B) accepted over the < 5 KB target | User choice; the overrun comes from the live-run fixes |
+| 2026-12-10 | Perf run skipped at T5.4 | User choice: word types add one attribute and a map lookup per link; recolour measured live at 153 ms in Live Preview and 623 ms in Reading view (incl. the 400 ms debounce) |
 
 ## Context
 

@@ -393,7 +393,7 @@ Module: src/services/autoLink.ts (MODIFY)
 
 Module: src/services/linker-reading.ts (MODIFY)
   type ReadingLinkConfig = Pick<LinkerConfig, "trie" | "display" | "wordTypeOf">
-  linkReadingSection(el: HTMLElement, config: ReadingLinkConfig, ownPath: string): void   # CHANGED: was (el, trie, ownPath, display)
+  linkReadingSection(el: HTMLElement, config: ReadingLinkConfig, ownPath: string | null): void   # CHANGED: was (el, trie, ownPath, display); null = no own note to skip
     # linkTextNode maps match.targets through typedTargets(…, config.wordTypeOf) before createAutoLink
 
 Module: src/services/linker-targets.ts (MODIFY)
@@ -403,6 +403,7 @@ Module: src/services/linker-targets.ts (MODIFY)
 
 Module: src/ui/commands.ts (MODIFY)
   command id "toggle-word-type-colours", name "Toggle word type colours": flips settings.linker.wordTypes.enabled, saves, calls settingsChanged()
+    # unavailable while the settings are read-only (checkCallback → false): nothing would be saved or redrawn
 ```
 
 #### Application Data Models
@@ -577,7 +578,7 @@ sequenceDiagram
 - **Index lookup misses** (target path not in index, e.g. during a rename): `wordTypeOf` returns null → target untyped → no colour; next publish corrects it.
 - **Theme lacks colour variables:** the link colour takes the theme variable's place inside the mix, so the word shows the link colour mixed 50 % with the text colour. **Old WebView without `color-mix`:** the fallback line gives the normal link colour (CON-1).
 - **Two word type tags on one vocab note:** untyped (ADR-5); no notice (the form shows one type on edit anyway).
-- **Settings tab colour picker with null colour:** the picker shows the computed theme colour; saving the unchanged value is not required to keep null (reset button writes null).
+- **Settings tab colour picker with null colour:** the picker shows the computed theme colour, read from a hidden probe and retried each animation frame until the row is attached (at most `THEME_COLOUR_FRAMES` = 60 frames); if it cannot be read, the picker keeps its own value. Showing a colour never saves it: Obsidian's `ColorComponent` calls `onChange` on programmatic `setValue` too (observed live, Obsidian 1.15.0), so a `showing` guard skips the save while a colour is only shown; null stays stored until the user picks a colour, and the reset button writes null.
 
 ### Complex Logic (if applicable)
 
@@ -665,12 +666,12 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 
 - [x] ADR-3 Default colours: theme variable mixed 50 % with `--text-normal` (`color-mix`); a missing theme variable falls back to the link colour inside the mix.
   - Rationale: plain theme colours miss 4.5:1 (light orange ≈ 3.0, light cyan ≈ 2.3, dark blue ≈ 4.2); the mix follows the theme. A 60 % mix was measured first (host live run, 2026-12-10) and missed 4.5:1 for the adverb on a light callout; the final mix is 50 % for every type (user choice, one rule for all types). Measured at 60 %: light note verb 8.2, noun 5.73, adjective 8.14, adverb 4.75; light callout 7.14, 4.99, 7.08, 4.14 (adverb fails); dark note ≥ 6.28, dark callout ≥ 5.69 (verb lowest). Measured at 50 % (host live run, 2026-12-10, Obsidian 1.15.0 default theme, verb/noun/adjective/adverb): light note 9.31 / 6.87 / 9.23 / 5.84; light callout 8.11 / 5.98 / 8.03 / 5.09; dark note 7.00 / 9.33 / 8.55 / 11.06; dark callout 6.35 / 8.46 / 7.75 / 10.02; lowest 5.09:1 (adverb, light callout). Custom colours are used unchanged.
-  - Trade-offs: colours look slightly muted; contrast values are computed from remembered default-theme hex values and are confirmed by the live screenshot/contrast check.
+  - Trade-offs: colours look slightly muted; the contrast values above were measured live from computed styles (host live run, 2026-12-10, Obsidian 1.15.0 default theme); other themes and callout tints are not measured.
   - User confirmed: 2026-12-09
 
 - [x] ADR-4 Publish only on a real word type change: `patchGeneration` compares the strict word type before and after for changed vocab notes.
   - Rationale: tag changes are frequent (review tags, flashcards); only word type changes affect colours.
-  - Trade-offs: one extra comparison per changed vocab note.
+  - Trade-offs: one extra comparison per changed vocab note. Vocab notes inside an excluded folder are skipped by the check (`wordTypeChanged` in `Linker.ts`): they are no link targets, so their type change publishes nothing.
   - User confirmed: 2026-12-09
 
 - [x] ADR-5 Strict word type: exactly one word type counts (the same `<root>/vocab/<type>` tag twice counts once); none or several different types → untyped. New pure helper `strictVocabType` in `src/core/linker/wordType.ts`; `vocabTypeOf` in views stays as is.
@@ -695,37 +696,37 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 ## Acceptance Criteria
 
 **Colour by word type (PRD Feature 1)**
-- [ ] SDD-1 (PRD AC-1.1, 1.4): WHERE word type colours are enabled, WHEN a match's typed targets agree on an enabled word type, THE SYSTEM SHALL set `data-mnb-word-type` to that type on the automatic link in Live Preview and Reading view.
-- [ ] SDD-2 (PRD AC-1.2, 1.3): IF no target of a match is a vocab note with word type verb, noun, adjective or adverb, THEN THE SYSTEM SHALL render the link without `data-mnb-word-type`.
-- [ ] SDD-3 (PRD AC-1.5): THE SYSTEM SHALL keep the existing link classes and underline rules, so the border shape stays dotted (one target) or double (several) and takes the word colour via `currentcolor`.
-- [ ] SDD-4 (PRD AC-1.6): WHILE the pointer hovers a coloured link, THE SYSTEM SHALL show a hover variant derived from the word type colour.
-- [ ] SDD-5 (PRD AC-1.7, 1.8): THE SYSTEM SHALL add word type attributes only to automatic links created by the linker; WHILE linking is off or the note is excluded, no automatic links and therefore no colours are rendered.
+- [x] SDD-1 (PRD AC-1.1, 1.4): WHERE word type colours are enabled, WHEN a match's typed targets agree on an enabled word type, THE SYSTEM SHALL set `data-mnb-word-type` to that type on the automatic link in Live Preview and Reading view.
+- [x] SDD-2 (PRD AC-1.2, 1.3): IF no target of a match is a vocab note with word type verb, noun, adjective or adverb, THEN THE SYSTEM SHALL render the link without `data-mnb-word-type`.
+- [x] SDD-3 (PRD AC-1.5): THE SYSTEM SHALL keep the existing link classes and underline rules, so the border shape stays dotted (one target) or double (several) and takes the word colour via `currentcolor`.
+- [x] SDD-4 (PRD AC-1.6): WHILE the pointer hovers a coloured link, THE SYSTEM SHALL show a hover variant derived from the word type colour.
+- [x] SDD-5 (PRD AC-1.7, 1.8): THE SYSTEM SHALL add word type attributes only to automatic links created by the linker; WHILE linking is off or the note is excluded, no automatic links and therefore no colours are rendered.
 
 **Several targets (PRD Feature 2)**
-- [ ] SDD-6 (PRD AC-2.1, 2.2, 2.3): THE SYSTEM SHALL compute the colour with `agreedWordType` over typed targets only (kanji, grammar, "other" and untyped vocab ignored) and colour only when all typed targets agree.
-- [ ] SDD-7 (PRD AC-2.4): WHEN the strip or the target menu lists a vocab target with a word type (including "other"), THE SYSTEM SHALL show "vocab · <type>" for it.
+- [x] SDD-6 (PRD AC-2.1, 2.2, 2.3): THE SYSTEM SHALL compute the colour with `agreedWordType` over typed targets only (kanji, grammar, "other" and untyped vocab ignored) and colour only when all typed targets agree.
+- [x] SDD-7 (PRD AC-2.4): WHEN the strip or the target menu lists a vocab target with a word type (including "other"), THE SYSTEM SHALL show "vocab · <type>" for it.
 
 **Settings (PRD Feature 3)**
-- [ ] SDD-8 (PRD AC-3.1): IF stored settings lack `linker.wordTypes`, THEN THE SYSTEM SHALL use defaults: enabled, all four types enabled, colours null.
-- [ ] SDD-9 (PRD AC-3.2): WHERE a type's colour is null, THE SYSTEM SHALL colour it with its theme variable mixed 50 % with `--text-normal`; a theme without the variable gives `--link-color` in the same mix, and a WebView without `color-mix` gives `--link-color`.
-- [ ] SDD-10 (PRD AC-3.3, 3.5): THE SYSTEM SHALL show on the Linking page a "Word type colours" section with main toggle, per-type toggle, colour control and reset (writes null), and a legend in the effective colours.
-- [ ] SDD-11 (PRD AC-3.4, 3.6, 3.7): WHEN any word type setting changes, THE SYSTEM SHALL save it and publish a new display so open views redraw without reload; a disabled type or main toggle removes the attribute while keeping stored values.
-- [ ] SDD-12 (PRD AC-3.8): WHILE automatic linking is off, THE SYSTEM SHALL render the word type section disabled; WHILE the main toggle is off, the per-type rows are disabled.
+- [x] SDD-8 (PRD AC-3.1): IF stored settings lack `linker.wordTypes`, THEN THE SYSTEM SHALL use defaults: enabled, all four types enabled, colours null.
+- [x] SDD-9 (PRD AC-3.2): WHERE a type's colour is null, THE SYSTEM SHALL colour it with its theme variable mixed 50 % with `--text-normal`; a theme without the variable gives `--link-color` in the same mix, and a WebView without `color-mix` gives `--link-color` (this fallback is covered by the CSS text test only; no live WebView without `color-mix` was run).
+- [x] SDD-10 (PRD AC-3.3, 3.5): THE SYSTEM SHALL show on the Linking page a "Word type colours" section with main toggle, per-type toggle, colour control and reset (writes null), and a legend in the effective colours (each type's configured colour, also while that type is off).
+- [x] SDD-11 (PRD AC-3.4, 3.6, 3.7): WHEN any word type setting changes, THE SYSTEM SHALL save it and publish a new display so open views redraw without reload; a disabled type or main toggle removes the attribute while keeping stored values.
+- [x] SDD-12 (PRD AC-3.8): WHILE automatic linking is off, THE SYSTEM SHALL render the word type section disabled; WHILE the main toggle is off, the per-type rows are disabled.
 
 **Live updates (PRD Feature 4)**
-- [ ] SDD-13 (PRD AC-4.1, 4.2, 4.3): WHEN a vocab note's strict word type changes (including to or from none), THE SYSTEM SHALL publish a new linker snapshot so open views redraw; IF only other tags change, THEN THE SYSTEM SHALL NOT publish.
+- [x] SDD-13 (PRD AC-4.1, 4.2, 4.3): WHEN a vocab note's strict word type changes (including to or from none), THE SYSTEM SHALL publish a new linker snapshot so open views redraw; IF only other tags change, THEN THE SYSTEM SHALL NOT publish.
 
 **Accessibility (PRD Feature 5)**
-- [ ] SDD-14 (PRD AC-5.1, 5.2): THE SYSTEM SHALL set the accessible description (`aria-description`) "<type>" on single-target and ambiguous links whose typed targets agree, whether or not colours are shown; accessible names stay as in spec 005 (none on a single target, "<text>, <n> targets" on an ambiguous one) and never carry the type.
-- [ ] SDD-15 (PRD AC-5.3): THE SYSTEM SHALL NOT add a `title` attribute nor put the word type into an `aria-label`; a live test SHALL verify that hovering a coloured single-target link, with and without the modifier, shows Obsidian's page preview and no extra tooltip.
+- [x] SDD-14 (PRD AC-5.1, 5.2): THE SYSTEM SHALL set the accessible description (`aria-description`) "<type>" on single-target and ambiguous links whose typed targets agree, whether or not colours are shown; accessible names stay as in spec 005 (none on a single target, "<text>, <n> targets" on an ambiguous one) and never carry the type.
+- [x] SDD-15 (PRD AC-5.3): THE SYSTEM SHALL NOT add a `title` attribute nor put the word type into an `aria-label`; a live test SHALL verify that hovering a coloured single-target link, with and without the modifier, shows Obsidian's page preview and no extra tooltip.
 
 **Command and opt-out (PRD Feature 6)**
-- [ ] SDD-16 (PRD AC-6.1): WHEN the command "Toggle word type colours" runs, THE SYSTEM SHALL flip `linker.wordTypes.enabled`, save, and redraw open views.
-- [ ] SDD-17 (PRD AC-6.2, 6.3): WHERE a note's view carries the class `manabi-plain`, THE SYSTEM SHALL show its automatic links in the normal link colours via CSS only.
+- [x] SDD-16 (PRD AC-6.1): WHEN the command "Toggle word type colours" runs, THE SYSTEM SHALL flip `linker.wordTypes.enabled`, save, and redraw open views.
+- [x] SDD-17 (PRD AC-6.2, 6.3): WHERE a note's view carries the class `manabi-plain`, THE SYSTEM SHALL show its automatic links in the normal link colours via CSS only.
 
 **Edge cases**
-- [ ] SDD-18: IF a vocab note has zero word type tags or tags for several different word types, THEN THE SYSTEM SHALL treat it as untyped.
-- [ ] SDD-19: IF a stored colour is not `#rrggbb`, THEN THE SYSTEM SHALL read it as null.
+- [x] SDD-18: IF a vocab note has zero word type tags or tags for several different word types, THEN THE SYSTEM SHALL treat it as untyped.
+- [x] SDD-19: IF a stored colour is not `#rrggbb`, THEN THE SYSTEM SHALL read it as null.
 
 ## Risks and Technical Debt
 
@@ -746,7 +747,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 - **Widget equality:** `AutoLinkWidget.eq` must compare each target's `wordType` and the word type display (enabled flags and colours), else CM6 reuses stale DOM.
 - **`refreshDisplay`** compares only `numberedTargets` today; it must compare the whole display by value.
 - **`patchGeneration`** is a free function without settings; the tag root must reach it (generation field) for `strictVocabType`.
-- **Colour control:** the picker stores hex strings; with a null colour it shows the computed theme colour, read from a hidden probe span (`.mnb-word-type-legend span[data-mnb-word-type]`) via `getComputedStyle` and `cssColourToHex`, without saving it; picks are saved once after 400 ms without change (Obsidian `debounce`, the picker fires on every `input`), and reset cancels a pending save and writes null. Obsidian's typings have no `colorPickerEl`, so the native `change` event is not used.
+- **Colour control:** the picker stores hex strings. Obsidian's `ColorComponent` calls `onChange` on the native `change` event (once per pick, never on `input`) and also on a programmatic `setValue` (both observed live, Obsidian 1.15.0). With a null colour the picker shows the computed theme colour, read from a hidden probe span (`.mnb-word-type-legend span[data-mnb-word-type]`) via `getComputedStyle` and `cssColourToHex`; Obsidian attaches a rendered row only some frames later, so the read is retried each animation frame until the row is attached, at most `THEME_COLOUR_FRAMES` = 60 frames, and the render item returns a cleanup that cancels a pending retry. A `showing` guard skips the save while `setValue` only shows a colour (stored or theme), so showing a colour never saves it. Picks are saved after a 400 ms trailing debounce (Obsidian `debounce`), kept as a guard should a picker report every `input`; reset cancels a pending save and writes null. Obsidian's typings have no `colorPickerEl`, so the component's `onChange` is the only hook.
 - **cssclasses in Live Preview:** confirm in the live test that Obsidian puts `manabi-plain` on an ancestor of the editor content in Live Preview as well as in Reading view.
 - **Legend in settings:** legend spans need a dedicated legend rule; they are not links. The rule is scoped to the legend container class `mnb-word-type-legend` (set in T4.2), so it never matches other spans that might carry `data-mnb-word-type`.
 

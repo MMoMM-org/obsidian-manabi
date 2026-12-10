@@ -104,7 +104,7 @@ while the Virtual Linker plugin keeps automatic links off. While automatic links
 | Numbered targets | `linker.numberedTargets` | Off | Show small numbers `[1\|2]` after a word that links to several notes, one per note. |
 | Word type colours | `linker.wordTypes.enabled` | On | Colour automatic links by the word type of their vocab note. |
 | Verbs, Nouns, Adjectives, Adverbs | `linker.wordTypes.verb.enabled`, `linker.wordTypes.noun.enabled`, `linker.wordTypes.adjective.enabled`, `linker.wordTypes.adverb.enabled` | On | Colour links of this word type. |
-| Colour per word type | `linker.wordTypes.verb.color`, `linker.wordTypes.noun.color`, `linker.wordTypes.adjective.color`, `linker.wordTypes.adverb.color` | Theme colour | A `#rrggbb` colour, or empty for the theme's colour. Any other stored value reads as the theme colour. See [Word type colours](#word-type-colours). |
+| Colour per word type | `linker.wordTypes.verb.color`, `linker.wordTypes.noun.color`, `linker.wordTypes.adjective.color`, `linker.wordTypes.adverb.color` | Theme colour | A `#rrggbb` colour, or unset (`null`) for the theme's colour; showing the theme colour in the picker does not store it. Any other stored value reads as the theme colour. See [Word type colours](#word-type-colours). |
 
 Automatic links are only shown; they never change the text of your notes.
 

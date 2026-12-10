@@ -12,9 +12,9 @@ phase: 5
 **GATE**: Read all referenced files before starting this phase.
 
 **Specification References**:
-- `[ref: SDD/Quality Requirements; lines: 683-689]` (contrast, reliability, bundle)
-- `[ref: SDD/Risks and Technical Debt; lines: 725-747]` (tooltip, contrast values, cssclasses in Live Preview)
-- `[ref: SDD/Acceptance Criteria; lines: 690-724]`
+- `[ref: SDD/Quality Requirements; lines: 689-694]` (contrast, reliability, bundle)
+- `[ref: SDD/Risks and Technical Debt; lines: 731-752]` (tooltip, contrast values, cssclasses in Live Preview)
+- `[ref: SDD/Acceptance Criteria; lines: 696-729]`
 - Code: `test/live/linker.test.ts`, `test/live/linker.targets.test.ts`, `test/live/screenshots.test.ts`, `test/live/screenScenarios.ts`, `docs/live-testing.md`, `docs/configuration.md`, `README.md`
 
 **Key Decisions**:

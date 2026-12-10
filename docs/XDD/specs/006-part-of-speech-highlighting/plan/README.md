@@ -98,7 +98,7 @@ When implementation requires changes from the specification:
   - [ ] [Criterion 2] `[ref: SDD/Section]`
 ```
 
-Reference convention in this plan: `SDD/SDD-n` are the numbered EARS criteria in solution.md (Acceptance Criteria, lines 682-716); each names the PRD criteria it covers (`PRD/AC-x.y`).
+Reference convention in this plan: `SDD/SDD-n` are the numbered EARS criteria in solution.md (Acceptance Criteria, lines 696-729); each names the PRD criteria it covers (`PRD/AC-x.y`).
 
 ---
 
