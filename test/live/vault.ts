@@ -21,6 +21,13 @@ export const PLUGIN_ID = "manabi";
 const REQUIRED_PLUGIN_FILES = ["main.js", "manifest.json"];
 const OPTIONAL_PLUGIN_FILES = ["styles.css"];
 
+/**
+ * The generated `.obsidian/app.json`. `nativeMenus: false`: with native menus
+ * (the macOS default of Obsidian 1.15) a desktop `Menu` is drawn by the OS,
+ * outside the page, so CDP sees no `.menu` element and cannot click its items.
+ */
+export const LIVE_APP_CONFIG: Readonly<Record<string, unknown>> = { nativeMenus: false };
+
 export interface VaultOptions {
 	/** Folder with the plugin build (main.js, manifest.json, optional styles.css). */
 	pluginDir: string;
@@ -59,7 +66,7 @@ async function installPlugin(vault: string, pluginDir: string): Promise<void> {
 
 /**
  * Writes a temp vault: the generated Obsidian config (community plugins with
- * Manabi enabled, empty app.json), the plugin build, then `files` at their
+ * Manabi enabled, app.json with DOM menus), the plugin build, then `files` at their
  * vault-relative paths (a fixture may override the generated config).
  * Returns the vault's real path; on failure nothing is left behind.
  */
@@ -70,7 +77,7 @@ export async function createTempVault(files: Record<string, string>, options: Va
 		const config = path.join(vault, ".obsidian");
 		await mkdir(config, { recursive: true });
 		await writeFile(path.join(config, "community-plugins.json"), JSON.stringify([PLUGIN_ID]));
-		await writeFile(path.join(config, "app.json"), "{}");
+		await writeFile(path.join(config, "app.json"), JSON.stringify(LIVE_APP_CONFIG));
 		await installPlugin(vault, options.pluginDir);
 		for (const [file, content] of entries) {
 			const target = path.join(vault, ...file.split("/"));

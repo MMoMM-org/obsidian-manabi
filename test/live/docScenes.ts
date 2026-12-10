@@ -13,7 +13,7 @@
 
 import { hashTemplate } from "../../src/core/template/hash";
 import type { Driver, NoteMode } from "./driver";
-import { SETTINGS_ROOT, lit, templateRowsSnippet, type EditorLines, type HeadingSpan } from "./page";
+import { SETTINGS_ROOT, lit, settingShownSnippet, templateRowsSnippet, type EditorLines, type HeadingSpan, type SettingShown } from "./page";
 
 /**
  * What a shot clips: the whole 1200 × 800 window, the first visible match
@@ -138,13 +138,27 @@ async function settingsSection(ui: Driver, heading: string): Promise<void> {
 	await pause(RENDER_MS);
 }
 
-/** Manabi's settings at the Templates page, once its status rows are in. */
-async function templatesPage(ui: Driver): Promise<void> {
+/**
+ * Manabi's settings at the page entry `page` (Linking, Templates): its row
+ * clicked, then `ready` awaited, so the page is rendered before the shot.
+ */
+async function settingsPage(ui: Driver, page: string, ready: () => Promise<unknown>): Promise<void> {
 	await ui.openSettings("manabi");
-	const clicked = await ui.eval<boolean>(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
-	if (!clicked) throw new Error(`No "Templates" row in Manabi's settings`);
-	await ui.until(() => ui.eval<unknown[]>(templateRowsSnippet()), (rows) => rows.length > 0, "the Templates page's status rows");
+	const clicked = await ui.eval<boolean>(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === ${lit(page)}); row?.click(); return !!row; })()`);
+	if (!clicked) throw new Error(`No ${lit(page)} row in Manabi's settings`);
+	await ready();
 	await pause(RENDER_MS);
+}
+
+/** The Templates page, once its status rows are in. */
+function templatesPage(ui: Driver): Promise<void> {
+	return settingsPage(ui, "Templates", () => ui.until(() => ui.eval<unknown[]>(templateRowsSnippet()), (rows) => rows.length > 0, "the Templates page's status rows"));
+}
+
+/** The Linking page (spec 005), once its last row "Numbered targets" is shown. */
+function linkingPage(ui: Driver): Promise<void> {
+	const last = "Numbered targets";
+	return settingsPage(ui, "Linking", () => ui.until(() => ui.eval<SettingShown>(settingShownSnippet(last)), (shown) => shown.row, `the Linking page with its row "${last}"`));
 }
 
 /**
@@ -289,7 +303,8 @@ export const DOC_SHOTS: readonly DocShot[] = [
 	// Settings: one section each, measured in the settings' own window.
 	settingsShot("settings-languages", { heading: "Languages and translation" }),
 	settingsShot("settings-romaji", { heading: "Romaji" }),
-	settingsShot("settings-linking", { heading: "Linking" }),
+	// Spec 005: the linking settings have their own page; the main page only links to it.
+	{ name: "settings-linking", region: SETTINGS_PAGE, scene: linkingPage },
 	settingsShot("settings-flashcards", { heading: "Flashcards" }),
 	settingsShot("settings-reviews", { heading: "Reviews" }),
 	settingsShot("settings-notes", { heading: "Notes" }),

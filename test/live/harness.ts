@@ -25,6 +25,7 @@ import { resolveLiveConfig, type LiveConfig } from "./config";
 import { sizeWindow } from "./window";
 import { createEmergencyCleanup } from "./emergency";
 import { type CopyVaultOptions, copyTempVault, createTempVault, newVaultId, ownedVaultDir, PLUGIN_ID, writeProfile } from "./vault";
+import { lit } from "./page";
 import { logStamp } from "./runLog";
 import { asarVersionOf, versionProblem } from "./version";
 import { waitFor } from "./wait";
@@ -181,7 +182,7 @@ async function tryEvaluate<T>(cdp: CdpClient, expression: string): Promise<T | n
 
 const LAYOUT_READY = `typeof app !== "undefined" && app.workspace?.layoutReady === true`;
 const PLUGINS_ON = `(${LAYOUT_READY}) && app.plugins.isEnabled() === true`;
-const PLUGIN_LOADED = `(${PLUGINS_ON}) && app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}] !== undefined`;
+const PLUGIN_LOADED = `(${PLUGINS_ON}) && app.plugins.plugins[${lit(PLUGIN_ID)}] !== undefined`;
 
 /**
  * Turns community plugins on for the temp vault. A fresh profile starts in
@@ -198,7 +199,7 @@ async function enableCommunityPlugins(cdp: CdpClient): Promise<void> {
 	}).catch(() => false);
 	if (enabled) return;
 	await waitFor(() => tryEvaluate<boolean>(cdp, LAYOUT_READY), { timeoutMs: TIMEOUTS.layout, what: "workspace layout ready" });
-	await cdp.evaluate(`app.plugins.setEnable(true).then(() => app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}))`);
+	await cdp.evaluate(`app.plugins.setEnable(true).then(() => app.plugins.enablePlugin(${lit(PLUGIN_ID)}))`);
 }
 
 async function findWindow(port: number, child: ChildProcess, tail: () => string): Promise<CdpTarget> {

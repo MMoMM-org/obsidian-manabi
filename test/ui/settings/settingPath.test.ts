@@ -57,6 +57,9 @@ describe("writeSetting", () => {
 		["linker.enabled", "auto"],
 		["sentenceOrder", ["ja", "fr"]],
 		["copyBookProperties", ["a", 1]],
+		["linker.kindOrder", ["vocab", "vocab", "kanji"]],
+		["linker.kindOrder", ["vocab", "grammar"]],
+		["linker.numberedTargets", "yes"],
 		["romaji", { style: "macron" }],
 		["nope", "x"],
 		["romaji.__proto__", "x"],
@@ -73,6 +76,8 @@ describe("writeSetting", () => {
 		["linker.enabled", null],
 		["sentenceOrder", ["en", "ja"]],
 		["linker.excludedFolders", ["Inbox"]],
+		["linker.kindOrder", ["kanji", "grammar", "vocab"]],
+		["linker.numberedTargets", true],
 		["icons.ja", "JP"],
 		["icons.native", "🇩🇪"],
 	])("accepts %s = %j", (key, value) => {

@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { classify } from "../../src/kinds/registry";
 import { parseNote, tagsOf } from "../live/disk";
-import { manabiData } from "../live/fixtures";
+import { manabiData, sharedTermFixture } from "../live/fixtures";
 import { DEVICES, MOCKUP_HTML, THEMES, allStateKeys, parseMockupScreens, parseUnreachableKey, screenshotName, stateKey, tileName, unreachableReason } from "../live/mockups";
 import { CAPTURE_FIT, SCENARIOS, TYPE_PICKER_PLACEHOLDER, UNREACHABLE, screenshotVaultFiles } from "../live/screenScenarios";
 
@@ -22,7 +22,7 @@ describe("parseMockupScreens", () => {
 		expect(vocab).toMatchObject({ group: "Forms (main-area tab)", name: "New vocab" });
 		expect(vocab?.states[0]).toEqual({ id: "empty", label: "Empty", covers: ["AC-2.1", "AC-2.4", "AC-3.1"] });
 		expect(vocab?.states.map((s) => s.id)).toEqual(["empty", "kana", "kanji", "ime", "pending", "unavailable", "edited", "duplicate", "invalid", "template", "failed", "index"]);
-		expect(screens.find((s) => s.id === "notices")?.states.at(-1)).toEqual({ id: "toolarge", label: "Note over 500 KB", covers: ["AC-10.5"] });
+		expect(screens.find((s) => s.id === "notices")?.states.at(-1)).toEqual({ id: "no-link-at-cursor", label: "No link at cursor", covers: ["005:AC-5.2"] });
 	});
 
 	it("parses a minimal registry and rejects HTML without one", () => {
@@ -141,5 +141,44 @@ describe("screenshot coverage", () => {
 		for (const kind of ["vocab", "kanji", "grammar", "book", "chapter", "collection"]) expect(kinds).toContain(kind);
 		const data = JSON.parse(files[".obsidian/plugins/manabi/data.json"] ?? "{}") as { initState?: string };
 		expect(data.initState).toBe("done");
+	});
+});
+
+describe("spec 005 screenshot scenarios (#46)", () => {
+	const REACHED = [
+		"linker:ambiguous",
+		"linker:strip",
+		"linker:strip-preview",
+		"linker:menu",
+		"linker:numbered",
+		"linker:own-note",
+		"settings:linking-page",
+		"settings:linking-page-off",
+		"settings:linking-page-vlinker",
+		"notices:no-link-at-cursor",
+	];
+
+	it("reaches every spec-005 state real Obsidian can show, and keeps only the strip below the word unreachable", () => {
+		for (const key of REACHED) {
+			expect(Object.keys(SCENARIOS), key).toContain(key);
+			expect(UNREACHABLE[key], key).toBeUndefined();
+		}
+		expect(UNREACHABLE["linker:strip-below"]).toMatch(/top edge/);
+	});
+
+	it("skips the strip-entry preview on the phone only (no page preview there), like linker:hover", () => {
+		expect(unreachableReason(UNREACHABLE, "linker:strip-preview", "mobile")).toMatch(/preview/i);
+		expect(unreachableReason(UNREACHABLE, "linker:strip-preview", "desktop")).toBeUndefined();
+	});
+
+	it("captures the pointer states at the base viewport: growing it would move the word away from the strip or close the menu", () => {
+		for (const key of ["linker:strip", "linker:strip-preview", "linker:menu"]) expect(CAPTURE_FIT[key], key).toBe("none");
+	});
+
+	it("adds the mockup's shared word to the screenshot vault: the vocab note さん and the kanji 山 read さん, plus the diary that uses it", () => {
+		const files = screenshotVaultFiles();
+		const shared = sharedTermFixture({ grammar: false });
+		for (const [p, text] of Object.entries(shared.files)) expect(files[p], p).toBe(text);
+		expect(shared.ranked.map((p) => p.split("/").pop())).toEqual(["さん.md", "山.md"]);
 	});
 });

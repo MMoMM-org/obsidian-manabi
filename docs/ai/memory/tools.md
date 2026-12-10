@@ -27,6 +27,7 @@
 - One temp vault + Obsidian per `test/live/*.test.ts`; `Driver` (`driver.ts`) wraps commands, forms, modals, disk and CDP mouse/keys; waits poll and print the last state seen. Page code lives in `page.ts` snippets with JSON-literal arguments, unit-tested in jsdom (`test/live-unit/page.test.ts`, `// @vitest-environment jsdom`; jsdom has no layout, so tests set `globalThis.__mnbLaidOut`).
 - Opt-ins: `MANABI_LIVE_DEV=1` (dev dump; plugin dir defaults to `build-dev/` from `npm run build:dev`), `MANABI_LIVE_SCREENSHOTS=1` (mockup capture into gitignored `test/live/screenshots/`). The mockup registry is parsed from `mockups/index.html`; `test/live-unit/mockups.test.ts` fails when a state is neither a scenario nor in `UNREACHABLE`.
 - `test/traceability.test.ts` scans all of `test/` recursively, so live test titles with AC ids count.
+- Later specs that reuse `AC-N.k` ids (spec 005) mark them in comments only, `// SDD AC-x.y (spec 005).`, never in test titles (titles are attributed to spec 001); mockup `covers` use `005:AC-x.y`. Spec 002 uses `RV-N.k` instead.
 - Linker hover/click print `[live] LINK-EVENTS` (hover-link sources, openLinkText calls). ADR-4: native hover/click verified on 1.15.0, 2026-11-12 (Live Preview hover fired `preview` + `manabi` with the fallback on; the click opened once via Obsidian's onInternalLinkClick; Reading view native only), so `fallbackEvents` now defaults to false; the widget mousedown is still prevented.
 - Reading view links the text of inline raw HTML (`<b>学生</b>`), Live Preview does not: Obsidian renders raw HTML as ordinary elements, indistinguishable from Markdown output; reported only (not in AC-10.3).
 
@@ -43,9 +44,32 @@
 - `makeVault` tags vocab `manabi/vocab/<type>` (`vocabTag`), so all generated notes classify; the 20k benches assert all 20k are indexed.
 - Runs only on the user's go on a quiet machine (`~/Kouzou/standards/performance-testing.md`). A miss is a warning; a miss repeated on a quiet machine is raised with the user, never made a gate.
 
-### Results (live smoke 2026-11-12; `test:perf` 2026-11-17, 9/9 within budget)
+### Results (live smoke 2026-11-12; `test:perf` 2026-11-17, 9/9 within budget; `test:perf` 2026-12-04 with shared keys, spec 005: 1 miss; `test:perf` 2026-12-06 after packing shared owners: 12/12 within budget, strip-show case added: 13/13)
 | Date | Machine / conditions | Mode | Budget | Measured | Limit | OK/MISS |
 |------|----------------------|------|--------|----------|-------|---------|
+| 2026-12-06 | macOS host (user's go) | `test:perf` | index build longest slice / total (median) | 8.01 / 124 ms | 16 / 1500 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | incremental update median / p99 | 0.020 / 0.032 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | store update median / p99 | 0.023 / 0.065 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | note summary size | 311 B | 400 B | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | side panel open (chapter / vocab) | 5.52 / 1.96 ms | 100 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker viewport scan / live preview viewport | 0.927 / 1.775 ms | 4 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker trie heap | 17.3 MB (96 918 keys, 192 423 nodes) | 20 MB | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker patch | 0.006 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker trie heap, 10 % shared keys (owners packed flat, d925b35) | 18.4 MB (100 000 keys, 198 226 nodes) | 20 MB | OK (was 20.5 MB) |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | viewport scan, shared keys (358 ambiguous of 3703 links) | 0.585 ms | 4 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | patch, shared keys (7 terms) | 0.008 ms | 5 ms | OK |
+| 2026-12-06 | macOS host (user's go) | `test:perf` | linker strip show, 20 targets (jsdom: DOM build + placement, no layout/paint) | 1.125 ms | 16 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | index build longest slice / total (median) | 8.15 / 122 ms | 16 / 1500 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | incremental update median / p99 | 0.019 / 0.048 ms | 5 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | store update median / p99 | 0.024 / 0.139 ms | 5 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | note summary size | 311 B | 400 B | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | side panel open (chapter / vocab) | 5.33 / 2.09 ms | 100 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | linker viewport scan / live preview viewport | 0.912 / 1.654 ms | 4 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | linker trie heap | 17.7 MB (96 918 keys, 192 423 nodes) | 20 MB | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | linker patch | 0.007 ms | 5 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | linker trie heap, 10 % shared keys | 20.5 MB (100 000 keys, 198 226 nodes) | 20 MB | MISS (+2.7 %) |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | viewport scan, shared keys (358 ambiguous of 3703 links) | 0.648 ms | 4 ms | OK |
+| 2026-12-04 | macOS host (user's go) | `test:perf` | patch, shared keys (7 terms) | 0.008 ms | 5 ms | OK |
 | 2026-11-17 | macOS host (user's go) | `test:perf` | index build longest slice (median) | 8.40 ms | 16 ms | OK |
 | 2026-11-17 | macOS host (user's go) | `test:perf` | index build total (median) | 131 ms | 1500 ms | OK |
 | 2026-11-17 | macOS host (user's go) | `test:perf` | incremental update median / p99 | 0.021 / 0.039 ms | 5 ms | OK |

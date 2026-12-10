@@ -87,16 +87,27 @@ romaji a note already has stays visible in the edit form.
 
 ## Linking
 
-![The Linking section: Automatic links on, and the help line about excluded folders](images/settings-linking.png)
+![The Linking page: Automatic links on, the excluded folders, Target order with Vocab, Grammar and Kanji, and Numbered targets off](images/settings-linking.png)
 
-*Linking: automatic links and the excluded folders.*
+*The Linking page: automatic links, excluded folders, target order and numbered targets.*
+
+The linking settings live on their own **Linking** page. Earlier versions showed them on the main settings page; there
+is now one **Linking** entry, which opens the page and shows the current state: "On", "Off", or "Off — Virtual Linker"
+while the Virtual Linker plugin keeps automatic links off. While automatic links are off, **Target order** and
+**Numbered targets** are disabled. Drag the kinds in **Target order** to reorder them.
 
 | Setting | Key | Default | What it does |
 |---------|-----|---------|--------------|
 | Automatic links | `linker.enabled` | Automatic | Link words, forms and readings to their notes while you read. Automatic means on, but off while the Virtual Linker plugin is enabled. |
 | Excluded folders | `linker.excludedFolders` | None | Notes in these folders get no automatic links and are not linked to from other notes. Add folders with **Add folder**; the list shows "No excluded folders." while it is empty. |
+| Target order | `linker.kindOrder` | Vocab, grammar, kanji | When one word belongs to several notes, notes that have it as title come before notes that have it as alias; among those, this order of note kinds decides which note the link opens first. Any other value than an order of all three kinds falls back to the default. |
+| Numbered targets | `linker.numberedTargets` | Off | Show small numbers `[1\|2]` after a word that links to several notes, one per note. |
 
 Automatic links are only shown; they never change the text of your notes.
+
+A word that links to several notes has a double underline; hover over it for a strip of all its notes, right-click it
+for a menu, or run **Show all targets of the link at the cursor** in the editor. See
+[Words with several notes](note-kinds.md#words-with-several-notes).
 
 The description of **Automatic links** depends on the Virtual Linker plugin:
 

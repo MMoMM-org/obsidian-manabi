@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { decodePng } from "../live/png";
 import { DOC_SHOTS } from "../live/docScenes";
 import { DUMP_SYNTAX_NODES_COMMAND_ID } from "../../src/services/linker-dev";
+import { NO_LINK_AT_CURSOR, SHOW_TARGETS_COMMAND_NAME, TARGETS_HOVER_DISPLAY } from "../../src/services/linker-targets";
 import { loadPlugin } from "../helpers/pluginEnv";
 import {
 	README_IMAGE_BASE,
@@ -26,6 +27,7 @@ import {
 	readmeImageName,
 	registryDrift,
 	safeDecode,
+	sectionOf,
 	shotNameOf,
 	stripCode,
 	type RepoView,
@@ -309,6 +311,29 @@ describe("missingNames", () => {
 	});
 });
 
+describe("sectionOf", () => {
+	const md = "# Page\n## A\na text\n### A.1\nsub text\n```\n## Not a heading\n```\n## B\nlast words";
+
+	it("returns the text under a heading, subsections and code included, up to the next heading of its level", () => {
+		const a = sectionOf(md, "A");
+
+		expect(a).toContain("a text");
+		expect(a).toContain("sub text");
+		expect(a).toContain("## Not a heading");
+		expect(a).not.toContain("last words");
+	});
+
+	it("ends a subsection at the next heading of a higher level, and the last section at the page end", () => {
+		expect(sectionOf(md, "A.1")).not.toContain("last words");
+		expect(sectionOf(md, "B")).toBe("last words");
+	});
+
+	it("is null for a heading the page lacks or that only appears in code", () => {
+		expect(sectionOf(md, "C")).toBeNull();
+		expect(sectionOf(md, "Not a heading")).toBeNull();
+	});
+});
+
 describe("OWN_NOTE", () => {
 	it('matches "own note" but not "Markdown note"', () => {
 		expect(OWN_NOTE.test("Manabi notes are ordinary Markdown notes.")).toBe(false);
@@ -405,4 +430,47 @@ describe("user docs: complete pages", () => {
 			expect(pages).toEqual([]);
 		});
 	}
+});
+
+// ── The real docs: words with several notes (spec 005, issue #46) ─────
+
+describe("user docs: words with several notes", () => {
+	const NOTE_KINDS = "docs/note-kinds.md";
+	const SECTION = "Words with several notes";
+	const section = () => sectionOf(read(NOTE_KINDS), SECTION) ?? "";
+
+	it("the automatic links docs have a section on words with several notes", () => {
+		expect(sectionOf(read(NOTE_KINDS), SECTION)).not.toBeNull();
+	});
+
+	// Spec 005 F2 (marker, strip, previews, touch), F5 (menu and command), F6 (numbered targets), F1 (target order).
+	it("names the marker, the strip, its preview source, the menu, the command and its notice, and both settings", () => {
+		const names = ["double underline", "a strip above it", TARGETS_HOVER_DISPLAY, "**Right-click the word**", SHOW_TARGETS_COMMAND_NAME, NO_LINK_AT_CURSOR, "press and hold the word", "**Numbered targets**", "**Target order**", "Settings → Linking"];
+
+		expect(missingNames(names, section())).toEqual([]);
+	});
+
+	it("says what clicking the word opens, how the order is decided and how the Reading view works with the keyboard", () => {
+		const phrases: Array<[string, RegExp]> = [
+			["opens the first target", /\*\*Click the word\*\* to open its first target/],
+			["title before alias", /have the word as title come before notes that\s+have it as alias/],
+			["Reading view", /\bReading view\b/],
+			["Tab moves to the word", /\bTab moves to the word\b/],
+			["Enter opens the first target", /\bEnter opens its first target\b/],
+		];
+
+		expect(phrases.filter(([, pattern]) => !pattern.test(section())).map(([label]) => label)).toEqual([]);
+	});
+
+	// Spec 005 F3: in a note that owns the word itself.
+	it("describes the links in a note that owns the word itself", () => {
+		expect(section()).toMatch(/note itself/);
+		expect(section()).toMatch(/other notes/);
+	});
+
+	it("the README points to the section", () => {
+		const anchor = `docs/note-kinds.md#${githubSlug(SECTION)}`;
+
+		expect(markdownLinks(read("README.md")).map((link) => link.target).filter((target) => target.endsWith(anchor))).not.toEqual([]);
+	});
 });

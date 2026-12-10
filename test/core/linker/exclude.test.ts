@@ -19,9 +19,9 @@ const OWN = "物.md";
 
 function trie(): LinkTrie {
 	return buildTrie([
-		{ path: "食べる.md", terms: [{ key: "食べる", source: "title" }, { key: "食べ", source: "alias" }] },
-		{ path: "食べ物.md", terms: [{ key: "食べ物", source: "title" }] },
-		{ path: OWN, terms: [{ key: "物", source: "title" }] },
+		{ path: "食べる.md", kind: "vocab", terms: [{ key: "食べる", source: "title" }, { key: "食べ", source: "alias" }] },
+		{ path: "食べ物.md", kind: "vocab", terms: [{ key: "食べ物", source: "title" }] },
+		{ path: OWN, kind: "vocab", terms: [{ key: "物", source: "title" }] },
 	]);
 }
 
@@ -166,7 +166,65 @@ describe("linkMatches", () => {
 
 	it("reports document offsets", () => {
 		expect(linkMatches("xx物", trie(), { excluded: [{ from: 0, to: 1 }], ownPath: null })).toEqual([
-			{ from: 2, to: 3, target: OWN },
+			{ from: 2, to: 3, target: OWN, targets: [{ path: OWN, kind: "vocab" }] },
 		]);
+	});
+});
+
+// Spec 005 own-note fallback (AC-3.1 to AC-3.4, PRD F3): the own note leaves
+// the target list; the match drops only when no other owner remains.
+describe("linkMatches own-note fallback", () => {
+	const SAN = "Vocab/さん.md";
+	const HONORIFIC = "Grammar/〜さん.md";
+	const MOUNTAIN = "Kanji/山.md";
+
+	function sanTrie(withHonorific: boolean): LinkTrie {
+		return buildTrie([
+			{ path: SAN, kind: "vocab", terms: [{ key: "さん", source: "title" }] },
+			...(withHonorific ? [{ path: HONORIFIC, kind: "grammar" as const, terms: [{ key: "さん", source: "alias" as const }] }] : []),
+			{ path: MOUNTAIN, kind: "kanji", terms: [{ key: "山", source: "title" }, { key: "さん", source: "alias" }] },
+		]);
+	}
+
+	it("links to the next owner when the own note owns the term", () => {
+		const [m, ...rest] = linkMatches("田中さん", sanTrie(false), { excluded: [], ownPath: SAN });
+		expect(rest).toEqual([]);
+		expect(m).toEqual({ from: 2, to: 4, target: MOUNTAIN, targets: [{ path: MOUNTAIN, kind: "kanji" }] });
+	});
+
+	it("keeps the remaining owners ranked when two are left", () => {
+		const [m] = linkMatches("田中さん", sanTrie(true), { excluded: [], ownPath: SAN });
+		expect(m).toEqual({
+			from: 2,
+			to: 4,
+			target: HONORIFIC,
+			targets: [
+				{ path: HONORIFIC, kind: "grammar" },
+				{ path: MOUNTAIN, kind: "kanji" },
+			],
+		});
+	});
+
+	it("drops a longest match only the own note owns and does not retry a shorter key", () => {
+		expect(linked("食べ物", [], "食べ物.md")).toEqual([]);
+	});
+
+	it("leaves the targets of a foreign note unchanged", () => {
+		const [m] = linkMatches("田中さん", sanTrie(false), { excluded: [], ownPath: "Notes/x.md" });
+		expect(m).toEqual({
+			from: 2,
+			to: 4,
+			target: SAN,
+			targets: [
+				{ path: SAN, kind: "vocab" },
+				{ path: MOUNTAIN, kind: "kanji" },
+			],
+		});
+	});
+
+	it("keeps every target without an own note", () => {
+		const [m] = linkMatches("田中さん", sanTrie(true), { excluded: [], ownPath: null });
+		expect(m!.targets.map((t) => t.path)).toEqual([SAN, HONORIFIC, MOUNTAIN]);
+		expect(m!.target).toBe(SAN);
 	});
 });

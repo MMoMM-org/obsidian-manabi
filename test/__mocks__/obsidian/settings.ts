@@ -5,7 +5,8 @@
  * (re-applied by `refreshDomState`), `validate`, and render cleanups on hide.
  *
  * Lists render `emptyState`, an add affordance (`.setting-list-add`) and a
- * delete button per item (`.setting-list-delete`); `reorderSettingList` stands
+ * delete button per item (`.setting-list-delete`), a drag handle per item
+ * (`.setting-list-drag`) when `onReorder` is set; `reorderSettingList` stands
  * in for drag-to-reorder. Pages show `displayValue` and `status`; clicking the
  * entry or `openSettingPage(tab, name)` renders the page's items, and the tab
  * counts as open (the modal shows a page only inside its tab). `update()`
@@ -200,8 +201,15 @@ export class PluginSettingTab {
 			const add = g.headingEl.createEl("button", { cls: "setting-list-add", attr: { "aria-label": name } });
 			add.addEventListener("click", () => action(add));
 		}
+		if (item.onReorder) this._addDragHandles(g.listEl);
 		const onDelete = item.onDelete;
 		if (onDelete) this._addDeleteButtons(g.listEl, onDelete);
+	}
+
+	private _addDragHandles(listEl: HTMLElement): void {
+		for (const row of Array.from(listEl.children)) {
+			if (row instanceof HTMLElement && row.classList.contains("setting-item")) row.createDiv({ cls: "setting-list-drag", attr: { "aria-label": "Drag to reorder" } });
+		}
 	}
 
 	private _addDeleteButtons(listEl: HTMLElement, onDelete: (index: number) => void): void {

@@ -22,7 +22,7 @@ import type { SyntaxNodeSample } from "../../src/services/linker-dev";
 import { Driver } from "./driver";
 import { dataFile, linkerSampleNote } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, liveDev, type LiveSession } from "./harness";
-import { captureDebugSnippet } from "./page";
+import { captureDebugSnippet, lit } from "./page";
 
 const COMMAND = "manabi:dump-syntax-nodes";
 const SAMPLE = "Notes/Sample.md";
@@ -57,7 +57,7 @@ describe.skipIf(!liveAvailable || !liveDev)(`live syntax-node dump, dev build (o
 	] as const)("AC-10.3: dumps the node names of the sample note in %s", async (mode, label) => {
 		expect(await ui.eval<boolean>(`${JSON.stringify(COMMAND)} in app.commands.commands`), `${COMMAND} exists only in the dev build: run \`npm run build:dev\` and set MANABI_LIVE_DEV=1`).toBe(true);
 		await ui.open(SAMPLE, mode);
-		const calls = await ui.eval<unknown[][]>(captureDebugSnippet("[manabi] syntax nodes", `Promise.resolve(app.commands.executeCommandById(${JSON.stringify(COMMAND)}))`));
+		const calls = await ui.eval<unknown[][]>(captureDebugSnippet("[manabi] syntax nodes", `Promise.resolve(app.commands.executeCommandById(${lit(COMMAND)}))`));
 		const samples = (calls.find((args) => Array.isArray(args[1]))?.[1] ?? null) as SyntaxNodeSample[] | null;
 		expect(samples, `the command logged a node list; calls: ${JSON.stringify(calls)}`).not.toBeNull();
 		const nodes = samples ?? [];

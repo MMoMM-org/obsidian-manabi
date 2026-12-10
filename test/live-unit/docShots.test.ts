@@ -357,3 +357,49 @@ async function mkdirp(p: string): Promise<string> {
 	await mkdir(p, { recursive: true });
 	return p;
 }
+
+/** A Driver that records the settings a scene opens and the page scripts it runs; `evalResult` answers them. */
+function recordingDriver(evalResult: (script: string) => unknown): { ui: Driver; opened: string[]; scripts: string[] } {
+	const opened: string[] = [];
+	const scripts: string[] = [];
+	const fake = {
+		openSettings: async (tab: string) => {
+			opened.push(tab);
+		},
+		eval: async (script: string) => {
+			scripts.push(script);
+			return evalResult(script);
+		},
+		until: async <T>(probe: () => Promise<T>, accept: (value: T) => boolean, what: string) => {
+			const value = await probe();
+			if (!accept(value)) throw new Error(`timed out waiting for ${what}`);
+			return value;
+		},
+	};
+	return { ui: fake as unknown as Driver, opened, scripts };
+}
+
+// Spec 005 F4 (issue #46): the linking settings moved onto their own page, so the shot shows that page.
+describe("the settings-linking shot", () => {
+	const linking = () => DOC_SHOTS.find((s) => s.name === "settings-linking");
+
+	it("clips the whole settings page, not a section of the main page", () => {
+		expect(linking()?.region).toEqual({ selector: ".vertical-tab-content" });
+	});
+
+	it("opens Manabi's settings, clicks the Linking entry and waits for the page's last row", async () => {
+		const { ui, opened, scripts } = recordingDriver((script) => (script.includes("Numbered targets") ? { tab: "Manabi", row: true } : true));
+
+		await linking()?.scene(ui);
+
+		expect(opened).toEqual(["manabi"]);
+		expect(scripts.some((s) => s.includes('"Linking"') && s.includes(".click()"))).toBe(true);
+		expect(scripts.some((s) => s.includes('"Numbered targets"'))).toBe(true);
+	});
+
+	it("fails by name when Manabi's settings have no Linking entry", async () => {
+		const { ui } = recordingDriver(() => false);
+
+		await expect(linking()?.scene(ui)).rejects.toThrow(/"Linking"/);
+	});
+});

@@ -9,9 +9,14 @@
  * Results are plain JSON so a failing test can print what it found.
  */
 
-/** Embeds a value as a JS literal. */
+/**
+ * Embeds a value as a JS literal. `<`, `>`, `/`, U+2028 and U+2029 are
+ * escaped as `\uXXXX`: in JSON they only occur inside string literals, where
+ * the escape is the same character, and CodeQL accepts this as sanitizing
+ * code construction (js/bad-code-sanitization).
+ */
 export function lit(value: unknown): string {
-	return JSON.stringify(value) ?? "undefined";
+	return (JSON.stringify(value) ?? "undefined").replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /**
@@ -256,10 +261,21 @@ export function markWindowSnippet(token: string, scope: "capture" | "settings"):
 	return { where: doc === document ? "main" : "other", title: String(doc.title || "") };`);
 }
 
-/** True while the marked window is open. */
-export function markedWindowOpenSnippet(): string {
+/**
+ * What the marked window shows of the settings: "closed" (no window),
+ * "hidden" (its document is hidden: a window Obsidian keeps to reuse),
+ * "empty" (open, but the settings are no longer in it) or "open" (the
+ * settings still in it). Only "open" means the settings are still shown.
+ */
+export type MarkedSettingsWindow = "closed" | "hidden" | "empty" | "open";
+
+/** The {@link MarkedSettingsWindow} state of the marked window. */
+export function markedSettingsWindowSnippet(): string {
 	return sync(`const d = window.__mnbMarked;
-	return !!(d && d.defaultView && !d.defaultView.closed);`);
+	if (!d || !d.defaultView || d.defaultView.closed) return "closed";
+	if (d.visibilityState === "hidden") return "hidden";
+	const root = __settingsRoot();
+	return root && root.ownerDocument === d ? "open" : "empty";`);
 }
 
 /** Removes the window mark and the scroller numbers, and forgets the marked document. */
@@ -822,6 +838,453 @@ export function linkEventsSnippet(): string {
 	return out;`);
 }
 
+// ── Ambiguous automatic links (spec 005, #46) ─────────────────────────
+
+export interface AmbiguousLinkSeen {
+	text: string;
+	/** `data-href`: the primary target's link text. */
+	href: string;
+	/** `aria-label`: "<text>, <n> targets". */
+	label: string;
+	role: string;
+	tabindex: string;
+	/** An `href` would let Obsidian preview and open the word itself. */
+	hasHref: boolean;
+	/** `internal-link` would do the same through Obsidian's delegation. */
+	internal: boolean;
+	/** Text of the `[1|2…]` numbers after the word, null when off. */
+	numbers: string | null;
+	/** `data-href` of each number's native link. */
+	numberHrefs: string[];
+}
+
+/** Every ambiguous automatic link (`a.mnb-auto-link.mnb-ambiguous`) under the visible matches of `rootSelector`. */
+export function ambiguousLinksSnippet(rootSelector: string): string {
+	return sync(`const roots = [...document.querySelectorAll(${lit(rootSelector)})].filter(__visible);
+	const out = [];
+	for (const root of roots) for (const a of root.querySelectorAll("a.mnb-auto-link.mnb-ambiguous")) {
+		const next = a.nextElementSibling;
+		const numbers = next && next.classList.contains("mnb-target-numbers") ? next : null;
+		out.push({
+			text: __text(a),
+			href: a.getAttribute("data-href") || "",
+			label: a.getAttribute("aria-label") || "",
+			role: a.getAttribute("role") || "",
+			tabindex: a.getAttribute("tabindex") || "",
+			hasHref: a.hasAttribute("href"),
+			internal: a.classList.contains("internal-link"),
+			numbers: numbers ? __text(numbers) : null,
+			numberHrefs: numbers ? [...numbers.querySelectorAll("a")].map((n) => n.getAttribute("data-href") || "") : [],
+		});
+	}
+	return out;`);
+}
+
+export interface LinkStyle {
+	borderBottomStyle: string;
+	borderBottomWidth: string;
+	textDecorationLine: string;
+	color: string;
+	/** `var(--link-color)` as computed in the link's place, to compare with `color`. */
+	linkColor: string;
+}
+
+/** Computed underline and colour of the first visible match of `selector`, null when none. */
+export function linkStyleSnippet(selector: string): string {
+	return sync(`const el = [...document.querySelectorAll(${lit(selector)})].filter(__visible)[0];
+	if (!el) return null;
+	const cs = __win(el).getComputedStyle(el);
+	const probe = el.ownerDocument.createElement("span");
+	probe.setAttribute("data-mnb-color-probe", "");
+	probe.style.color = "var(--link-color)";
+	(el.parentElement || el.ownerDocument.body).appendChild(probe);
+	const linkColor = __win(el).getComputedStyle(probe).color;
+	probe.remove();
+	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, linkColor };`);
+}
+
+export interface StripEntrySeen {
+	number: string;
+	title: string;
+	kind: string;
+	/** `data-href`: the entry's link text. */
+	href: string;
+}
+
+export interface TargetStripSeen {
+	shown: boolean;
+	entries: StripEntrySeen[];
+	rect: Box | null;
+	zIndex: string;
+}
+
+/** The target strip (`.mnb-target-strip`) in any window; a hidden strip is detached, so `shown` is false then. */
+export function targetStripSnippet(): string {
+	return sync(`const strip = __all(".mnb-target-strip").filter(__visible)[0];
+	if (!strip) return { shown: false, entries: [], rect: null, zIndex: "" };
+	const entries = [...strip.querySelectorAll(".mnb-target-entry")].map((e) => {
+		const c = e.cloneNode(true);
+		const number = c.querySelector(".mnb-target-entry-number");
+		const kind = c.querySelector(".mnb-target-entry-kind");
+		const n = __text(number);
+		const k = __text(kind).replace(/^·/, "").trim();
+		if (number) number.remove();
+		if (kind) kind.remove();
+		return { number: n, title: __text(c), kind: k, href: e.getAttribute("data-href") || "" };
+	});
+	const r = strip.getBoundingClientRect();
+	return { shown: true, entries, rect: { x: r.x, y: r.y, width: r.width, height: r.height }, zIndex: __win(strip).getComputedStyle(strip).zIndex };`);
+}
+
+export interface StripEntryLayout {
+	/** `data-href`: the entry's link text. */
+	href: string;
+	/** Top of the entry's box: entries on one row share it. */
+	top: number;
+	/** Computed on the entry, which carries the ellipsis (styles.css `.mnb-target-entry`). */
+	textOverflow: string;
+	whiteSpace: string;
+	/** Wider than its box: the text is cut and the ellipsis shows. */
+	overflows: boolean;
+}
+
+/** How the visible target strip lays out its entries: row and ellipsis per entry; [] without a strip. */
+export function stripEntriesLayoutSnippet(): string {
+	return sync(`const strip = __all(".mnb-target-strip").filter(__visible)[0];
+	if (!strip) return [];
+	return [...strip.querySelectorAll(".mnb-target-entry")].map((e) => {
+		const css = __win(e).getComputedStyle(e);
+		return { href: e.getAttribute("data-href") || "", top: Math.round(e.getBoundingClientRect().top), textOverflow: css.textOverflow, whiteSpace: css.whiteSpace, overflows: e.scrollWidth > e.clientWidth };
+	});`);
+}
+
+export interface PopoverSeen {
+	text: string;
+	rect: Box;
+	zIndex: string;
+}
+
+/** Every visible hover popover (Obsidian's page preview) in any window: its text (first 300 characters) and box. */
+export function hoverPopoversSnippet(): string {
+	return sync(`return __all(".popover.hover-popover").filter(__visible).map((p) => {
+		const r = p.getBoundingClientRect();
+		const z = __win(p).getComputedStyle(p).zIndex;
+		return { text: __text(p).slice(0, 300), rect: { x: r.x, y: r.y, width: r.width, height: r.height }, zIndex: z === "auto" ? "" : z };
+	});`);
+}
+
+export interface MenuSeen {
+	items: string[];
+	rect: Box;
+	/** How many menus are visible: more than one when a menu stacked on another. */
+	count: number;
+}
+
+/** The topmost visible Obsidian menu (`.menu`) in any window: its item titles; null without one. */
+export function menuSnippet(): string {
+	return sync(`const menus = __all(".menu").filter(__visible);
+	const menu = menus[menus.length - 1];
+	if (!menu) return null;
+	const r = menu.getBoundingClientRect();
+	return { items: [...menu.querySelectorAll(".menu-item")].map((i) => __text(i.querySelector(".menu-item-title") || i)), rect: { x: r.x, y: r.y, width: r.width, height: r.height }, count: menus.length };`);
+}
+
+export interface KeymapTop {
+	/** The keys the top scope binds (null: any key). */
+	keys: Array<string | null>;
+	/** How many scopes lie below it. */
+	below: number;
+}
+
+/**
+ * The top keymap scope of the active window, where Obsidian sends a keydown
+ * first (an open menu's scope binds Escape); null without the internal stack.
+ */
+export function keymapTopSnippet(): string {
+	return sync(`const keymap = app.keymap;
+	if (!keymap || typeof keymap.getWindowStack !== "function") return null;
+	const stack = keymap.getWindowStack(typeof activeWindow !== "undefined" ? activeWindow : window);
+	if (!stack || !stack.scope) return null;
+	return { keys: (stack.scope.keys || []).map((k) => k.key), below: (stack.prevScopes || []).length };`);
+}
+
+export interface KeySeen {
+	key: string;
+	/** tag.classes of the event target. */
+	target: string;
+	/** Whether a handler (Obsidian's keymap) took it. */
+	defaultPrevented: boolean;
+}
+
+/** Records every keydown that reaches the main window (bubbling) until {@link keysSeenSnippet} reads them; true. */
+export function recordKeysSnippet(): string {
+	return sync(`const seen = [];
+	const listener = (e) => seen.push({ key: e.key, target: e.target && e.target.tagName ? __name(e.target) : String(e.target), defaultPrevented: e.defaultPrevented });
+	if (window.__mnbKeys) window.removeEventListener("keydown", window.__mnbKeys.listener);
+	window.__mnbKeys = { seen, listener };
+	window.addEventListener("keydown", listener);
+	return true;`);
+}
+
+/** The keydowns {@link recordKeysSnippet} saw; stops recording ([] when none). */
+export function keysSeenSnippet(): string {
+	return sync(`const rec = window.__mnbKeys;
+	if (!rec) return [];
+	window.removeEventListener("keydown", rec.listener);
+	delete window.__mnbKeys;
+	return rec.seen;`);
+}
+
+/** Removes the notices on screen (one left from an earlier step would pass for a new one); resolves to how many. */
+export function clearNoticesSnippet(): string {
+	return sync(`const notices = __all(".notice");
+	for (const n of notices) n.remove();
+	return notices.length;`);
+}
+
+export interface FocusSeen {
+	/** tag.classes of the focused element. */
+	name: string;
+	label: string;
+	text: string;
+}
+
+/** The focused element of the focused window. */
+export function activeElementSnippet(): string {
+	return sync(`const doc = typeof activeDocument !== "undefined" ? activeDocument : document;
+	const el = doc.activeElement;
+	if (!el) return { name: "", label: "", text: "" };
+	return { name: __name(el), label: el.getAttribute("aria-label") || "", text: __text(el).slice(0, 80) };`);
+}
+
+/** A hover link source registered with `registerHoverLinkSource` (listed in Settings → Page preview), null when missing. */
+export function hoverSourceSnippet(id: string): string {
+	return sync(`const sources = app.workspace && app.workspace.hoverLinkSources;
+	if (!sources) return null;
+	const info = sources instanceof Map ? sources.get(${lit(id)}) : sources[${lit(id)}];
+	return info ? { display: info.display, defaultMod: info.defaultMod } : null;`);
+}
+
+/** The box of the `index`-th visible match of `selector` in any window, not scrolled into view (fixed elements such as the strip); null when none. */
+export function boxOfSnippet(selector: string, index = 0): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[${lit(index)}];
+	if (!el) return null;
+	const r = el.getBoundingClientRect();
+	return { x: r.x, y: r.y, width: r.width, height: r.height };`);
+}
+
+/** Fires a `scroll` event on the first visible match of `selector` (a note too short to scroll); false when none. */
+export function dispatchScrollSnippet(selector: string): string {
+	return sync(`const el = [...document.querySelectorAll(${lit(selector)})].filter(__visible)[0];
+	if (!el) return false;
+	el.dispatchEvent(new (__win(el).Event)("scroll"));
+	return true;`);
+}
+
+export interface WordLayout {
+	/** One box per line the word is laid out on (`getClientRects`), in DOM order. */
+	lines: Box[];
+	/** The size of the word's window. */
+	viewport: { width: number; height: number };
+}
+
+/** The line boxes of the first visible match of `selector` and its window's size (strip placement checks); null when none. */
+export function wordLayoutSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
+	if (!el) return null;
+	const win = __win(el);
+	const lines = [...el.getClientRects()].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+	return { lines, viewport: { width: win.innerWidth, height: win.innerHeight } };`);
+}
+
+/**
+ * Narrows the paragraph (or block) holding the first visible match of
+ * `selector` below the word's width but wider than one of its characters
+ * (0.6 × the word, at least 1.2 characters), so every line holds one
+ * character and the word wraps onto two or more lines (a width ending in
+ * the middle of the word moved a two-character word whole onto the next
+ * line: live run 2026-12-04); marked `data-mnb-wrapped` for
+ * {@link unwrapWordSnippet}. The width is set `!important` and every
+ * character boundary becomes a break opportunity (`word-break: break-all`):
+ * a theme rule on the block, or Japanese line breaking that keeps the word
+ * whole, would otherwise leave it on one line. Resolves to the word's line
+ * count, the width set and what the block computes (width, word-break);
+ * null when none.
+ */
+export function wrapWordSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
+	if (!el) return null;
+	const block = el.closest("p, li, .cm-line") || el.parentElement;
+	if (!block) return null;
+	const word = el.getBoundingClientRect();
+	const perChar = word.width / Math.max(1, [...(el.textContent || "")].length);
+	const width = Math.ceil(Math.max(perChar * 1.2, word.width * 0.6)) + "px";
+	block.setAttribute("data-mnb-wrapped", "");
+	block.style.setProperty("width", width, "important");
+	block.style.setProperty("max-width", width, "important");
+	block.style.setProperty("word-break", "break-all", "important");
+	block.style.setProperty("overflow-wrap", "anywhere", "important");
+	const computed = __win(block).getComputedStyle(block);
+	return { lines: el.getClientRects().length, width, computed: { width: computed.width, wordBreak: computed.wordBreak } };`);
+}
+
+/** Restores every block {@link wrapWordSnippet} narrowed; resolves to how many. */
+export function unwrapWordSnippet(): string {
+	return sync(`const blocks = __all("[data-mnb-wrapped]");
+	for (const b of blocks) {
+		for (const prop of ["width", "max-width", "word-break", "overflow-wrap"]) b.style.removeProperty(prop);
+		b.removeAttribute("data-mnb-wrapped");
+	}
+	return blocks.length;`);
+}
+
+/** Scrolls the first visible match of `selector` to the middle of its scroller; resolves to the scroller's `scrollTop`, null when none. */
+export function centerInScrollerSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)}).filter(__visible)[0];
+	if (!el) return null;
+	el.scrollIntoView({ block: "center" });
+	const scroller = el.closest(".cm-scroller, .markdown-preview-view");
+	return { scrollTop: scroller ? scroller.scrollTop : null };`);
+}
+
+// ── Editor and workspace (ambiguous-link tests) ───────────────────────
+
+/** The active view's editor, or null, as a self-contained expression. */
+const ACTIVE_EDITOR = `((app.workspace.activeLeaf && app.workspace.activeLeaf.view && app.workspace.activeLeaf.view.editor) || null)`;
+
+/** The Markdown leaves showing `path`, as an expression. */
+const leavesOn = (path: string) => `app.workspace.getLeavesOfType("markdown").filter((l) => l.view.file && l.view.file.path === ${lit(path)})`;
+
+/** Focuses the active editor and puts the cursor at `line`/`ch` (0-based); true. */
+export function setCursorSnippet(line: number, ch = 0): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	e.focus();
+	e.setCursor({ line: ${lit(line)}, ch: ${lit(ch)} });
+	return true;`);
+}
+
+/** Hides Manabi's target strip and removes every hover popover, in any window; true. */
+export function resetTargetsSnippet(): string {
+	return sync(`const p = app.plugins.plugins.manabi;
+	if (p && p.targets) p.targets.hideStrip();
+	__all(".popover.hover-popover").forEach((el) => el.remove());
+	return true;`);
+}
+
+/** How many Markdown leaves show `path`. */
+export function leavesOnSnippet(path: string): string {
+	return sync(`return ${leavesOn(path)}.length;`);
+}
+
+/** Closes every Markdown leaf showing `path`; true. */
+export function closeLeavesOnSnippet(path: string): string {
+	return sync(`${leavesOn(path)}.forEach((l) => l.detach());
+	return true;`);
+}
+
+/** The cursor line of the first Markdown leaf showing `path`; null when none. */
+export function cursorLineOnSnippet(path: string): string {
+	return sync(`const leaf = ${leavesOn(path)}[0];
+	return leaf ? leaf.view.editor.getCursor().line : null;`);
+}
+
+/** Screen coordinates (`left`, `bottom`) of `line`/`ch` (0-based) in the active editor; null when the line or editor is missing. */
+export function coordsAtSnippet(line: number, ch: number): string {
+	return sync(`try {
+		const cm = ${ACTIVE_EDITOR}.cm;
+		const c = cm.coordsAtPos(cm.state.doc.line(${lit(line + 1)}).from + ${lit(ch)});
+		return c ? { left: c.left, bottom: c.bottom } : null;
+	} catch (e) {
+		return null;
+	}`);
+}
+
+/** Inserts `text` at the start of `line` in the active editor; true. */
+export function insertAtLineSnippet(line: number, text: string): string {
+	return sync(`${ACTIVE_EDITOR}.replaceRange(${lit(text)}, { line: ${lit(line)}, ch: 0 });
+	return true;`);
+}
+
+/** Undoes {@link insertAtLineSnippet} when `line` is exactly `text`; whether it did. */
+export function undoInsertAtLineSnippet(line: number, text: string): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	if (e.getLine(${lit(line)}) !== ${lit(text)}) return false;
+	e.replaceRange("", { line: ${lit(line)}, ch: 0 }, { line: ${lit(line)}, ch: ${lit(text.length)} });
+	return true;`);
+}
+
+/** Sets `line` of the active editor back to `want` when it differs; whether it holds `want` afterwards. */
+export function restoreLineSnippet(line: number, want: string): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	if (e.getLine(${lit(line)}) !== ${lit(want)}) e.setLine(${lit(line)}, ${lit(want)});
+	return e.getLine(${lit(line)}) === ${lit(want)};`);
+}
+
+/** Brings `line` (0-based) of the active note into the rendered range: the preview in Reading view, else the editor; true. */
+export function scrollToLineSnippet(line: number): string {
+	return sync(`const v = app.workspace.activeLeaf.view;
+	const line = ${lit(line)};
+	if (v.getMode() === "preview") v.previewMode.applyScroll(line);
+	else v.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
+	return true;`);
+}
+
+/** Whether CodeMirror in the active editor has a composition started; false without an editor. */
+export function editorComposingSnippet(): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	return Boolean(e && e.cm && e.cm.compositionStarted === true);`);
+}
+
+/** Whether the active editor has the focus; false without an editor. */
+export function editorHasFocusSnippet(): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	return Boolean(e && e.hasFocus());`);
+}
+
+/** Blurs the active editor's content and focuses the editor again (the browser ends a composition on blur); true. */
+export function refocusEditorSnippet(): string {
+	return sync(`const e = ${ACTIVE_EDITOR};
+	e.cm.contentDOM.blur();
+	e.focus();
+	return true;`);
+}
+
+/** Focuses the first match of `selector` in any window; false when none. */
+export function focusSnippet(selector: string): string {
+	return sync(`const el = __all(${lit(selector)})[0];
+	if (!el) return false;
+	el.focus();
+	return true;`);
+}
+
+export interface CommandAvailability {
+	/** The command's `editorCheckCallback(true, …)` for the active editor (Manabi's own decision); null without an editor or callback. */
+	editorCheck: boolean | null;
+	/** Whether `app.commands.listCommands()` (the command palette's list) has the command. */
+	listed: boolean;
+	/** The active editor: its view type and mode, and whether it has an editor. */
+	active: { type: string | null; mode: string | null; hasEditor: boolean } | null;
+}
+
+/**
+ * Whether command `id` is offered where the focus is, without running it:
+ * its editor check for the active editor (what Obsidian asks before listing
+ * or running it) and whether the palette's list has it.
+ */
+export function commandAvailabilitySnippet(id: string): string {
+	return sync(`const c = app.commands.findCommand(${lit(id)});
+	const v = app.workspace.activeEditor || null;
+	const active = v ? { type: typeof v.getViewType === "function" ? v.getViewType() : null, mode: typeof v.getMode === "function" ? v.getMode() : null, hasEditor: !!v.editor } : null;
+	const editorCheck = c && typeof c.editorCheckCallback === "function" && v && v.editor ? c.editorCheckCallback(true, v.editor, v) === true : null;
+	const listed = typeof app.commands.listCommands === "function" && app.commands.listCommands().some((x) => x.id === ${lit(id)});
+	return { editorCheck, listed, active };`);
+}
+
+/** Runs command `id`; resolves to what `executeCommandById` returns (false when unavailable). */
+export function executeCommandSnippet(id: string): string {
+	return sync(`return app.commands.executeCommandById(${lit(id)});`);
+}
+
 /**
  * Captures `console.debug` calls whose first argument starts with `prefix`
  * while `run` (an expression) runs; resolves to their arguments (JSON-safe).
@@ -984,18 +1447,33 @@ export function openSettingsSnippet(tab: "manabi" | "first"): string {
 	return true;`);
 }
 
+export interface SettingRowClick extends ClickResult {
+	/** The group heading of every visible row named so ("" outside a headed group), in document order. */
+	matches: string[];
+}
+
 /**
  * Activates the setting row named `name` in the settings content: its button
- * or clickable icon, else the row itself (rows with a dialog action).
+ * or clickable icon, else the row itself (rows with a dialog action). With
+ * `group`, only a row of the setting group headed `group`: a name such as
+ * "Vocab" also names other rows (the Linking page's target order).
  */
-export function clickSettingRowSnippet(name: string): string {
+export function clickSettingRowSnippet(name: string, group?: string): string {
 	return sync(`const scope = __settingsRoot() || document;
 	const rows = [...scope.querySelectorAll(".setting-item")].filter(__visible);
-	const row = rows.find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});
-	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean) };
+	const headingOf = (row) => {
+		const g = row.closest(".setting-group");
+		const h = g ? g.querySelector(".setting-item-heading .setting-item-name") : null;
+		return __text(h);
+	};
+	const named = rows.filter((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)} && !r.classList.contains("setting-item-heading"));
+	const matches = named.map(headingOf);
+	const group = ${lit(group ?? null)};
+	const row = named.find((r) => group === null || headingOf(r) === group);
+	if (!row) return { clicked: false, labels: rows.map((r) => __text(r.querySelector(".setting-item-name"))).filter(Boolean), matches };
 	const target = row.querySelector(".setting-item-control button, .setting-item-control .clickable-icon, button, .clickable-icon") || row;
 	target.click();
-	return { clicked: true, labels: [target === row ? "(row)" : __label(target)] };`);
+	return { clicked: true, labels: [target === row ? "(row)" : __label(target)], matches };`);
 }
 
 /** Types `text` into the first visible input matching `selector` in the top modal, or in the settings (input event, as typing does). */

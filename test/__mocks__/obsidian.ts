@@ -16,7 +16,7 @@
  *   `resetMockState`, `createMock*`).
  */
 
-import { Notice } from "./obsidian/ui";
+import { Menu, Notice } from "./obsidian/ui";
 import { MarkdownRenderer } from "./obsidian/markdown";
 import { resetPlatform } from "./obsidian/misc";
 import { TFile, setNormalizePathNfc } from "./obsidian/files";
@@ -99,6 +99,7 @@ export function resetMockState(): void {
 	resetPlatform();
 	setNormalizePathNfc(true);
 	Notice._reset();
+	Menu._reset();
 	MarkdownRenderer._calls.length = 0;
 }
 

@@ -21,7 +21,8 @@ import {
 	formStateSnippet,
 	lit,
 	markWindowSnippet,
-	markedWindowOpenSnippet,
+	markedSettingsWindowSnippet,
+	type MarkedSettingsWindow,
 	modalsSnippet,
 	unmarkWindowSnippet,
 	type MarkResult,
@@ -65,6 +66,27 @@ export const MOD = process.platform === "darwin" ? MODIFIER.meta : MODIFIER.ctrl
 
 export const ENTER = { key: "Enter", code: "Enter", keyCode: 13, text: "\r" } as const;
 export const ESCAPE = { key: "Escape", code: "Escape", keyCode: 27 } as const;
+export const TAB = { key: "Tab", code: "Tab", keyCode: 9 } as const;
+
+export type MouseType = "mouseMoved" | "mousePressed" | "mouseReleased";
+export type MouseButton = "left" | "middle" | "right";
+
+/** Chromium's pressed-buttons mask (`MouseEvent.buttons`) of each button. */
+const BUTTON_MASK: Record<MouseButton, number> = { left: 1, right: 2, middle: 4 };
+
+/** `Input.dispatchMouseEvent` parameters: a move carries no button; a press holds `button` down, a release lets it go. */
+export function mouseEventParams(type: MouseType, x: number, y: number, modifiers = 0, button: MouseButton = "left"): Record<string, unknown> {
+	const moved = type === "mouseMoved";
+	return {
+		type,
+		x,
+		y,
+		modifiers,
+		button: moved ? "none" : button,
+		buttons: type === "mousePressed" ? BUTTON_MASK[button] : 0,
+		clickCount: moved ? 0 : 1,
+	};
+}
 
 export type NoteMode = "live" | "source" | "preview";
 
@@ -79,6 +101,8 @@ const show = (value: unknown): string => JSON.stringify(value, null, 1)?.slice(0
 export class Driver {
 	/** Undo steps of the running screenshot scenario; the runner drains them after each scenario. */
 	readonly cleanups = new CleanupStack();
+	/** Whether the first settings-window state other than "closed" has been logged. */
+	private settingsWindowLogged = false;
 
 	constructor(readonly session: LiveSession) {}
 
@@ -186,19 +210,33 @@ export class Driver {
 	}
 
 	/**
-	 * Waits for the marked window to close; else closes its CDP page target
-	 * and waits again (throws when it stays). Settings inside a workspace
-	 * popout (not seen on 1.15) would get that whole popout closed here.
+	 * Waits until the marked window no longer shows the settings: closed,
+	 * hidden, or open without them (1.15 keeps its settings window after a
+	 * close: the window stayed open while the settings had left it, and every
+	 * second screenshot scenario timed out here). Else closes its CDP page
+	 * target and waits again (throws when the settings stay). Settings inside
+	 * a workspace popout (not seen on 1.15) would get that whole popout
+	 * closed here. The first state other than "closed" is logged once.
 	 */
 	private async closeMarkedWindow(token: string): Promise<void> {
-		const closed = () => this.until(() => this.eval<boolean>(markedWindowOpenSnippet(), PROBE_TIMEOUT_MS), (open) => !open, "the settings window to close", SETTINGS_WINDOW_CLOSE_MS);
-		if (await closed().then(() => true, () => false)) return;
+		const gone = () => this.until(() => this.eval<MarkedSettingsWindow>(markedSettingsWindowSnippet(), PROBE_TIMEOUT_MS), (state) => state !== "open", "the settings to leave their window", SETTINGS_WINDOW_CLOSE_MS);
+		const state = await gone().catch(() => null);
+		if (state !== null) {
+			this.logSettingsWindowLeft(state);
+			return;
+		}
 		const found = await connectMarkedTarget(this.session.port, token);
 		if (found.client !== null) {
 			await found.client.send("Page.close", undefined, { timeoutMs: PAGE_CLOSE_MS }).catch(() => undefined);
 			found.client.close();
 		}
-		await closed();
+		this.logSettingsWindowLeft(await gone());
+	}
+
+	private logSettingsWindowLeft(state: MarkedSettingsWindow): void {
+		if (state === "closed" || this.settingsWindowLogged) return;
+		this.settingsWindowLogged = true;
+		console.log(`[live] settings closed; their window stays ${state === "hidden" ? "hidden" : "open without them"} (Obsidian keeps it)`);
 	}
 
 	// ── Modals, notices, forms ─────────────────────────────────────────
@@ -384,8 +422,8 @@ export class Driver {
 
 	// ── Input ──────────────────────────────────────────────────────────
 
-	async mouse(type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, modifiers = 0): Promise<void> {
-		await this.cdp.send("Input.dispatchMouseEvent", { type, x, y, modifiers, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: type === "mouseMoved" ? 0 : 1 });
+	async mouse(type: MouseType, x: number, y: number, modifiers = 0, button: MouseButton = "left"): Promise<void> {
+		await this.cdp.send("Input.dispatchMouseEvent", mouseEventParams(type, x, y, modifiers, button));
 	}
 
 	/** Centre of the `index`-th visible match of `selector`; fails with the selector when none. */
@@ -401,11 +439,17 @@ export class Driver {
 		await this.mouse("mouseMoved", x, y, modifiers);
 	}
 
-	async clickAt(selector: string, modifiers = 0, index = 0): Promise<void> {
+	/** Moves to the centre of the match and presses and releases `button` there (right: Chromium fires `contextmenu`; middle: `auxclick`). */
+	async clickAt(selector: string, modifiers = 0, index = 0, button: MouseButton = "left"): Promise<void> {
 		const { x, y } = await this.centerOf(selector, index);
 		await this.mouse("mouseMoved", x, y, modifiers);
-		await this.mouse("mousePressed", x, y, modifiers);
-		await this.mouse("mouseReleased", x, y, modifiers);
+		await this.mouse("mousePressed", x, y, modifiers, button);
+		await this.mouse("mouseReleased", x, y, modifiers, button);
+	}
+
+	/** Moves the pointer to a point without leaving through another element first (into a popover, onto a strip entry). */
+	async moveTo(point: { x: number; y: number }, modifiers = 0): Promise<void> {
+		await this.mouse("mouseMoved", point.x, point.y, modifiers);
 	}
 
 	/** Moves the mouse to a corner, so hover popovers close. */

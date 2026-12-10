@@ -13,7 +13,7 @@ import { listVault } from "./disk";
 import { Driver } from "./driver";
 import { DATA_JSON, dataFile, vocabNote } from "./fixtures";
 import { buildVault, launchObsidian, liveAvailable, liveConfig, type LiveSession } from "./harness";
-import { clickSettingRowSnippet, typeInModalSnippet, type ClickResult } from "./page";
+import { clickSettingRowSnippet, typeInModalSnippet, type SettingRowClick } from "./page";
 
 const NEW_FOLDER = "Words/Vocab";
 const [WORD_PATH, WORD_TEXT] = vocabNote({ title: "学生", reading: "がくせい", meaning: "student" });
@@ -44,7 +44,9 @@ describe.skipIf(!liveAvailable)(`live folder rename with link update (Obsidian $
 
 	it("AC-20.1: changing the vocab folder offers the rename; accepting moves the folder and updates the links", async () => {
 		await ui.openSettings("manabi");
-		await ui.until(() => ui.eval<ClickResult>(clickSettingRowSnippet("Vocab")), (r) => r.clicked, 'the "Vocab" folder row in Manabi\'s settings');
+		// Folders → Vocab: the Linking page's target order has a "Vocab" row too.
+		const clicked = await ui.until(() => ui.eval<SettingRowClick>(clickSettingRowSnippet("Vocab", "Folders")), (r) => r.clicked, 'the "Vocab" row of the Folders group in Manabi\'s settings');
+		console.log(`[live] rename: clicked ${JSON.stringify(clicked)}`);
 		await ui.untilModal("Change folder");
 		expect(await ui.eval<boolean>(typeInModalSnippet("input[type=text]", NEW_FOLDER))).toBe(true);
 		const dialog = await ui.until(() => ui.modals(), (m) => m.at(-1)?.text.includes(`Moves “Vocab” to “${NEW_FOLDER}”`) === true, "the rename offer");

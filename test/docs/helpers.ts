@@ -175,6 +175,23 @@ export function registryDrift(sets: { registry: readonly string[]; referenced: r
 	};
 }
 
+/**
+ * The text under the ATX heading `heading` (exact text), up to the next
+ * heading of the same or a higher level; null when the page has no such
+ * heading. Headings inside fenced code do not count.
+ */
+export function sectionOf(markdown: string, heading: string): string | null {
+	const lines = markdown.split("\n");
+	const blanked = blankFences(markdown).split("\n");
+	const levelAt = (i: number) => /^ {0,3}(#{1,6})[ \t]/.exec(blanked[i] ?? "")?.[1]?.length ?? null;
+	const start = blanked.findIndex((line) => HEADING.exec(line)?.[1] === heading);
+	const level = start === -1 ? null : levelAt(start);
+	if (level === null) return null;
+	let end = start + 1;
+	while (end < lines.length && (levelAt(end) ?? Infinity) > level) end++;
+	return lines.slice(start + 1, end).join("\n");
+}
+
 /** The names `text` does not contain. */
 export function missingNames(names: readonly string[], text: string): string[] {
 	return names.filter((name) => !text.includes(name));

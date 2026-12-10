@@ -5,9 +5,14 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MarkdownView, Plugin, type App, type MarkdownPostProcessorContext } from "../__mocks__/obsidian";
+import { MarkdownView, Plugin, type App, type MarkdownPostProcessorContext, type MarkdownRenderChild } from "../__mocks__/obsidian";
 import { makeApp } from "../helpers/makeApp";
-import { READING_RERENDER_DELAY_MS, linkReadingSection, registerReadingLinker } from "../../src/services/linker-reading";
+import {
+	READING_RERENDER_DELAY_MS,
+	linkReadingSection,
+	registerReadingLinker,
+	type ReadingLinkerOptions,
+} from "../../src/services/linker-reading";
 import { FeedLinker } from "./linker-cm6.harness";
 
 const NOTES = {
@@ -22,31 +27,43 @@ interface Mounted {
 	app: App;
 	plugin: Plugin;
 	linker: FeedLinker;
+	/** Children the post-processors added to the last rendered section (loaded, as Obsidian does). */
+	children: MarkdownRenderChild[];
 	/** Renders `build` into a section and runs every registered post-processor on it. */
 	render(build: (section: HTMLElement) => void, sourcePath?: string): Promise<HTMLElement>;
 }
 
 const mounted: Plugin[] = [];
 
-function mount(notes: Record<string, string[]> = NOTES, files: Record<string, string> = { [SOURCE]: "diary" }): Mounted {
+function mount(
+	notes: Record<string, string[]> = NOTES,
+	files: Record<string, string> = { [SOURCE]: "diary" },
+	options?: ReadingLinkerOptions,
+): Mounted {
 	const app = makeApp({ files });
 	const plugin = new Plugin(app, { id: "manabi", name: "Manabi" });
 	plugin.load();
 	mounted.push(plugin);
 	const linker = new FeedLinker(notes);
-	registerReadingLinker(plugin as never, linker);
+	registerReadingLinker(plugin as never, linker, options);
+	const children: MarkdownRenderChild[] = [];
 	return {
 		app,
 		plugin,
 		linker,
+		children,
 		async render(build, sourcePath = SOURCE) {
+			children.length = 0;
 			const section = document.body.createDiv();
 			build(section);
 			const ctx: MarkdownPostProcessorContext = {
 				docId: "doc",
 				sourcePath,
 				frontmatter: undefined,
-				addChild: () => {},
+				addChild: (child) => {
+					children.push(child);
+					child.load();
+				},
 				getSectionInfo: () => null,
 			};
 			for (const processor of app.postProcessors) await processor(section, ctx);
@@ -171,11 +188,19 @@ describe("linkReadingSection", () => {
 		expect(p.firstChild!.nodeType).toBe(Node.TEXT_NODE);
 	});
 
+	// Spec 005 own-note fallback (AC-3.1): a shared key links to the next owner.
+	it("links a key the own note shares to the next owner", async () => {
+		const notes = { "Vocab/さん.md": ["さん"], "Kanji/山.md": ["山", "さん"] };
+		const { render } = mount(notes, { "Vocab/さん.md": "san" });
+		const section = await render((el) => el.createEl("p", { text: "田中さん" }), "Vocab/さん.md");
+		expect(links(section).map((a) => [a.textContent, a.getAttribute("data-href")])).toEqual([["さん", "Kanji/山"]]);
+	});
+
 	it("is usable directly on a section with a trie and own path", () => {
 		const linker = new FeedLinker(NOTES);
 		const el = document.body.createDiv();
 		el.createEl("p", { text: "食べ物" });
-		linkReadingSection(el, linker.config.trie, null);
+		linkReadingSection(el, linker.config.trie, null, linker.config.display);
 		expect(links(el)).toHaveLength(1);
 	});
 });
@@ -254,5 +279,167 @@ describe("registerReadingLinker", () => {
 		linker.publish(NOTES);
 		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS * 10);
 		expect(reading!.previewMode.rerender).not.toHaveBeenCalled();
+	});
+});
+
+// Spec 005 Reading-view wiring (T3.5; parity with Live Preview, AC-2.10):
+// ambiguous anchors route their events to the target controller.
+describe("ambiguous links in the Reading view", () => {
+	/** "橋" is owned by two notes; the title owner ranks first. */
+	const AMBIGUOUS = { "Vocab/橋.md": ["橋"], "Vocab/箸.md": ["箸", "橋"], "Vocab/友達.md": ["友達"] };
+
+	function spyController() {
+		return {
+			open: vi.fn(),
+			pointerEnter: vi.fn(),
+			pointerLeave: vi.fn(),
+			contextMenu: vi.fn(),
+			pointerDown: vi.fn(),
+			showMenuAt: vi.fn(),
+		};
+	}
+
+	function mouse(type: string, init: MouseEventInit = {}): MouseEvent {
+		return new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+	}
+
+	async function mountAmbiguous(numberedTargets = false) {
+		const controller = spyController();
+		const m = mount(AMBIGUOUS, { [SOURCE]: "diary" }, { targets: controller });
+		m.linker.config = { ...m.linker.config, display: { numberedTargets } };
+		const section = await m.render((el) => el.createEl("p", { text: "橋と友達" }));
+		const link = section.querySelector<HTMLElement>("a.mnb-ambiguous")!;
+		return { ...m, controller, section, link };
+	}
+
+	it("renders an ambiguous match as the ambiguous anchor, with numbers when on", async () => {
+		const off = await mountAmbiguous(false);
+		expect(off.link).toMatchObject({ textContent: "橋" });
+		expect(off.link.getAttribute("aria-label")).toBe("橋, 2 targets");
+		expect(off.section.querySelector(".mnb-target-numbers")).toBeNull();
+		const on = await mountAmbiguous(true);
+		const numbers = on.section.querySelectorAll(".mnb-target-numbers a.internal-link");
+		expect([...numbers].map((a) => a.getAttribute("data-href"))).toEqual(["Vocab/橋", "Vocab/箸"]);
+	});
+
+	it("routes click and middle click to open, keeping Obsidian's delegation out", async () => {
+		const { link, controller, section } = await mountAmbiguous();
+		const outer = vi.fn();
+		section.addEventListener("click", outer);
+		const click = mouse("click");
+		link.dispatchEvent(click);
+		expect(controller.open).toHaveBeenCalledWith(link, expect.anything(), click);
+		expect(outer).not.toHaveBeenCalled();
+		link.dispatchEvent(mouse("click", { button: 2 }));
+		expect(controller.open).toHaveBeenCalledTimes(1);
+		const middle = mouse("auxclick", { button: 1 });
+		link.dispatchEvent(middle);
+		expect(controller.open).toHaveBeenLastCalledWith(link, expect.anything(), middle);
+		link.dispatchEvent(mouse("auxclick", { button: 2 }));
+		expect(controller.open).toHaveBeenCalledTimes(2);
+	});
+
+	it("routes Enter to open", async () => {
+		const { link, controller } = await mountAmbiguous();
+		link.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+		expect(controller.open).not.toHaveBeenCalled();
+		const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+		link.dispatchEvent(enter);
+		expect(controller.open).toHaveBeenCalledWith(link, expect.anything(), enter);
+	});
+
+	it("routes mouseover to pointerEnter and mouseout to pointerLeave unless the pointer stays inside", async () => {
+		const { link, controller, section } = await mountAmbiguous();
+		link.dispatchEvent(mouse("mouseover"));
+		expect(controller.pointerEnter).toHaveBeenCalledWith(link, expect.anything());
+		link.dispatchEvent(mouse("mouseout", { relatedTarget: link.firstChild }));
+		expect(controller.pointerLeave).not.toHaveBeenCalled();
+		link.dispatchEvent(mouse("mouseout", { relatedTarget: section }));
+		expect(controller.pointerLeave).toHaveBeenCalledWith(link);
+	});
+
+	it("routes a mouse context menu and pointerdown to the controller", async () => {
+		const { link, controller } = await mountAmbiguous();
+		const menu = mouse("contextmenu", { button: 2, clientX: 40, clientY: 30 });
+		link.dispatchEvent(menu);
+		expect(controller.contextMenu).toHaveBeenCalledWith(link, expect.anything(), menu);
+		const down = mouse("pointerdown");
+		link.dispatchEvent(down);
+		expect(controller.pointerDown).toHaveBeenCalledWith(link, expect.anything(), down);
+	});
+
+	it("shows the menu at the anchor for a keyboard context menu (Shift+F10, Menu key)", async () => {
+		const { link, controller } = await mountAmbiguous();
+		link.getBoundingClientRect = () => ({ left: 12, top: 20, bottom: 36, right: 30, width: 18, height: 16, x: 12, y: 20, toJSON: () => ({}) });
+		const focus = vi.spyOn(link, "focus");
+		const menu = mouse("contextmenu");
+		link.dispatchEvent(menu);
+		expect(controller.contextMenu).not.toHaveBeenCalled();
+		expect(menu.defaultPrevented).toBe(true);
+		const [targets, host, position] = controller.showMenuAt.mock.calls[0]!;
+		expect(targets.map((t: { path: string }) => t.path)).toEqual(["Vocab/橋.md", "Vocab/箸.md"]);
+		expect(position).toEqual({ x: 12, y: 36, doc: document });
+		host.restoreFocus();
+		expect(focus).toHaveBeenCalled();
+	});
+
+	it("gives the controller a host for the section's source path, with the section's render child as hover parent", async () => {
+		const { link, controller, app, children } = await mountAmbiguous();
+		link.dispatchEvent(mouse("mouseover"));
+		const host = controller.pointerEnter.mock.calls[0]![1];
+		expect(host.workspace).toBe(app.workspace);
+		expect(host.sourcePath).toBe(SOURCE);
+		expect(children).toHaveLength(1);
+		expect(host.hoverParent).toBe(children[0]);
+		expect(host.restoreFocus).toBeUndefined();
+	});
+
+	it("removes the listeners with the section's render child", async () => {
+		const { link, controller, children } = await mountAmbiguous();
+		children[0]!.unload();
+		link.dispatchEvent(mouse("click"));
+		expect(controller.open).not.toHaveBeenCalled();
+	});
+
+	it("leaves single-target links and the numbers to Obsidian", async () => {
+		const { section, controller, children } = await mountAmbiguous(true);
+		const single = section.querySelector<HTMLElement>('a.internal-link[data-href="Vocab/友達"]')!;
+		const number = section.querySelector<HTMLElement>(".mnb-target-numbers a")!;
+		for (const el of [single, number]) {
+			for (const type of ["click", "mouseover", "mouseout", "contextmenu", "pointerdown"]) el.dispatchEvent(mouse(type, { clientX: 5, clientY: 5 }));
+		}
+		for (const spy of Object.values(controller)) expect(spy).not.toHaveBeenCalled();
+		expect(single.classList.contains("mnb-auto-link")).toBe(true);
+		expect(children).toHaveLength(1);
+	});
+
+	it("adds no render child to a section without ambiguous links", async () => {
+		const { render, children } = mount(AMBIGUOUS, { [SOURCE]: "diary" }, { targets: spyController() });
+		await render((el) => el.createEl("p", { text: "友達" }));
+		expect(children).toEqual([]);
+	});
+
+	it("re-renders open Reading views after a display change, coalesced", async () => {
+		const { app, linker } = mount(AMBIGUOUS, { [SOURCE]: "diary" }, { targets: spyController() });
+		const leaf = app.workspace.getLeaf(true);
+		await leaf.openFile(app.vault.getFileByPath(SOURCE)!);
+		const view = leaf.view as MarkdownView;
+		view._setMode("preview");
+		vi.useFakeTimers();
+		for (const numberedTargets of [true, false, true]) {
+			linker.config = { ...linker.config, display: { numberedTargets } };
+			for (const listener of linker.listeners) listener(linker.config);
+		}
+		vi.advanceTimersByTime(READING_RERENDER_DELAY_MS - 1);
+		expect(view.previewMode.rerender).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(view.previewMode.rerender).toHaveBeenCalledTimes(1);
+	});
+
+	it("renders ambiguous anchors without listeners when no controller is given", async () => {
+		const { render, children } = mount(AMBIGUOUS);
+		const section = await render((el) => el.createEl("p", { text: "橋" }));
+		expect(section.querySelector("a.mnb-ambiguous")).not.toBeNull();
+		expect(children).toEqual([]);
 	});
 });

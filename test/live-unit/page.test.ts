@@ -7,6 +7,29 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	activeElementSnippet,
+	boxOfSnippet,
+	ambiguousLinksSnippet,
+	dispatchScrollSnippet,
+	hoverPopoversSnippet,
+	hoverSourceSnippet,
+	linkStyleSnippet,
+	menuSnippet,
+	keymapTopSnippet,
+	recordKeysSnippet,
+	keysSeenSnippet,
+	clearNoticesSnippet,
+	type KeymapTop,
+	type KeySeen,
+	targetStripSnippet,
+	stripEntriesLayoutSnippet,
+	type StripEntryLayout,
+	type AmbiguousLinkSeen,
+	type FocusSeen,
+	type LinkStyle,
+	type MenuSeen,
+	type PopoverSeen,
+	type TargetStripSeen,
 	autoLinksSnippet,
 	captureDebugSnippet,
 	endCompositionSnippet,
@@ -16,6 +39,7 @@ import {
 	centerOfSnippet,
 	clickButtonSnippet,
 	clickSettingRowSnippet,
+	type SettingRowClick,
 	focusFieldSnippet,
 	formStateSnippet,
 	FLOATING_NAV,
@@ -32,7 +56,7 @@ import {
 	applyThemeSnippet,
 	themeProbeSnippet,
 	markWindowSnippet,
-	markedWindowOpenSnippet,
+	markedSettingsWindowSnippet,
 	unmarkWindowSnippet,
 	CAPTURE_MARK,
 	type MarkResult,
@@ -75,6 +99,27 @@ import {
 	undoCleanStateSnippet,
 	CLEAN_STATE_MARK,
 	type Box,
+	centerInScrollerSnippet,
+	unwrapWordSnippet,
+	wordLayoutSnippet,
+	wrapWordSnippet,
+	closeLeavesOnSnippet,
+	coordsAtSnippet,
+	cursorLineOnSnippet,
+	editorComposingSnippet,
+	editorHasFocusSnippet,
+	executeCommandSnippet,
+	commandAvailabilitySnippet,
+	type CommandAvailability,
+	focusSnippet,
+	insertAtLineSnippet,
+	leavesOnSnippet,
+	refocusEditorSnippet,
+	resetTargetsSnippet,
+	restoreLineSnippet,
+	scrollToLineSnippet,
+	setCursorSnippet,
+	undoInsertAtLineSnippet,
 } from "../live/page";
 
 type Global = typeof globalThis & { app?: unknown; __mnbLaidOut?: (el: Element) => boolean; __mnbMarked?: unknown };
@@ -145,6 +190,15 @@ describe("lit", () => {
 		expect(run<string>(lit(evil))).toBe(evil);
 		expect(lit({ a: [1, "b"] })).toBe('{"a":[1,"b"]}');
 		expect(lit(undefined)).toBe("undefined");
+	});
+
+	it("escapes <, >, / and the line separators, so the literal is the same value and never closes a script", () => {
+		const tricky = "</script><b>a/b</b>\u2028\u2029";
+		const literal = lit(tricky);
+		expect(literal).not.toMatch(/[<>/\u2028\u2029]/);
+		expect(literal).toBe('"\\u003c\\u002fscript\\u003e\\u003cb\\u003ea\\u002fb\\u003c\\u002fb\\u003e\\u2028\\u2029"');
+		expect(run<string>(literal)).toBe(tricky);
+		expect(run<unknown>(`(${lit({ path: "Vocab/<x>.md", n: [1, 2] })})`)).toEqual({ path: "Vocab/<x>.md", n: [1, 2] });
 	});
 });
 
@@ -345,10 +399,24 @@ describe("settings snippets", () => {
 		const hits: string[] = [];
 		document.querySelector(".setting-item-control button")?.addEventListener("click", () => hits.push("vocab-button"));
 		document.querySelectorAll(".setting-item")[1]?.addEventListener("click", () => hits.push("kanji-row"));
-		expect(run<ClickResult>(clickSettingRowSnippet("Vocab"))).toEqual({ clicked: true, labels: ["Change"] });
-		expect(run<ClickResult>(clickSettingRowSnippet("Kanji"))).toEqual({ clicked: true, labels: ["(row)"] });
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Vocab"))).toEqual({ clicked: true, labels: ["Change"], matches: [""] });
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Kanji"))).toEqual({ clicked: true, labels: ["(row)"], matches: [""] });
 		expect(hits).toEqual(["vocab-button", "kanji-row"]);
-		expect(run<ClickResult>(clickSettingRowSnippet("Grammar"))).toEqual({ clicked: false, labels: ["Vocab", "Kanji"] });
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Grammar"))).toEqual({ clicked: false, labels: ["Vocab", "Kanji"], matches: [] });
+	});
+
+	it("activates the row of the named group when another group has a row of the same name, and lists every match", () => {
+		html(`<div class="setting-group"><div class="setting-item setting-item-heading"><div class="setting-item-name">Target order</div></div>
+				<div class="setting-item"><div class="setting-item-info"><div class="setting-item-name">Vocab</div></div><div class="setting-item-control"><span class="clickable-icon">drag</span></div></div></div>
+			<div class="setting-group"><div class="setting-item setting-item-heading"><div class="setting-item-name">Folders</div></div>
+				<div class="setting-item mod-clickable"><div class="setting-item-info"><div class="setting-item-name">Vocab</div></div></div></div>`);
+		const hits: string[] = [];
+		document.querySelector(".clickable-icon")?.addEventListener("click", () => hits.push("drag-handle"));
+		document.querySelectorAll(".setting-item.mod-clickable")[0]?.addEventListener("click", () => hits.push("folders-vocab"));
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Vocab", "Folders"))).toEqual({ clicked: true, labels: ["(row)"], matches: ["Target order", "Folders"] });
+		expect(hits).toEqual(["folders-vocab"]);
+		expect(run<SettingRowClick>(clickSettingRowSnippet("Vocab", "Templates"))).toEqual({ clicked: false, labels: ["Target order", "Vocab", "Folders", "Vocab"], matches: ["Target order", "Folders"] });
+		expect(hits).toEqual(["folders-vocab"]);
 	});
 
 	it("types into the top modal's input with an input event", () => {
@@ -711,7 +779,7 @@ describe("themes (applyThemeSnippet / themeProbeSnippet)", () => {
 	});
 });
 
-describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWindowSnippet)", () => {
+describe("window marks (markWindowSnippet / unmarkWindowSnippet)", () => {
 	it("marks the main window when settings and dialogs are there", () => {
 		html(`<div class="modal-container"><div class="modal mod-settings"></div></div>`);
 		g.app = { workspace: {} };
@@ -727,12 +795,27 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 		expect(run<MarkResult>(markWindowSnippet("t2", "settings"))).toEqual({ where: "other", title: "Settings" });
 		expect(other.documentElement.getAttribute(CAPTURE_MARK)).toBe("t2");
 		expect(document.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(true);
-		view.closed = true;
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
 		expect(run<boolean>(unmarkWindowSnippet())).toBe(true);
 		expect(other.documentElement.hasAttribute(CAPTURE_MARK)).toBe(false);
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+	});
+
+	it("tells a closed, hidden or emptied settings window from one that still shows the settings", () => {
+		const view = { closed: false };
+		const other = otherDocument("Settings", view);
+		other.body.innerHTML = `<div class="modal-container"><div class="modal mod-settings"></div></div>`;
+		const setting = { containerEl: other.querySelector(".modal-container") };
+		g.app = { workspace: {}, setting };
+		run(markWindowSnippet("t5", "settings"));
+		expect(run(markedSettingsWindowSnippet())).toBe("open");
+		// Obsidian 1.15 may keep the window and only move the settings out of it.
+		other.body.innerHTML = "";
+		expect(run(markedSettingsWindowSnippet())).toBe("empty");
+		Object.defineProperty(other, "visibilityState", { get: () => "hidden" });
+		expect(run(markedSettingsWindowSnippet())).toBe("hidden");
+		view.closed = true;
+		expect(run(markedSettingsWindowSnippet())).toBe("closed");
+		run(unmarkWindowSnippet());
+		expect(run(markedSettingsWindowSnippet())).toBe("closed");
 	});
 
 	it("marks a popout that holds the top dialog for a capture", () => {
@@ -746,7 +829,7 @@ describe("window marks (markWindowSnippet / markedWindowOpenSnippet / unmarkWind
 	it("reports no settings to mark", () => {
 		g.app = { workspace: {} };
 		expect(run<MarkResult>(markWindowSnippet("t4", "settings"))).toEqual({ where: "none", title: "" });
-		expect(run<boolean>(markedWindowOpenSnippet())).toBe(false);
+		expect(run(markedSettingsWindowSnippet())).toBe("closed");
 	});
 });
 
@@ -1255,5 +1338,404 @@ describe("the clean state (cleanStateSnippet / undoCleanStateSnippet)", () => {
 		expect(styles(document)).toHaveLength(0);
 		expect(run<boolean>(undoCleanStateSnippet())).toBe(true);
 		expect(styles(other)).toHaveLength(0);
+	});
+});
+
+// ── Ambiguous automatic links (spec 005, #46) ─────────────────────────
+
+const AMBIGUOUS_DOM = `<div class="view-content"><div class="markdown-preview-view">
+	<p>田中<span class="mnb-ambiguous-group"><a class="mnb-auto-link mnb-ambiguous" role="link" tabindex="0" aria-label="さん, 3 targets" data-href="Vocab/さん" style="color: rgb(1, 2, 3); border-bottom: 3px double rgb(1, 2, 3)">さん</a><span class="mnb-target-numbers" aria-hidden="true">[<a class="internal-link" href="Vocab/さん" data-href="Vocab/さん" tabindex="-1">1</a>|<a class="internal-link" href="Grammar/〜さん" data-href="Grammar/〜さん" tabindex="-1">2</a>]</span></span>は先生です。</p>
+	<p><a class="internal-link mnb-auto-link" href="Kanji/山" data-href="Kanji/山">山</a>に登りました。</p>
+	<p><a class="mnb-auto-link mnb-ambiguous" role="link" tabindex="0" aria-label="かみ, 2 targets" data-href="Vocab/神">かみ</a></p>
+</div></div>`;
+
+describe("ambiguousLinksSnippet", () => {
+	it("lists ambiguous anchors with their name, primary target, focusability and target numbers; single-target links are left out", () => {
+		html(AMBIGUOUS_DOM);
+		expect(run<AmbiguousLinkSeen[]>(ambiguousLinksSnippet(".markdown-preview-view"))).toEqual([
+			{ text: "さん", href: "Vocab/さん", label: "さん, 3 targets", role: "link", tabindex: "0", hasHref: false, internal: false, numbers: "[1|2]", numberHrefs: ["Vocab/さん", "Grammar/〜さん"] },
+			{ text: "かみ", href: "Vocab/神", label: "かみ, 2 targets", role: "link", tabindex: "0", hasHref: false, internal: false, numbers: null, numberHrefs: [] },
+		]);
+		expect(run(ambiguousLinksSnippet(".nothing"))).toEqual([]);
+	});
+});
+
+describe("linkStyleSnippet", () => {
+	it("reads the computed underline and colour of the first visible match and leaves no probe behind", () => {
+		html(AMBIGUOUS_DOM);
+		const style = run<LinkStyle | null>(linkStyleSnippet("a.mnb-ambiguous"));
+		expect(style).toMatchObject({ borderBottomStyle: "double", borderBottomWidth: "3px", color: "rgb(1, 2, 3)" });
+		expect(typeof style?.linkColor).toBe("string");
+		expect(document.querySelectorAll("[data-mnb-color-probe]")).toHaveLength(0);
+		expect(run(linkStyleSnippet(".none"))).toBeNull();
+	});
+});
+
+const STRIP_DOM = `<div class="mnb-target-strip" style="position: fixed; top: 10px; left: 20px; z-index: 30">
+	<a class="mnb-target-entry" data-href="Vocab/さん"><span class="mnb-target-entry-number">1</span>さん <span class="mnb-target-entry-kind">· vocab</span></a><a class="mnb-target-entry" data-href="Grammar/〜さん"><span class="mnb-target-entry-number">2</span>〜さん <span class="mnb-target-entry-kind">· grammar</span></a>
+</div>`;
+
+describe("targetStripSnippet", () => {
+	it("reads the visible strip's entries as number, title, kind and link text", () => {
+		html(STRIP_DOM);
+		const strip = run<TargetStripSeen>(targetStripSnippet());
+		expect(strip.shown).toBe(true);
+		expect(strip.entries).toEqual([
+			{ number: "1", title: "さん", kind: "vocab", href: "Vocab/さん" },
+			{ number: "2", title: "〜さん", kind: "grammar", href: "Grammar/〜さん" },
+		]);
+		expect(strip.zIndex).toBe("30");
+		expect(strip.rect).toMatchObject({ width: 0, height: 0 });
+	});
+
+	it("reports no strip when none is in the document (hidden strips are detached)", () => {
+		expect(run<TargetStripSeen>(targetStripSnippet())).toEqual({ shown: false, entries: [], rect: null, zIndex: "" });
+	});
+});
+
+describe("stripEntriesLayoutSnippet", () => {
+	it("reads each entry's row, ellipsis styles and overflow", () => {
+		html(STRIP_DOM);
+		const [first, second] = [...document.querySelectorAll<HTMLElement>(".mnb-target-entry")];
+		if (first === undefined || second === undefined) throw new Error("no entries");
+		first.style.cssText = "white-space: nowrap; text-overflow: ellipsis; overflow: hidden";
+		Object.defineProperties(first, { scrollWidth: { value: 400 }, clientWidth: { value: 254 } });
+		second.getBoundingClientRect = () => ({ x: 0, y: 30.4, width: 60, height: 18, left: 0, top: 30.4, right: 60, bottom: 48.4, toJSON: () => ({}) }) as DOMRect;
+		expect(run<StripEntryLayout[]>(stripEntriesLayoutSnippet())).toEqual([
+			{ href: "Vocab/さん", top: 0, textOverflow: "ellipsis", whiteSpace: "nowrap", overflows: true },
+			{ href: "Grammar/〜さん", top: 30, textOverflow: expect.any(String) as string, whiteSpace: expect.any(String) as string, overflows: false },
+		]);
+	});
+
+	it("reads nothing without a strip", () => {
+		expect(run(stripEntriesLayoutSnippet())).toEqual([]);
+	});
+});
+
+describe("hoverPopoversSnippet", () => {
+	it("lists visible hover popovers with their text and box", () => {
+		html(`<div class="popover hover-popover"><div class="markdown-embed"><h1>〜さん</h1>
+<p>polite</p></div></div><div class="popover">not a hover</div>`);
+		expect(run<PopoverSeen[]>(hoverPopoversSnippet())).toEqual([{ text: "〜さん polite", rect: { x: 0, y: 0, width: 0, height: 0 }, zIndex: "" }]);
+	});
+});
+
+describe("menuSnippet", () => {
+	it("reads the item titles of the visible menu, or null without one", () => {
+		expect(run(menuSnippet())).toBeNull();
+		html(`<div class="menu"><div class="menu-scroll"><div class="menu-item"><div class="menu-item-icon"></div><div class="menu-item-title">1 さん · vocab</div></div><div class="menu-separator"></div><div class="menu-item"><div class="menu-item-title">2 山 · kanji</div></div></div></div>`);
+		expect(run<MenuSeen>(menuSnippet())).toEqual({ items: ["1 さん · vocab", "2 山 · kanji"], rect: { x: 0, y: 0, width: 0, height: 0 }, count: 1 });
+	});
+
+	it("counts the visible menus, so a menu stacked on another shows", () => {
+		html(`<div class="menu"><div class="menu-item"><div class="menu-item-title">old</div></div></div><div class="menu"><div class="menu-item"><div class="menu-item-title">top</div></div></div>`);
+		expect(run<MenuSeen>(menuSnippet())).toMatchObject({ items: ["top"], count: 2 });
+	});
+});
+
+describe("keymapTopSnippet / recordKeysSnippet / keysSeenSnippet", () => {
+	afterEach(() => {
+		delete g.app;
+	});
+
+	it("lists the keys of the top keymap scope of the active window and how many scopes lie below it", () => {
+		const top = { keys: [{ key: "ArrowUp" }, { key: "Escape" }, { key: null }] };
+		g.app = { keymap: { getWindowStack: (win: Window) => (win === window ? { scope: top, prevScopes: [{}, {}] } : null) } };
+		expect(run<KeymapTop>(keymapTopSnippet())).toEqual({ keys: ["ArrowUp", "Escape", null], below: 2 });
+	});
+
+	it("reports no keymap without the internal stack", () => {
+		g.app = { keymap: {} };
+		expect(run(keymapTopSnippet())).toBeNull();
+	});
+
+	it("records the keydowns that reach the window, with their target and whether they were handled", () => {
+		html(`<p><a id="word" tabindex="0">さん</a></p>`);
+		const word = document.getElementById("word") as HTMLElement;
+		expect(run<boolean>(recordKeysSnippet())).toBe(true);
+		word.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		const handled = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+		handled.preventDefault();
+		document.body.dispatchEvent(handled);
+		expect(run<KeySeen[]>(keysSeenSnippet())).toEqual([
+			{ key: "Escape", target: "a", defaultPrevented: false },
+			{ key: "Enter", target: "body", defaultPrevented: true },
+		]);
+		// Reading stops the recording.
+		word.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+		expect(run<KeySeen[]>(keysSeenSnippet())).toEqual([]);
+	});
+});
+
+describe("clearNoticesSnippet", () => {
+	it("removes the notices on screen and resolves to how many", () => {
+		html(`<div class="notice-container"><div class="notice">No automatic link at the cursor.</div><div class="notice">Other</div></div>`);
+		expect(run<number>(clearNoticesSnippet())).toBe(2);
+		expect(run<string[]>(noticesSnippet())).toEqual([]);
+	});
+});
+
+describe("activeElementSnippet", () => {
+	it("names the focused element with its accessible name", () => {
+		html(AMBIGUOUS_DOM);
+		document.querySelector<HTMLElement>("a.mnb-ambiguous")?.focus();
+		expect(run<FocusSeen>(activeElementSnippet())).toEqual({ name: "a.mnb-auto-link.mnb-ambiguous", label: "さん, 3 targets", text: "さん" });
+	});
+});
+
+describe("hoverSourceSnippet", () => {
+	it("reads a registered hover link source from Obsidian's object or a Map, null when missing", () => {
+		g.app = { workspace: { hoverLinkSources: { "manabi-targets": { display: "Manabi link targets", defaultMod: false } } } };
+		expect(run(hoverSourceSnippet("manabi-targets"))).toEqual({ display: "Manabi link targets", defaultMod: false });
+		expect(run(hoverSourceSnippet("other"))).toBeNull();
+		g.app = { workspace: { hoverLinkSources: new Map([["manabi-targets", { display: "X", defaultMod: true }]]) } };
+		expect(run(hoverSourceSnippet("manabi-targets"))).toEqual({ display: "X", defaultMod: true });
+		g.app = { workspace: {} };
+		expect(run(hoverSourceSnippet("manabi-targets"))).toBeNull();
+	});
+});
+
+describe("dispatchScrollSnippet", () => {
+	it("fires a scroll event on the first visible match, seen by capture listeners on the document", () => {
+		html(`<div class="markdown-preview-view"><p>x</p></div>`);
+		const seen: string[] = [];
+		const listener = (e: Event) => seen.push((e.target as Element).className);
+		document.addEventListener("scroll", listener, true);
+		try {
+			expect(run(dispatchScrollSnippet(".markdown-preview-view"))).toBe(true);
+			expect(run(dispatchScrollSnippet(".none"))).toBe(false);
+		} finally {
+			document.removeEventListener("scroll", listener, true);
+		}
+		expect(seen).toEqual(["markdown-preview-view"]);
+	});
+});
+
+describe("boxOfSnippet", () => {
+	it("reads the box of the index-th visible match in any window without scrolling it into view, null when none", () => {
+		html(STRIP_DOM);
+		let scrolled = false;
+		Element.prototype.scrollIntoView = () => {
+			scrolled = true;
+		};
+		expect(run(boxOfSnippet(".mnb-target-entry", 1))).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+		expect(run(boxOfSnippet(".mnb-target-entry", 2))).toBeNull();
+		expect(scrolled).toBe(false);
+	});
+});
+
+describe("word layout (wordLayoutSnippet / wrapWordSnippet / unwrapWordSnippet / centerInScrollerSnippet)", () => {
+	const WORD_DOM = `<div class="markdown-preview-view"><p id="para">田中<a class="mnb-auto-link mnb-ambiguous">さん</a>は先生です。</p></div>`;
+	const rect = (x: number, y: number) => ({ x, y, width: 20, height: 18, left: x, top: y, right: x + 20, bottom: y + 18, toJSON: () => ({}) }) as DOMRect;
+
+	it("reads the word's line boxes and the window size; null without a match", () => {
+		html(WORD_DOM);
+		const word = document.querySelector("a.mnb-ambiguous") as HTMLElement;
+		word.getClientRects = () => [rect(700, 300), rect(10, 330)] as unknown as DOMRectList;
+		const seen = run<{ lines: Box[]; viewport: { width: number; height: number } } | null>(wordLayoutSnippet("a.mnb-ambiguous"));
+		expect(seen?.lines).toEqual([
+			{ x: 700, y: 300, width: 20, height: 18 },
+			{ x: 10, y: 330, width: 20, height: 18 },
+		]);
+		expect(seen?.viewport).toEqual({ width: window.innerWidth, height: window.innerHeight });
+		expect(run(wordLayoutSnippet(".none"))).toBeNull();
+	});
+
+	it("narrows the word's paragraph to end inside the word, marks it, and restores it", () => {
+		html(WORD_DOM);
+		const para = document.getElementById("para") as HTMLElement;
+		para.style.width = "";
+		expect(run<{ lines: number; width: string } | null>(wrapWordSnippet("a.mnb-ambiguous"))).toMatchObject({ lines: 0, width: "0px", computed: { width: "0px", wordBreak: "break-all" } });
+		// Important, so a theme's width on the paragraph cannot win; any character may end the line.
+		expect(para.style.getPropertyValue("width")).toBe("0px");
+		expect(para.style.getPropertyPriority("width")).toBe("important");
+		expect(para.style.getPropertyValue("max-width")).toBe("0px");
+		expect(para.style.getPropertyValue("word-break")).toBe("break-all");
+		expect(para.hasAttribute("data-mnb-wrapped")).toBe(true);
+		expect(run(unwrapWordSnippet())).toBe(1);
+		expect(para.getAttribute("style")).toBe("");
+		expect(para.hasAttribute("data-mnb-wrapped")).toBe(false);
+		expect(run(wrapWordSnippet(".none"))).toBeNull();
+	});
+
+	it("narrows the paragraph below the word's width but wider than one of its characters, so each line holds one character", () => {
+		html(WORD_DOM);
+		const word = document.querySelector("a.mnb-ambiguous") as HTMLElement;
+		// さん laid out as in Obsidian 1.15 (live run 2026-12-04): 29.56 px wide, 14.78 px per character.
+		word.getBoundingClientRect = () => ({ ...rect(829, 300), width: 29.5625 }) as DOMRect;
+		const seen = run<{ width: string } | null>(wrapWordSnippet("a.mnb-ambiguous"));
+		expect(seen?.width).toBe("18px");
+		run(unwrapWordSnippet());
+	});
+
+	it("scrolls the word to the middle of its scroller and reports the scroller's offset; null without a match", () => {
+		html(WORD_DOM);
+		const calls: unknown[] = [];
+		const word = document.querySelector("a.mnb-ambiguous") as HTMLElement;
+		word.scrollIntoView = (arg?: boolean | ScrollIntoViewOptions) => void calls.push(arg);
+		(document.querySelector(".markdown-preview-view") as HTMLElement).scrollTop = 0;
+		expect(run(centerInScrollerSnippet("a.mnb-ambiguous"))).toEqual({ scrollTop: 0 });
+		expect(calls).toEqual([{ block: "center" }]);
+		expect(run(centerInScrollerSnippet(".none"))).toBeNull();
+	});
+});
+
+describe("editor and workspace snippets of the ambiguous-link tests", () => {
+	/** A fake Markdown view on `path` whose editor holds `lines`, with the calls the snippets make recorded. */
+	function fakeView(path: string, lines: string[], mode: "source" | "preview" = "source") {
+		const calls: unknown[][] = [];
+		let cursor = { line: 0, ch: 0 };
+		let focused = false;
+		const starts = () => lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0));
+		const contentDOM = { blur: () => { focused = false; calls.push(["blur"]); } };
+		const cm = {
+			compositionStarted: false,
+			contentDOM,
+			state: { doc: { line: (n: number) => { if (n < 1 || n > lines.length) throw new RangeError(`no line ${n}`); return { from: starts()[n - 1] ?? 0 }; } } },
+			coordsAtPos: (pos: number) => ({ left: pos * 10, right: pos * 10 + 10, top: 5, bottom: 25 }),
+		};
+		const editor = {
+			cm,
+			focus: () => { focused = true; calls.push(["focus"]); },
+			hasFocus: () => focused,
+			setCursor: (pos: { line: number; ch: number }) => { cursor = pos; calls.push(["setCursor", pos]); },
+			getCursor: () => cursor,
+			getLine: (n: number) => lines[n] ?? "",
+			setLine: (n: number, text: string) => { lines[n] = text; },
+			replaceRange: (text: string, from: { line: number; ch: number }, to?: { line: number; ch: number }) => {
+				const line = lines[from.line] ?? "";
+				lines[from.line] = line.slice(0, from.ch) + text + line.slice((to ?? from).ch);
+			},
+			scrollIntoView: (range: unknown, center: boolean) => calls.push(["scrollIntoView", range, center]),
+		};
+		const view = { file: { path }, editor, getMode: () => mode, previewMode: { applyScroll: (line: number) => calls.push(["applyScroll", line]) } };
+		const leaf = { view, detached: false, detach() { this.detached = true; } };
+		return { leaf, lines, calls, cm };
+	}
+
+	function install(active: ReturnType<typeof fakeView>, others: ReturnType<typeof fakeView>[] = []) {
+		const all = [active, ...others];
+		g.app = { workspace: { activeLeaf: active.leaf, getLeavesOfType: (type: string) => (type === "markdown" ? all.map((v) => v.leaf).filter((l) => l.detached === false) : []) } };
+	}
+
+	it("setCursorSnippet focuses the active editor and sets the cursor (ch 0 by default)", () => {
+		const v = fakeView("a.md", ["one", "two"]);
+		install(v);
+		expect(run<boolean>(setCursorSnippet(1, 2))).toBe(true);
+		expect(run<boolean>(setCursorSnippet(0))).toBe(true);
+		expect(v.calls).toEqual([["focus"], ["setCursor", { line: 1, ch: 2 }], ["focus"], ["setCursor", { line: 0, ch: 0 }]]);
+	});
+
+	it("leavesOnSnippet counts and closeLeavesOnSnippet detaches the Markdown leaves on a path, quotes kept as data", () => {
+		const odd = `a "b".md`;
+		const a = fakeView(odd, []);
+		const b = fakeView(odd, []);
+		const c = fakeView("c.md", []);
+		install(a, [b, c]);
+		expect(run<number>(leavesOnSnippet(odd))).toBe(2);
+		expect(run<number>(leavesOnSnippet("none.md"))).toBe(0);
+		expect(run<boolean>(closeLeavesOnSnippet(odd))).toBe(true);
+		expect([a.leaf.detached, b.leaf.detached, c.leaf.detached]).toEqual([true, true, false]);
+		expect(run<number>(leavesOnSnippet(odd))).toBe(0);
+	});
+
+	it("cursorLineOnSnippet reads the cursor line of the first leaf on a path; null when none", () => {
+		const v = fakeView("d.md", ["x", "y"]);
+		install(fakeView("other.md", []), [v]);
+		v.leaf.view.editor.setCursor({ line: 1, ch: 0 });
+		expect(run<number | null>(cursorLineOnSnippet("d.md"))).toBe(1);
+		expect(run<number | null>(cursorLineOnSnippet("none.md"))).toBeNull();
+	});
+
+	it("coordsAtSnippet reads the screen coordinates of line/ch (0-based) in the active editor; null for a missing line", () => {
+		const v = fakeView("a.md", ["abc", "田中さん"]);
+		install(v);
+		// Line 1 starts at offset 4; ch 2 is offset 6.
+		expect(run(coordsAtSnippet(1, 2))).toEqual({ left: 60, bottom: 25 });
+		expect(run(coordsAtSnippet(9, 0))).toBeNull();
+	});
+
+	it("insertAtLineSnippet / undoInsertAtLineSnippet add text at a line start and remove it only when the line is that text", () => {
+		const v = fakeView("a.md", ["one", ""]);
+		install(v);
+		expect(run<boolean>(insertAtLineSnippet(1, "x"))).toBe(true);
+		expect(v.lines).toEqual(["one", "x"]);
+		expect(run<boolean>(undoInsertAtLineSnippet(1, "x"))).toBe(true);
+		expect(v.lines).toEqual(["one", ""]);
+		v.lines[1] = "xy";
+		expect(run<boolean>(undoInsertAtLineSnippet(1, "x"))).toBe(false);
+		expect(v.lines).toEqual(["one", "xy"]);
+	});
+
+	it("restoreLineSnippet sets a changed line back and reports whether it holds the wanted text", () => {
+		const v = fakeView("a.md", ["one", "たべ山です"]);
+		install(v);
+		expect(run<boolean>(restoreLineSnippet(1, "山です"))).toBe(true);
+		expect(v.lines).toEqual(["one", "山です"]);
+		expect(run<boolean>(restoreLineSnippet(1, "山です"))).toBe(true);
+	});
+
+	it("scrollToLineSnippet scrolls the editor to the line, or the preview in Reading view", () => {
+		const live = fakeView("a.md", ["a", "b"]);
+		install(live);
+		expect(run<boolean>(scrollToLineSnippet(1))).toBe(true);
+		expect(live.calls).toEqual([["scrollIntoView", { from: { line: 1, ch: 0 }, to: { line: 1, ch: 0 } }, true]]);
+		const reading = fakeView("a.md", ["a", "b"], "preview");
+		install(reading);
+		expect(run<boolean>(scrollToLineSnippet(1))).toBe(true);
+		expect(reading.calls).toEqual([["applyScroll", 1]]);
+	});
+
+	it("editorComposingSnippet reads CodeMirror's composition flag; refocusEditorSnippet blurs then focuses the editor", () => {
+		const v = fakeView("a.md", []);
+		install(v);
+		expect(run<boolean>(editorComposingSnippet())).toBe(false);
+		v.cm.compositionStarted = true;
+		expect(run<boolean>(editorComposingSnippet())).toBe(true);
+		expect(run<boolean>(refocusEditorSnippet())).toBe(true);
+		expect(v.calls).toEqual([["blur"], ["focus"]]);
+		expect(run<boolean>(editorHasFocusSnippet())).toBe(true);
+		g.app = { workspace: { activeLeaf: null } };
+		expect(run<boolean>(editorComposingSnippet())).toBe(false);
+		expect(run<boolean>(editorHasFocusSnippet())).toBe(false);
+	});
+
+	it("resetTargetsSnippet hides the strip and removes hover popovers; works without the plugin", () => {
+		html(`<div class="popover hover-popover">a</div><div class="popover hover-popover">b</div><div class="popover other">c</div>`);
+		const hidden: string[] = [];
+		g.app = { workspace: {}, plugins: { plugins: { manabi: { targets: { hideStrip: () => hidden.push("hide") } } } } };
+		expect(run<boolean>(resetTargetsSnippet())).toBe(true);
+		expect(hidden).toEqual(["hide"]);
+		expect(document.querySelectorAll(".popover.hover-popover")).toHaveLength(0);
+		expect(document.querySelectorAll(".popover")).toHaveLength(1);
+		g.app = { workspace: {}, plugins: { plugins: {} } };
+		expect(run<boolean>(resetTargetsSnippet())).toBe(true);
+	});
+
+	it("focusSnippet focuses the first match; false when none", () => {
+		html(`<a id="w" tabindex="0">さん</a>`);
+		expect(run<boolean>(focusSnippet("#w"))).toBe(true);
+		expect(document.activeElement?.id).toBe("w");
+		expect(run<boolean>(focusSnippet(".none"))).toBe(false);
+	});
+
+	it("executeCommandSnippet returns what executeCommandById returns", () => {
+		const ran: string[] = [];
+		g.app = { workspace: {}, commands: { executeCommandById: (id: string) => (ran.push(id), id === "manabi:ok") } };
+		expect(run<boolean>(executeCommandSnippet("manabi:ok"))).toBe(true);
+		expect(run<boolean>(executeCommandSnippet("manabi:off"))).toBe(false);
+		expect(ran).toEqual(["manabi:ok", "manabi:off"]);
+	});
+
+	it("commandAvailabilitySnippet asks the editor check with checking=true, runs nothing and reports the palette list", () => {
+		const calls: unknown[][] = [];
+		const editor = { id: "editor" };
+		const view = { editor, getViewType: () => "markdown", getMode: () => "preview" };
+		const command = { id: "manabi:show", editorCheckCallback: (...args: unknown[]) => (calls.push(args), false) };
+		g.app = { workspace: { activeEditor: view }, commands: { findCommand: () => command, listCommands: () => [command] } };
+		expect(run<CommandAvailability>(commandAvailabilitySnippet("manabi:show"))).toEqual({ editorCheck: false, listed: true, active: { type: "markdown", mode: "preview", hasEditor: true } });
+		expect(calls).toEqual([[true, editor, view]]);
+		g.app = { workspace: { activeEditor: null }, commands: { findCommand: () => command, listCommands: () => [] } };
+		expect(run<CommandAvailability>(commandAvailabilitySnippet("manabi:show"))).toEqual({ editorCheck: null, listed: false, active: null });
 	});
 });

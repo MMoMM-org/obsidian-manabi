@@ -13,6 +13,7 @@
 
 import type { CdpClient } from "./cdp";
 import type { WindowSize } from "./config";
+import { lit } from "./page";
 
 export interface ResizeWay {
 	name: string;
@@ -110,7 +111,7 @@ function resizeWays(cdp: CdpClient, want: WindowSize): ResizeWay[] {
 				await settle();
 				const state = await cdp.evaluate<{ frame: WindowSize; workArea: Bounds | null }>(ELECTRON_BOUNDS, CALL);
 				const bounds = placeWindow({ want, ...state });
-				await cdp.evaluate(`(() => { const w = window.require("@electron/remote").getCurrentWindow(); w.setBounds(${JSON.stringify(bounds)}); return true; })()`, CALL);
+				await cdp.evaluate(`(() => { const w = window.require("@electron/remote").getCurrentWindow(); w.setBounds(${lit(bounds)}); return true; })()`, CALL);
 				await settle();
 			},
 		},

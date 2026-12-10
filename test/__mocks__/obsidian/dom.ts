@@ -99,6 +99,9 @@ const helpers = {
 	setAttrs(this: HTMLElement, attrs: Record<string, string | number | boolean | null>) {
 		for (const [name, value] of Object.entries(attrs)) helpers.setAttr.call(this, name, value);
 	},
+	setCssStyles(this: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
+		Object.assign(this.style, styles);
+	},
 	detach(this: HTMLElement) {
 		this.remove();
 	},
@@ -137,6 +140,7 @@ export function installDomHelpers(): void {
 		Object.defineProperty(DocumentFragment.prototype, name, { value: helpers[name], configurable: true, writable: true });
 	}
 	installInstanceOf(window);
+	installDocAndWin();
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
 	g["activeWindow"] = window;
@@ -148,6 +152,8 @@ export function installDomHelpers(): void {
 		return el;
 	};
 	g["createEl"] = createEl;
+	g["createDiv"] = (info?: DomElementInfo | string, callback?: Callback<HTMLElement>) => createEl("div", info, callback);
+	g["createSpan"] = (info?: DomElementInfo | string, callback?: Callback<HTMLElement>) => createEl("span", info, callback);
 	g["createFragment"] = (callback?: Callback<DocumentFragment>) => {
 		const fragment = document.createDocumentFragment();
 		callback?.(fragment);
@@ -171,6 +177,23 @@ export function installInstanceOf(win: Window): void {
 		},
 		configurable: true,
 		writable: true,
+	});
+}
+
+/** Obsidian's `Node.doc` / `Node.win`: the node's own document and window (popouts). */
+function installDocAndWin(): void {
+	const docOf = (node: Node): Document => node.ownerDocument ?? (node as Document);
+	Object.defineProperty(Node.prototype, "doc", {
+		get(this: Node) {
+			return docOf(this);
+		},
+		configurable: true,
+	});
+	Object.defineProperty(Node.prototype, "win", {
+		get(this: Node) {
+			return docOf(this).defaultView ?? window;
+		},
+		configurable: true,
 	});
 }
 

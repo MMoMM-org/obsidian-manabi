@@ -9,6 +9,7 @@
 import { stringify } from "yaml";
 import { chapterCode } from "../../src/core/codes";
 import { DEFAULT_TAG_ROOT, LINKER_INCLUDE_TAG, chapterTag, bookTag, kindTag, vocabTag } from "../../src/core/schema";
+import type { LinkKind } from "../../src/core/linker/trie";
 import { defaultData, type FolderRole, type ManabiData, type Settings } from "../../src/core/settings";
 import type { VocabType } from "../../src/core/types";
 
@@ -197,6 +198,131 @@ export function linkerSampleNote(): string {
 		L.cursor,
 		"",
 	].join("\n");
+}
+
+// ── Shared term (spec 005, #46) ───────────────────────────────────────
+
+/**
+ * Lines of the diary note that uses the shared word (the mockup's
+ * `linker:ambiguous` text): `shared` holds さん after a name, `single` the
+ * kanji 山 (one target), `none` no linked word at all.
+ */
+export const SHARED_TERM_LINES = {
+	none: "今日は晴れでした。",
+	shared: "田中さんは先生です。",
+	single: "山に登りました。",
+} as const;
+
+/** A kind order that differs from the default (vocab, grammar, kanji) among alias owners: kanji before grammar. */
+export const REORDERED_KINDS: readonly LinkKind[] = ["kanji", "grammar", "vocab"];
+
+export interface SharedTermFixture {
+	/** The notes, keyed by vault path. */
+	files: Record<string, string>;
+	/** The diary note using the word; its lines are {@link SharedTermFixture.diaryLines}. */
+	diary: string;
+	diaryLines: string[];
+	/** Owns さん as its title; its own example sentence uses the word too. */
+	vocab: string;
+	/** 山, owns さん as an alias (its on'yomi). */
+	kanji: string;
+	/** 〜さん, owns さん as an alias; null without it. */
+	grammar: string | null;
+	/** The word's targets in the diary, ranked with the default kind order. */
+	ranked: string[];
+	/** The same with {@link REORDERED_KINDS}. */
+	reordered: string[];
+	/** The word's targets in the vocab note itself: every owner but that note. */
+	ownNote: string[];
+}
+
+/**
+ * The word さん owned by several notes (spec 005 mockup): the vocab note
+ * さん (title), the kanji 山 (alias) and, unless `grammar` is false, the
+ * grammar note 〜さん (alias). The expected rankings are written out here
+ * and checked against the plugin's trie in test/live-unit/fixtures.test.ts.
+ */
+export function sharedTermFixture(options: { grammar?: boolean } = {}): SharedTermFixture {
+	const L = SHARED_TERM_LINES;
+	const vocab = vocabNote({
+		title: "さん",
+		reading: "さん",
+		meaning: "Mr./Ms. (polite suffix after a name)",
+		body: `\`\`\`manabi-vocab\n\`\`\`\n\n## Example sentences\n\n${L.shared}\n\n## Notes\n`,
+	});
+	const kanji = kanjiNote("山", { aliases: ["やま", "さん"] });
+	const grammar = options.grammar === false ? null : grammarNote("〜さん", { aliases: ["さん"] });
+	const diaryLines = ["# Diary 2026-12-03", "", L.none, "", L.shared, "", L.single, ""];
+	const diary = `${LIVE_FOLDERS.notes}/Diary 2026-12-03.md`;
+	const [v, k, g] = [vocab[0], kanji[0], grammar?.[0] ?? null];
+	return {
+		files: Object.fromEntries([vocab, kanji, ...(grammar === null ? [] : [grammar]), [diary, diaryLines.join("\n")]]),
+		diary,
+		diaryLines,
+		vocab: v,
+		kanji: k,
+		grammar: g,
+		ranked: g === null ? [v, k] : [v, g, k],
+		reordered: g === null ? [v, k] : [v, k, g],
+		ownNote: g === null ? [k] : [g, k],
+	};
+}
+
+/** How many filler paragraphs stand before and after the shared word in {@link longSharedTermNote}. */
+const LONG_NOTE_FILLER = 40;
+
+export interface LongSharedTermNote {
+	path: string;
+	text: string;
+	lines: string[];
+	/** The line holding {@link SHARED_TERM_LINES.shared}, about in the middle. */
+	sharedLine: number;
+}
+
+/**
+ * A diary note long enough to scroll in any window (strip placement in a
+ * scrolled note): filler paragraphs without a linked word around the
+ * shared word's line. Add its file next to {@link sharedTermFixture}'s.
+ */
+export function longSharedTermNote(): LongSharedTermNote {
+	const filler = Array.from({ length: LONG_NOTE_FILLER }, () => [SHARED_TERM_LINES.none, ""]).flat();
+	const lines = ["# Long diary 2026-12-03", "", ...filler, SHARED_TERM_LINES.shared, "", ...filler];
+	return { path: `${LIVE_FOLDERS.notes}/Long diary 2026-12-03.md`, text: lines.join("\n"), lines, sharedLine: lines.indexOf(SHARED_TERM_LINES.shared) };
+}
+
+export interface WrappingTermFixture {
+	/** The notes, keyed by vault path; add them next to {@link sharedTermFixture}'s. */
+	files: Record<string, string>;
+	/** The word, owned as an alias by every note in {@link WrappingTermFixture.ranked}. */
+	term: string;
+	/** The note using the word once; no other linked word. */
+	diary: string;
+	/** The grammar note whose title is too long for one strip line. */
+	longTitle: string;
+	/** The word's targets in the diary, ranked with the default kind order. */
+	ranked: string[];
+}
+
+/**
+ * A second shared word, ねこ, whose strip does not fit on one line: the
+ * vocab and kanji notes 猫 and a grammar note with a very long title own it
+ * as an alias. Separate from さん, so the counts and rankings of
+ * {@link sharedTermFixture} stay as they are.
+ */
+export function wrappingTermFixture(): WrappingTermFixture {
+	const term = "ねこ";
+	const vocab = vocabNote({ title: "猫", reading: term, meaning: "cat" });
+	const kanji = kanjiNote("猫", { aliases: [term] });
+	const longTitle = "〜ねこ (a deliberately long grammar title that never fits on one line of the target strip)";
+	const grammar = grammarNote(longTitle, { aliases: [term] });
+	const diary = `${LIVE_FOLDERS.notes}/Wrap diary 2026-12-03.md`;
+	return {
+		files: Object.fromEntries([vocab, kanji, grammar, [diary, `# Wrap diary 2026-12-03\n\nうちの${term}は白いです。\n`]]),
+		term,
+		diary,
+		longTitle: grammar[0],
+		ranked: [vocab[0], grammar[0], kanji[0]],
+	};
 }
 
 /** The decomposed (NFD) spelling macOS used to write to disk; generated at run time. */

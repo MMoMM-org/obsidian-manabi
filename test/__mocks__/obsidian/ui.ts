@@ -590,8 +590,24 @@ export class MenuItem {
 }
 
 export class Menu extends Component {
+	/** Every menu created since the last reset, oldest first. */
+	static _instances: Menu[] = [];
 	items: MenuItem[] = [];
 	shown = false;
+	/** Where `showAtPosition` placed it, with the document it was given. */
+	position: { x: number; y: number; doc?: Document } | null = null;
+	/** The event `showAtMouseEvent` got. */
+	mouseEvent: MouseEvent | null = null;
+	private readonly hideCallbacks: Array<() => unknown> = [];
+
+	constructor() {
+		super();
+		Menu._instances.push(this);
+	}
+
+	static _reset(): void {
+		Menu._instances.length = 0;
+	}
 
 	addItem(cb: (item: MenuItem) => unknown): this {
 		const item = new MenuItem();
@@ -602,24 +618,33 @@ export class Menu extends Component {
 	addSeparator(): this {
 		return this;
 	}
-	showAtMouseEvent(_evt: MouseEvent): this {
+	showAtMouseEvent(evt: MouseEvent): this {
 		this.shown = true;
+		this.mouseEvent = evt;
 		return this;
 	}
-	showAtPosition(_position: { x: number; y: number }): this {
+	showAtPosition(position: { x: number; y: number }, doc?: Document): this {
 		this.shown = true;
+		this.position = { x: position.x, y: position.y, doc };
 		return this;
 	}
+	onHide(callback: () => unknown): void {
+		this.hideCallbacks.push(callback);
+	}
+	/** Closes a shown menu and runs its `onHide` callbacks, as Obsidian does. */
 	hide(): this {
+		if (!this.shown) return this;
 		this.shown = false;
+		for (const cb of this.hideCallbacks) cb();
 		return this;
 	}
 
-	/** Test hook: click the item with this title. */
-	_click(title: string): void {
+	/** Test hook: click the item with this title; a shown menu closes afterwards. */
+	_click(title: string, evt: MouseEvent | KeyboardEvent = new MouseEvent("click")): void {
 		const item = this.items.find((i) => i.title === title);
 		if (!item) throw new Error(`No menu item "${title}"`);
-		if (!item.disabled) item._callback?.(new MouseEvent("click"));
+		if (!item.disabled) item._callback?.(evt);
+		this.hide();
 	}
 }
 

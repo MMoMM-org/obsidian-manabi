@@ -96,16 +96,24 @@ export function includedRanges(span: Range, excluded: readonly Range[]): Range[]
 
 export interface LinkContext {
 	excluded: readonly Range[];
-	/** Path of the note being viewed; links to it are dropped. */
+	/** Path of the note being viewed; it is removed from every target list. */
 	ownPath: string | null;
 }
 
-/** Longest matches in the included parts of `text`, never targeting the own note. */
+/**
+ * Longest matches in the included parts of `text`, never targeting the own
+ * note: the own note leaves the ranked targets and the next owner becomes the
+ * primary; a match only the own note owns is dropped, and no shorter key is
+ * retried in its place (spec 005 "Own-note fallback").
+ */
 export function linkMatches(text: string, trie: LinkTrie, ctx: LinkContext): Match[] {
 	const out: Match[] = [];
 	for (const part of includedRanges({ from: 0, to: text.length }, ctx.excluded)) {
 		for (const match of scan(text.slice(part.from, part.to), trie, part.from)) {
-			if (match.target !== ctx.ownPath) out.push(match);
+			const targets = ctx.ownPath === null ? match.targets : match.targets.filter((t) => t.path !== ctx.ownPath);
+			const primary = targets[0];
+			if (primary === undefined) continue;
+			out.push({ from: match.from, to: match.to, target: primary.path, targets });
 		}
 	}
 	return out;

@@ -136,8 +136,14 @@ export function createServices(host: CompositionHost, base: BaseServices): Manab
 	const views: ViewDeps = { app, index, settings: host.settings, actions, home };
 	const sidePanel: SidePanelDeps = { app, index, settings: host.settings, actions, newNote: () => openTypePicker(commands) };
 
-	const linkerKey = (): string => JSON.stringify({ linker: host.settings().linker, folders: host.settings().folders });
+	// What the trie is built from: a change rebuilds it. The display options only redraw.
+	const linkerKey = (): string => {
+		const { linker: s, folders } = host.settings();
+		return JSON.stringify({ enabled: s.enabled, excludedFolders: s.excludedFolders, kindOrder: s.kindOrder, folders });
+	};
+	const displayKey = (): string => JSON.stringify({ numberedTargets: host.settings().linker.numberedTargets });
 	let appliedLinkerKey = linkerKey();
+	let appliedDisplayKey = displayKey();
 	return {
 		...base,
 		kinds,
@@ -158,9 +164,14 @@ export function createServices(host: CompositionHost, base: BaseServices): Manab
 		settingsChanged: (external) => {
 			initState.check();
 			const key = linkerKey();
-			if (!external && key === appliedLinkerKey) return;
+			const display = displayKey();
+			const rebuild = external || key !== appliedLinkerKey;
+			const redraw = display !== appliedDisplayKey;
 			appliedLinkerKey = key;
-			linker.reconfigure().catch((e: unknown) => console.error("manabi: could not rebuild the automatic links", e));
+			appliedDisplayKey = display;
+			// A rebuild publishes the current display options with the swap.
+			if (rebuild) linker.reconfigure().catch((e: unknown) => console.error("manabi: could not rebuild the automatic links", e));
+			else if (redraw) linker.refreshDisplay();
 		},
 	};
 }

@@ -292,8 +292,8 @@ describe("Linker enabled (AC-10.5, AC-10.6)", () => {
 	it("effectiveLinkerEnabled follows the stored choice, else off while Virtual Linker is enabled", () => {
 		const app = makeApp({ plugins: { virtualLinker: true } });
 		const shim = createPluginShim(app as never);
-		expect(effectiveLinkerEnabled({ enabled: null, excludedFolders: [] }, shim)).toBe(false);
-		expect(effectiveLinkerEnabled({ enabled: true, excludedFolders: [] }, shim)).toBe(true);
+		expect(effectiveLinkerEnabled({ ...defaultData().settings.linker, enabled: null }, shim)).toBe(false);
+		expect(effectiveLinkerEnabled({ ...defaultData().settings.linker, enabled: true }, shim)).toBe(true);
 	});
 });
 
@@ -322,6 +322,18 @@ describe("Linker excluded folders, templates and *.new.md (AC-10.5)", () => {
 		expect(linker.shouldLink("Kanji/土.new.md", 10)).toEqual({ link: false, reason: "excluded" });
 		expect(linker.shouldLink("Archived.md", 10)).toEqual({ link: true });
 		expect(linker.shouldLink("Kanji/水.md", 10)).toEqual({ link: true });
+	});
+
+	// SDD AC-7.3 (spec 005).
+	it("lists only the owner outside the excluded folders for a key two notes share", async () => {
+		const { linker } = setup(
+			{ "Vocab/さん.md": note("vocab"), "Archive/Vocab/敬称.md": note("vocab", ["さん"]) },
+			{ excluded: ["Archive/"] },
+		);
+		await settle();
+
+		const [match] = scan("さん", linker.trie);
+		expect(match?.targets.map((t) => t.path)).toEqual(["Vocab/さん.md"]);
 	});
 
 	it("an empty excluded folder entry excludes nothing", async () => {
@@ -382,5 +394,82 @@ describe("Linker too-large notice", () => {
 		second.shouldLink("Notes/big.md", MAX_LINKED_NOTE_BYTES + 1);
 		expect(notices()).toEqual([TOO_LARGE, TOO_LARGE]);
 		second.unload();
+	});
+});
+
+// Spec 005 (#46): kind order on rebuild (SDD AC-1.4), display options without rebuild (SDD AC-6.3).
+describe("Linker kind order and display options", () => {
+	const shared = { "Vocab/水.md": note("vocab"), "Kanji/水.md": note("kanji") };
+
+	function primary(linker: Linker, text: string): string[] {
+		return scan(text, linker.trie).map((m) => m.targets.map((t) => t.path).join(" > "));
+	}
+
+	it("builds the trie with the configured kind order", async () => {
+		const { linker, settings } = setup(shared);
+		settings.linker.kindOrder = ["kanji", "vocab", "grammar"];
+		await settle();
+
+		expect(primary(linker, "水")).toEqual(["Kanji/水.md > Vocab/水.md"]);
+	});
+
+	it("ranks by the new kind order after reconfigure", async () => {
+		const { linker, settings } = setup(shared);
+		await settle();
+		expect(primary(linker, "水")).toEqual(["Vocab/水.md > Kanji/水.md"]);
+
+		settings.linker.kindOrder = ["kanji", "grammar", "vocab"];
+		await Promise.all([linker.reconfigure(), settle()]);
+
+		expect(primary(linker, "水")).toEqual(["Kanji/水.md > Vocab/水.md"]);
+		expect(linker.rebuildCount).toBe(2);
+	});
+
+	it("starts with the stored display options", async () => {
+		const { linker } = setup(shared);
+		expect(linker.config.display).toEqual({ numberedTargets: false });
+	});
+
+	it("refreshDisplay publishes the new display options without rebuilding", async () => {
+		const { linker, settings } = setup(shared);
+		await settle();
+		const before = linker.config;
+		const seen: LinkerConfig[] = [];
+		linker.onChange((c) => seen.push(c));
+
+		settings.linker.numberedTargets = true;
+		linker.refreshDisplay();
+
+		expect(linker.rebuildCount).toBe(1);
+		expect(linker.rebuilding).toBe(false);
+		expect(seen).toHaveLength(1);
+		expect(seen[0]).toBe(linker.config);
+		expect(linker.config.display).toEqual({ numberedTargets: true });
+		expect(linker.config.version).toBe(before.version + 1);
+		expect(linker.config.trie).toBe(before.trie);
+		expect(linker.config.enabled).toBe(before.enabled);
+	});
+
+	it("refreshDisplay does nothing when the display options did not change", async () => {
+		const { linker } = setup(shared);
+		await settle();
+		const before = linker.config;
+		const seen = vi.fn();
+		linker.onChange(seen);
+
+		linker.refreshDisplay();
+
+		expect(seen).not.toHaveBeenCalled();
+		expect(linker.config).toBe(before);
+	});
+
+	it("a rebuild publishes the current display options too", async () => {
+		const { linker, settings } = setup(shared);
+		await settle();
+
+		settings.linker.numberedTargets = true;
+		await Promise.all([linker.reconfigure(), settle()]);
+
+		expect(linker.config.display).toEqual({ numberedTargets: true });
 	});
 });

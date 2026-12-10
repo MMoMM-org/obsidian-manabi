@@ -5,12 +5,13 @@
  * index with the kinds' property whitelist.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MarkdownView, renderCodeBlock } from "./__mocks__/obsidian";
 import { loadPlugin, settle } from "./helpers/pluginEnv";
 import { propWhitelist } from "../src/composition";
 import { defaultData } from "../src/core/settings";
 import { registry } from "../src/kinds/registry";
+import { TargetController } from "../src/services/linker-targets";
 import { VaultIndexService } from "../src/services/VaultIndexService";
 import { FORM_VIEW_TYPE, FormView } from "../src/ui/forms/FormView";
 import { SIDE_PANEL_VIEW_TYPE, SidePanelView } from "../src/ui/SidePanelView";
@@ -62,7 +63,26 @@ describe("ManabiPlugin onload registrations", () => {
 		const { app } = await loadPlugin();
 		expect(app.editorExtensions).toHaveLength(1);
 		expect(app.postProcessors.size).toBe(1);
-		expect([...app.hoverLinkSources.keys()]).toEqual(["manabi"]);
+		expect([...app.hoverLinkSources.keys()].sort()).toEqual(["manabi", "manabi-targets"]);
+	});
+
+	// Spec 005 T3.2: strip entries preview without the modifier key.
+	it("registers the link-target hover source without the modifier key", async () => {
+		const { app } = await loadPlugin();
+		expect(app.hoverLinkSources.get("manabi-targets")).toEqual({ display: "Manabi link targets", defaultMod: false });
+	});
+
+	it("adds the target controller as a child that hides its strip on every linker change and on unload", async () => {
+		const env = await loadPlugin();
+		const controller = env.plugin.targets;
+		expect(controller).toBeInstanceOf(TargetController);
+		const hide = vi.spyOn(controller!, "hideStrip");
+		env.plugin.settings.linker.numberedTargets = !env.plugin.settings.linker.numberedTargets;
+		env.services().linker.refreshDisplay();
+		expect(hide).toHaveBeenCalledTimes(1);
+		env.host._runCleanup();
+		expect(hide).toHaveBeenCalledTimes(2);
+		expect(env.plugin.targets).toBeNull();
 	});
 
 	it("registers one settings tab", async () => {

@@ -10,6 +10,8 @@ import { cursorLineRanges, frontmatterRange, includedRanges, linkMatches, syntax
 import { AutoLinkWidget, autoLinkRanges, documentFrontmatter, type AutoLinkInput } from "../../src/services/linker-cm6";
 import { mountEditor, trieOf, type Editor } from "./linker-cm6.harness";
 
+const PLAIN = { numberedTargets: false };
+
 const NOTES = {
 	"Vocab/食べ物.md": ["食べ物"],
 	"Vocab/食べ.md": ["食べ"],
@@ -62,7 +64,7 @@ describe("autoLinkRanges", () => {
 			{ name: "strong", from: 12, to: 18 },
 		];
 		const matches = autoLinkRanges(input(text, { nodes }));
-		expect(matches).toEqual([{ from: 14, to: 16, target: "Vocab/友達.md" }]);
+		expect(matches).toEqual([{ from: 14, to: 16, target: "Vocab/友達.md", targets: [{ path: "Vocab/友達.md", kind: "vocab" }] }]);
 	});
 
 	it("AC-10.3 never links to the note being viewed", () => {
@@ -118,14 +120,14 @@ describe("documentFrontmatter", () => {
 
 describe("AutoLinkWidget", () => {
 	it("eq() holds for the same text and target only", () => {
-		const a = new AutoLinkWidget("友達", "Vocab/友達.md");
-		expect(a.eq(new AutoLinkWidget("友達", "Vocab/友達.md"))).toBe(true);
-		expect(a.eq(new AutoLinkWidget("友達", "Vocab/友人.md"))).toBe(false);
-		expect(a.eq(new AutoLinkWidget("ともだち", "Vocab/友達.md"))).toBe(false);
+		const a = new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN);
+		expect(a.eq(new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN))).toBe(true);
+		expect(a.eq(new AutoLinkWidget("友達", [{ path: "Vocab/友人.md", kind: "vocab" }], PLAIN))).toBe(false);
+		expect(a.eq(new AutoLinkWidget("ともだち", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN))).toBe(false);
 	});
 
 	it("lets the editor see events inside the link", () => {
-		expect(new AutoLinkWidget("友達", "Vocab/友達.md").ignoreEvent()).toBe(false);
+		expect(new AutoLinkWidget("友達", [{ path: "Vocab/友達.md", kind: "vocab" }], PLAIN).ignoreEvent()).toBe(false);
 	});
 });
 
@@ -179,6 +181,12 @@ describe("Live Preview linker view plugin", () => {
 	it("AC-10.3 draws nothing in the target note itself", () => {
 		const e = mount({ doc: "友達と食べ物\n", notes: NOTES, path: "Vocab/友達.md" });
 		expect(e.links().map((a) => a.textContent)).toEqual(["食べ物"]);
+	});
+
+	// Spec 005 own-note fallback (AC-3.1): a shared key links to the next owner.
+	it("links a key the own note shares to the next owner", () => {
+		const e = mount({ doc: "田中さん\n", notes: { "Vocab/さん.md": ["さん"], "Kanji/山.md": ["山", "さん"] }, path: "Vocab/さん.md" });
+		expect(e.links().map((a) => [a.textContent, a.getAttribute("data-href")])).toEqual([["さん", "Kanji/山"]]);
 	});
 
 	it("draws nothing while composing and redraws once the composition ends", async () => {

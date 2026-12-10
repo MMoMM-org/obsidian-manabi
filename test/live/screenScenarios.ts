@@ -15,10 +15,27 @@
 import { VIRTUAL_LINKER_ID } from "../../src/adapters/PluginShim";
 import { hashTemplate } from "../../src/core/template/hash";
 import type { TemplateId } from "../../src/core/types";
-import { Driver, MOD } from "./driver";
-import { LIVE_FOLDERS, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, vocabNote } from "./fixtures";
-import { MANABI_TAB_SHOWN, SETTINGS_ROOT, lit, templateRowsSnippet, settingsLayoutSnippet, type SettingsLayout } from "./page";
+import { Driver, ESCAPE, MOD } from "./driver";
+import { LIVE_FOLDERS, SHARED_TERM_LINES, bookNote, chapterNote, chapterTags, dataFile, grammarNote, kanjiNote, linkerSampleNote, note, sharedTermFixture, vocabNote } from "./fixtures";
+import {
+	MANABI_TAB_SHOWN,
+	SETTINGS_ROOT,
+	boxOfSnippet,
+	lit,
+	menuSnippet,
+	setCursorSnippet,
+	settingShownSnippet,
+	targetStripSnippet,
+	templateRowsSnippet,
+	settingsLayoutSnippet,
+	type Box,
+	type MenuSeen,
+	type SettingShown,
+	type SettingsLayout,
+	type TargetStripSeen,
+} from "./page";
 import { templateMixMismatches, templateSetup, type TemplateRowShown } from "./templateMix";
+import { sleep } from "./wait";
 
 /** The type picker's input placeholder (src/ui/modals/TypePicker.ts; a Unicode ellipsis). */
 export const TYPE_PICKER_PLACEHOLDER = "Type to filter\u2026";
@@ -51,12 +68,15 @@ const HOME: [string, string] = ["Manabi.md", note({ cssclasses: ["manabi-home"] 
 const SENTENCES: [string, string] = ["Notes/Sentences.md", "# Sentences\n\n学生が来ました。\n"];
 const OTHER: [string, string] = ["Notes/Other.md", "# Other\n\nA note that is not a Manabi note.\n"];
 const SAMPLE: [string, string] = ["Notes/Sample.md", linkerSampleNote()];
+/** Spec 005 (#46): the mockup's shared word さん, owned by the vocab note さん and the kanji 山; the diary uses it. */
+const SHARED = sharedTermFixture({ grammar: false });
 
 /** The shared vault of the screenshot run: set up, short folders, one note per view the mockups show. */
 export function screenshotVaultFiles(): Record<string, string> {
 	return {
 		...dataFile(),
 		...Object.fromEntries([KAKU, YOMU, IKU, AKAI, GAKUSEI, HANASU, BROKEN, kanjiNote("学"), grammarNote("〜ている"), BOOK, CHAPTER_1, CHAPTER_2, CHAPTER_3, EMPTY_BOOK, COLLECTION, HOME, SENTENCES, OTHER, SAMPLE]),
+		...SHARED.files,
 	};
 }
 
@@ -70,7 +90,7 @@ async function form(ui: Driver, command: string, fields: Array<[string, string |
 	await ui.command(`manabi:${command}`);
 	await ui.untilForm((f) => "title" in f.fields || "ja" in f.fields, `the ${command} form`);
 	for (const [id, value] of fields) await ui.setField(id, value);
-	await new Promise((r) => setTimeout(r, 300));
+	await sleep(300);
 }
 
 async function editOf(ui: Driver, notePath: string): Promise<void> {
@@ -83,7 +103,7 @@ async function sidePanel(ui: Driver, notePath: string): Promise<void> {
 	await ui.open(notePath, "preview");
 	await ui.command("manabi:open-side-panel");
 	await ui.untilTrue(`app.workspace.getLeavesOfType("manabi-side-panel").length > 0`, "the side panel");
-	await new Promise((r) => setTimeout(r, 500));
+	await sleep(500);
 }
 
 let settingsLayoutLogged = false;
@@ -100,7 +120,7 @@ async function logSettingsLayout(ui: Driver): Promise<void> {
 	try {
 		const manabi = await ui.eval<SettingsLayout>(settingsLayoutSnippet());
 		const coreTab = await ui.eval<string>(`(() => { const tabs = app.setting.settingTabs || []; const id = tabs[0] ? tabs[0].id : "about"; app.setting.openTabById(id); return id; })()`);
-		await new Promise((r) => setTimeout(r, 500));
+		await sleep(500);
 		const general = await ui.eval<SettingsLayout>(settingsLayoutSnippet());
 		console.log(`[live] SETTINGS-LAYOUT ${JSON.stringify({ manabi, core: { id: coreTab, ...general } })}`);
 	} catch (e) {
@@ -109,6 +129,11 @@ async function logSettingsLayout(ui: Driver): Promise<void> {
 		await ui.eval(`(() => { app.setting.openTabById("manabi"); return true; })()`).catch(() => undefined);
 		await ui.untilTrue(MANABI_TAB_SHOWN, "Manabi's settings tab again").catch(() => undefined);
 	}
+}
+
+/** Manabi's Linking page (spec 005): its last row is "Numbered targets". */
+function linkingPage(ui: Driver): Promise<void> {
+	return settingsPage(ui, "Linking", "Numbered targets");
 }
 
 async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
@@ -123,9 +148,19 @@ async function settingsAt(ui: Driver, rowName?: RegExp): Promise<void> {
 	})()`);
 }
 
+/**
+ * Opens the settings page entry `page` of Manabi's tab (Linking, Templates)
+ * by clicking its row, and waits until the page shows its row `ready`.
+ */
+async function settingsPage(ui: Driver, page: string, ready: string): Promise<void> {
+	await settingsAt(ui, new RegExp(`^${page}$`));
+	await ui.eval(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === ${lit(page)}); row?.click(); return !!row; })()`);
+	await ui.until(() => ui.eval<SettingShown>(settingShownSnippet(ready)), (s) => s.row, `the ${page} page with its row "${ready}"`);
+}
+
 async function viewNote(ui: Driver, notePath: string): Promise<void> {
 	await ui.open(notePath, "preview");
-	await new Promise((r) => setTimeout(r, 800));
+	await sleep(800);
 }
 
 /** Selects line `line` of the active editor (whole line). */
@@ -272,6 +307,37 @@ async function createTaberu(ui: Driver): Promise<void> {
 	await ui.click("form", "Create");
 }
 
+/** The diary's ambiguous word さん in the active leaf. */
+const AMBIGUOUS = ".workspace-leaf.mod-active a.mnb-auto-link.mnb-ambiguous";
+
+/**
+ * The diary in `mode`, its first line holding the cursor (Live Preview draws
+ * no link on the cursor line), once さん is drawn and visible. Visible, not
+ * only present: after Live Preview the hidden editor of the same leaf still
+ * holds its anchor while Reading view renders.
+ */
+async function diary(ui: Driver, mode: "live" | "preview"): Promise<void> {
+	await ui.open(SHARED.diary, mode);
+	if (mode === "live") await ui.eval(setCursorSnippet(0));
+	await ui.until(() => ui.eval<Box | null>(boxOfSnippet(AMBIGUOUS)), (box) => box !== null, `the double-underlined word さん visible in ${mode}`);
+}
+
+/**
+ * The strip of さん, from a real hover in Reading view (the strip there
+ * hides only on scroll, Escape, outside clicks and linker changes, not on
+ * editor viewport updates). On the emulated phone the hover is a mouse
+ * hover too; a long-press stays a device check (T5.2).
+ */
+async function strip(ui: Driver): Promise<void> {
+	await diary(ui, "preview");
+	ui.onCleanup(async () => {
+		await ui.mouseAway();
+		await ui.eval(`(() => { app.plugins.plugins.manabi.targets?.hideStrip(); return true; })()`);
+	});
+	await ui.hover(AMBIGUOUS);
+	await ui.until(() => ui.eval<TargetStripSeen>(targetStripSnippet()), (s) => s.shown, "the target strip above さん");
+}
+
 // ── Scenarios ─────────────────────────────────────────────────────────
 
 export const SCENARIOS: Record<string, Scenario> = {
@@ -290,7 +356,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"vocab:pending": async (ui) => {
 		await stubPlugin(ui, "translate", translateStub("pending"));
 		await form(ui, "new-vocab", [["title", "ねこ"]]);
-		await new Promise((r) => setTimeout(r, 1_000));
+		await sleep(1_000);
 	},
 	"vocab:unavailable": async (ui) => {
 		await stubPlugin(ui, "translate", translateStub("failing"));
@@ -325,7 +391,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await editOf(ui, KAKU[0]);
 		await ui.setField("meaning_en", "to write (edited in the form)");
 		await ui.vaultPut(KAKU[0], KAKU[1].replace("meaning_en: to write", "meaning_en: to write (changed meanwhile)"));
-		await new Promise((r) => setTimeout(r, 800));
+		await sleep(800);
 		await ui.eval(`(() => { app.workspace.setActiveLeaf(app.workspace.getLeavesOfType("manabi-form")[0], { focus: true }); return true; })()`);
 		await ui.click("form", "Save");
 		await ui.untilForm((f) => f.banners.some((b) => b.buttons.includes("Overwrite")), "the conflict banner");
@@ -365,7 +431,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 	"sentence:noreading": async (ui) => {
 		await ui.open(SENTENCES[0], "live");
-		await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: 3, ch: 0 }); return true; })()`);
+		await ui.eval(setCursorSnippet(3));
 		await form(ui, "add-example-sentence", [["ja", "先生が来ました。"]]);
 	},
 	"sentence:reading": async (ui) => {
@@ -414,7 +480,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 
 	"linker:normal": async (ui) => {
 		await ui.open(SAMPLE[0], "live");
-		await ui.eval(`(() => { const e = app.workspace.activeLeaf.view.editor; e.focus(); e.setCursor({ line: 5, ch: 0 }); return true; })()`);
+		await ui.eval(setCursorSnippet(5));
 		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active .cm-content a.mnb-auto-link") !== null`, "automatic links");
 	},
 	"linker:hover": async (ui) => {
@@ -422,12 +488,38 @@ export const SCENARIOS: Record<string, Scenario> = {
 		ui.onCleanup(() => ui.mouseAway());
 		await ui.hover(".workspace-leaf.mod-active .cm-content a.mnb-auto-link", MOD);
 		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the hover preview", 4_000);
-		await new Promise((r) => setTimeout(r, 600));
+		await sleep(600);
 	},
 	"linker:vlinker": async (ui) => {
 		await virtualLinkerOn(ui);
 		await ui.open(SAMPLE[0], "live");
-		await new Promise((r) => setTimeout(r, 800));
+		await sleep(800);
+	},
+	"linker:ambiguous": (ui) => diary(ui, "live"),
+	"linker:strip": strip,
+	"linker:strip-preview": async (ui) => {
+		await strip(ui);
+		// Straight from the word onto entry 2 (山 · kanji): no Mod, the strip's hover source previews without it.
+		const entry = await ui.eval<Box | null>(boxOfSnippet(".mnb-target-strip .mnb-target-entry", 1));
+		if (entry === null) throw new Error("The strip has no entry 2");
+		await ui.moveTo({ x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 });
+		await ui.untilTrue(`document.querySelector(".popover.hover-popover") !== null`, "the page preview of entry 2", 4_000);
+		await sleep(600);
+	},
+	"linker:menu": async (ui) => {
+		await diary(ui, "preview");
+		ui.onCleanup(() => ui.cdp.pressKey(ESCAPE));
+		await ui.clickAt(AMBIGUOUS, 0, 0, "right");
+		await ui.until(() => ui.eval<MenuSeen | null>(menuSnippet()), (m) => m !== null && m.items.length === SHARED.ranked.length, "the target menu of さん");
+	},
+	"linker:numbered": async (ui) => {
+		await withPluginUndone(ui, `p.settings.linker.numberedTargets = true`, `p.settings.linker.numberedTargets = false`);
+		await diary(ui, "live");
+		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active .mnb-target-numbers") !== null`, "the target numbers [1|2]");
+	},
+	"linker:own-note": async (ui) => {
+		await viewNote(ui, SHARED.vocab);
+		await ui.untilTrue(`document.querySelector(".workspace-leaf.mod-active a.internal-link.mnb-auto-link") !== null`, "the dotted link to 山 in the note さん");
 	},
 
 	"panel:chapter": (ui) => sidePanel(ui, CHAPTER_1[0]),
@@ -438,21 +530,34 @@ export const SCENARIOS: Record<string, Scenario> = {
 	"settings:notranslate": (ui) => settingsAt(ui, /translat/i),
 	"settings:vlinker": async (ui) => {
 		await virtualLinkerOn(ui);
-		await settingsAt(ui, /^Automatic links$/);
+		await linkingPage(ui);
 	},
 	"settings:vlinker-on": async (ui) => {
 		await virtualLinkerOn(ui);
 		await ui.withPlugin(`p.settings.linker.enabled = true`);
-		await settingsAt(ui, /^Automatic links$/);
+		await linkingPage(ui);
 	},
 	"settings:nosr": (ui) => settingsAt(ui, /spaced repetition/i),
 	"settings:reviews": (ui) => settingsAt(ui, /note review/i),
 	"settings:templates": async (ui) => {
 		await templateMix(ui);
-		await settingsAt(ui, /^Templates$/);
-		await ui.eval(`(() => { const row = [...(${SETTINGS_ROOT}).querySelectorAll(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Templates"); row?.click(); return !!row; })()`);
+		await settingsPage(ui, "Templates", "Vocab");
 		// The page must show the planned mix, so a wrong state cannot pass as the screenshot.
 		await ui.until(async () => templateMixMismatches(await ui.eval<TemplateRowShown[]>(templateRowsSnippet())), (m) => m.length === 0, "the template status mix (Vocab default, Kanji update, Grammar modified, Book default, Chapter missing)");
+	},
+	// Spec 005: the Linking page. Links on with Virtual Linker enabled too (the warning), off by choice, off because of Virtual Linker.
+	"settings:linking-page": async (ui) => {
+		await virtualLinkerOn(ui);
+		await ui.withPlugin(`p.settings.linker.enabled = true`);
+		await linkingPage(ui);
+	},
+	"settings:linking-page-off": async (ui) => {
+		await withPluginUndone(ui, `p.settings.linker.enabled = false`, `p.settings.linker.enabled = null`);
+		await linkingPage(ui);
+	},
+	"settings:linking-page-vlinker": async (ui) => {
+		await virtualLinkerOn(ui);
+		await linkingPage(ui);
 	},
 
 	"modals:picker": async (ui) => {
@@ -520,6 +625,13 @@ export const SCENARIOS: Record<string, Scenario> = {
 		await ui.eval(`app.plugins.plugins.manabi.services.templates.notifyUpdatesOnce().then(() => true)`);
 		await ui.until(() => ui.notices(), (n) => n.some((t) => t.includes("newer templates")), "the template-updates notice");
 	},
+	"notices:no-link-at-cursor": async (ui) => {
+		await ui.open(SHARED.diary, "live");
+		const line = SHARED.diaryLines.indexOf(SHARED_TERM_LINES.none);
+		await ui.eval(setCursorSnippet(line, 2));
+		await ui.command("manabi:show-link-targets");
+		await ui.until(() => ui.notices(), (n) => n.includes("No automatic link at the cursor."), "the no-link-at-cursor notice");
+	},
 	"notices:toolarge": async (ui) => {
 		await ui.vaultSwap(LARGE_NOTE, largeNote());
 		await ui.open(LARGE_NOTE, "live");
@@ -534,6 +646,10 @@ export const SCENARIOS: Record<string, Scenario> = {
  */
 export const CAPTURE_FIT: Readonly<Record<string, "none">> = {
 	"notices:toolarge": "none",
+	// The strip and the menu are fixed at the word's position when shown: a taller viewport moves the note under them, and the menu closes on resize.
+	"linker:strip": "none",
+	"linker:strip-preview": "none",
+	"linker:menu": "none",
 };
 
 /**
@@ -548,4 +664,7 @@ export const UNREACHABLE: Record<string, string> = {
 	"panel:loading": "Same as vocab:index: the index-loading state cannot be held without app-wide patches. Manual capture / mockup-only review.",
 	"settings:reviews-collide": "Needs Spaced Repetition's Tags to review set to the tag root; compare by hand.",
 	"linker:hover@mobile": "Phones have no hover; Obsidian's page preview needs a pointer. Desktop capture covers AC-10.4.",
+	"linker:strip-preview@mobile": "Phones have no hover, so Obsidian's page preview of a strip entry needs a pointer (tapping an entry opens it). Desktop capture covers spec 005 AC-2.4.",
+	"linker:strip-below":
+		"The strip goes below the word only when the view has no room above it (TargetStrip.place measures from the top edge of the word's .view-content). The screenshot vault's diary is eight lines long, so Reading view cannot scroll さん to the top of the view, and below the inline title the strip still fits above it. Mockup-only review; unit tests cover the flip.",
 };
