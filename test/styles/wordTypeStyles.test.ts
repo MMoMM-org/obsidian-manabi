@@ -62,7 +62,7 @@ const values = (rule: Rule, prop: string): string[] =>
 
 const WORD_TYPE = "a.mnb-auto-link[data-mnb-word-type]";
 const LEGEND = ".mnb-word-type-legend span";
-const THEME_MIX = "color-mix(in srgb,var(--mnb-word-type-theme) 60%,var(--text-normal))";
+const THEME_MIX = "color-mix(in srgb,var(--mnb-word-type-theme) 50%,var(--text-normal))";
 
 describe("styles.css word type colours", () => {
 	it.each([

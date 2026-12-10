@@ -10,8 +10,8 @@
  * its callout note, in Live Preview and Reading view, in Obsidian's default
  * light and dark theme, and asserts the WCAG ratio ≥ 4.5:1. Then emulates a
  * theme without `--color-blue/orange/purple/cyan` and expects the link
- * colour mixed 60 % with the text colour
- * (`color-mix(in srgb, var(--link-color) 60%, var(--text-normal))`).
+ * colour mixed 50 % with the text colour
+ * (`color-mix(in srgb, var(--link-color) 50%, var(--text-normal))`).
  *
  * Every measurement is printed as a `[live] WORD-TYPES-CONTRAST …` line,
  * passing or not.
@@ -27,8 +27,8 @@ import { THEMES, type Theme } from "./mockups";
 import { resetTargetsSnippet, setCursorSnippet, themeColoursRemovedSnippet, wordTypeLinksSnippet, type WordTypeLinkSeen, type WordTypeLinksSeen } from "./page";
 
 const F = wordTypeFixture();
-/** The theme's link colour mixed 60 % with the text colour (styles.css, a type without its theme variable). */
-const FALLBACK_LINK_SHARE = 0.6;
+/** The theme's link colour mixed 50 % with the text colour (styles.css, a type without its theme variable). */
+const FALLBACK_LINK_SHARE = 0.5;
 /** Channel rounding of computed `color-mix()` results. */
 const MIX_TOLERANCE = 2;
 
@@ -132,7 +132,7 @@ describe.skipIf(!liveAvailable)(`live word type colour contrast (Obsidian ${live
 	}
 
 	for (const theme of THEMES) {
-		it(`a theme without the colour variables shows every word type in the link colour mixed 60 % with the text colour, ${theme} theme`, async () => {
+		it(`a theme without the colour variables shows every word type in the link colour mixed 50 % with the text colour, ${theme} theme`, async () => {
 			await ensureTheme(ui, theme);
 			try {
 				const probe = await ui.eval<string>(themeColoursRemovedSnippet(true));

@@ -1057,17 +1057,17 @@ a.mnb-auto-link[data-mnb-word-type="adverb"],
 	--mnb-word-type-theme: var(--color-cyan, var(--link-color));
 }
 
-/* A custom colour (--mnb-word-type-color) wins; else the theme colour mixed 60 % with the text colour for contrast.
+/* A custom colour (--mnb-word-type-color) wins; else the theme colour mixed 50 % with the text colour for contrast.
  * The first line keeps links readable where color-mix is unsupported. */
 a.mnb-auto-link[data-mnb-word-type],
 .mnb-word-type-legend span[data-mnb-word-type] {
 	color: var(--link-color);
-	color: var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 60%, var(--text-normal)));
+	color: var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 50%, var(--text-normal)));
 }
 
 a.mnb-auto-link[data-mnb-word-type]:hover {
 	color: var(--link-color-hover);
-	color: color-mix(in srgb, var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 60%, var(--text-normal))) 75%, var(--text-normal));
+	color: color-mix(in srgb, var(--mnb-word-type-color, color-mix(in srgb, var(--mnb-word-type-theme) 50%, var(--text-normal))) 75%, var(--text-normal));
 }
 
 /* Per-note opt-out via cssclasses: more specific, placed last. */
