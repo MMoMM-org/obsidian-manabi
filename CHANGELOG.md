@@ -1,3 +1,9 @@
+## [0.9.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.8.1...0.9.0) (2026-12-10)
+
+### Features
+
+* **linker:** show every target of ambiguous automatic links ([#46](https://github.com/MMoMM-org/obsidian-manabi/issues/46)) ([#47](https://github.com/MMoMM-org/obsidian-manabi/issues/47)) ([7ddd79c](https://github.com/MMoMM-org/obsidian-manabi/commit/7ddd79c7656d73f6897e7fe987878da865a60440))
+
 ## [0.8.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.8.0...0.8.1) (2026-12-01)
 
 ### Bug Fixes
