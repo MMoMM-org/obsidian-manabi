@@ -1067,7 +1067,7 @@ export function pickColourSnippet(label: string, value: string, events: readonly
 	const input = root ? [...root.querySelectorAll('input[type="color"]')].filter(__visible).find((i) => i.getAttribute("aria-label") === ${lit(label)}) : null;
 	if (!input) return false;
 	Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value").set.call(input, ${lit(value)});
-	for (const type of ${JSON.stringify(events)}) input.dispatchEvent(new (__win(input).Event)(type, { bubbles: true }));
+	for (const type of ${lit(events)}) input.dispatchEvent(new (__win(input).Event)(type, { bubbles: true }));
 	return true;`);
 }
 
