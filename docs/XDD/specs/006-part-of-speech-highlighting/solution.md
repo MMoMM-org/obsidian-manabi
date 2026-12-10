@@ -664,7 +664,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
   - User confirmed: 2026-12-09
 
 - [x] ADR-3 Default colours: theme variable mixed 50 % with `--text-normal` (`color-mix`); a missing theme variable falls back to the link colour inside the mix.
-  - Rationale: plain theme colours miss 4.5:1 (light orange ≈ 3.0, light cyan ≈ 2.3, dark blue ≈ 4.2); the mix follows the theme. A 60 % mix was measured first (host live run, 2026-12-10) and missed 4.5:1 for the adverb on a light callout; the final mix is 50 % for every type (user choice, one rule for all types). Measured at 60 %: light note verb 8.2, noun 5.73, adjective 8.14, adverb 4.75; light callout 7.14, 4.99, 7.08, 4.14 (adverb fails); dark note ≥ 6.28, dark callout ≥ 5.69 (verb lowest). Expected at 50 % (light, verb/noun/adjective/adverb): note #fff 9.26 / 6.83 / 9.19 / 5.88; callout #e6f0fc 8.04 / 5.93 / 7.98 / 5.11; dark values rise because `--text-normal` is light there. Custom colours are used unchanged.
+  - Rationale: plain theme colours miss 4.5:1 (light orange ≈ 3.0, light cyan ≈ 2.3, dark blue ≈ 4.2); the mix follows the theme. A 60 % mix was measured first (host live run, 2026-12-10) and missed 4.5:1 for the adverb on a light callout; the final mix is 50 % for every type (user choice, one rule for all types). Measured at 60 %: light note verb 8.2, noun 5.73, adjective 8.14, adverb 4.75; light callout 7.14, 4.99, 7.08, 4.14 (adverb fails); dark note ≥ 6.28, dark callout ≥ 5.69 (verb lowest). Measured at 50 % (host live run, 2026-12-10, Obsidian 1.15.0 default theme, verb/noun/adjective/adverb): light note 9.31 / 6.87 / 9.23 / 5.84; light callout 8.11 / 5.98 / 8.03 / 5.09; dark note 7.00 / 9.33 / 8.55 / 11.06; dark callout 6.35 / 8.46 / 7.75 / 10.02; lowest 5.09:1 (adverb, light callout). Custom colours are used unchanged.
   - Trade-offs: colours look slightly muted; contrast values are computed from remembered default-theme hex values and are confirmed by the live screenshot/contrast check.
   - User confirmed: 2026-12-09
 
@@ -732,7 +732,7 @@ No change. Ships in the plugin bundle (`main.js`, `styles.css`); no new dependen
 ### Known Technical Issues
 
 - Resolved: Obsidian shows a tooltip for `aria-label` on Mod-hover in Live Preview (host live run, Obsidian 1.15.0). The word type moved to `aria-description` (ADR-6), so a coloured single-target link has no `aria-label`; verified by SDD-15. Remaining risk: older screen readers may not announce `aria-description`.
-- Contrast figures in ADR-3: the 60 % mix measured 4.14:1 for the adverb on a light callout (requirement 4.5:1), so all types now mix 50 %; the live check measures computed colours and must confirm the 50 % figures (lowest expected 5.11:1).
+- Contrast figures in ADR-3: the 60 % mix measured 4.14:1 for the adverb on a light callout (requirement 4.5:1), so all types now mix 50 %; the live check confirmed the 50 % figures (lowest 5.09:1, adverb on a light callout; ADR-3). Other callout tints and third-party themes are not measured; custom colours are the user's choice.
 
 ### Technical Debt
 
