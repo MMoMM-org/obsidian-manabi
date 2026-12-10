@@ -124,7 +124,8 @@ const colourKey = (type: WordType): string => `linker.wordTypes.${type}.color`;
  * Quiet time after the last colour picker onChange before the colour is saved;
  * reset cancels a pending save. Obsidian's ColorComponent calls onChange on
  * `change`, once per pick, and on `setValue` (both observed live, Obsidian
- * 1.15.0); the delay stays so a picker that reported every `input` would still save once.
+ * 1.15.0); the delay stays so a picker that reported every `input` would
+ * still save once.
  */
 export const COLOUR_SAVE_DELAY_MS = 400;
 

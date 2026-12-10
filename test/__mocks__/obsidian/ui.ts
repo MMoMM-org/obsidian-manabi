@@ -204,20 +204,15 @@ export class ExtraButtonComponent implements Disableable {
 }
 
 /**
- * Colour picker: an `<input type="color">`. As in Obsidian (confirmed live,
- * Obsidian 1.15.0, test/live/linker.wordTypes.test.ts), `onChange` fires on the
- * element's `change` event only, once the pick is committed, with the
- * `#rrggbb` value; `input` events while dragging do not call it.
- */
-/**
- * Like Obsidian's: onChange fires on the picker's `change` event and also on
- * `setValue`, so a programmatic value reaches the callback (observed live,
- * Obsidian 1.15.0).
+ * Colour picker: an `<input type="color">`. As in Obsidian (observed live,
+ * Obsidian 1.15.0, test/live/linker.wordTypes.test.ts), `onChange` fires with
+ * the `#rrggbb` value on the element's `change` event, once the pick is
+ * committed, and on `setValue`; `input` events while dragging never call it.
  */
 export class ColorComponent implements Disableable {
 	colorPickerEl: HTMLInputElement;
 	disabled = false;
-	_onChange?: (value: string) => void;
+	private _onChange?: (value: string) => void;
 
 	constructor(containerEl?: HTMLElement) {
 		this.colorPickerEl = document.createElement("input");
