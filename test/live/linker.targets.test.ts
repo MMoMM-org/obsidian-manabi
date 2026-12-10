@@ -242,7 +242,9 @@ describe.skipIf(!liveAvailable)(`live ambiguous link targets (Obsidian ${liveCon
 				]);
 				const style = await ui.eval<LinkStyle | null>(linkStyleSnippet(anchorIn(view)));
 				expect(style, JSON.stringify(style)).toMatchObject({ borderBottomStyle: "double", borderBottomWidth: "3px", textDecorationLine: "none" });
-				expect(style?.color, `colour is the link colour; ${JSON.stringify(style)}`).toBe(style?.linkColor);
+				// Spec 005: the border is currentcolor, so the underline takes the text colour with or without a word type colour
+				// (the colour itself is covered by linker.wordTypes.test.ts).
+				expect(style?.borderBottomColor, `underline in the text colour; ${JSON.stringify(style)}`).toBe(style?.color);
 				// A word with one target keeps the dotted native link.
 				const single = (await ui.eval<AutoLinkSeen[]>(autoLinksSnippet(ROOT[view]))).filter((l) => l.text === "山");
 				expect(single.map((l) => l.href)).toEqual([linkText(SHARED.kanji)]);

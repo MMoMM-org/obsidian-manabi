@@ -880,6 +880,7 @@ export interface LinkStyle {
 	borderBottomWidth: string;
 	textDecorationLine: string;
 	color: string;
+	borderBottomColor: string;
 	/** `var(--link-color)` as computed in the link's place, to compare with `color`. */
 	linkColor: string;
 }
@@ -895,7 +896,7 @@ export function linkStyleSnippet(selector: string): string {
 	(el.parentElement || el.ownerDocument.body).appendChild(probe);
 	const linkColor = __win(el).getComputedStyle(probe).color;
 	probe.remove();
-	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, linkColor };`);
+	return { borderBottomStyle: cs.borderBottomStyle, borderBottomWidth: cs.borderBottomWidth, textDecorationLine: cs.textDecorationLine, color: cs.color, borderBottomColor: cs.borderBottomColor, linkColor };`);
 }
 
 // ── Word type colours (spec 006) ──────────────────────────────────────
