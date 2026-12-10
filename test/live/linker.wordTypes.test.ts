@@ -159,6 +159,8 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 	};
 
 	const picker = (label: string, type: string) => ui.eval<ColourPickerSeen | null>(colourPickerSnippet(label, type));
+	/** The picker shows the hex of its legend span's computed (theme) colour. */
+	const onThemeColour = (p: ColourPickerSeen | null): boolean => p !== null && hex(p.legendColor) !== null && p.value === hex(p.legendColor);
 
 	beforeAll(async () => {
 		session = await launchObsidian(await buildVault({ ...dataFile(), ...F.files }));
@@ -344,7 +346,10 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 				await openLinkingPage();
 				for (const type of WORD_TYPES) {
 					const label = `${type.charAt(0).toUpperCase()}${type.slice(1)}s colour`;
-					const seen = await ui.until(() => picker(label, type), (p) => p !== null, `the picker "${label}"`);
+					await ui.until(() => picker(label, type), (p) => p !== null, `the picker "${label}"`);
+					// The theme colour is read once Obsidian has attached the row, which may take a few frames: wait for it to settle.
+					await ui.until(() => picker(label, type), onThemeColour, `the picker "${label}" on its theme colour`, 3_000).catch(() => undefined);
+					const seen = await picker(label, type);
 					const theme = hex(seen?.legendColor ?? "");
 					note("picker", { type, value: seen?.value, legend: seen?.legendColor, theme });
 					expect(theme, `${type}: the legend's computed colour reads as hex; ${show(seen)}`).not.toBeNull();
@@ -377,14 +382,17 @@ describe.skipIf(!liveAvailable)(`live word type colours (Obsidian ${liveConfig.l
 					return true;
 				})()`);
 				const saves = async (): Promise<Array<string | null>> => ui.eval<Array<string | null>>(`app.plugins.plugins.manabi.__mnbSaves.slice()`);
-				// Diagnostic only, not asserted: which picker event makes Obsidian's ColorComponent call onChange.
+				// Obsidian's ColorComponent calls onChange on `change` only (the unit test mock relies on it): `input` alone saves nothing.
 				const probe = "#102030";
 				expect(await ui.eval<boolean>(pickColourSnippet(label, probe, ["input"])), `picked ${probe} (input)`).toBe(true);
 				await sleep(600);
 				const afterInput = await saves();
 				expect(await ui.eval<boolean>(pickColourSnippet(label, probe, ["change"])), `picked ${probe} (change)`).toBe(true);
 				await sleep(600);
-				note("picker events", { afterInput, afterChange: await saves() });
+				const afterChange = await saves();
+				note("picker events", { afterInput, afterChange });
+				expect(afterInput, `input events alone save nothing; saves ${show(afterInput)}`).toEqual([]);
+				expect(afterChange, `change saves the picked colour once; saves ${show(afterChange)}`).toEqual([probe]);
 				await ui.eval(`(() => { app.plugins.plugins.manabi.__mnbSaves = []; return true; })()`);
 				// A drag as the native picker reports it: `input` on every step, `change` on the last.
 				for (const [i, value] of drag.entries()) {
