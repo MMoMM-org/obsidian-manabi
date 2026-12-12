@@ -24,7 +24,7 @@ function median(values: number[]): number {
 	return sorted[Math.floor(sorted.length / 2)] ?? Infinity;
 }
 
-describe.sequential("VaultIndexService build budget", () => {
+describe("VaultIndexService build budget", { concurrent: false }, () => {
 	const files = generateVaultFiles({ notes: NOTES, seed: 7 });
 	const app = makeApp({ files: Object.fromEntries(files.map((f) => [f.path, f.content])) });
 	for (const file of app.vault.getMarkdownFiles()) app.metadataCache.getFileCache(file);

@@ -89,7 +89,7 @@ async function summaryBytes(inputs: NoteInput[]): Promise<number> {
 	return delta / summaries.length;
 }
 
-describe.sequential("IndexStore performance", () => {
+describe("IndexStore performance", { concurrent: false }, () => {
 	it("updates one note in < 5 ms on a 20k-note index (median and p99)", () => {
 		const store = createIndexStore({ classify, propWhitelist: WHITELIST });
 		for (let i = 0; i < NOTES; i++) store.upsert(syntheticNote(i));

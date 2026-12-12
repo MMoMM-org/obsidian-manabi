@@ -44,7 +44,7 @@ function chapteredVault(): Record<string, string> {
 	return files;
 }
 
-describe.sequential("side panel at 20k notes", () => {
+describe("side panel at 20k notes", { concurrent: false }, () => {
 	let env: ViewEnv;
 
 	async function show(path: string): Promise<void> {
