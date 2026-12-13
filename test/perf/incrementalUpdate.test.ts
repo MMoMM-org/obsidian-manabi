@@ -42,7 +42,7 @@ function termsOf(summary: NoteSummary): LinkTerm[] {
 	return [{ key: summary.title, source: "title" }, ...summary.aliases.map((key): LinkTerm => ({ key, source: "alias" }))];
 }
 
-describe.sequential("incremental note update at 20k notes", () => {
+describe("incremental note update at 20k notes", { concurrent: false }, () => {
 	let app: ReturnType<typeof makeApp>;
 	let index: VaultIndexService;
 	let notes: NoteSummary[];
