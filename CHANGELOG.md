@@ -1,3 +1,9 @@
+## [0.10.1](https://github.com/MMoMM-org/obsidian-manabi/compare/0.10.0...0.10.1) (2026-12-13)
+
+### Bug Fixes
+
+* **deps:** override qs to ^6.16.1 for two DoS advisories ([#68](https://github.com/MMoMM-org/obsidian-manabi/issues/68)) ([1274865](https://github.com/MMoMM-org/obsidian-manabi/commit/1274865433ae2b6097dc10a38e45feb471b3f726)), closes [#5](https://github.com/MMoMM-org/obsidian-manabi/issues/5) [#30](https://github.com/MMoMM-org/obsidian-manabi/issues/30)
+
 ## [0.10.0](https://github.com/MMoMM-org/obsidian-manabi/compare/0.9.0...0.10.0) (2026-12-10)
 
 ### Features
