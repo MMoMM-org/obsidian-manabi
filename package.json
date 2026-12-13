@@ -76,5 +76,8 @@
 	},
 	"dependencies": {
 		"wanakana": "5.3.1"
+	},
+	"overrides": {
+		"qs": "^6.16.1"
 	}
 }
