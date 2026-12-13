@@ -1099,6 +1099,9 @@ a.mnb-auto-link[data-mnb-word-type]:hover {
 
 /* Target strip: placed by code (position and coordinates), styled here. */
 .mnb-target-strip {
+	position: fixed;
+	top: 0;
+	left: 0;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px;
