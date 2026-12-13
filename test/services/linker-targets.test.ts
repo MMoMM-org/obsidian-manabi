@@ -173,7 +173,7 @@ describe("TargetController strip", () => {
 		controller.pointerEnter(link, host);
 		const strip = theStrip();
 		expect(paragraph.innerHTML).toBe(before);
-		expect(strip.style.position).toBe("fixed");
+		expect(strip.hasClass("mnb-target-strip")).toBe(true);
 		expect(strip.style.top).toBe(`${LINK_RECT.top - STRIP_SIZE.height - 4}px`);
 		expect(strip.style.left).toBe(`${LINK_RECT.left - 6}px`);
 	});

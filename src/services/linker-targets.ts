@@ -159,7 +159,8 @@ export class TargetStrip implements HoverParent {
 		const el = this.elementFor(doc);
 		el.empty();
 		targets.forEach((target, i) => this.addEntry(el, i + 1, target, host));
-		el.setCssStyles({ position: "fixed", top: "0px", left: "0px" });
+		// Back to the stylesheet's origin, so place() measures the strip unclipped.
+		el.setCssStyles({ top: "", left: "" });
 		doc.body.appendChild(el);
 		this.place(el, link, win);
 

@@ -1,7 +1,9 @@
 // @vitest-environment node
 /**
- * The settings UI passes the obsidianmd settings and sentence-case rules with
- * their default options (the community review runs them that way).
+ * The settings UI passes the obsidianmd settings and sentence-case rules as the
+ * plugin's recommended config sets them (the community review runs them that way).
+ * Since eslint-plugin-obsidianmd 0.6, ui/sentence-case is off there, so only the
+ * settings-tab rules report; it reports again if the plugin turns it back on.
  */
 
 import path from "node:path";
@@ -24,11 +26,5 @@ describe("settings UI lint", () => {
 		const messages = results.flatMap((r) => r.messages.map((m) => `${path.relative(REPO_ROOT, r.filePath)}:${m.line} ${m.ruleId}: ${m.message}`));
 		expect(results.length).toBeGreaterThan(5);
 		expect(messages).toEqual([]);
-	}, 60_000);
-
-	it("flags a label that is not in sentence case, so the rule is active", async () => {
-		const code = 'export function f(el: HTMLElement): void { el.createEl("p", { text: "Open Settings Now" }); }\n';
-		const [result] = await eslint.lintText(code, { filePath: path.join(REPO_ROOT, "src/ui/settings/sample.ts") });
-		expect(result?.messages.map((m) => m.ruleId)).toContain("obsidianmd/ui/sentence-case");
 	}, 60_000);
 });
