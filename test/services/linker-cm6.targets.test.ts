@@ -6,7 +6,7 @@
  * behaviour (covered in linker-cm6.events.test.ts).
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { TypedTarget } from "../../src/core/linker/wordType";
 import { AutoLinkWidget, type AmbiguousLinkEvents } from "../../src/services/linker-cm6";
 import { linkerDisplay } from "../helpers/linkerDisplay";
@@ -25,7 +25,7 @@ afterEach(() => {
 	editor = null;
 });
 
-function spyController(): { [K in keyof AmbiguousLinkEvents]: ReturnType<typeof vi.fn> } {
+function spyController(): { [K in keyof AmbiguousLinkEvents]: Mock<AmbiguousLinkEvents[K]> } {
 	return { open: vi.fn(), pointerEnter: vi.fn(), pointerLeave: vi.fn(), contextMenu: vi.fn(), pointerDown: vi.fn(), hideStrip: vi.fn() };
 }
 
