@@ -59,7 +59,7 @@
 		"fast-check": "4.10.2",
 		"globals": "14.0.0",
 		"jiti": "2.6.1",
-		"jsdom": "^31.0.1",
+		"jsdom": "^31.3.0",
 		"obsidian": "1.14.4",
 		"semantic-release": "^25.0.9",
 		"stylelint": "^16.0.0",
