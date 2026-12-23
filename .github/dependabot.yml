@@ -29,6 +29,13 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # One pull request for all @stryker-mutator packages: the vitest runner names
+    # the exact core version as its peer, so core bumped alone fails `npm ci`
+    # (ERESOLVE).
+    groups:
+      stryker:
+        patterns:
+          - "@stryker-mutator/*"
     # Majors that are toolchain decisions, not updates: minors and patches still come.
     # @types/node follows the Node the code runs on (Obsidian's Electron for a
     # plugin), not the newest Node; its majors add types that runtime lacks.
