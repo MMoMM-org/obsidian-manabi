@@ -60,7 +60,7 @@
 		"globals": "17.15.0",
 		"jiti": "2.6.1",
 		"jsdom": "^31.3.0",
-		"obsidian": "1.14.4",
+		"obsidian": "1.16.0",
 		"semantic-release": "^25.0.9",
 		"stylelint": "^16.0.0",
 		"stylelint-no-unsupported-browser-features": "^8.0.0",
