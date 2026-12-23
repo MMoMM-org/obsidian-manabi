@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { Component, Platform } from "../../__mocks__/obsidian";
-import { installInstanceOf } from "../../__mocks__/obsidian/dom";
+import { installDocAndWin, installInstanceOf } from "../../__mocks__/obsidian/dom";
 import { mountForm, type FormHarness } from "../../helpers/formHarness";
 import { IME_PLATFORMS } from "../../helpers/ime";
 import { manualClock } from "../../kinds/fixtures";
@@ -117,6 +117,7 @@ describe("input guard", () => {
 	it("works in a popout window, whose elements are not this window's HTMLElement", () => {
 		const frame = document.body.appendChild(document.createElement("iframe"));
 		installInstanceOf(frame.contentWindow!);
+		installDocAndWin(frame.contentWindow!);
 		const popout = frame.contentDocument!;
 		const root = popout.body.appendChild(popout.createElement("div"));
 		const field = root.appendChild(popout.createElement("input"));
