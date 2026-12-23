@@ -30,6 +30,7 @@ import {
 	type SyntaxNodeSpan,
 } from "../core/linker/exclude";
 import type { LinkTrie, Match } from "../core/linker/trie";
+import { ownWindow } from "../ui/dom";
 import { sameWordTypeDisplay, typedTargets, type TypedTarget } from "../core/linker/wordType";
 import { AUTO_LINK_CLASS, TARGET_NUMBERS_CLASS, createAutoLink, targetsOf } from "./autoLink";
 import type { Linker, LinkerDisplay } from "./Linker";
@@ -255,11 +256,11 @@ function needsRebuild(update: ViewUpdate, wasComposing: boolean): boolean {
 	);
 }
 
-/** The element holding the event target, popout-safe. */
+/** The element holding the event target, popout-safe (see `ownWindow`). */
 function elementOf(target: EventTarget | null): HTMLElement | null {
-	if (typeof target !== "object" || target === null || !("instanceOf" in target)) return null;
+	if (typeof target !== "object" || target === null || !("win" in target)) return null;
 	const node = target as Node;
-	return node.instanceOf(HTMLElement) ? node : node.parentElement;
+	return node instanceof ownWindow(node).HTMLElement ? node : node.parentElement;
 }
 
 /** The automatic link holding the event target. */

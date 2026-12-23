@@ -143,7 +143,7 @@ export function installDomHelpers(): void {
 		Object.defineProperty(DocumentFragment.prototype, name, { value: helpers[name], configurable: true, writable: true });
 	}
 	installInstanceOf(window);
-	installDocAndWin();
+	installDocAndWin(window);
 	installDisconnectedComputedStyle(window);
 	const g = globalThis as Record<string, unknown>;
 	g["activeDocument"] = document;
@@ -195,18 +195,22 @@ function installDisconnectedComputedStyle(win: Window): void {
 		el.isConnected ? computed(el, pseudo) : win.document.createElement("div").style;
 }
 
-/** Obsidian's `Node.doc` / `Node.win`: the node's own document and window (popouts). */
-function installDocAndWin(): void {
+/**
+ * Obsidian's `Node.doc` / `Node.win`: the node's own document and window,
+ * which Obsidian also installs in every popout window.
+ */
+export function installDocAndWin(win: Window): void {
+	const proto = (win as unknown as { Node: typeof Node }).Node.prototype;
 	const docOf = (node: Node): Document => node.ownerDocument ?? (node as Document);
-	Object.defineProperty(Node.prototype, "doc", {
+	Object.defineProperty(proto, "doc", {
 		get(this: Node) {
 			return docOf(this);
 		},
 		configurable: true,
 	});
-	Object.defineProperty(Node.prototype, "win", {
+	Object.defineProperty(proto, "win", {
 		get(this: Node) {
-			return docOf(this).defaultView ?? window;
+			return docOf(this).defaultView ?? win;
 		},
 		configurable: true,
 	});

@@ -10,6 +10,7 @@
 
 import { Platform, type Component } from "obsidian";
 import type { Schedule } from "../../core/form/store";
+import { ownWindow } from "../dom";
 import { IDLE_IME, imeReducer, keyAction, type ImeState, type KeyInput } from "../../core/form/submit-guard";
 
 export type GuardAction = "submit" | "next" | "cancel";
@@ -42,17 +43,18 @@ function keyInput(e: KeyboardEvent): KeyInput {
 	};
 }
 
-/** The event target as an element of any window (popout-safe; plain `instanceof` fails across windows). */
+/** The event target as an element of any window (popout-safe, see `ownWindow`). */
 export function elementOf(target: EventTarget | null): HTMLElement | null {
-	if (typeof target !== "object" || target === null || !("instanceOf" in target)) return null;
+	if (typeof target !== "object" || target === null || !("win" in target)) return null;
 	const node = target as Node;
-	return node.instanceOf(HTMLElement) ? node : null;
+	return node instanceof ownWindow(node).HTMLElement ? node : null;
 }
 
 /** Plain Enter means "next field" only where it has no meaning of its own. */
 function movesOn(target: HTMLElement): boolean {
-	if (target.instanceOf(HTMLSelectElement)) return true;
-	return target.instanceOf(HTMLInputElement) && !["button", "submit", "reset"].includes(target.type);
+	const win = ownWindow(target);
+	if (target instanceof win.HTMLSelectElement) return true;
+	return target instanceof win.HTMLInputElement && !["button", "submit", "reset"].includes(target.type);
 }
 
 export interface InputGuard {
@@ -90,7 +92,7 @@ export function attachInputGuard(opts: InputGuardOptions): InputGuard {
 	const handleKey = (e: KeyboardEvent): boolean => {
 		const target = elementOf(e.target);
 		if (e.defaultPrevented || target === null || !root.contains(target)) return false;
-		const action = keyAction(keyInput(e), { ime, multiline: target.instanceOf(HTMLTextAreaElement), isMac: Platform.isMacOS });
+		const action = keyAction(keyInput(e), { ime, multiline: target instanceof ownWindow(target).HTMLTextAreaElement, isMac: Platform.isMacOS });
 		if (action === "none" || (action === "next" && !movesOn(target))) return false;
 		e.preventDefault();
 		opts.onAction(action, target);
