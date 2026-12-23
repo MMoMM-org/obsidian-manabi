@@ -53,7 +53,7 @@
 		"@types/node": "^22.20.8",
 		"@vitest/coverage-v8": "5.1.2",
 		"conventional-changelog-conventionalcommits": "^10.4.3",
-		"esbuild": "0.25.5",
+		"esbuild": "0.28.2",
 		"eslint": "10.17.0",
 		"eslint-plugin-obsidianmd": "0.6.0",
 		"fast-check": "4.10.2",
